@@ -1,3 +1,4 @@
+import { projectModuleGeneration } from "../modules/documentFacetRegistry";
 import { createHash, randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 import {
@@ -239,20 +240,21 @@ class ProjectSettingsEditorSession {
     if (workspaceIssues.length > 0) throw new Error(workspaceIssues.join("\n"));
     // 模块未加载（Restricted Mode / failed / disabled）时不得解析领域 Catalog：
     // 与 Catalog Browser、语义索引使用同一条"没有模块就没有 Catalog 能力"门禁（附录 D.6）。
-    const candidateProject = {
-      markerUri: this.document.uri,
-      rootUri: this.document.uri.with({ path: this.document.uri.path.replace(/\/[^/]+$/, "") }),
-      definition: result.document,
-    };
+    // 待保存的 Document Type 使用已授权的工程注册表校验，不为候选定义装载新模块。
     const currentProject = this.projects.projects.find((candidate) => sameUri(candidate.markerUri, this.document.uri));
-    const catalogIssues = await validateCatalogBindings(candidateProject, (_project, documentType) => (
-      this.modules.editorAvailability(currentProject ?? candidateProject, documentType.editor).kind === "available"
-    ));
+    const generation = currentProject && projectModuleGeneration(currentProject);
+    const catalogIssues = currentProject === undefined ? [] : await validateCatalogBindings(
+      currentProject, result.document.documentTypes,
+      (project, documentType) => this.modules.editorAvailability(project, documentType.editor).kind === "available",
+    );
     if (catalogIssues.length > 0) throw new Error(formatIssues(catalogIssues));
     if (hashText(this.document.getText()) !== sourceHash) {
       throw new Error("Project Settings sourceHash conflict; the document changed during validation.");
     }
     await this.assertNoExternalChange();
+    if (currentProject && projectModuleGeneration(currentProject) !== generation) {
+      throw new Error("校验期间工程模块发生变化，请重新应用设置。");
+    }
     const edit = new vscode.WorkspaceEdit();
     edit.replace(this.document.uri, fullDocumentRange(this.document), result.text);
     if (!await vscode.workspace.applyEdit(edit)) throw new Error("VS Code rejected the Project Settings WorkspaceEdit.");

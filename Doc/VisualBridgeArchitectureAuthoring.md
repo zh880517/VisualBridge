@@ -52,7 +52,7 @@ Unity 实例发现/连接和 Debug Adapter/DAP 属于后续 Unity/Debug 阶段�
 
 当前 VSIX 把 Core、宿主适配器与 Project 编辑器静态打包；领域编辑器以 Project 内的 `Modules/*.vbmodule.js` 交付，由宿主的 `ModuleLoader` 在装载时求值。激活时建立 Project Registry、Workspace Index、Reference/Provider Service 并注册命令、视图和 Custom Editor。打开具体文件时才建立该文件的 DocumentSession 并加载对应 Webview UI bundle。每个文件拥有独立会话、脏状态和 Undo/Redo；多个文件共享当前窗口的 Extension Host，不为每个文件启动一份扩展进程。
 
-VS Code 扩展一旦在某个窗口内激活，通常持续到该窗口关闭或重新加载。关闭编辑器时释放该面板的会话、监听和 Webview 资源；Project Registry、Workspace Index 与共享服务继续随 ExtensionContext 存活，Table Document 按 VS Code Custom Document 生命周期释放。Project Provider 子进程按 Project/Host 生命周期管理，不由某类 Webview 的最后一个面板决定。当前没有编辑器 Worker 或运行时订阅。不同 VS Code 窗口拥有独立的 Extension Host、共享服务和文档会话。
+VS Code 扩展一旦在某个窗口内激活，通常持续到该窗口关闭或重新加载。关闭编辑器时释放该面板的会话、监听和 Webview 资源；Project Registry、Workspace Index 与共享服务继续随 ExtensionContext 存活，Table Document 按 VS Code Custom Document 生命周期释放。Project Provider 子进程按 Project/Host 生命周期管理，不由某类 Webview 的最后一个面板决定。运行时调试按已授权的模块能力接入。不同 VS Code 窗口拥有独立的 Extension Host、共享服务和文档会话。
 
 ### 原生 Explorer 与文件编辑器关联
 
@@ -113,13 +113,13 @@ Custom Editor resolver 只负责建立 DocumentSession、设置 HTML 与注册�
 
 ### 当前扩展层级与未来候选
 
-当前平台只支持声明式 Catalog/Project 配置和 Project Provider V2。项目 Webview Module 与 VS Code 伴生扩展 API 是未来候选，不是可用入口：
+现有工程可以组合声明式配置、Project Provider V2 与领域模块。VS Code 伴生扩展 API 仍处于候选阶段。
 
 | 类型 | 运行代码 | 主要用途 |
 | --- | --- | --- |
 | 声明式扩展 | 否 | Schema、类型、属性、节点、菜单、连接规则 |
 | 项目 Provider | 是 | V2 的引用查询与复杂校验；领域操作和数据转换属于后续候选能力 |
-| 项目 Webview Module（未实现） | 是 | 未来无法用通用控件表达的自定义 UI 候选 |
+| 领域模块 | 是 | 单文件 bundle 提供领域语义、会话、Webview、创建、引用与调试能力 |
 | VS Code 伴生扩展 API（未实现） | 是 | 未来深度 VS Code API、跨项目通用能力候选 |
 
 ### 声明式扩展
@@ -143,13 +143,9 @@ Project File 声明构建后的规范化 `.mjs` 入口和逐项字符串参数�
 
 ### 自定义 UI
 
-当前 Host 不加载 Project 自定义 Webview Module；所有 Webview 都是随私有 VSIX 构建和审核的内置编辑器。未来若增加该能力，浏览器/Webview 仍不能直接运行 TypeScript/TSX，自定义 React 属性编辑器必须构建为 JavaScript/CSS，并遵守 Workspace Trust、CSP、依赖和版本边界。扩展优先级应保持：
+独立领域可以使用 [Module SDK](ModuleSystem.md) 构建自己的编辑器和 Webview。宿主按工程文件 URI 和 editor 取得同一代注册项，再按 `semantic.storage` 选择文本或多源编辑器。旧命令和静态关联继续有效，通用创建列表按工程、Document Type 与创建能力生成。工程无需在 VSIX 里增加后缀或领域专用命令。
 
-```text
-声明式 UI
-  -> 内置 UI + 已构建 Project Provider
-  -> 最后才使用自定义 Webview Module
-```
+领域内的自定义 Inspector 和节点控件仍待实际用例。能用 Catalog 描述的字段先用现有表单。跨文档查询或校验可使用 Provider V2。需要另一种文档语义时采用独立领域模块。当前没有第二个可复用的项目控件需求，暂缓控件级 API。后续如有两个项目需要相同交互，应在仓外对照现有能力实现最小原型，记录可复用逻辑、API 兼容与版本维护成本，并验证 Trust、CSP、键盘操作和主题。
 
 ### VS Code 伴生扩展
 
@@ -157,10 +153,10 @@ Project File 声明构建后的规范化 `.mjs` 入口和逐项字符串参数�
 
 ### 安全边界
 
-- 未信任工程只加载源文档、Catalog 和声明式扩展。
-- VS Code 只在 Workspace Trust 允许时启动当前 Project Provider；未来若引入项目 Webview 代码，必须应用独立的 Trust、CSP 和依赖审查。
+- 未信任工程可读取静态声明和安全的文本预览，禁止执行领域模块或解析领域 Catalog。
+- VS Code 只在 Workspace Trust 允许时启动当前 Project Provider；领域模块还要求本地工程根目录，Webview 由宿主控制 CSP 和资源根。
 - 独立 MCP 没有 VS Code Workspace Trust，默认不执行 Project Provider；只有宿主显式授权、Project 声明且规范化入口位于允许列表时才启动，单次 Tool 请求不能提升权限。
-- VisualBridge Project File 只显式声明当前 Provider，不自动扫描并执行其他脚本。
+- VisualBridge Project File 显式声明模块和 Provider，不自动扫描并执行其他脚本。
 - Provider 使用可验证的可执行入口和参数，不拼接 Shell 命令。
 - Provider 是当前用户权限下的受信任工程代码，独立进程只提供故障隔离而不构成 OS 沙箱。
 - 扩展能力以 ProjectContext 为作用域，项目关闭时全部释放。

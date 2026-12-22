@@ -46,6 +46,7 @@ const editor: EditorRegistration = {
   mcp: graphMcpFacet,
   webview: "graph",
   webviewTitle: "Graph",
+  presentation: { displayName: "Graph", icon: "type-hierarchy", createTitle: "New Graph" },
   operationSchema: graphOperationSchema,
   reveal: {
     messageType: GRAPH_REVEAL_MESSAGE_TYPE,

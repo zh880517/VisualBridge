@@ -68,6 +68,7 @@ export const GRAPH_DEBUG_EVENT_KIND_ALIASES: Readonly<Record<string, string>> = 
  */
 export const graphDebugFacet: DebugFacet = {
   categories: [GRAPH_DEBUG_CATEGORY],
+  connectOnOpen: true,
   windowTitle: GRAPH_DEBUG_WINDOW_TITLE,
   onRecord(record: DebugRecord, context: EditorContext<unknown>): DebugRenderUpdate | undefined {
     const recordKind: DebugRecordKind = record.kind ?? "event";

@@ -64,6 +64,7 @@ export const DEBUG_FACET_RESYNC_MESSAGE = "debugFacetResync";
  * 增量与快照（含 resync）共用 {@link matchesDebugFacetDocument}，不允许只改一侧。
  */
 export interface DebugFacetWindowTarget {
+  readonly projectKey?: string;
   readonly editor: string;
   readonly documentId?: string;
 }
@@ -135,7 +136,7 @@ export interface DebugFacetAck {
 export interface DebugFacetWindowSource {
   onDidRender(listener: (event: DebugFacetRenderEvent) => void): () => void;
   onDidReset(listener: (event: DebugFacetResetEvent) => void): () => void;
-  windowSource(category: string): { readonly moduleId: string; readonly editor: string } | undefined;
+  windowSource(category: string, projectKey?: string): { readonly moduleId: string; readonly editor: string } | undefined;
 }
 
 export interface DebugFacetWindowBridgeOptions {
@@ -167,7 +168,7 @@ interface CategoryHistory {
 export class DebugFacetWindowBridge {
   private readonly options: DebugFacetWindowBridgeOptions;
   private readonly histories = new Map<string, CategoryHistory>();
-  private readonly categoryEditor = new Map<string, string>();
+  private readonly categoryEditor = new Map<string, { category: string; editor: string; projectKey?: string }>();
   private readonly acknowledgements = new Map<string, DebugFacetAck>();
   private readonly unsubscribe: (() => void)[] = [];
   private disposed = false;
@@ -194,7 +195,9 @@ export class DebugFacetWindowBridge {
       return;
     }
 
-    this.categoryEditor.set(event.category, event.editor);
+    const key = historyKey(event.category, event.projectKey);
+    const scope = event.projectKey === undefined ? {} : { projectKey: event.projectKey };
+    this.categoryEditor.set(key, { category: event.category, editor: event.editor, ...scope });
     const update = event.update;
     const seq = readNumber(update, "seq");
     if (seq === undefined) {
@@ -206,11 +209,11 @@ export class DebugFacetWindowBridge {
 
     const sessionId = readString(update, "sessionId");
     const session = sessionId ?? "";
-    let history = this.histories.get(event.category);
+    let history = this.histories.get(key);
     if (history === undefined || history.sessionId !== session) {
       // 新会话：先让 Webview 丢掉旧累积，再按旧 `seq` 去重会误丢新事件。
       if (history !== undefined) {
-        this.broadcast({ editor: event.editor }, { type: DEBUG_FACET_RESET_MESSAGE, category: event.category });
+        this.broadcast({ ...scope, editor: event.editor }, { type: DEBUG_FACET_RESET_MESSAGE, category: event.category });
       }
       history = {
         sessionId: session,
@@ -219,7 +222,7 @@ export class DebugFacetWindowBridge {
         instanceDocuments: new Map(),
         truncated: false,
       };
-      this.histories.set(event.category, history);
+      this.histories.set(key, history);
     }
 
     const lastEntry = history.entries[history.entries.length - 1];
@@ -240,7 +243,7 @@ export class DebugFacetWindowBridge {
     }
 
     this.broadcast(
-      { editor: event.editor, ...(documentId === undefined ? {} : { documentId }) },
+      { ...scope, editor: event.editor, ...(documentId === undefined ? {} : { documentId }) },
       {
         type: DEBUG_FACET_UPDATE_MESSAGE,
         category: event.category,
@@ -256,26 +259,28 @@ export class DebugFacetWindowBridge {
       return;
     }
 
+    const key = historyKey(event.category, event.projectKey);
+    const scope = event.projectKey === undefined ? {} : { projectKey: event.projectKey };
     if (event.editor.length > 0) {
-      this.categoryEditor.set(event.category, event.editor);
+      this.categoryEditor.set(key, { category: event.category, editor: event.editor, ...scope });
     }
-    const editor = this.categoryEditor.get(event.category);
+    const editor = this.categoryEditor.get(key)?.editor;
     if (editor === undefined) {
       return;
     }
 
-    if (event.reason === "session") {
+    if (event.reason === "session" || (event.reason === "reload" && event.projectKey !== undefined)) {
       // 新会话的 `seq` 从 1 重新开始；旧时间轴继续留着会把上一会话的事件展示成当前执行。
-      this.histories.delete(event.category);
-      this.broadcast({ editor }, { type: DEBUG_FACET_RESET_MESSAGE, category: event.category });
+      this.histories.delete(key);
+      this.broadcast({ ...scope, editor }, { type: DEBUG_FACET_RESET_MESSAGE, category: event.category });
       return;
     }
 
     // `reset` 是**分类级生命周期信号**（模块重建/显式重放），不是某个文档的数据：
     // 所有该 editor 的 Webview 都必须丢掉本地累积，所以这里按 editor 面广播（不带 documentId）。
     // 随后的快照必须按文档过滤，由宿主逐会话调用 `snapshotMessages`（`onSnapshotNeeded`）。
-    this.broadcast({ editor }, { type: DEBUG_FACET_RESET_MESSAGE, category: event.category });
-    if (this.histories.has(event.category)) {
+    this.broadcast({ ...scope, editor }, { type: DEBUG_FACET_RESET_MESSAGE, category: event.category });
+    if (this.histories.has(key)) {
       this.options.onSnapshotNeeded?.(this);
     }
   }
@@ -283,10 +288,8 @@ export class DebugFacetWindowBridge {
   /** 某个 Webview 的水化消息（每个已知分类一条快照；按分类名排序，结果确定）。 */
   public snapshotMessages(target: DebugFacetWindowTarget): readonly DebugFacetWindowMessage[] {
     const messages: DebugFacetWindowMessage[] = [];
-    for (const category of [...this.histories.keys()].sort()) {
-      if (this.categoryEditor.get(category) !== target.editor) {
-        continue;
-      }
+    for (const { category, editor, projectKey } of this.knownCategories()) {
+      if (editor !== target.editor || projectKey !== target.projectKey) continue;
       const message = this.snapshotFor(target, category);
       if (message !== undefined) {
         messages.push(message);
@@ -300,10 +303,8 @@ export class DebugFacetWindowBridge {
    * 已知分类 → 归属 editor（G1d：宿主切换在线/回看时据此清空 Webview 本地累积）。
    * 只读快照，不动历史；顺序按分类名排序，结果确定。
    */
-  public knownCategories(): readonly { readonly category: string; readonly editor: string }[] {
-    return [...this.categoryEditor.entries()]
-      .sort((left, right) => compareText(left[0], right[0]))
-      .map(([category, editor]) => ({ category, editor }));
+  public knownCategories(): readonly { readonly category: string; readonly editor: string; readonly projectKey?: string }[] {
+    return [...this.categoryEditor.values()].sort((a, b) => compareText(a.category, b.category));
   }
 
   /**
@@ -412,11 +413,12 @@ export class DebugFacetWindowBridge {
     target: DebugFacetWindowTarget,
     category: string,
   ): DebugFacetWindowMessage | undefined {
-    const history = this.histories.get(category);
-    if (this.categoryEditor.get(category) !== target.editor || history === undefined) {
+    const key = historyKey(category, target.projectKey);
+    const history = this.histories.get(key);
+    if (this.categoryEditor.get(key)?.editor !== target.editor || history === undefined) {
       return undefined;
     }
-    const source = this.options.facets.windowSource(category);
+    const source = this.options.facets.windowSource(category, target.projectKey);
     return {
       type: DEBUG_FACET_SNAPSHOT_MESSAGE,
       category,
@@ -450,7 +452,7 @@ export class DebugFacetWindowBridge {
 
 /** 回执/快照的会话键：同 editor 的不同文档各记一份。 */
 function targetKey(target: DebugFacetWindowTarget): string {
-  return `${target.editor}\u0000${target.documentId ?? ""}`;
+  return `${target.projectKey ?? ""}\u0000${target.editor}\u0000${target.documentId ?? ""}`;
 }
 
 function readString(value: JsonValue, name: string): string | undefined {
@@ -471,4 +473,8 @@ function readNumber(value: JsonValue, name: string): number | undefined {
 
 function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function historyKey(category: string, projectKey?: string): string {
+  return `${projectKey ?? ""}\u0000${category}`;
 }

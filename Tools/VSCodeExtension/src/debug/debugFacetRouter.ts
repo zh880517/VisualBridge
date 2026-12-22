@@ -65,6 +65,7 @@ export const DEBUG_FACET_CONTENT_MAX_BYTES = 64 * 1024;
 
 /** 一个已装载模块的 debug facet + 它需要的宿主上下文。 */
 export interface DebugFacetSource {
+  readonly projectKey?: string;
   readonly moduleId: string;
   /** Project File 中 `modules` 的下标（诊断路径 `modules[i]...` 用）。 */
   readonly moduleIndex: number;
@@ -98,6 +99,7 @@ export interface DebugFacetDiagnostic {
  * （Graph 执行调试窗口）消费：宿主拥有数据面，模块 Webview 只消费增量，不解析调试流。
  */
 export interface DebugFacetRenderEvent {
+  readonly projectKey?: string;
   readonly category: string;
   readonly moduleId: string;
   readonly editor: string;
@@ -107,6 +109,7 @@ export interface DebugFacetRenderEvent {
 
 /** 分类级重建/清空：模块 Webview 必须丢掉本地累积状态，随后会收到重放的增量。 */
 export interface DebugFacetResetEvent {
+  readonly projectKey?: string;
   readonly category: string;
   readonly moduleId: string;
   readonly editor: string;
@@ -136,6 +139,7 @@ export interface DebugFacetReplayView {
 }
 
 export interface DebugFacetWindow {
+  readonly projectKey?: string;
   readonly category: string;
   /** 窗口状态：模块在消费 / 已回退通用视图 / 没有模块认领。 */
   readonly state: "active" | "fallback" | "unavailable";

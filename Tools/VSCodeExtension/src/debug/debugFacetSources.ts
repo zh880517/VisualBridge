@@ -10,6 +10,7 @@ import type { DebugFacetSource } from "./debugFacetRouter";
 /** 只依赖 Project 的定义部分（结构兼容 `ProjectContext`，单测不必构造 vscode.Uri）。 */
 export interface DebugFacetProjectLike {
   readonly markerKey?: string;
+  readonly markerUri?: { toString(): string };
   readonly definition: {
     readonly projectId: string;
     readonly modules: readonly { readonly id: string; readonly options?: JsonObject }[];
@@ -36,7 +37,7 @@ export interface DebugFacetModuleLike {
 /**
  * `modules` 的声明顺序就是路由的冲突裁决顺序（C.5：第一个认领者生效）。
  *
- * 未装载（untrusted/failed/disabled/stale）的模块不产生 source；它们声明的分类因而没有
+ * 未装载（untrusted/failed/disabled）的模块不产生 source；它们声明的分类因而没有
  * 主消费者，记录走通用视图，面板据此显示"模块未加载"。
  */
 export function collectDebugFacetSources<P extends DebugFacetProjectLike>(
@@ -47,7 +48,7 @@ export function collectDebugFacetSources<P extends DebugFacetProjectLike>(
   const sources: DebugFacetSource[] = [];
   for (const project of projects) {
     for (const module of modulesFor(project)) {
-      if (module.status !== "loaded" || module.bundle === undefined) {
+      if ((module.status !== "loaded" && module.status !== "stale") || module.bundle === undefined) {
         continue;
       }
 
@@ -63,6 +64,7 @@ export function collectDebugFacetSources<P extends DebugFacetProjectLike>(
           ? project.definition.modules[module.index]
           : project.definition.modules.find((candidate) => candidate.id === module.id);
         sources.push({
+          projectKey: project.markerUri?.toString() ?? project.markerKey ?? project.definition.projectId,
           moduleId: module.id,
           moduleIndex: module.index,
           editor: editor.editor,
@@ -93,4 +95,9 @@ export function collectDebugFacetSources<P extends DebugFacetProjectLike>(
 
 function syntheticDocumentType(moduleId: string, editor: string): ModuleProjectDocumentType {
   return { id: `${moduleId}:${editor}:debug`, editor, include: [], exclude: [], catalogs: [] };
+}
+
+/** 早期 API 1 的标准 Graph 已有打开即连接的行为。显式声明优先。 */
+export function connectsOnOpen(moduleId: string, debug: DebugFacet | undefined): boolean {
+  return debug?.connectOnOpen ?? (debug !== undefined && moduleId === "visualbridge.graph");
 }

@@ -107,10 +107,19 @@ export class CatalogBrowser implements vscode.TreeDataProvider<CatalogBrowserNod
       for (const documentType of [...project.definition.documentTypes].sort((left, right) => compareUtf16CodeUnits(left.id, right.id))) {
         // 没有已加载的模块就没有该 editor 的 Catalog 解析能力（Restricted Mode 不解析）。
         if (this.modules.editorAvailability(project, documentType.editor).kind !== "available") continue;
-        const snapshot = await loadSnapshot(project, documentType);
-        if (snapshot !== undefined) snapshots.push(snapshot);
+        try {
+          const snapshot = await loadSnapshot(project, documentType);
+          if (snapshot !== undefined) snapshots.push(snapshot);
+        } catch (error) {
+          snapshots.push({
+            projectId: project.definition.projectId, documentTypeId: documentType.id, editor: documentType.editor,
+            definitions: [], sources: [], ready: false,
+            diagnostics: [{ severity: "error", code: "module.callFailed", path: "catalogs", message: String(error) }],
+          });
+        }
       }
     }
+    if (this.refreshRequested) return;
     this.snapshotsValue = snapshots;
     this.rootsValue = createTree(snapshots, this.projects.projects);
     this.publishDiagnostics(snapshots);
@@ -156,11 +165,12 @@ export class CatalogBrowser implements vscode.TreeDataProvider<CatalogBrowserNod
  */
 export async function validateCatalogBindings(
   project: ProjectContext,
-  isEditorAvailable?: (project: ProjectContext, documentType: DocumentTypeDefinition) => boolean,
+  documentTypes: readonly DocumentTypeDefinition[],
+  isEditorAvailable: (project: ProjectContext, documentType: DocumentTypeDefinition) => boolean,
 ): Promise<readonly ProjectFileIssue[]> {
   const issues: ProjectFileIssue[] = [];
-  for (const [documentTypeIndex, documentType] of project.definition.documentTypes.entries()) {
-    if (isEditorAvailable !== undefined && !isEditorAvailable(project, documentType)) continue;
+  for (const [documentTypeIndex, documentType] of documentTypes.entries()) {
+    if (!isEditorAvailable(project, documentType)) continue;
     const loaded = await loadSnapshot(project, documentType);
     if (loaded === undefined) continue;
     for (const diagnostic of loaded.diagnostics) {
@@ -212,7 +222,7 @@ async function loadSnapshot(
   project: ProjectContext,
   documentType: DocumentTypeDefinition,
 ): Promise<CatalogRegistrySnapshot | undefined> {
-  const facet = catalogFacetFor(documentType.editor);
+  const facet = catalogFacetFor(project, documentType.editor);
   const loading = loadDocumentTypeCatalogRegistry(project, documentType);
   if (facet === undefined || loading === undefined) return undefined;
   const result = await loading;

@@ -1,7 +1,7 @@
 # Modules/ — 领域模块工作区
 
-这里放**可以整体拷出仓库**的四个领域模块（graph / entity / structured / table）。工作区的唯一
-对外依赖是 `Sdk/visualbridge-module-sdk-<version>.tgz`：模块源码只 `import "@visualbridge/module-sdk"`，
+这里放**可以整体拷出仓库**的四个领域模块（graph / entity / structured / table）。工作区对平台的唯一
+依赖是 `Sdk/visualbridge-module-sdk-<version>.tgz`：模块源码只 `import "@visualbridge/module-sdk"`，
 不 import 仓库里任何其它包。契约见 `Doc/Contracts/Appendix-D-ModulePlatform.md` §D.2 / §D.3。
 
 ## 布局
@@ -25,10 +25,7 @@ Modules/
     test/               语义/会话测试（只依赖 SDK tgz）
 ```
 
-`Shared/Ui` 与 `Shared/Form` 必须在包内：四个领域 webview 对 `@visualbridge/editor-ui` 有 8 处、
-对 `@visualbridge/form-editor` 有 6 处依赖（含 Graph 入口保持样式顺序的副作用 import），且 webview 是
-bundle 的一部分 —— 它们不进来，"拷走 `Modules/` 即可用"这条契约就不成立。包名保持
-`@visualbridge/editor-ui` / `@visualbridge/form-editor` 不变：改名会把"搬移"混进"改名"，评审无法分辨。
+`Shared/Ui` 的发布源是主仓 `Editors/Ui`。修改该目录后从主仓运行 `npm run build:sdk`，命令会同步入口、`src/` 和 `test/`，保留两套工程的包清单和 tsconfig。`npm run check:sdk` 双向检查文件集合和字节差异。`Shared/Form` 由模块工程独立维护。四域 Webview 均从工程内部解析这两个共享包。
 
 ## 入口形状（三条硬约定）
 
@@ -40,10 +37,10 @@ bundle 的一部分 —— 它们不进来，"拷走 `Modules/` 即可用"这条
    `Modules/<editor>.vbmodule.js`，因此打包后不需要改任何工程文件。
 
 `manifest` 最少四个字段：`id` / `version` / `apiVersion`（必须等于 `MODULE_API_VERSION`）/
-`editors`；`sdkVersion` 只作诊断用。`activate(host)` 返回 `ModuleRegistration`（`editors[]` +
+`editors`。`sdkVersion` 由打包器根据自身版本写入，只用于诊断。每个 editor 单独登记 `semantic`、`session.createController` 和 Webview。`semantic.references` 即使没有类型也须提供空数组。可选的 `presentation` 给出 `displayName`、`icon` 和 `createTitle`，`debug.connectOnOpen` 表示打开文档时请求连接 Runtime。`activate(host)` 返回 `ModuleRegistration`（`editors[]` +
 可选 `validateOptions` / `dispose`）。
 
-`buildModule()` 返回的 `hash` 就是 `sha256:<hex>`，与 Project File `modules[].hash` 同形，可直接写入。
+`buildModule()` 返回的 `inputs` 记录宿主入口和 Webview 的磁盘输入，打包脚本拒绝解析到本工程之外的文件。`hash` 就是 `sha256:<hex>`，与 Project File `modules[].hash` 同形，可直接写入。
 
 ## 分发
 
@@ -63,3 +60,9 @@ drift）。目标目录必须位于 `Assets/` 之外，否则 Unity 会把 `.vbm
 | `node scripts/build.mjs --no-distribute` | 只打 4 个 bundle，不写 7 个目标工程（`TestData/**` 只读时用） |
 | `npm run check:targets` | 只校验分发与最新产物一致 |
 | `npm run check:dependencies` | 依赖策略 |
+
+## SDK 升级与仓外复验
+
+SDK 版本以 `build.targets.json` 的 `sdkVersion` 与六个工作区的 tgz 路径为准，模块自身版本可独立更新。升级时先在主仓运行 `npm run build:sdk`，然后进入 `Modules/` 执行 `npm install`。不要在主仓根目录执行 `npm install --prefix Modules`，npm 10.9.4 在该环境会把主仓误加为 `file:..` 依赖。检查锁文件只变更 SDK 的路径、版本和 integrity。
+
+在主仓根目录执行 `node ModuleSdk/scripts/check-external.mjs`。它在仓外复制纯源码与发行包，使用独立锁文件跑 `npm ci`、六个工作区的类型检查与四域构建，检查 TypeScript 和 esbuild 的实际输入。语义测试仍在主仓运行，因为运行时要读取固定的工程样例。

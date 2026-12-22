@@ -10,6 +10,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { createIsolationProjects } from "../../../TestData/ProjectModuleIsolation/fixture.mjs";
 import {
   createProviderFixture,
   readProviderEvents,
@@ -19,6 +20,273 @@ import {
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.resolve(packageRoot, "../..");
 const serverPath = path.join(packageRoot, "dist", "server.js");
+
+test("MCP isolation keeps schemas project-local across A, B and A in one stdio connection", async () => {
+  await withIsolation(async ({ client, a, a2, b, projectA, projectB }) => {
+    const read = (projectFile) => call(client, "visualbridge_project", { action: "read", projectFile });
+    const probe = (project) => project.modules[0].editors[0].operationSchema.title;
+    const first = await read(projectA);
+    const other = await read(projectB);
+    const last = await read(projectA);
+    assert.deepEqual([probe(first), probe(other), probe(last)], ["A1", "B2", "A1"]);
+    assert.equal(first.modules[0].sdkVersion, "0.2.0");
+    assert.deepEqual(first, last);
+    assert.equal(await readFile(path.join(a, "Modules/probe.evaluated"), "utf8"), "1");
+    const entry = path.join(a, "Modules/probe.vbmodule.js");
+    const operation = {
+      kind: "move",
+      source: { projectId: "IsolationA", documentTypeId: "probe", editor: "probe", path: "Docs/Main.probe" },
+      target: { projectId: "IsolationA", documentTypeId: "probe", editor: "probe", path: "Docs/Moved.probe" },
+    };
+    const preview = await call(client, "visualbridge_document_lifecycle", {
+      projectFile: projectA, action: "preview", operation,
+    });
+    // Core 已将计划和依赖规范化为字符串，两端必须直接散列完全相同的 UTF-8 字节。
+    assert.equal(preview.previewHash, hash(Buffer.from(preview.planPayload)));
+    assert.equal(preview.dependencies.find((item) => item.kind === "project").hash, hash(Buffer.from(JSON.stringify({
+      modules: [{ hash: first.modules[0].sha256, path: first.modules[0].entry }],
+      project: { hash: hash(await readFile(path.join(a, "VisualBridge.project.vbjson"))), path: "VisualBridge.project.vbjson" },
+    }))));
+    const rename = {
+      projectFile: projectA, kind: "document", target: { documentTypeId: "probe" },
+      oldValue: "probe-main", newValue: "probe-renamed",
+    };
+    const refactor = await call(client, "visualbridge_refactor_reference", { ...rename, action: "preview" });
+    await writeFile(entry, a2);
+    const [updated, concurrent] = await Promise.all([read(projectA), read(projectA)]);
+    assert.deepEqual(updated, concurrent);
+    assert.equal(probe(updated), "A2");
+    assert.equal(await readFile(path.join(a, "Modules/probe.evaluated"), "utf8"), "11");
+    const moved = await call(client, "visualbridge_document_lifecycle", lifecycleApply(projectA, operation, preview));
+    assert.equal(moved.status, "conflict");
+    const renamed = await call(client, "visualbridge_refactor_reference", {
+      ...rename, action: "apply", previewHash: refactor.previewHash, baseHashes: refactor.baseHashes,
+    });
+    assert.equal(renamed.status, "conflict");
+    assert.equal(renamed.reason, "previewHashMismatch");
+    assert.equal(JSON.parse(await readFile(path.join(a, operation.source.path), "utf8")).documentId, "probe-main");
+    await assert.rejects(readFile(path.join(a, operation.target.path)), { code: "ENOENT" });
+    assert.notEqual(updated.modules[0].sha256, first.modules[0].sha256);
+    assert.equal(updated.modules[0].version, first.modules[0].version);
+    assert.equal(probe(await read(projectB)), "B2");
+    assert.equal(await readFile(path.join(b, "Modules/probe.evaluated"), "utf8"), "1");
+    await unlink(entry);
+    const missing = await read(projectA);
+    assert.equal(missing.modules[0].status, "failed");
+    assert.deepEqual(missing.supportedEditors, []);
+    assert.equal(await expectToolError(client, "visualbridge_document", {
+      projectFile: projectA, action: "read", documentTypeId: "probe", editor: "probe", path: "Docs/Main.probe",
+    }), "document.editorUnsupported");
+    await writeFile(entry, a2);
+    assert.equal(probe(await read(projectA)), "A2");
+    assert.deepEqual(await read(projectB), other);
+  });
+});
+
+test("MCP isolation rejects a bundle replacement during an in-flight transaction", async () => {
+  await withIsolation(async ({ client, a, a2, projectA }) => {
+    const entry = path.join(a, "Modules/probe.vbmodule.js");
+    const original = await readFile(entry, "utf8");
+    // 在临时副本的 render 返回前精确切换实现，不依赖文件轮询或并发时序。
+    await writeFile(entry, original + `
+      const original = module.exports;
+      module.exports = {
+        ...original,
+        activate(host) {
+          const registration = original.activate(host);
+          const facet = registration.editors.find(item => item.editor === "probe").semantic;
+          const render = facet.renderSources.bind(facet);
+          facet.renderSources = async (...args) => {
+            const result = await render(...args);
+            require("node:fs").writeFileSync(${JSON.stringify(entry)}, ${JSON.stringify(a2)});
+            return result;
+          };
+          return registration;
+        },
+      };
+    `);
+    const document = { projectFile: projectA, documentTypeId: "probe", editor: "probe", path: "Docs/Main.probe" };
+    const bytes = await readFile(path.join(a, document.path));
+    const read = () => call(client, "visualbridge_document", { ...document, action: "read" });
+    const before = await read();
+    assert.equal(before.marker, "A1");
+    const commit = await call(client, "visualbridge_apply_operations", {
+      ...document, baseHash: before.baseHash, operations: [{ type: "probe.setText", text: "Updated" }],
+    });
+    assert.equal(commit.status, "conflict");
+    assert.equal(commit.reason, "dependencyChanged");
+    assert.deepEqual(await readFile(path.join(a, document.path)), bytes);
+    assert.equal((await read()).marker, "A2");
+  });
+});
+
+test("MCP isolation reports SDK drift, missing capabilities, and rejects incompatible API before activation", async () => {
+  await withIsolation(async ({ client, a, projectA }) => {
+    const entry = path.join(a, "Modules/probe.vbmodule.js");
+    const original = await readFile(entry, "utf8");
+    const events = path.join(a, "events.txt");
+    async function version(manifest, activation = "") {
+      await writeFile(entry, original + `
+        const original = module.exports;
+        const event = name => require("node:fs").appendFileSync(${JSON.stringify(events)}, name);
+        module.exports = {
+          ...original,
+          manifest: { ...original.manifest, ${manifest} },
+          activate(host) {
+            event("+");
+            const registration = original.activate(host);
+            ${activation}
+            return { ...registration, dispose() { event("-"); } };
+          },
+        };
+      `);
+      return call(client, "visualbridge_project", { action: "read", projectFile: projectA });
+    }
+    const legacy = await version("sdkVersion: undefined");
+    assert.deepEqual(legacy.supportedEditors, ["probe", "second"]);
+    assert.deepEqual(legacy.modules[0].diagnostics, []);
+    const drift = await version("sdkVersion: '0.1.0'", "delete registration.editors[1].mcp;");
+    assert.deepEqual(drift.supportedEditors, ["probe"]);
+    assert.equal(drift.modules[0].sdkVersion, "0.1.0");
+    assert.deepEqual(drift.modules[0].diagnostics.map(({ severity, code }) => [severity, code]), [
+      ["warning", "module.sdkVersionMismatch"],
+    ]);
+    const second = drift.modules[0].editors[1];
+    assert.equal(second.adapterAvailable, false);
+    assert.equal(second.operationSchema.title, "A1-second");
+    assert.deepEqual(second.missingCapabilities, ["mcp"]);
+    const read = await client.callTool({
+      name: "visualbridge_document",
+      arguments: {
+        action: "read", projectFile: projectA, documentTypeId: "second", editor: "second", path: "Docs/Main.second",
+      },
+    });
+    assert.equal(read.structuredContent.error.details.reason, "missingCapabilities");
+    assert.deepEqual(read.structuredContent.error.details.missingCapabilities, ["mcp"]);
+    const invalid = await version("apiVersion: 2");
+    assert.deepEqual(invalid.supportedEditors, []);
+    assert.equal(invalid.modules[0].status, "disabled");
+    assert.equal(invalid.modules[0].diagnostics[0].code, "module.apiVersionMismatch");
+    assert.equal(await readFile(events, "utf8"), "++--");
+    await version("version: '3.0.0'");
+    await unlink(path.join(a, "VisualBridge.project.vbjson"));
+    await call(client, "visualbridge_project", { action: "discover" });
+    await call(client, "visualbridge_project", { action: "discover" });
+    assert.equal(await readFile(events, "utf8"), "++--+-");
+  });
+});
+
+test("MCP isolation routes both editors and Dialogue through create, lookup, refactor and apply", async () => {
+  await withIsolation(async ({ client, a, b, projectA, projectB }) => {
+    const project = await call(client, "visualbridge_project", { action: "read", projectFile: projectB });
+    assert.deepEqual(project.modules[0].editors.map((entry) => entry.operationSchema.title), ["B2", "B2-second"]);
+    assert.deepEqual(project.supportedEditors, ["dialogue", "probe", "second"]);
+    const declared = await call(client, "visualbridge_project", { action: "listDocuments", projectFile: projectB });
+    assert.equal(declared.results.length, 3);
+    assert.ok(declared.results.every((entry) => entry.adapterAvailable));
+    for (const [editor, marker] of [["probe", "B2"], ["second", "B2-second"], ["dialogue", "Dialogue"]]) {
+      const selector = { projectFile: projectB, documentTypeId: editor, editor };
+      const document = { ...selector, path: "Docs/Main." + editor };
+      const bytes = await readFile(path.join(b, document.path));
+      const catalog = await call(client, "visualbridge_catalog", { ...selector, action: "read" });
+      assert.equal(catalog.marker, marker);
+      const read = await call(client, "visualbridge_document", { ...document, action: "read" });
+      assert.equal(read.marker, marker);
+      assert.equal(read.valid, true);
+      assert.deepEqual(read.diagnostics, []);
+      const line = await call(client, "visualbridge_references", {
+        projectFile: projectB, action: "resolve", kind: editor + ".line", target: {}, value: "line1",
+      });
+      assert.equal(line.status, "resolved");
+      assert.equal(line.candidates[0].title, marker);
+      assert.deepEqual(line.candidates[0].location, {
+        projectId: "IsolationB", documentTypeId: editor, path: document.path,
+        documentId: editor + "-main", elementKind: "line", elementId: "line1",
+      });
+      const operation = {
+        kind: "create",
+        target: { projectId: "IsolationB", documentTypeId: editor, editor, path: "Docs/New." + editor },
+        parameters: { documentId: editor + "-new" },
+      };
+      const preview = await call(client, "visualbridge_document_lifecycle", {
+        projectFile: projectB, action: "preview", operation,
+      });
+      const created = await call(client, "visualbridge_document_lifecycle", lifecycleApply(projectB, operation, preview));
+      assert.equal(created.status, "applied");
+      assert.equal(JSON.parse(await readFile(path.join(b, operation.target.path), "utf8")).text, marker);
+      const newDocument = { ...selector, path: operation.target.path };
+      const current = await call(client, "visualbridge_document", { ...newDocument, action: "read" });
+      const apply = (text, baseHash) => call(client, "visualbridge_apply_operations", {
+        ...newDocument, baseHash, operations: [{ type: editor + ".setText", text }],
+      });
+      assert.equal((await apply("Updated", current.baseHash)).status, "applied");
+      const expected = { documentId: editor + "-new", entryId: editor + "-new-line", text: "Updated", target: editor + "-main" };
+      const reopened = await call(client, "visualbridge_document", { ...newDocument, action: "read" });
+      assert.deepEqual(reopened.document, expected);
+      assert.deepEqual(reopened.diagnostics, []);
+      const invalid = await apply("", reopened.baseHash);
+      assert.equal(invalid.status, "invalid");
+      assert.equal(invalid.diagnostics[0].code, "line.invalid");
+      assert.equal(await readFile(path.join(b, newDocument.path), "utf8"), JSON.stringify(expected, null, 2) + "\n");
+      assert.deepEqual(await readFile(path.join(b, document.path)), bytes);
+      const rename = {
+        projectFile: projectB, kind: "document", target: { documentTypeId: editor },
+        oldValue: editor + "-main", newValue: "renamed-" + editor,
+      };
+      const refactor = await call(client, "visualbridge_refactor_reference", { ...rename, action: "preview" });
+      assert.deepEqual(refactor.sources.map((entry) => entry.path), [document.path, newDocument.path]);
+      const renamed = await call(client, "visualbridge_refactor_reference", {
+        ...rename, action: "apply", previewHash: refactor.previewHash, baseHashes: refactor.baseHashes,
+      });
+      assert.equal(renamed.status, "applied");
+      assert.deepEqual(JSON.parse(await readFile(path.join(b, newDocument.path), "utf8")), {
+        ...expected, target: rename.newValue,
+      });
+      assert.deepEqual(JSON.parse(await readFile(path.join(b, document.path), "utf8")), {
+        ...read.document, target: rename.newValue, documentId: rename.newValue,
+      });
+      if (editor !== "dialogue") {
+        const original = await call(client, "visualbridge_document", { ...document, projectFile: projectA, action: "read" });
+        assert.equal(original.marker, marker.replace("B2", "A1"));
+        assert.deepEqual(await readFile(path.join(a, document.path)), bytes);
+      }
+    }
+  });
+});
+
+test("MCP isolation evaluates no module when not enabled and rejects request overrides", async () => {
+  await withIsolation(async ({ client, b, projectB }) => {
+    const project = await call(client, "visualbridge_project", { action: "read", projectFile: projectB });
+    assert.equal(project.modulesEnabled, false);
+    assert.deepEqual(project.supportedEditors, []);
+    const args = {
+      action: "read", projectFile: projectB, documentTypeId: "dialogue", editor: "dialogue", path: "Docs/Main.dialogue",
+    };
+    assert.equal(await expectToolError(client, "visualbridge_document", args), "document.editorUnsupported");
+    const escalation = await client.callTool({ name: "visualbridge_document", arguments: { ...args, modulesEnabled: true } });
+    assert.equal(escalation.isError, true);
+    for (const name of ["probe", "dialogue"]) {
+      await assert.rejects(readFile(path.join(b, "Modules", name + ".evaluated")), { code: "ENOENT" });
+    }
+  }, { VISUALBRIDGE_MODULES_ENABLED: "" });
+});
+
+async function withIsolation(action, environment) {
+  const root = await mkdtemp(path.join(tmpdir(), "vb-mcp-isolation-"));
+  let running;
+  try {
+    const projects = await createIsolationProjects(root);
+    running = await startClient(root, environment);
+    const { client } = running;
+    const discovered = await call(client, "visualbridge_project", { action: "discover" });
+    assert.deepEqual(discovered.issues, []);
+    const [projectA, projectB] = discovered.projects.map((project) => project.projectFile);
+    await action({ client, ...projects, projectA, projectB });
+  } finally {
+    await running?.client.close();
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
 
 test("MCP V2 exposes eight stable tools and routes Graph semantics with real cross-process conflicts", async () => {
   await withFixture("GraphSemanticProject", async ({ temporaryRoot, projectRoot, client, stderr }) => {

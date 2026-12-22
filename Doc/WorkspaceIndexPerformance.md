@@ -30,7 +30,7 @@
 
 ```mermaid
 flowchart LR
-  Event[Project / Catalog / Source 事件] --> Merge[合并刷新请求]
+  Event[Project / Module / Catalog / Source 事件] --> Merge[合并刷新请求]
   Merge --> Discover[发现物理来源]
   Discover --> Fingerprint[计算来源与 Catalog 依赖键]
   Fingerprint --> Cache{语义依赖键相同?}
@@ -60,16 +60,19 @@ VS Code 的 `WorkspaceDocumentIndex` 只负责调度、进度和发布。`Increm
 
 - Project、Document Type、editor、逻辑主路径与全部 `sourcePaths`；
 - 有序的物理来源 Hash；
-- Document Type 定义、Table Layout 和有序 Catalog 内容 Hash 形成的依赖键；
+- 工程定义、Document Type、模块 ID、editor、实际 bundle SHA-256、模块 options 和有序 Catalog 内容 Hash 形成的依赖键；
 - 描述信息、Parser/Catalog/领域诊断和 Reference Occurrence；
 - Reference 候选贡献所需的已解析文档；
 - 可选的 `ProjectProviderDocumentSnapshot`。
 
-依赖键按内容而不是时间戳判断。单元的物理来源、Document Type、Table Layout 或任一绑定 Catalog 变化时，旧单元不得复用。只改变一个普通文档时，其他单元继续复用；Catalog 变化只使绑定它的 Document Type 单元失效；CSV 分表创建、删除或改名使所属逻辑文件族整体失效。
+依赖键使用内容摘要。模块装载代次保护异步结果和写事务，缓存复用依据实际字节与输入。缓存的反向定位数据在解析时计算完成，避免保留已释放的模块回调。引用数据先按工程再按 editor 分组，文档依赖键汇总到工程快照，并进入 Provider 校验缓存。关闭或重新装载时撤销该工程的引用覆盖项，刷新请求取消此前的构建，迟到结果无法覆盖已发布快照。
+
+单元的物理来源、Document Type、Table Layout 或任一绑定 Catalog 变化时，旧单元不得复用。只改变一个普通文档时，其他单元继续复用；Catalog 变化只使绑定它的 Document Type 单元失效；CSV 分表创建、删除或改名使所属逻辑文件族整体失效。
 
 | 事件 | 失效范围 | 说明 |
 | --- | --- | --- |
 | Project File 语义变化 | 当前 Project | Document Type、Catalog、Layout 与 Provider 声明可能一起变化 |
+| 仅 bundle 字节变化 | 该工程中绑定该模块的文档 | 文件名、版本号和工程声明完全相同也须重算 |
 | Catalog 内容变化 | 绑定该 Catalog 的 Document Type | 重新建立 Registry，并重跑依赖单元的领域校验 |
 | Graph/Entity/Structured 文件变化 | 对应逻辑文档 | 其他 Parser/Validator 不调用 |
 | XLSX 变化 | 对应 Workbook | 一个物理源就是一个逻辑单元 |
@@ -210,3 +213,35 @@ git diff --check
 ```
 
 还需运行确定性大工程 correctness 测试和 benchmark 报告命令。所有源码变化后同步 CodeGraph，再检查影响范围。本文档不要求也不允许新增 Unity 测试或 Unity 实现。
+
+## 13. 模块分发与延迟解包评估
+
+本次保持单文件 `.vbmodule.js`。分离资源原型降低了 MCP 第一次读取的延迟和常驻堆占用，但增加了分发文件数与一致性管理成本。多工程环境可先评估延后解包 Webview，继续以现有 bundle 哈希校验整份输入。
+
+### 复现
+
+在已安装根依赖的仓库执行以下命令。脚本只在系统临时目录生成原型和工程副本，结束后清理，标准输出为环境、每轮原始数据与中位数的 JSON。
+
+```powershell
+npm run prepare:modules
+npm run build:bundles
+npm run build --workspace @visualbridge/mcp
+node Tools/LargeCorpus/scripts/module-cost.mjs
+```
+
+每组使用相同的 `Samples/PreUnityAuthoring` 四份副本，每份有不同工程 ID 和独立文件路径，包含相同四域、选项和已保存数据。分离原型使用相同 SDK、相同入口构建，Webview 脚本与样式独立保存为按 SHA-256 命名的 JSON，宿主 bundle 只含摘要描述符。测试准备时校验资源摘要，并按原始脚本和样式逐字比较。该描述符仅供实验，现行 VSIX 不读取这种文件。
+
+每种格式分别启动五次正式 MCP stdio 服务，两种顺序交替。初始化后连续两轮依次调用四个工程的 `visualbridge_project read`，断言四域可用。第一轮为新进程首次读，第二轮为同一进程缓存命中，两轮均含路径检查、文件哈希核验、工具调用与序列化，不计 Node 启动和握手。缓存命中后在 MCP 子进程内执行一次 GC 并读取 `process.memoryUsage()`。不清理操作系统文件缓存。
+
+### 测量与判断
+
+Windows 10.0.19044、Intel Core i7-14700KF、Node.js 22.22.1、npm 10.9.4、SDK 0.2.0。表内为五次中位数及最小到最大范围。测量使用高对比主题修正前的 Entity bundle（735,600 字节），主题修正后为 735,870 字节。
+
+| 格式 | 首次读取四工程（ms） | 缓存命中四工程（ms） | RSS（MiB） | 已用堆（MiB） |
+| --- | ---: | ---: | ---: | ---: |
+| 单文件 | 294.00（279.10～301.30） | 44.65（38.17～50.03） | 117.43（115.62～125.05） | 46.09（46.08～46.10） |
+| 分离原型 | 248.27（238.21～255.08） | 37.09（36.41～41.02） | 110.84（106.53～111.67） | 33.20（33.20～33.22） |
+
+每份工程四个单文件合计 4,372,895 字节。分离后，宿主部分 1,668,912 字节，额外四份资源共 2,750,937 字节。四工程内容相同，按哈希去重后，现行宿主解包的脚本和样式共 2,699,036 字节。若只打开 Graph，按需解包为 894,671 字节，其他页面仍需首次打开时解包。这两项按真实脚本、样式 UTF-8 字节计量，未测 VS Code 页面首绘耗时。
+
+分离原型在本机将四工程首次读取中位数降低约 46 ms，缓存命中降低约 8 ms，GC 后堆占用降低约 13 MiB。代价包括资源缺失恢复、跨文件原子发布、摘要与授权校验、旧版本兼容和缓存回收。只有在更大语料上复现明显瓶颈，并验证多文件中断恢复与页面首次打开成本后，再决定是否升级分发契约。

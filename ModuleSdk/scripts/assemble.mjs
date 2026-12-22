@@ -9,6 +9,7 @@
  * “改了 Core 公开 API 但没重打包”的漂移。
  */
 
+import { rewritePackagePaths } from "./packagePaths.mjs";
 import { statSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -43,12 +44,7 @@ await cp(path.join(protocolGenerated, "contracts.d.ts"), path.join(distRoot, "pr
 const emittedFiles = await collectEmittedFiles(distRoot);
 for (const emittedFile of emittedFiles) {
   const original = await readFile(emittedFile, "utf8");
-  const rewritten = original
-    .replace(/(["'])@visualbridge\/core\1/gu, () => `"${specifierFrom(emittedFile, path.join(distRoot, "core", "index"))}"`)
-    .replace(
-      /(["'])(?:\.\.\/)+Protocol\/Generated\/contracts\1/gu,
-      () => `"${specifierFrom(emittedFile, path.join(distRoot, "protocol", "contracts"))}"`,
-    );
+  const rewritten = rewritePackagePaths(original, emittedFile, distRoot);
   if (rewritten !== original) {
     await writeFile(emittedFile, rewritten, "utf8");
   }
@@ -87,11 +83,6 @@ async function collectEmittedFiles(directory) {
     }
   }
   return result.sort();
-}
-
-function specifierFrom(fromFile, toFile) {
-  const relative = path.relative(path.dirname(fromFile), toFile).split(path.sep).join("/");
-  return relative.startsWith(".") ? relative : `./${relative}`;
 }
 
 async function assertExists(filePath, message) {

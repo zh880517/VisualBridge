@@ -20,7 +20,7 @@ import {
   type Metafile,
   type Plugin,
 } from "esbuild";
-import { MODULE_API_VERSION } from "../index";
+import { MODULE_API_VERSION, MODULE_SDK_VERSION } from "../index";
 import type {
   ModuleManifest,
   ModuleWebview,
@@ -66,9 +66,12 @@ export interface ModuleBuildResult {
   readonly manifest: ModuleManifest;
   readonly webviews: Readonly<Record<string, ModuleWebview>>;
   readonly byteLength: number;
+  /** 实际参与打包的宿主和 Webview 磁盘输入，供仓外构建核验。 */
+  readonly inputs: readonly string[];
 }
 
 interface BuiltWebview {
+  readonly inputs: readonly string[];
   readonly key: string;
   readonly webview: ModuleWebview;
 }
@@ -96,12 +99,13 @@ export async function buildModule(options: ModuleBuildOptions): Promise<ModuleBu
   const wrapper = [
     `import { manifest as __vbManifest, activate as __vbActivate } from ${JSON.stringify(`./${path.basename(entryPath)}`)};`,
     `import { webviews as __vbWebviews } from ${JSON.stringify(WEBVIEW_MODULE_SPECIFIER)};`,
-    "export const manifest = __vbManifest;",
+    `export const manifest = { ...__vbManifest, sdkVersion: ${JSON.stringify(MODULE_SDK_VERSION)} };`,
     "export const activate = __vbActivate;",
     "export const webviews = __vbWebviews;",
   ].join("\n");
 
   const result = await esbuildBuild({
+    absWorkingDir: workingDirectory,
     stdin: {
       contents: wrapper,
       resolveDir: path.dirname(entryPath),
@@ -148,6 +152,13 @@ export async function buildModule(options: ModuleBuildOptions): Promise<ModuleBu
     manifest: bundle.manifest,
     webviews: bundle.webviews,
     byteLength: codeBytes.byteLength,
+    inputs: [...new Set([
+      ...Object.keys(result.metafile.inputs)
+        .filter((input) => !input.startsWith(WEBVIEW_ENTRY_NAMESPACE + ":"))
+        .map((input) => path.resolve(workingDirectory, input))
+        .filter((input) => input !== path.join(path.dirname(entryPath), "visualbridge-module-entry.ts")),
+      ...webviews.flatMap((webview) => webview.inputs),
+    ])].sort(),
   };
 }
 
@@ -236,6 +247,7 @@ async function buildWebviews(
       minify: true,
       write: false,
       absWorkingDir: workingDirectory,
+      metafile: true,
       outdir: `visualbridge-webview/${key}`,
       logLevel: "silent",
     });
@@ -253,6 +265,7 @@ async function buildWebviews(
     }
     const styleFile = files.find((file) => file.path.endsWith(".css"));
     built.push({
+      inputs: Object.keys(result.metafile.inputs).map((input) => path.resolve(workingDirectory, input)),
       key,
       webview: { script: scriptFile.text, style: styleFile?.text ?? "" },
     });

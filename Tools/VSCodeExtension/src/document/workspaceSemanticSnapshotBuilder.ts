@@ -34,12 +34,12 @@ export interface PreparedWorkspaceDocument {
   readonly diagnostics: readonly DocumentDiagnostic[];
   readonly occurrences: readonly ReferenceOccurrence[];
   readonly providerSnapshot?: ProjectProviderDocumentSnapshot;
-  /** 模块 id → 该模块自己的不透明引用数据（`PreparedWorkspaceDocument` 不再有领域字段）。 */
+  /** editor → 该模块自己的不透明引用数据（`PreparedWorkspaceDocument` 不再有领域字段）。 */
   readonly referenceData?: Readonly<Record<string, unknown>>;
   /** 宿主内建的 `document` Reference kind 的候选数据。 */
   readonly referenceDocument?: DocumentReferenceDocument;
   /** 反向引用视图的定位信息（模块提供；缺失表示该 editor 没有这种导航）。 */
-  readonly incomingReference?: (occurrencePath: string) => DocumentFacetIncomingReference | undefined;
+  readonly navigation?: ReadonlyMap<string, DocumentFacetIncomingReference>;
 }
 
 interface CapturedText {
@@ -69,16 +69,30 @@ export async function planWorkspaceSemanticSources(
     throwIfAborted(signal);
     for (const documentType of project.definition.documentTypes) {
       throwIfAborted(signal);
-      const host = documentFacetFor(documentType.editor);
+      const host = documentFacetFor(project, documentType.editor);
       if (host === undefined) continue;
       if (isEditorAvailable !== undefined && !isEditorAvailable(project, documentType)) continue;
       const uris = await findDocumentUris(project, documentType);
       throwIfAborted(signal);
-      const catalog = await loadDocumentTypeCatalogRegistry(project, documentType);
-      if (catalog === undefined) continue;
-      const catalogKey = catalogDependencyKey(project, documentType, catalog);
-      if (host.facet.storage === "sources") {
-        sources.push(...await planSourceDocuments(project, documentType, host, uris, catalog, catalogKey, signal));
+      let catalog;
+      let catalogKey: string;
+      try {
+        catalog = await loadDocumentTypeCatalogRegistry(project, documentType);
+        if (catalog === undefined) continue;
+        throwIfAborted(signal);
+        catalogKey = catalogDependencyKey(project, documentType, catalog);
+        if (host.facet.storage === "sources") {
+          sources.push(...await planSourceDocuments(project, documentType, host, uris, catalog, catalogKey, signal));
+          continue;
+        }
+      } catch (error) {
+        throwIfAborted(signal);
+        // 本 editor 无法规划时撤销其旧候选，其他工程和 editor 仍能发布。
+        for (const uri of uris) {
+          const path = relativeProjectPath(project, uri);
+          const failed = moduleFailure(project, documentType, host, path, error);
+          sources.push(source(project, documentType, host, path, [path], failed.dependencyKey, [], async () => failed));
+        }
         continue;
       }
       for (const uri of uris) {
@@ -109,7 +123,7 @@ export async function planWorkspaceSemanticSources(
   return sources;
 }
 
-/** 把已 `load` 的结果聚合成每个 Project 的语义快照（模块 id → 引用数据）。 */
+/** 把已 `load` 的结果聚合成每个 Project 的语义快照（editor → 引用数据）。 */
 export function buildReferenceSnapshots(
   projects: readonly ProjectContext[],
   prepared: readonly PreparedWorkspaceDocument[],
@@ -125,14 +139,14 @@ export function buildReferenceSnapshots(
       ));
     const referenceData = new Map<string, WorkspaceReferenceDataEntry[]>();
     for (const entry of projectDocuments) {
-      for (const [moduleId, data] of Object.entries(entry.referenceData ?? {})) {
+      for (const [editor, data] of Object.entries(entry.referenceData ?? {})) {
         const referenceEntry: WorkspaceReferenceDataEntry = {
           documentTypeId: entry.document.documentTypeId,
           sourcePaths: entry.document.sourcePaths,
           data,
         };
-        const values = referenceData.get(moduleId);
-        if (values === undefined) referenceData.set(moduleId, [referenceEntry]);
+        const values = referenceData.get(editor);
+        if (values === undefined) referenceData.set(editor, [referenceEntry]);
         else values.push(referenceEntry);
       }
     }
@@ -180,6 +194,7 @@ function source(
   const dependencyKey = hashText(canonicalJsonStringify({
     project: project.definition,
     documentType,
+    module: { id: host.moduleId, editor: host.facet.editor, hash: host.hash },
     moduleOptions: moduleOptions(project, host.moduleId) ?? null,
     catalogKey,
     sources: sourcePaths.map((sourcePath, index) => ({ path: sourcePath, hash: sourceHashes[index] })),
@@ -189,9 +204,14 @@ function source(
     dependencyKey,
     async load(signal) {
       throwIfAborted(signal);
-      const value = await load(signal);
-      throwIfAborted(signal);
-      return { ...value, dependencyKey };
+      try {
+        const value = await load(signal);
+        throwIfAborted(signal);
+        return { ...value, dependencyKey };
+      } catch (error) {
+        throwIfAborted(signal);
+        return moduleFailure(project, documentType, host, path, error, dependencyKey);
+      }
     },
   };
 }
@@ -215,6 +235,8 @@ async function prepareTextDocument(
     return invalid(project, documentType, path, [...catalog.diagnostics, ...parsed.diagnostics], dependencyKey);
   }
   const description = host.facet.describe(parsed.document, context);
+  const occurrences = catalog.ready ? host.facet.collectReferences(parsed.document, context) : [];
+  const navigation = navigationFor(host, parsed.document, context, occurrences);
   return {
     projectKey: project.markerUri.toString(),
     dependencyKey,
@@ -224,12 +246,9 @@ async function prepareTextDocument(
       ...catalog.diagnostics,
       ...(catalog.ready ? host.facet.validate(parsed.document, context) : []),
     ],
-    occurrences: catalog.ready ? host.facet.collectReferences(parsed.document, context) : [],
+    occurrences, navigation,
     providerSnapshot: providerSnapshot(documentType.id, path, captured.hash, parsed.document as JsonValue),
-    ...(parsed.referenceData === undefined ? {} : { referenceData: { [host.moduleId]: parsed.referenceData } }),
-    ...(host.facet.incomingReference === undefined ? {} : {
-      incomingReference: (occurrencePath: string) => host.facet.incomingReference!(parsed.document, context, occurrencePath),
-    }),
+    ...(parsed.referenceData === undefined ? {} : { referenceData: { [documentType.editor]: parsed.referenceData } }),
     ...(description.documentId === undefined ? {} : {
       referenceDocument: {
         projectId: project.definition.projectId,
@@ -337,6 +356,8 @@ async function prepareSourceDocument(
     return invalid(project, documentType, path, [...catalog.diagnostics, ...parsed.diagnostics], dependencyKey);
   }
   const description = host.facet.describe(parsed.document, context);
+  const occurrences = catalog.ready ? host.facet.collectReferences(parsed.document, context) : [];
+  const navigation = navigationFor(host, parsed.document, context, occurrences);
   return {
     projectKey: project.markerUri.toString(),
     dependencyKey,
@@ -345,9 +366,9 @@ async function prepareSourceDocument(
       ...parsed.diagnostics,
       ...catalog.diagnostics,
     ],
-    occurrences: catalog.ready ? host.facet.collectReferences(parsed.document, context) : [],
+    occurrences, navigation,
     providerSnapshot: providerSnapshot(documentType.id, path, combinedHash(sourcePaths, captures), parsed.document as JsonValue),
-    ...(parsed.referenceData === undefined ? {} : { referenceData: { [host.moduleId]: parsed.referenceData } }),
+    ...(parsed.referenceData === undefined ? {} : { referenceData: { [documentType.editor]: parsed.referenceData } }),
     ...(description.documentId === undefined ? {} : {
       referenceDocument: {
         projectId: project.definition.projectId,
@@ -359,6 +380,23 @@ async function prepareSourceDocument(
       },
     }),
   };
+}
+
+function navigationFor(
+  host: HostDocumentFacet,
+  document: unknown,
+  context: DocumentFacetContext<unknown>,
+  occurrences: readonly ReferenceOccurrence[],
+): ReadonlyMap<string, DocumentFacetIncomingReference> {
+  // 复用快照时只保留定位结果，不能通过闭包回调已经释放的上一代模块。
+  const navigation = new Map<string, DocumentFacetIncomingReference>();
+  if (host.facet.incomingReference) {
+    for (const occurrence of occurrences) {
+      const item = host.facet.incomingReference(document, context, occurrence.path);
+      if (item !== undefined) navigation.set(occurrence.path, item);
+    }
+  }
+  return navigation;
 }
 
 function facetContext(
@@ -382,6 +420,20 @@ function facetContext(
 
 function moduleOptions(project: ProjectContext, moduleId: string): JsonValue | undefined {
   return project.definition.modules.find((entry) => entry.id === moduleId)?.options;
+}
+
+function moduleFailure(
+  project: ProjectContext,
+  documentType: DocumentTypeDefinition,
+  host: HostDocumentFacet,
+  path: string,
+  error: unknown,
+  dependencyKey = hashText(formatError(error)),
+): PreparedWorkspaceDocument {
+  return invalid(project, documentType, path, [{
+    severity: "error", code: "module.callFailed", path: "$",
+    message: `${host.moduleId}/${documentType.editor}: ${formatError(error)}`,
+  }], dependencyKey);
 }
 
 function invalid(

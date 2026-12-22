@@ -1,6 +1,6 @@
 {
   "name": "@visualbridge/module-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "VisualBridge 模块作者 SDK：模块契约、Webview 骨架与 esbuild 打包入口。",

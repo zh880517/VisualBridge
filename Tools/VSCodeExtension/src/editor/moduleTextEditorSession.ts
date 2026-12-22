@@ -20,7 +20,8 @@ import type {
   ModuleEditorFacets,
   ModuleRevealMailbox,
 } from "./moduleEditorFacets";
-import { stampRevealMessage } from "./moduleEditorFacets";
+import { openSessionDocument, stampRevealMessage } from "./moduleEditorFacets";
+import { withSessionWrite } from "./moduleReloadGate";
 import { WebviewEpoch } from "./webviewEpoch";
 import type {
   ModuleSessionCatalog,
@@ -58,6 +59,7 @@ interface WebviewMessage extends Readonly<Record<string, unknown>> {
 
 export interface ModuleTextEditorSessionOptions {
   readonly extensionUri: vscode.Uri;
+  readonly captureTestState: boolean;
   readonly document: vscode.TextDocument;
   readonly panel: vscode.WebviewPanel;
   readonly match: DocumentMatch;
@@ -66,7 +68,6 @@ export interface ModuleTextEditorSessionOptions {
   readonly publishDiagnostics: (diagnostics: readonly vscode.Diagnostic[]) => void;
   readonly output: vscode.OutputChannel;
   readonly facets: ModuleEditorFacets;
-  readonly controller: ModuleSessionController;
   readonly options: ModuleSessionMessage | undefined;
   /** Webview 完成 epoch 握手后回调（G1a：此时才投递调试 facet 水化快照）。 */
   readonly onWebviewReady?: () => void | Promise<void>;
@@ -93,7 +94,9 @@ export class ModuleTextEditorSession {
   private readonly webviewEpoch = new WebviewEpoch();
   private readonly revealMailbox: ModuleRevealMailbox | undefined;
   private lastRevealResult: { readonly target: unknown; readonly found: boolean } | undefined;
-  /** 最近一次推给 Webview 的拒绝文案（宿主测试断言"可读提示"用）。 */
+  /** 仅非生产宿主保留完整状态，供同一磁盘输入的跨端对照。 */
+  private lastState: unknown;
+  private revealCount = 0;
   private lastRejectionForTest: string | undefined;
   /** 最近一次 `operationCompleted`（宿主测试断言修订号盖章用）。 */
   private lastOperationCompletedForTest: Readonly<Record<string, unknown>> | undefined;
@@ -104,16 +107,19 @@ export class ModuleTextEditorSession {
   private confirmExternalChangesTestHook: (() => Promise<void>) | undefined;
   private match: DocumentMatch;
   private readonly options: ModuleTextEditorSessionOptions;
+  private readonly controller: ModuleSessionController;
 
   public constructor(options: ModuleTextEditorSessionOptions) {
     this.options = options;
     this.match = options.match;
     this.revealMailbox = options.facets.reveal?.createMailbox();
+    this.controller = options.facets.createController();
   }
 
   public async open(): Promise<void> {
     const { document, panel, facets } = this.options;
     this.baseDiskTextHash = await this.readDiskTextHash();
+    if (this.disposed || !facets.isCurrent()) return;
     this.webviewEpoch.begin(createNonce());
     const nonce = createNonce();
     const webviewRoot = vscode.Uri.joinPath(this.options.extensionUri, "dist", "webview");
@@ -153,7 +159,7 @@ export class ModuleTextEditorSession {
             if (message.type === "ready") {
               return;
             }
-            return this.rejectOperation(`${editorLabel(facets.editor)} 操作失败：${formatError(errorValue)}`);
+            return this.rejectOperation(`${facets.displayName} 操作失败：${formatError(errorValue)}`);
           });
       }),
       vscode.workspace.onDidChangeTextDocument((event) => {
@@ -179,11 +185,16 @@ export class ModuleTextEditorSession {
       }),
       this.options.projects.onDidChange(() => {
         const nextMatch = this.options.projects.resolveDocument(document.uri);
-        if (nextMatch === undefined || nextMatch.documentType.editor !== facets.editor) {
+        if (nextMatch === undefined || nextMatch.documentType.editor !== facets.editor
+          || nextMatch.project.markerUri.toString() !== this.projectKey) {
+          if (document.isDirty) return;
           panel.dispose();
           void vscode.commands.executeCommand("vscode.openWith", document.uri, "default");
           return;
         }
+        if (!facets.isCurrent()) return;
+        // 工程声明变更由模块注册表整体发布，再由 provider 重建会话。
+        if (JSON.stringify(nextMatch.project.definition) !== JSON.stringify(this.match.project.definition)) return;
         this.match = nextMatch;
         this.configureCatalogWatchers();
         void this.sendState();
@@ -208,8 +219,31 @@ export class ModuleTextEditorSession {
     void this.requestWebviewReady();
   }
 
+  public get projectKey(): string {
+    return this.match.project.markerUri.toString();
+  }
+
+  public get generation(): number {
+    return this.options.facets.generation;
+  }
+
+  public get moduleTestState() {
+    return {
+      ...this.testState,
+      sessionId: this.testSessionId,
+      generation: this.generation,
+      editor: this.editorName,
+      hash: this.options.facets.hash,
+      title: this.options.panel.title,
+      documentId: this.documentId,
+      lastState: this.lastState,
+      revealCount: this.revealCount,
+    };
+  }
+
   public async reveal(target: unknown): Promise<void> {
     if (this.disposed || this.revealMailbox === undefined) return;
+    this.lastRevealResult = undefined;
     this.revealMailbox.enqueue(target);
     this.options.panel.reveal();
     await this.sendPendingReveal();
@@ -219,6 +253,7 @@ export class ModuleTextEditorSession {
     return this.webviewReady
       && this.webviewEpoch.isReady
       && !this.disposed
+      && this.options.facets.isCurrent()
       && this.options.panel.active
       && this.options.panel.visible;
   }
@@ -263,14 +298,14 @@ export class ModuleTextEditorSession {
   }
 
   public assertOperationsAllowedForTest(operations: unknown): void {
-    const message = this.options.controller.checkOperations?.(operations);
+    const message = this.controller.checkOperations?.(operations);
     if (message !== undefined) throw new Error(message);
   }
 
   public async applyOperationsForTest(operations: unknown, revisionOverride?: number): Promise<void> {
     const webviewToken = this.webviewEpoch.currentToken;
     if (!this.isReady || webviewToken === undefined) {
-      throw new Error(`No ready ${editorLabel(this.options.facets.editor)} editor session was found.`);
+      throw new Error(`No ready ${this.options.facets.displayName} editor session was found.`);
     }
     const webviewEpoch = this.webviewEpoch.capture();
     const operation = this.operationQueue
@@ -318,7 +353,7 @@ export class ModuleTextEditorSession {
   public async sendDebugMessageForTest(message: unknown): Promise<void> {
     const webviewToken = this.webviewEpoch.currentToken;
     if (!this.isReady || webviewToken === undefined) {
-      throw new Error(`No ready ${editorLabel(this.options.facets.editor)} editor session was found.`);
+      throw new Error(`No ready ${this.options.facets.displayName} editor session was found.`);
     }
     const webviewEpoch = this.webviewEpoch.capture();
     const operation = this.operationQueue
@@ -420,28 +455,29 @@ export class ModuleTextEditorSession {
       }
       const expectedRevision = message.documentVersion;
       // 稳定身份改名的预检在外部修改确认之前，保持改造前的拒绝顺序。
-      const guarded = this.options.controller.checkOperations?.(message.operations);
+      const guarded = this.controller.checkOperations?.(message.operations);
       if (guarded !== undefined) {
         await this.rejectOperation(guarded);
         return;
       }
-      if (!await this.confirmExternalChanges()) return;
+      if (!await this.confirmExternalChanges(expectedRevision, webviewEpoch)) return;
       if (!this.isCurrentOperation(expectedRevision, webviewEpoch)) return;
-      const effects = await this.options.controller.handle(
+      const effects = await this.controller.handle(
         message as ModuleSessionMessage,
         this.createSnapshot(),
         this.createHost(),
       );
-      await this.executeEffects(effects, expectedRevision);
+      if (this.isCurrentWebviewEpoch(webviewEpoch)) await this.executeEffects(effects, expectedRevision);
       return;
     }
 
-    const effects = await this.options.controller.handle(
+    const revision = this.options.document.version;
+    const effects = await this.controller.handle(
       message as ModuleSessionMessage,
       this.createSnapshot(),
       this.createHost(),
     );
-    await this.executeEffects(effects, this.options.document.version);
+    if (this.isCurrentWebviewEpoch(webviewEpoch)) await this.executeEffects(effects, revision);
   }
 
   /**
@@ -453,7 +489,7 @@ export class ModuleTextEditorSession {
   ): Promise<void> {
     let applied = false;
     for (const effect of effects) {
-      if (this.disposed) return;
+      if (this.disposed || !this.options.facets.isCurrent()) return;
       switch (effect.kind) {
         case "apply": {
           if (this.options.document.version !== expectedRevision) {
@@ -478,19 +514,14 @@ export class ModuleTextEditorSession {
           break;
         }
         case "reveal": {
-          // reveal effect 携带 `ReferenceLocation`；控制器不接触定位目标形状，由 editor 面解析。
-          const target = this.options.facets.reveal?.readTarget(effect.location);
-          if (target !== undefined && this.revealMailbox !== undefined) {
-            this.revealMailbox.enqueue(target);
-            this.options.panel.reveal();
-            await this.sendPendingReveal();
+          if (effect.location.projectId !== this.match.project.definition.projectId) {
+            throw new Error("Reference location is outside its declared Project.");
           }
+          await vscode.commands.executeCommand("visualbridge.revealReference", effect.location);
           break;
         }
         case "openDocument": {
-          const project = this.match.project;
-          const uri = vscode.Uri.joinPath(project.rootUri, ...effect.path.split("/"));
-          await vscode.commands.executeCommand("vscode.openWith", uri, "visualbridge.documentEditor.option");
+          await openSessionDocument(this.options.projects, this.match.project, effect);
           break;
         }
         case "clipboard.write": {
@@ -543,6 +574,7 @@ export class ModuleTextEditorSession {
     const delivered = this.revealMailbox.deliverable as { readonly requestId: string; readonly target: unknown } | undefined;
     if (!this.revealMailbox.acknowledge(message.requestId)) return;
     if (delivered?.requestId !== message.requestId) return;
+    this.revealCount += 1;
     this.lastRevealResult = { target: delivered.target, found: message.found };
     if (!message.found) {
       this.options.output.appendLine(
@@ -551,13 +583,14 @@ export class ModuleTextEditorSession {
     }
   }
 
-  private async confirmExternalChanges(): Promise<boolean> {
+  private async confirmExternalChanges(revision: number, epoch: number): Promise<boolean> {
     const diskBytes = await vscode.workspace.fs.readFile(this.options.document.uri);
     const diskText = new TextDecoder("utf-8", { fatal: true }).decode(diskBytes);
     const diskTextHash = hashText(diskText);
     const testHook = this.confirmExternalChangesTestHook;
     this.confirmExternalChangesTestHook = undefined;
     await testHook?.();
+    if (!this.isCurrentOperation(revision, epoch)) return false;
     const document = this.options.document;
     if (diskTextHash === this.baseDiskTextHash) return true;
     if (diskText === document.getText()) {
@@ -579,11 +612,12 @@ export class ModuleTextEditorSession {
       return true;
     }
     const choice = await vscode.window.showWarningMessage(
-      `${editorLabel(this.options.facets.editor)} 文件 '${this.match.relativePath}' 已被外部修改。`,
+      `${this.options.facets.displayName} 文件 '${this.match.relativePath}' 已被外部修改。`,
       { modal: true, detail: "覆盖将保留当前编辑内容；放弃并刷新将丢弃尚未保存的本地修改。" },
       OVERWRITE,
       DISCARD_AND_RELOAD,
     );
+    if (!this.isCurrentOperation(revision, epoch)) return false;
     if (choice === OVERWRITE) {
       this.baseDiskTextHash = diskTextHash;
       return true;
@@ -614,12 +648,13 @@ export class ModuleTextEditorSession {
     if (document.getText() !== expectedText) {
       const edit = new vscode.WorkspaceEdit();
       edit.replace(document.uri, fullDocumentRange(document), expectedText);
-      if (!await vscode.workspace.applyEdit(edit)) {
+      if (!await withSessionWrite(this.match.project, async () => vscode.workspace.applyEdit(edit))) {
         return false;
       }
     }
+    if (this.disposed || !this.options.facets.isCurrent() || document.getText() !== expectedText) return false;
     if (!document.isDirty) {
-      return document.getText() === expectedText;
+      return true;
     }
     if (!await document.save()) {
       return false;
@@ -631,18 +666,19 @@ export class ModuleTextEditorSession {
     const document = this.options.document;
     const edit = new vscode.WorkspaceEdit();
     edit.replace(document.uri, fullDocumentRange(document), text);
-    if (!await vscode.workspace.applyEdit(edit)) {
-      throw new Error(`${editorLabel(this.options.facets.editor)} 修改未能写入 VS Code。`);
+    if (!await withSessionWrite(this.match.project, async () => vscode.workspace.applyEdit(edit))) {
+      throw new Error(`${this.options.facets.displayName} 修改未能写入 VS Code。`);
     }
   }
 
   private async sendState(options: ModuleSessionStateEvent = {}): Promise<boolean> {
-    if (this.disposed) return false;
+    if (this.disposed || !this.options.facets.isCurrent()) return false;
     const webviewEpoch = this.webviewEpoch.capture();
     const documentVersion = this.options.document.version;
-    const state = await this.options.controller.state(this.createSnapshot(), this.createHost());
+    const state = await this.controller.state(this.createSnapshot(), this.createHost());
     if (!this.isCurrentOperation(documentVersion, webviewEpoch)) return false;
     if (!isRecord(state)) return false;
+    if (this.options.captureTestState) this.lastState = state;
     this.publishMessageDiagnostics(state);
     return this.postMessage({
       ...state,
@@ -792,7 +828,7 @@ export class ModuleTextEditorSession {
       if (this.webviewReady) return;
       if (!this.readyExhausted) {
         this.readyExhausted = true;
-        const reason = `模块 Webview 在 ${READY_RETRY_LIMIT} 次 requestReady 内没有回 ready（${editorLabel(this.options.facets.editor)}），面板会停在空白页。`;
+        const reason = `模块 Webview 在 ${READY_RETRY_LIMIT} 次 requestReady 内没有回 ready（${this.options.facets.displayName}），面板会停在空白页。`;
         this.options.output.appendLine(`[modules] ${reason}`);
         vscode.window.setStatusBarMessage(`VisualBridge: ${reason} 请重新打开该编辑器。`, 8_000);
       }
@@ -829,14 +865,14 @@ export class ModuleTextEditorSession {
   }
 
   private isCurrentWebviewEpoch(webviewEpoch: number): boolean {
-    return !this.disposed && this.webviewEpoch.isCurrent(webviewEpoch);
+    return !this.disposed && this.options.facets.isCurrent() && this.webviewEpoch.isCurrent(webviewEpoch);
   }
 
   private isCurrentOperation(documentVersion: number, webviewEpoch: number): boolean {
     return this.options.document.version === documentVersion && this.isCurrentWebviewEpoch(webviewEpoch);
   }
 
-  private dispose(): void {
+  public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.webviewEpoch.invalidate();
@@ -845,22 +881,17 @@ export class ModuleTextEditorSession {
       clearTimeout(this.readyRetry);
       this.readyRetry = undefined;
     }
-    this.options.controller.dispose?.();
+    try {
+      this.controller.dispose?.();
+    } catch (error) {
+      this.options.output.appendLine(`[${this.editorName}] Controller disposal failed: ${String(error)}`);
+    }
     for (const disposable of this.catalogDisposables.splice(0)) {
       disposable.dispose();
     }
     for (const disposable of this.disposables.splice(0)) {
       disposable.dispose();
     }
-  }
-}
-
-function editorLabel(editor: string): string {
-  switch (editor) {
-    case "entity": return "Entity";
-    case "graph": return "Graph";
-    case "structured": return "Structured Config";
-    default: return editor;
   }
 }
 

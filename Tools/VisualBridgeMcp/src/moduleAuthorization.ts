@@ -11,12 +11,20 @@
 import { createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
-import type { DocumentDiagnostic, ProjectModuleDefinition } from "@visualbridge/core";
+import type { DocumentDiagnostic, JsonValue, ProjectModuleDefinition } from "@visualbridge/core";
 import type { ProjectContext } from "./projectWorkspace.js";
 
 export const MODULES_ENABLED_ENVIRONMENT_VARIABLE = "VISUALBRIDGE_MODULES_ENABLED";
 
 export type ModuleStatus = "loaded" | "failed" | "untrusted" | "disabled" | "stale";
+
+export interface EditorReport {
+  readonly editor: string;
+  readonly moduleStatus: ModuleStatus;
+  readonly adapterAvailable: boolean;
+  readonly operationSchema?: JsonValue;
+  readonly missingCapabilities?: readonly string[];
+}
 
 /** 一个已声明模块的装载结果；`disabled` 表示模块平台整体关闭（此时不校验 entry）。 */
 export interface ModuleEntryReport {
@@ -24,8 +32,9 @@ export interface ModuleEntryReport {
   readonly entry: string;
   readonly status: ModuleStatus;
   readonly version?: string;
+  readonly sdkVersion?: string;
   readonly sha256?: string;
-  readonly editors: readonly string[];
+  readonly editors: readonly EditorReport[];
   readonly diagnostics: readonly DocumentDiagnostic[];
 }
 
@@ -40,7 +49,7 @@ export function readModulesEnabled(environment: NodeJS.ProcessEnv): boolean {
 }
 
 export type ModuleEntryVerification =
-  | { readonly status: "loaded"; readonly sha256?: string; readonly diagnostics: readonly DocumentDiagnostic[] }
+  | { readonly status: "loaded"; readonly sha256: string; readonly diagnostics: readonly DocumentDiagnostic[] }
   | { readonly status: "failed" | "untrusted"; readonly diagnostics: readonly DocumentDiagnostic[] };
 
 /**
@@ -87,6 +96,18 @@ export async function verifyModuleEntry(
   );
   if (resolvedIssue !== undefined) {
     return { status: "untrusted", diagnostics: [resolvedIssue] };
+  }
+  // 即使指向工作区内相同字节，别名也不能命中旧的已授权缓存。
+  if (resolved !== lexical) {
+    return {
+      status: "untrusted",
+      diagnostics: [{
+        severity: "error",
+        code: "module.entryAlias",
+        path: `modules.${moduleDefinition.id}.entryRealPath`,
+        message: `Module '${moduleDefinition.id}' must use its canonical path.`,
+      }],
+    };
   }
   let bytes: Buffer;
   try {

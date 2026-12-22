@@ -11,7 +11,6 @@ import path from "node:path";
 import {
   buildCatalogBundle,
   compareUtf16CodeUnits,
-  type CatalogFacet,
   type DocumentDiagnostic,
   type DocumentFacet,
   type DocumentFacetContext,
@@ -108,7 +107,7 @@ export class McpDocumentService {
   // ── Catalog ────────────────────────────────────────────────────────────────
 
   public async queryCatalog(request: DocumentCatalogRequest): Promise<Record<string, unknown>> {
-    const resolved = await this.workspace.resolveDocumentType(undefined, request.projectFile, request.documentTypeId);
+    const resolved = await this.workspace.resolveDocumentType(request.editor, request.projectFile, request.documentTypeId);
     const module = await this.modules.requireModule(resolved.project, resolved.documentType.editor);
     const catalog = await this.loadCatalog(resolved.project, resolved.documentType.editor, resolved.documentType, module);
     const kind = request.kind ?? "summary";
@@ -138,7 +137,7 @@ export class McpDocumentService {
           request.cursor,
           request.limit,
           catalogCursorScope(request, resolved.documentType.editor, kind),
-          { catalogHash: catalog.catalogHash },
+          { catalogHash: catalog.catalogHash, bundle: module.hash, options: module.options },
         );
         return {
           ...base,
@@ -171,11 +170,7 @@ export class McpDocumentService {
       }
       return this.applyOperations(request.path, request.baseHash, request.operations, request);
     }
-    const loaded = await this.loadDocument({
-      path: request.path,
-      ...(request.projectFile === undefined ? {} : { projectFile: request.projectFile }),
-      ...(request.documentTypeId === undefined ? {} : { documentTypeId: request.documentTypeId }),
-    });
+    const loaded = await this.loadDocument(request);
     if (request.action === "validate") {
       return { ...documentIdentity(loaded), valid: loaded.valid, diagnostics: loaded.diagnostics };
     }
@@ -249,19 +244,16 @@ export class McpDocumentService {
   ): Promise<Record<string, unknown>> {
     const declared = await this.workspace.resolveDeclaredDocument(
       documentPath,
-      undefined,
+      request.editor,
       request.projectFile,
       request.documentTypeId,
     );
-    const module = await this.modules.requireModule(declared.project, declared.documentType.editor);
+    await this.modules.requireModule(declared.project, declared.documentType.editor);
     const project = declared.project;
+    const { sources } = await this.modules.modulesFor(project);
     try {
       return await withProjectTransaction(project.projectRoot, async (transaction) => {
-        const loaded = await this.loadDocument({
-          path: documentPath,
-          ...(request.projectFile === undefined ? {} : { projectFile: request.projectFile }),
-          ...(request.documentTypeId === undefined ? {} : { documentTypeId: request.documentTypeId }),
-        });
+        const loaded = await this.loadDocument(request);
         if (loaded.baseHash !== baseHash) {
           return {
             status: "conflict",
@@ -289,7 +281,10 @@ export class McpDocumentService {
           absolutePath: entry.absolutePath,
           before: entry.before,
           after: entry.after,
-        })));
+        })), [
+          { path: path.basename(project.absoluteProjectFile), absolutePath: project.absoluteProjectFile, hash: project.projectHash },
+          ...sources.map((source) => ({ ...source, absolutePath: path.resolve(project.projectRoot, source.path) })),
+        ]);
         return {
           status: "applied",
           ...documentTargetMetadata(loaded),
@@ -435,7 +430,7 @@ export class McpDocumentService {
   // ── Loading ────────────────────────────────────────────────────────────────
 
   public async loadDocument(options: LoadDocumentOptions): Promise<LoadedDocument> {
-    const declared = await this.workspace.resolveDeclaredDocument(
+    const declared = await this.workspace.resolveDocument(
       options.path,
       options.editor,
       options.projectFile,
@@ -569,7 +564,7 @@ export class McpDocumentService {
     return { loaded, skipped };
   }
 
-  /** 一个模块在某 Project 内的全部可解析文档的 `referenceData`。 */
+  /** 工程中当前 editor 的全部可解析文档的 `referenceData`。 */
   public async loadModuleReferenceData(
     project: ProjectContext,
     module: ActiveModule,
@@ -611,10 +606,10 @@ export class McpDocumentService {
         hash: hashBytes(bytes),
       });
     }
-    const bundle = buildCatalogBundle(
+    const bundle = callModuleCode(module.id, "buildCatalog", () => buildCatalogBundle(
       catalogs.map((entry) => ({ path: entry.path, text: entry.text })),
-      module.catalog as unknown as CatalogFacet<never, unknown>,
-    );
+      module.catalog,
+    ));
     if (bundle.registry === undefined) {
       throw new VisualBridgeMcpError(
         "catalog.invalid",
@@ -627,7 +622,7 @@ export class McpDocumentService {
         },
       );
     }
-    const issue = module.catalog.bindingIssue?.(bundle.registry, documentType.id);
+    const issue = callModuleCode(module.id, "bindingIssue", () => module.catalog.bindingIssue?.(bundle.registry, documentType.id));
     if (issue !== undefined) {
       throw new VisualBridgeMcpError("catalog.documentTypeUnbound", issue.message, {
         code: issue.code,
@@ -703,7 +698,7 @@ export class McpDocumentService {
     sourcePath: string,
   ): Promise<string | undefined> {
     try {
-      const sibling = await this.workspace.resolveDeclaredDocument(
+      const sibling = await this.workspace.resolveDocument(
         sourcePath,
         declared.documentType.editor,
         declared.project.projectFile,
@@ -787,9 +782,12 @@ function catalogFields(catalog: LoadedCatalog): Record<string, unknown> {
 }
 
 function documentCursorSnapshot(loaded: LoadedDocument): unknown {
-  return loaded.module.facet.storage === "sources"
-    ? { sourceHash: loaded.baseHash, catalogHash: loaded.catalog.catalogHash }
-    : undefined;
+  return {
+    sourceHash: loaded.baseHash,
+    catalogHash: loaded.catalog.catalogHash,
+    bundle: loaded.module.hash,
+    options: loaded.module.options,
+  };
 }
 
 function catalogCursorScope(request: DocumentCatalogRequest, editor: string, kind: string): unknown {

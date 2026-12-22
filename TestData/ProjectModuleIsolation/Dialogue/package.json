@@ -1,0 +1,14 @@
+{
+  "name": "isolation-dialogue",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@visualbridge/module-sdk": "file:sdk.tgz"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs"
+  }
+}

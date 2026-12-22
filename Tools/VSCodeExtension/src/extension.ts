@@ -3,12 +3,13 @@ import path from "node:path";
 import type {
   DocumentLifecycleDeleteTarget,
   ProjectProviderDocumentSnapshot,
-  ReferenceLocation,
 } from "@visualbridge/core";
 import { RuntimeBridgeService } from "./bridge/runtimeBridgeService";
 import { parseRuntimeBridgeDiscoveryRecord, parseRuntimeBridgeMessage, RuntimeBridgeProtocolError } from "./bridge/runtimeBridgeProtocol";
 import { CatalogBrowser } from "./catalog/catalogBrowser";
-import { createDocument } from "./commands/createDocument";
+import { openMatchedDocument, revealReference } from "./editor/documentRouting";
+import { ModuleReloadGate } from "./editor/moduleReloadGate";
+import { createDocument, creationTargets } from "./commands/createDocument";
 import { DocumentBrowser } from "./document/documentBrowser";
 import { WorkspaceDocumentIndex } from "./document/workspaceDocumentIndex";
 import { WorkspaceDocumentLifecycle, WorkspaceLifecycleError } from "./document/workspaceDocumentLifecycle";
@@ -32,7 +33,6 @@ import {
 import { HostModuleRegistry } from "./modules/hostModuleRegistry";
 import {
   catalogFacetFor,
-  documentFacetEntries,
   documentFacetFor,
   documentFacetSourcesForTest,
 } from "./modules/documentFacetRegistry";
@@ -52,10 +52,10 @@ import { DebugPanelController } from "./debug/debugPanelController";
 import { RuntimePanelConnection } from "./debug/runtimePanelConnection";
 import { DebugRecordingService } from "./debug/debugRecordingService";
 import { DebugReplaySession } from "./bridge/debugReplaySession";
-import { DebugFacetHost } from "./debug/debugFacetRouter";
+import { ProjectDebugFacets } from "./debug/projectDebugFacets";
 import { DebugFacetWindowBridge } from "./debug/debugFacetWindowBridge";
 import { createReplayFacetEndpoint } from "./debug/replayFacetEndpoint";
-import { collectDebugFacetSources } from "./debug/debugFacetSources";
+import { collectDebugFacetSources, connectsOnOpen } from "./debug/debugFacetSources";
 import type { DebugEnvelope } from "./bridge/debugIngress";
 
 interface LifecycleElementDeleteRequest {
@@ -101,6 +101,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     documentDiagnostics,
     output,
     modules,
+    context.extensionMode !== vscode.ExtensionMode.Production,
   );
   const projectSettingsEditor = new ProjectSettingsEditorProvider(
     context.extensionUri,
@@ -140,6 +141,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // 尚未完成首次刷新，文档解析会失败并留下无法恢复的死标签页。
   await projects.initialize();
   // 模块首次装载也必须在注册 Custom Editor 之前完成，否则首批文档会错误回退只读 Shell。
+  const reloadGate = new ModuleReloadGate(projects, tableEditorProvider);
+  modules.guardReload((project) => reloadGate.isDirty(project));
   await modules.initialize();
 
   // `VB_SKIP_MODULES=1`：受信任也跳过装载，用于把"编辑器自身的问题"与"模块的问题"分开排查。
@@ -156,27 +159,41 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
    * 因此必须由用户确认（VS Code 自己在文件变化时也不强杀面板）。
    */
   const moduleWatcher = vscode.workspace.createFileSystemWatcher("**/*.vbmodule.js");
-  let pendingModuleReload = false;
-  const promptModuleReload = async (): Promise<void> => {
-    if (pendingModuleReload) return;
-    pendingModuleReload = true;
+  const changed = new Map<string, vscode.Uri>();
+  let prompting = false;
+  const promptModuleReload = async (uri: vscode.Uri): Promise<void> => {
+    changed.set(uri.toString(), uri);
+    if (prompting) return;
+    prompting = true;
     try {
-      const stale = await modules.refreshStale();
-      if (stale.length === 0) return;
-      output.appendLine(`[modules] 模块字节已变化：${stale.join(", ")}`);
-      const choice = await vscode.window.showWarningMessage(
-        `检测到模块文件变化（${stale.join(", ")}）。重新加载模块？`,
-        "重新加载模块",
-      );
-      if (choice !== "重新加载模块") return;
-      // force：注册源在模块定义未变时会复用旧 loader，不强制丢弃就等于"点了没反应"。
-      await modules.reloadAllProjects("moduleFileChanged", true);
+      while (changed.size > 0) {
+        const files = new Set(changed.keys());
+        changed.clear();
+        for (const project of projects.projects) {
+          if (modules.authorizationFor(project) !== "trusted") continue;
+          const affected = modules.modulesFor(project).filter((item) =>
+            files.has(vscode.Uri.joinPath(project.rootUri, ...item.entry.split("/")).toString()));
+          if (affected.length === 0) continue;
+          const stale = await modules.refreshStale(project);
+          if (stale.length === 0 && affected.every((item) => item.status === "loaded")) continue;
+          const choice = await vscode.window.showWarningMessage(
+            `工程 ${project.definition.projectId} 的模块已变化（${affected.map((item) => item.id).join(", ")}）。`,
+            "重新加载模块", "稍后",
+          );
+          if (choice === "重新加载模块" && await reloadGate.prepare(project)) {
+            await modules.reloadProject(project, "moduleFileChanged", true);
+          }
+        }
+      }
+    } catch (error) {
+      output.appendLine(`[modules] 检查模块变更失败：${String(error)}`);
     } finally {
-      pendingModuleReload = false;
+      prompting = false;
     }
   };
-  moduleWatcher.onDidChange(() => void promptModuleReload());
-  moduleWatcher.onDidCreate(() => void promptModuleReload());
+  moduleWatcher.onDidChange(promptModuleReload);
+  moduleWatcher.onDidCreate(promptModuleReload);
+  moduleWatcher.onDidDelete(promptModuleReload);
   const catalogTree = vscode.window.createTreeView("visualbridge.catalogs", {
     treeDataProvider: catalogBrowser,
     showCollapseAll: true,
@@ -241,25 +258,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     };
   };
 
-  /**
-   * 命令级模块门禁：模块未加载（未信任 / 失败 / 停用 / 未声明）时不得执行领域代码。
-   * 返回 true 表示至少有一个工程已加载该 editor，命令可以继续。
-   */
-  const requireAvailableEditor = async (editor: string): Promise<boolean> => {
-    let reason: string | undefined;
-    for (const project of projects.projects) {
-      if (!project.definition.documentTypes.some((documentType) => documentType.editor === editor)) continue;
-      await modules.ensureProject(project);
-      const availability = modules.editorAvailability(project, editor);
-      if (availability.kind === "available") return true;
-      reason ??= availability.message;
-    }
-    void vscode.window.showWarningMessage(
-      reason ?? `没有工程声明编辑器 '${editor}'。`,
-    );
-    return false;
-  };
-
   /** 模块未加载（未信任 / failed / disabled）时不得执行领域代码。 */
   const isEditorAvailable = (project: ProjectContext, editor: string): boolean => (
     modules.editorAvailability(project, editor).kind === "available"
@@ -269,12 +267,51 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   /** 历史命令（每个领域一个）走同一条通用创建路径，只是预选 editor。 */
   const createDocumentForModule = async (moduleId: string): Promise<void> => {
-    const editor = documentFacetEntries().find((entry) => entry.moduleId === moduleId)?.facet.editor;
-    if (editor === undefined || !await requireAvailableEditor(editor)) return;
-    await createDocument(projects, lifecycle, { editor, isEditorAvailable });
+    await createDocument(projects, lifecycle, { moduleId, isEditorAvailable });
   };
 
   if (context.extensionMode !== vscode.ExtensionMode.Production) {
+    let staged: import("./document/workspaceDocumentLifecycle").WorkspaceLifecyclePreview | undefined;
+    context.subscriptions.push(
+      vscode.commands.registerCommand("visualbridge.test.reloadAndCollectProgress", async (projectId: string) => {
+        const project = projects.projects.find((item) => item.definition.projectId === projectId);
+        if (!project) throw new Error("Unknown project");
+        const before = documents.refreshStats.epoch;
+        await modules.reloadProject(project, "testReload", true);
+        return documents.waitForRefreshAfter(before);
+      }),
+      vscode.commands.registerCommand("visualbridge.test.creationTargets", () =>
+        creationTargets(projects, { isEditorAvailable }).map(({ label, description, iconPath }) => ({
+          label, description, icon: iconPath.id,
+        }))),
+      vscode.commands.registerCommand("visualbridge.test.refreshSemanticIndex", async () => {
+        await Promise.all(projects.projects.map((project) => modules.ensureProject(project)));
+        const result = await documents.refresh();
+        return { result, documents: documents.documents, stats: documents.refreshStats };
+      }),
+      vscode.commands.registerCommand("visualbridge.test.resolveModuleReference",
+        async (projectId: string, kind: string, value: string) => {
+          const project = projects.projects.find((item) => item.definition.projectId === projectId);
+          if (!project) throw new Error("Unknown project");
+          return references.resolve(project, { kind, target: {}, allowMissing: false }, value);
+        }),
+      vscode.commands.registerCommand("visualbridge.test.applyStagedPreview", async () => {
+        if (!staged) throw new Error("No pending preview");
+        const preview = staged;
+        staged = undefined;
+        await lifecycle.apply(preview);
+      }),
+      vscode.commands.registerCommand("visualbridge.test.dispatchModuleDebug",
+        (category: string, instanceId: string, seq: number, projectId?: string) => {
+          bridgeServer.debug.router.dispatch({
+            id: seq, arrivalSeq: seq, category, instanceId, interfaceId: "fixture", method: "record", frame: seq,
+            kind: "event", wireBytes: 0, receivedAt: Date.now(), contractState: "matched", args: new Map(),
+            named: projectId ? new Map([["projectId", { tag: 1, type: "string", value: projectId }]]) : new Map(),
+          });
+          debugFacetHost.flushForTest();
+          return debugFacetHost.snapshot().windows.filter((item) => item.category === category);
+        }),
+    );
     context.subscriptions.push(
       vscode.commands.registerCommand(
         "visualbridge.test.isEditorReady",
@@ -339,7 +376,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       ),
       vscode.commands.registerCommand(
         "visualbridge.test.reloadModules",
-        () => modules.reloadAllProjects("testReload", true),
+        async (projectId?: string) => {
+          const project = projects.projects.find((item) => item.definition.projectId === projectId);
+          if (projectId === undefined) await modules.reloadAllProjects("testReload", true);
+          else if (project) await modules.reloadProject(project, "testReload", true);
+          else throw new Error(`Unknown project ${projectId}`);
+        },
       ),
       vscode.commands.registerCommand(
         "visualbridge.test.applyProjectOperations",
@@ -482,11 +524,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       ),
       vscode.commands.registerCommand(
         "visualbridge.test.applyTableOperations",
-        (uri: vscode.Uri, operations: unknown) => tableEditorProvider.applyOperationsForTest(uri, operations),
+        (uri: vscode.Uri, operations: unknown, native?: boolean) => tableEditorProvider.applyOperationsForTest(uri, operations, native),
       ),
       vscode.commands.registerCommand(
         "visualbridge.test.getTableOpenDiagnostics",
         (uri: vscode.Uri) => tableEditorProvider.openDiagnosticsForTest(uri),
+      ),
+      vscode.commands.registerCommand(
+        "visualbridge.test.getTextEditorState",
+        (uri: vscode.Uri) => editorProvider.getTextEditorTestState(uri),
       ),
       vscode.commands.registerCommand(
         "visualbridge.test.applyDocumentOperations",
@@ -612,6 +658,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       vscode.commands.registerCommand(
         "visualbridge.test.lifecycleCreate",
         async (request: {
+          readonly stage?: boolean;
           readonly projectId: string;
           readonly documentTypeId: string;
           readonly targetPath: string;
@@ -630,7 +677,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             vscode.Uri.joinPath(project.rootUri, ...request.targetPath.split("/")),
             request.parameters,
           );
-          await lifecycle.apply(preview);
+          if (request.stage) staged = preview;
+          else await lifecycle.apply(preview);
           return {
             previewHash: preview.preview.previewHash,
             mutationCount: preview.preview.plan.mutations.length,
@@ -761,14 +809,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         return;
       }
 
-      // 模块未装载时不把文档交给领域编辑器：Table 一律走 TableEditorGate（不可用时给只读 Shell，
-      // 二进制 XLSX 也不会落到 CustomTextEditorProvider 的文本 Shell），其余走通用只读 Shell。
-      await modules.ensureProject(match.project);
-      await vscode.commands.executeCommand(
-        "vscode.openWith",
-        uri,
-        viewTypeForEditor(match.documentType.editor),
-      );
+      await openMatchedDocument(uri, match, modules);
     }),
     vscode.commands.registerCommand("visualbridge.openProjectSettings", async (resource?: vscode.Uri) => {
       let uri = resource;
@@ -785,6 +826,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand("visualbridge.catalogBrowser.refresh", () => catalogBrowser.refresh()),
     vscode.commands.registerCommand("visualbridge.catalogBrowser.open", async (uri?: vscode.Uri) => {
       if (uri !== undefined) await vscode.window.showTextDocument(uri, { preview: true });
+    }),
+    vscode.commands.registerCommand("visualbridge.reloadModules", async () => {
+      const choices = projects.projects.filter((project) => modules.authorizationFor(project) === "trusted")
+        .map((project) => ({ label: project.definition.projectId, description: project.markerUri.fsPath, project }));
+      const selected = choices.length === 1 ? choices[0] : await vscode.window.showQuickPick(choices);
+      if (selected && await reloadGate.prepare(selected.project)) {
+        await modules.reloadProject(selected.project, "manual", true);
+      }
     }),
     vscode.commands.registerCommand("visualbridge.createGraphDocument", () => createDocumentForModule("visualbridge.graph")),
     vscode.commands.registerCommand("visualbridge.createEntityDocument", () => createDocumentForModule("visualbridge.entity")),
@@ -842,44 +891,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       void vscode.window.showInformationMessage(`已放弃 ${reverted} 个文档的改动。`);
     }),
     vscode.commands.registerCommand(REVEAL_REFERENCE_COMMAND, async (location) => {
-      if (isTableReferenceLocation(location)) {
-        // Table 模块未加载时只打开只读 Shell，不执行表格领域代码。
-        const tableProject = projects.projects.find(
-          (candidate) => candidate.definition.projectId === location.projectId,
-        );
-        if (tableProject === undefined) throw new Error(`VisualBridge Project '${location.projectId}' is not open.`);
-        await modules.ensureProject(tableProject);
-        const tableEditor = tableProject.definition.documentTypes
-          .find((documentType) => documentType.id === location.documentTypeId)?.editor;
-        if (tableEditor === undefined || modules.editorAvailability(tableProject, tableEditor).kind !== "available") {
-          const shellUri = vscode.Uri.joinPath(tableProject.rootUri, ...location.path.split("/"));
-          // 表格一律走 TableEditorGate：模块不可用时它渲染只读 Shell（二进制 XLSX 也适用）。
-          await vscode.commands.executeCommand("vscode.openWith", shellUri, TABLE_EDITOR_VIEW_TYPE);
-          return;
-        }
-        await tableEditorProvider.revealReference(location);
-        return;
-      }
-      if (!isReferenceLocation(location)) {
-        throw new Error("Invalid VisualBridge reference location.");
-      }
-      if (isGraphElementReferenceLocation(location) || isEntityComponentReferenceLocation(location)) {
-        await editorProvider.revealElementReference(location);
-        return;
-      }
-      const project = projects.projects.find((candidate) => candidate.definition.projectId === location.projectId);
-      if (project === undefined) throw new Error(`VisualBridge Project '${location.projectId}' is not open.`);
-      const uri = vscode.Uri.joinPath(project.rootUri, ...location.path.split("/"));
-      const match = projects.resolveDocument(uri);
-      if (match?.project.markerUri.toString() !== project.markerUri.toString()
-        || match.documentType.id !== location.documentTypeId) {
-        throw new Error("Reference location is outside its declared Project Document Type.");
-      }
-      await vscode.commands.executeCommand(
-        "vscode.openWith",
-        uri,
-        viewTypeForEditor(match.documentType.editor),
-      );
+      await revealReference(location, projects, modules, editorProvider, tableEditorProvider);
     }),
     vscode.window.registerCustomEditorProvider(DEFAULT_EDITOR_VIEW_TYPE, editorProvider, {
       supportsMultipleEditorsPerDocument: true,
@@ -994,7 +1006,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   // 独立 Debug 面板（F3）：数据只来自 `bridgeServer.debug`，开关状态只来自 welcome 与广播。
   // 模块 debug facet（F4）：宿主把分类路由到已装载模块，通用视图始终是观察者（C.5）。
-  const debugFacetHost = new DebugFacetHost({
+  const documentOwner = (id: string, category: string): string | undefined => {
+    const keys = new Set<string>();
+    for (const document of documents.documents) {
+      if (document.documentId !== id) continue;
+      const project = projects.projects.find((item) => item.definition.projectId === document.projectId);
+      if (project && documentFacetFor(project, document.editor)?.registration.debug?.categories.includes(category)) {
+        keys.add(project.markerUri.toString());
+      }
+    }
+    return keys.size === 1 ? [...keys][0] : undefined;
+  };
+  const debugFacetHost = new ProjectDebugFacets({
+    documentOwner,
     router: bridgeServer.debug.router,
     replay: (category) => bridgeServer.debug.replay(category),
     knownCategories: () => [...new Set(bridgeServer.debug.instances.map((instance) => instance.category))],
@@ -1044,6 +1068,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     });
     return picked?.[0]?.fsPath;
   };
+  let replayHost: ProjectDebugFacets | undefined;
   const debugPanel = new DebugPanelController({
     storageUri: context.globalStorageUri,
     bridge: () => bridgeServer,
@@ -1061,7 +1086,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // 失败回退（评审补充 2）收敛在 `createReplayFacetEndpoint`：attach/rebuild 抛错时它先切回
     // 在线桥再释放，回看桥不会永久占住"活动桥"。
     replayFacets: (session) => {
-      const host = new DebugFacetHost({
+      const host = new ProjectDebugFacets({
+        documentOwner,
         router: session.manager.router,
         replay: (category) => session.manager.replay(category),
         knownCategories: () => [...new Set(session.manager.instances.map((instance) => instance.category))],
@@ -1079,8 +1105,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       return createReplayFacetEndpoint({
         host,
         bridge,
-        attach: (value) => editorProvider.attachReplayDebugFacetWindowBridge(value),
-        detach: (value) => editorProvider.detachReplayDebugFacetWindowBridge(value),
+        attach: (value) => {
+          replayHost = host;
+          editorProvider.attachReplayDebugFacetWindowBridge(value);
+        },
+        detach: (value) => {
+          if (replayHost === host) replayHost = undefined;
+          editorProvider.detachReplayDebugFacetWindowBridge(value);
+        },
         // 先挂桥（清掉窗口里的在线时间轴），再 rebuild（回放增量按文档作用域推给 Webview）。
         rebuild: () => host.rebuild(collectDebugFacetSources(
           projects.projects,
@@ -1100,19 +1132,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   });
   context.subscriptions.push(debugPanel);
 
-  // E10：打开图页面也按需连接（G1a 之后图调试数据只从 Runtime 腿来）。只对 graph 编辑器触发，
-  // 其余文档类型打开时不去探测端口，避免每次开文档都白跑一轮 2 s 的端口段探测。
-  // 尽力而为：`resolveCustomTextEditor` 的 catch 会 dispose 并 rethrow，监听器同步抛出会让图页面打不开，
-  // 所以这里必须自己吞掉（与 debugPanelController 的 requestRuntimeConnection 同一套处置）。
   context.subscriptions.push(editorProvider.onDidOpenDocument((match) => {
-    if (match.documentType.editor !== "graph") {
-      return;
-    }
-
+    const host = documentFacetFor(match.project, match.documentType.editor);
+    if (!host || !connectsOnOpen(host.moduleId, host.registration.debug)) return;
     try {
-      void runtimePanelConnection.ensureConnected("graph.editor.open");
+      void runtimePanelConnection.ensureConnected(`${match.documentType.editor}.editor.open`);
     } catch (errorValue) {
-      output.appendLine(`[runtime] graph page runtime connection trigger failed: ${String(errorValue)}`);
+      output.appendLine(`[runtime] editor runtime connection trigger failed: ${String(errorValue)}`);
     }
   }));
   /**
@@ -1146,11 +1172,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   /** 模块装载/授权/Project 变化后重建分类路由；旧 facet 先注销，之后不会再收到记录（验收 A）。 */
   const rebuildDebugFacets = (): void => {
-    debugFacetHost.rebuild(collectDebugFacetSources(
+    const sources = collectDebugFacetSources(
       projects.projects,
       (project) => modules.modulesFor(project),
       (moduleId, message) => output.appendLine(`[module:${moduleId}] ${message}`),
-    ));
+    );
+    debugFacetHost.rebuild(sources);
+    replayHost?.rebuild(sources);
     debugPanel.refreshNow();
   };
   context.subscriptions.push(modules.onDidChange(rebuildDebugFacets), projects.onDidChange(rebuildDebugFacets));
@@ -1382,9 +1410,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           return { ok: false, code: "bridge.internalError", jsonPath: "$" };
         }
       }),
-      vscode.commands.registerCommand("visualbridge.test.parseCatalog", (editor: unknown, value: unknown) => {
+      vscode.commands.registerCommand("visualbridge.test.parseCatalog", (projectId: string, editor: unknown, value: unknown) => {
         if (typeof editor !== "string") return { ok: false, code: "catalog.editorMissing" };
-        const facet = catalogFacetFor(editor);
+        const project = projects.projects.find((item) => item.definition.projectId === projectId);
+        const facet = project && catalogFacetFor(project, editor);
         if (facet === undefined) return { ok: false, code: "catalog.facetMissing" };
         const result = facet.parse(JSON.stringify(value), "test.catalog.json");
         return { ok: result.success === true };
@@ -1554,39 +1583,3 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 }
 
 export function deactivate(): void {}
-
-function isReferenceLocation(value: unknown): value is ReferenceLocation {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const location = value as Record<string, unknown>;
-  return typeof location.projectId === "string"
-    && typeof location.documentTypeId === "string"
-    && typeof location.path === "string"
-    && !location.path.includes("\\")
-    && !location.path.split("/").some((segment) => segment.length === 0 || segment === "." || segment === "..");
-}
-
-function isTableReferenceLocation(value: unknown): boolean {
-  return isReferenceLocation(value) && value.sheetId !== undefined && value.rowId !== undefined;
-}
-
-/** 多源（`storage: "sources"`）文档一律走 TableEditorGate，其余走通用编辑器。 */
-function viewTypeForEditor(editor: string): string {
-  return documentFacetFor(editor)?.facet.storage === "sources"
-    ? TABLE_EDITOR_VIEW_TYPE
-    : OPTIONAL_EDITOR_VIEW_TYPE;
-}
-
-function isGraphElementReferenceLocation(value: unknown): boolean {
-  return isReferenceLocation(value)
-    && (value.elementKind === "graph"
-      || value.elementKind === "node"
-      || value.elementKind === "interfacePort"
-      || value.elementKind === "dynamicPort");
-}
-
-function isEntityComponentReferenceLocation(value: unknown): boolean {
-  return isReferenceLocation(value)
-    && value.elementKind === "component"
-    && value.componentId !== undefined
-    && value.elementId === value.componentId;
-}

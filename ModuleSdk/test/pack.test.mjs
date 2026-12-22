@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import { syncSharedUi } from "../scripts/sharedUi.mjs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -79,4 +81,33 @@ test("detects a single-byte baseline drift", async () => {
   assert.equal(compareBytes(packed.bytes, packed.bytes).matches, true);
   assert.equal(compareBytes(packed.bytes, mutated).matches, false);
   assert.notEqual(compareBytes(packed.bytes, mutated).actualHash, compareBytes(packed.bytes, mutated).baselineHash);
+});
+
+test("publishes only shared UI sources and rejects both extra and missing files", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "vb-ui-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = path.join(root, "source");
+  const target = path.join(root, "target");
+  await mkdir(path.join(source, "src"), { recursive: true });
+  await writeFile(path.join(source, "index.ts"), "export {};");
+  await writeFile(path.join(source, "src", "example.ts"), "x");
+  await assert.rejects(syncSharedUi(source, target, "--check"), /index.ts/u);
+  await syncSharedUi(source, target, "--update");
+  await writeFile(path.join(target, "package.json"), "{}");
+  await syncSharedUi(source, target, "--check");
+  await writeFile(path.join(target, "src", "example.ts"), "y");
+  await assert.rejects(syncSharedUi(source, target, "--check"), /example.ts/u);
+  await syncSharedUi(source, target, "--update");
+  assert.equal(await readFile(path.join(target, "src", "example.ts"), "utf8"), "x");
+  await writeFile(path.join(target, "src", "extra.ts"), "x");
+  await assert.rejects(syncSharedUi(source, target, "--check"), /extra.ts/u);
+});
+
+test("matches the SDK version and ships self-contained sources", async () => {
+  const { MODULE_SDK_VERSION } = await import("../dist/index.js");
+  const manifest = JSON.parse(await readFile(path.join(sdkRoot, "package.json"), "utf8"));
+  assert.equal(MODULE_SDK_VERSION, manifest.version);
+  const packed = await packPackage();
+  const tar = gunzipSync(packed.bytes).toString("utf8");
+  assert.doesNotMatch(tar, /["'](?:@visualbridge\/core|(?:\.\.\/)+Protocol\/Generated\/contracts)["'](?=;|\))/u);
 });

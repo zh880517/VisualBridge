@@ -41,13 +41,14 @@ const editor: EditorRegistration = {
   mcp: tableMcpFacet,
   webview: "table",
   webviewTitle: "Table",
+  presentation: { displayName: "Table", icon: "table", createTitle: "New Table" },
   operationSchema: tableOperationSchema,
   reveal: {
     messageType: TABLE_REVEAL_MESSAGE_TYPE,
     resultMessageType: TABLE_REVEAL_RESULT_MESSAGE_TYPE,
     // Table 的行定位只需要分表 id 与行 id；平台在 ReferenceLocation 里就带这两项。
     readTarget: (location) => (
-      location.sheetId === undefined || location.rowId === undefined
+      !isRevealId(location.sheetId) || !isRevealId(location.rowId)
         ? undefined
         : { sheetId: location.sheetId, rowId: location.rowId } as JsonValue
     ),
@@ -58,6 +59,10 @@ const editor: EditorRegistration = {
     createController: () => createTableSessionController(),
   },
 };
+
+function isRevealId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f\u007f]/u.test(value);
+}
 
 export function activate(_host: ModuleHost): ModuleRegistration {
   return { editors: [editor] };

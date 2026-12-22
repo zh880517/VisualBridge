@@ -8,6 +8,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { syncSharedUi } from "./sharedUi.mjs";
 import { compareBytes, packPackage } from "./pack-lib.mjs";
 
 const sdkRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -20,6 +21,7 @@ if (mode !== "--update" && mode !== "--check") {
 }
 
 await assertExists(path.join(sdkRoot, "dist", "index.js"), "SDK build output is missing; run npm run build --workspace @visualbridge/module-sdk first.");
+await syncSharedUi(path.join(repositoryRoot, "Editors", "Ui"), path.join(repositoryRoot, "Modules", "Shared", "Ui"), mode);
 const packed = await packPackage();
 const baselinePath = path.join(sdkDirectory, packed.filename);
 

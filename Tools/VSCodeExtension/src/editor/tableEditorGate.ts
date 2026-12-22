@@ -7,6 +7,7 @@
  * Table 模块未加载时不解析任何表格源，只渲染只读 Shell。
  */
 import * as vscode from "vscode";
+import { documentFacetFor } from "../modules/documentFacetRegistry";
 import type { HostModuleRegistry } from "../modules/hostModuleRegistry";
 import type { ModuleEditorAvailability } from "../modules/moduleRegistration";
 import type { DocumentMatch, ProjectRegistry } from "../project/projectRegistry";
@@ -64,6 +65,10 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
   ) {
     this.disposables.push(
       this.changeEmitter,
+      this.delegate.onDidChangeDocuments(() => {
+        // 让原生 Save / Revert 先结束，再关闭暂停的旧面板。
+        if (this.warnedDirty.size > 0) setTimeout(() => this.refreshModuleAvailability(), 0);
+      }),
       this.delegate.onDidChangeCustomDocument((event) => {
         this.changeEmitter.fire(event as unknown as vscode.CustomDocumentEditEvent<GatedTableDocument>);
       }),
@@ -102,7 +107,12 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
     const match = this.projects.resolveDocument(document.uri);
     if (match !== undefined) {
       this.tablePanels.set(webviewPanel, { uri: document.uri, match, document });
-      webviewPanel.onDidDispose(() => this.tablePanels.delete(webviewPanel));
+      webviewPanel.onDidDispose(() => {
+        this.tablePanels.delete(webviewPanel);
+        if (![...this.tablePanels.values()].some((owner) => owner.document === document)) {
+          this.warnedDirty.delete(document.uri.toString());
+        }
+      });
     }
     await this.delegate.resolveCustomEditor(document, webviewPanel);
   }
@@ -182,35 +192,27 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
     return (this.shells.get(uri.toString())?.size ?? 0) > 0;
   }
 
-  /** 模块状态变化后重算：Table 模块恢复可用时把只读 Shell 换回真实编辑器。 */
+  /** 模块状态变化后重建干净面板，强制失效的草稿保留到保存或放弃。 */
   public refreshModuleAvailability(): void {
-    // 1) 已打开的真实 Table 会话在模块失效时关闭；重新打开会走门禁变成只读 Shell。
     for (const [panel, owner] of [...this.tablePanels]) {
-      const availability = this.modules.editorAvailability(owner.match.project, owner.match.documentType.editor);
-      const uriKey = owner.uri.toString();
-      if (availability.kind === "available") {
-        this.warnedDirty.delete(uriKey);
-        continue;
-      }
-      // `stale` 只是模块定义变化→重载的瞬态；先不动面板，等重载落定再决定。
-      if (availability.reason === "stale") continue;
-      // dirty 的 Table 自定义文档没有 backup-on-dispose，直接 dispose 会静默丢未保存编辑；
-      // 这里保留面板并提示一次，保存/关闭后再回退只读。
+      if (owner.document.isCurrent) continue;
+      // 自动重载前已有脏文档闸门；撤回授权等强制失效不允许调用旧控制器，也不销毁草稿。
       if (owner.document.isDirty) {
         this.warnDirtyTable(owner.uri);
         continue;
       }
+      const column = panel.viewColumn;
       panel.dispose();
-      this.scheduleReopenUri(owner.uri);
+      this.scheduleReopenUri(owner.uri, owner.match, column);
     }
-    // 2) 只读 Shell 在模块恢复后换回真实编辑器。
     for (const [uriKey, entries] of [...this.shells]) {
       for (const shell of [...entries]) {
         const availability = this.modules.editorAvailability(shell.match.project, shell.match.documentType.editor);
         if (availability.kind === "available") {
+          const column = shell.panel.viewColumn;
           shell.panel.dispose();
           entries.delete(shell);
-          this.scheduleReopenUri(shell.documentUri);
+          this.scheduleReopenUri(shell.documentUri, shell.match, column);
           continue;
         }
         this.updateShell(shell, availability);
@@ -232,7 +234,7 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
     if (this.warnedDirty.has(key)) return;
     this.warnedDirty.add(key);
     void vscode.window.showWarningMessage(
-      `模块已停用，'${vscode.workspace.asRelativePath(uri)}' 有未保存的表格编辑；已保留当前编辑器以免丢失，保存或关闭后再回退只读。`,
+      `模块已停用，'${vscode.workspace.asRelativePath(uri)}' 有未保存的多源编辑，已暂停操作并保留草稿。恢复原模块版本后可再次保存。`,
     );
   }
 
@@ -240,7 +242,7 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
     const uriKey = document.uri.toString();
     panel.title = readonlyShellTitle(document.match, document.uri);
     panel.webview.options = { enableScripts: false, localResourceRoots: [] };
-    panel.webview.html = createReadonlyShellHtml(panel.webview, document.match, "", document.availability.message);
+    panel.webview.html = createReadonlyShellHtml(panel.webview, document.match, undefined, document.availability.message);
 
     const entry: ShellPanel = {
       panel,
@@ -270,19 +272,23 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
     shell.panel.webview.html = createReadonlyShellHtml(
       shell.panel.webview,
       shell.match,
-      "",
+      undefined,
       availability.message,
     );
   }
 
-  private scheduleReopenUri(uri: vscode.Uri): void {
-    const uriKey = uri.toString();
+  private scheduleReopenUri(uri: vscode.Uri, original: DocumentMatch, column: vscode.ViewColumn | undefined): void {
+    const uriKey = `${uri.toString()}|${column ?? ""}`;
     if (this.pendingReopens.has(uriKey)) return;
     this.pendingReopens.add(uriKey);
     // 与 DocumentEditorProvider 相同：面板 dispose 与重新打开不能同拍。
     setTimeout(() => {
-      this.pendingReopens.delete(uriKey);
-      void vscode.commands.executeCommand("vscode.openWith", uri, TABLE_EDITOR_VIEW_TYPE).then(
+      if (!this.pendingReopens.delete(uriKey)) return;
+      const match = this.projects.resolveDocument(uri);
+      if (match?.project.markerUri.toString() !== original.project.markerUri.toString()) return;
+      const storage = documentFacetFor(match.project, match.documentType.editor)?.facet.storage;
+      const viewType = storage === "text" ? "visualbridge.documentEditor.option" : TABLE_EDITOR_VIEW_TYPE;
+      void vscode.commands.executeCommand("vscode.openWith", uri, viewType, { viewColumn: column, preview: false }).then(
         undefined,
         (errorValue: unknown) => {
           this.output.appendLine(`[modules] Reopening '${uriKey}' with the table editor failed: ${String(errorValue)}`);

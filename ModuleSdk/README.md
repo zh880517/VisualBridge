@@ -6,14 +6,14 @@ VisualBridge 模块作者使用的只读 SDK。仓库把它打包成 `.tgz` 放�
 
 | 子路径 | 用途 |
 | --- | --- |
-| `@visualbridge/module-sdk` | 模块契约类型（`ModuleBundle` / `ModuleRegistration` / facet）、Core 公开类型与 Protocol 领域类型再导出、`MODULE_API_VERSION` |
+| `@visualbridge/module-sdk` | 模块契约类型（`ModuleBundle` / `ModuleRegistration` / facet）、Core 公开类型与 Protocol 领域类型再导出、`MODULE_API_VERSION`、`MODULE_SDK_VERSION` |
 | `@visualbridge/module-sdk/webview` | Webview 骨架：ready proposal、token 回显、`postMessage` 封装、`--vb-*` 主题 Token |
 | `@visualbridge/module-sdk/build` | `buildModule()` 与 `ModuleBuildError` |
 | `@visualbridge/module-sdk/tsconfig/*.json` | 模块 / Webview 的 TypeScript 基础配置 |
 
 ## 最小模块
 
-`buildModule` 从入口读取命名导出 `manifest` 与 `activate`，并注入 `webviews`。
+`buildModule` 从入口读取命名导出 `manifest` 与 `activate`，并注入 `webviews` 及本工具的 `manifest.sdkVersion`。
 
 ```ts
 import { MODULE_API_VERSION, type ModuleHost, type ModuleRegistration } from "@visualbridge/module-sdk";
@@ -22,7 +22,6 @@ export const manifest = {
   id: "visualbridge.example",
   version: "0.1.0",
   apiVersion: MODULE_API_VERSION,
-  sdkVersion: "0.1.0",
   editors: ["example"],
 };
 
@@ -36,6 +35,10 @@ export function activate(host: ModuleHost): ModuleRegistration {
 
 `activate` 返回 `ModuleRegistration`（`editors`、可选 `validateOptions`/`dispose`）；
 `editors` 至少一项，且每个 `EditorRegistration.webview` 必须命中 bundle `webviews` 的 key。
+
+`semantic.storage` 决定解析方法。文本提供 `parseText`，多源提供 `planSources` 和 `parseSources`，两者都实现 `renderSources`、公共语义和生命周期方法。引用类型放入 `semantic.references`，无引用时用空数组。会话使用 `session.createController()`，打开文档时才实例化。可选 `presentation.displayName/icon/createTitle` 描述展示信息，`debug.connectOnOpen` 请求连接 Runtime。
+
+SDK 0.2.0 的 API 仍为 1。`src/index.ts` 显式列出的 Core 类型和运行函数是维护清单，其余 Core 与 Protocol 类型为 API 1 兼容导出。已发行的模块无需补写 `sdkVersion`。构建的 SDK 版本不同时宿主发出警告，API 版本不同则停用模块。
 
 ## 打包
 

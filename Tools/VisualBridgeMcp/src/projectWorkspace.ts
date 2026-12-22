@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { minimatch } from "minimatch";
@@ -26,6 +27,7 @@ export interface WorkspaceIssue {
 
 export interface ProjectContext {
   readonly projectFile: string;
+  readonly projectHash: string;
   readonly absoluteProjectFile: string;
   readonly projectRoot: string;
   readonly definition: VisualBridgeProjectDefinition;
@@ -102,16 +104,15 @@ export class VisualBridgeWorkspace {
     for (const absoluteProjectFile of markerPaths) {
       const projectFile = toWorkspacePath(this.root, absoluteProjectFile);
       try {
-        const result = parseProjectFile(decodeUtf8(
-          await readFile(absoluteProjectFile),
-          projectFile,
-        ));
+        const bytes = await readFile(absoluteProjectFile);
+        const result = parseProjectFile(decodeUtf8(bytes, projectFile));
         if (!result.success) {
           issues.push({ projectFile, issues: result.issues });
           continue;
         }
         projects.push({
           projectFile,
+          projectHash: createHash("sha256").update(bytes).digest("hex"),
           absoluteProjectFile,
           projectRoot: path.dirname(absoluteProjectFile),
           definition: result.value,

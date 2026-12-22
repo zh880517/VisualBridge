@@ -67,6 +67,11 @@
         "icon": "$(history)"
       },
       {
+        "command": "visualbridge.reloadModules",
+        "title": "VisualBridge: Reload Modules",
+        "enablement": "visualbridge.hasProjects"
+      },
+      {
         "command": "visualbridge.createGraphDocument",
         "title": "VisualBridge: Create Graph Document",
         "enablement": "visualbridge.hasProjects"
@@ -296,7 +301,7 @@
       "view/item/context": [
         {
           "command": "visualbridge.documentBrowser.create",
-          "when": "view == visualbridge.documents && viewItem == visualbridge.documentType",
+          "when": "view == visualbridge.documents && viewItem == visualbridge.documentType.creatable",
           "group": "inline@1"
         },
         {

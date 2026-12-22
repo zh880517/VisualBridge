@@ -198,6 +198,8 @@ export interface DocumentLifecyclePhysicalSourceHash {
 export interface DocumentLifecycleDependencySnapshot {
   readonly projectId: string;
   readonly project: DocumentLifecyclePhysicalSourceHash;
+  /** 实际参与语义装载的模块字节。未提供模块的宿主保留原有工程依赖摘要。 */
+  readonly modules?: readonly DocumentLifecyclePhysicalSourceHash[];
   /** All Project Catalog sources, aggregated across Document Types. */
   readonly catalogs: readonly DocumentLifecyclePhysicalSourceHash[];
   /** Every physical source that belongs to the current semantic document set. */
@@ -362,6 +364,7 @@ export async function buildCanonicalDocumentLifecycleDependencies(
   hashPayload: DocumentLifecyclePayloadHasher,
 ): Promise<readonly DocumentLifecycleDependency[]> {
   const project = normalizePhysicalSources([snapshot.project])[0]!;
+  const modules = normalizePhysicalSources(snapshot.modules ?? []);
   const catalogs = normalizePhysicalSources(snapshot.catalogs);
   const documents = normalizePhysicalSources(snapshot.documents);
   const references = snapshot.index.flatMap((document) => document.references.map((reference) => ({
@@ -394,8 +397,8 @@ export async function buildCanonicalDocumentLifecycleDependencies(
   return normalizeDependencies([{
     kind: "project",
     key: projectId,
-    hash: project.hash,
-    paths: [project.path],
+    hash: modules.length === 0 ? project.hash : await hashPayload(canonicalJson({ project, modules })),
+    paths: [project.path, ...modules.map((module) => module.path)],
   }, {
     kind: "catalog",
     key: projectId,

@@ -25,6 +25,10 @@ exports.run = async function run() {
     assert.equal(extension.packageJSON.capabilities.untrustedWorkspaces.supported, true);
   });
 
+  await test("never evaluates project modules in Restricted Mode", async () => {
+    await require("./projectIsolation.cjs").restricted(workspacePath);
+  });
+
   await test("does not start a declared Project Provider while untrusted", async () => {
     await vscode.commands.executeCommand("visualbridge.refreshProjects");
     const diagnostics = await vscode.commands.executeCommand(

@@ -24,6 +24,6 @@
     "@types/node": "22.20.1",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",
-    "@visualbridge/module-sdk": "file:../Sdk/visualbridge-module-sdk-0.1.0.tgz"
+    "@visualbridge/module-sdk": "file:../Sdk/visualbridge-module-sdk-0.2.0.tgz"
   }
 }

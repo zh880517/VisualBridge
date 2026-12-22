@@ -32,33 +32,35 @@
 - Project Operation：`addModule` / `upsertModule` / `removeModule` / `moveModule` / `setModuleOptions`；不提供 rename（id 必须与 manifest 一致）；`setTableLayout`/`clearTableLayout` 删除。
 - `tableLayout` 语义不变（`nameKeyRow ≥ 1`、`dataStartRow > nameKeyRow`），位置移到 `visualbridge.table` 的 `options.tableLayout`，校验移到 Table 模块。
 
-### D.1.1 装载/注册形状的过渡态（第三轮定稿）
+### D.1.1 工程注册表与运行期校验
 
-loader 同时接受 A2 的 `adapter.parse/build` 与 Core `CatalogFacet`；`create` 同时接受 `choices/render` 与 `prepare(input)`：前者是进程内注册源（`BuiltInExtensions/*` 与 MCP 的 `BUILT_IN_MODULE_REGISTRATIONS`）仍在用的形状，后者是 bundle 的形状。两者语义等价、只差一层适配，因此允许共存；当 `BuiltInExtensions/*` 全部改为 bundle 装载后删掉 A2 一侧。
+VS Code 按工程文件 URI、MCP 按已验证的工程文件绝对路径持有独立的 `ProjectModuleRegistry`。业务 `projectId` 用于协议定位。每次装载使用独立的 `ModuleLoader`、注册对象、选项副本与会话工厂。注册表的 `resolveEditor` / `listEditors` / `resolveReferenceKind` 返回模块 ID、editor、实际 SHA-256、选项、完整 editor 注册项与本次装载代次。查询失败只读本工程诊断。工程间可复用相同哈希的只读资源。
 
-| facet | 进程内注册源（A2） | bundle（Core / SDK） |
-| --- | --- | --- |
-| `catalog` | `extensions` + `adapter.parse` / `adapter.build` | `CatalogFacet`：`extensions` + `parse` / `build` / `createRegistry` / `definitions` / `registryDefinitions` |
-| `create` | `choices(context)` / `render(choice, context)` | `prepare(input)` |
-| `session` | `state(document)` / `handle(message, document, host)` 的**实例** | `createController(input)` 的**工厂**（`ModuleSessionFactory`） |
+每个模块先验证 manifest，再调用 `activate`，校验全部 editor 与选项，最后一次性认领 editor、`semantic.references` 和调试分类。同工程冲突保留声明顺序中首个成功者，后者整体停用，引用类型冲突为 `module.referenceKindConflict`。跨工程允许同名。无效注册报 `module.registrationInvalid`，诊断指向具体字段，例如 `modules[0].editors[0].semantic.parseText`。注册时不创建控制器。校验失败、被替代的异步结果和工程关闭均释放对应注册项，重复释放幂等。
 
-- **session 实例分支的删除条件**：当 `Modules/scripts/check-dependencies.mjs` 的 bundler 清单里不再有任何模块（`Modules/*/src/module.ts`）以 `state`/`handle` 实例形式登记 session，且 `Modules/*/src/module.ts` 全部只出现 `createController` 时，删掉 loader 的实例分支。
-- 两种形状都由 `ModuleLoader` 的 registration 校验逐项识别（`catalog` 认 `adapter.parse/build` 或 Core `CatalogFacet`，`create` 认 `choices/render` 或 `prepare(input)`，`session` 认 `createController` 或 `state`/`handle`）；缺任一侧即 `module.registrationInvalid`。
-- `session` 与 `webview` 是**必填**且**必校验**：registration 完全没有 `session`、或 `webview` 的键不在 bundle 的 `webviews` 里（`webviews` 是空对象时同样不豁免），一律 `module.registrationInvalid`。这是 HEAD 的严格行为，过渡期不放开——四个 bundle 的 `webviews` 都已非空、`session` 都已登记，之前放宽的前提（UI 尚未搬进 `Modules/`）已经消失。
-- 过渡期里"bundle 的注册面"与"进程内注册源"必须**语义等价**：`CatalogFacet.parse` 与 `adapter.parse` 都是"文本 + 来源路径 → 解析结果"，`create.prepare` 与 `choices` 都产出宿主可直接创建的文档。适配层只做形状转换，不得改变语义。
+| editor 成员 | 校验或迁移方式 |
+| --- | --- |
+| `semantic` | 按 Core `DocumentFacet` 实现公共语义、引用和生命周期方法以及 `renderSources`。原独立 codec 迁入该对象。`storage: "text"` 需要 `parseText`，`storage: "sources"` 需要 `planSources` 与 `parseSources`。 |
+| `catalog` | 如有 Catalog，实现 `editor`、`extensions`、`parse`、`build`、`createRegistry`、`definitions` 和 `registryDefinitions`。将早期的 `adapter` 方法迁到 facet 上。 |
+| `create` | 原 `choices/render` 改为 `prepare` 与 `createDocument`。 |
+| `session` | 必须用 `createController` 工厂。将原有 `state/handle` 放在工厂返回的独立控制器上。 |
+| `webview` | 必须提供 `webviewTitle` 和存在于 bundle 的 `webviews` 中的资源键。 |
+| `reveal` | 若声明定位，需提供 `messageType`、`resultMessageType`、`readTarget` 与 `createMailbox`。 |
 
-### D.1.2 为什么 `Shared/Ui` 必须进包
+上述早期形状在真实宿主中无法完成相关调用。SDK 0.1.0 的标准工厂和四域 bundle 仍受支持。仅装载过、未能创建会话的试验模块需按表迁移后重建。
 
-- "把 `Modules/` 整个拷出仓库仍然可用"是本工作区的契约，而 **Webview 是 bundle 的一部分**：`buildModule()` 用 esbuild 把 `src/webview/index.tsx` 连同它 import 的一切打成 IIFE 字符串，再注入 `.vbmodule.js` 的 `webviews[key].script`。任何留在包外的运行时依赖都会让产物指向仓库内源码，拷贝后直接失效。
-- 四个领域 webview 对 `@visualbridge/editor-ui` 有 8 处、对 `@visualbridge/form-editor` 有 6 处依赖（含 Graph 入口的副作用 import，用于保持样式层叠顺序）。它们不是"宿主侧可选增强"，而是 Webview 首屏就执行的代码，因此必须随 `Modules/` 一起被解析：目录移到 `Modules/Shared/Ui` 与 `Modules/Shared/Form`，包名保持不变（`@visualbridge/editor-ui` / `@visualbridge/form-editor`），import 改写成包内相对路径。
-- 包名不变是为了让"搬移"与"改名"在 diff 里可分辨；依赖策略仍要求 `Modules/` 内一切包 `private` + `UNLICENSED`、版本精确，且除 `@visualbridge/module-sdk` 的 tgz 外不得依赖仓库内部包。
+### D.1.2 模块侧 UI 发布
+
+`Editors/Ui` 是共享 UI 的源码维护位置。`npm run build:sdk` 将入口 `index.ts`、`src/` 与 `test/` 发布到 `Modules/Shared/Ui`。`npm run check:sdk` 校验双向文件集合和内容字节。两个 npm 工程各自维护包清单和 TypeScript 配置。若目标多出文件，脚本会提示人工确认归属，避免自动删除本地改动。
+
+领域 Webview 引用模块工程内部的 `@visualbridge/editor-ui` 和 `@visualbridge/form-editor`。发布后独立复制 `Modules/` 即可安装和构建，运行时不依赖主仓源码。
 
 ## D.2 Bundle
 
 ```js
 module.exports = {
   manifest: { id: "visualbridge.graph", version: "0.1.0", apiVersion: 1,
-              sdkVersion: "0.1.0", editors: ["graph"] },
+              sdkVersion: "0.2.0", editors: ["graph"] },
   activate(host) { /* 返回 ModuleRegistration */ },
   webviews: { graph: { script: "<IIFE 文本>", style: "<CSS 文本>" } },
 };
@@ -69,7 +71,7 @@ module.exports = {
 - 装载：读字节 → SHA-256 → `vm.compileFunction(code, ["module","exports","require"], { filename })`，`require` 只放行内置；**这不是沙箱**，模块与宿主同权限、同进程。
 - 状态：`loaded` / `failed` / `untrusted` / `disabled` / `stale`。失败只影响该模块提供的 editor（回退只读 Shell）。
 - 错误码：`module.invalidPath` / `module.entryAlias` / `module.notFound` / `module.hashMismatch` / `module.loadFailed` / `module.manifestInvalid` / `module.idMismatch` / `module.apiVersionMismatch` / `module.activateFailed` / `module.registrationInvalid` / `module.editorConflict` / `module.referenceKindConflict` / `module.optionsInvalid` / `module.untrusted` / `module.disabled` / `module.callFailed`。
-- `apiVersion` 为整数，第一阶段宿主只接受等于 `MODULE_API_VERSION` 的值；`sdkVersion` 只诊断、不门禁。
+- `apiVersion` 必须等于 `MODULE_API_VERSION`（当前 1），不兼容时停用且不调用 `activate`。`version` 由模块提供，仅用于展示。`sdkVersion` 由 `buildModule` 写入，等于构建工具的 `MODULE_SDK_VERSION`。与宿主 SDK 不同产生 `module.sdkVersionMismatch` 警告，旧包未声明该字段时正常加载。
 
 ## D.3 注册契约
 
@@ -90,17 +92,11 @@ export interface ModuleRegistration {
 
 export interface EditorRegistration<TDocument = unknown, TRegistry = unknown> {
   readonly editor: string;
-  readonly storage: TextStorage<TDocument, TRegistry> | SourcesStorage<TDocument, TRegistry>;
-  readonly catalog?: { readonly extensions: readonly string[];
-                       readonly adapter: CatalogAdapter<unknown, TRegistry>;
-                       /** 宿主 Catalog 视图与工程绑定校验用的定义枚举（B3 回填）。 */
-                       readonly definitions(catalog: unknown): readonly CatalogDefinitionEntry[];
-                       readonly registryDefinitions(registry: TRegistry): readonly CatalogDefinitionEntry[] };
-  readonly semantic: SemanticDocumentAdapter<TDocument, EditorContext<TRegistry>>;
-  readonly referenceData?: (document: TDocument, context: EditorContext<TRegistry>) => unknown;
-  readonly references?: readonly ReferenceKindRegistration[];
-  readonly create?: CreateFacet<TRegistry>;
-  readonly session: SessionFacet<TDocument, TRegistry>;
+  readonly semantic: DocumentFacet<TDocument, TRegistry>;
+  readonly catalog?: CatalogFacet<CatalogWithSource, TRegistry>;
+  readonly create?: CreateFacet<CreateFacetInput>;
+  readonly session: ModuleSessionFactory;
+  readonly presentation?: { readonly displayName?: string; readonly icon?: string; readonly createTitle?: string };
   readonly webview: string;
   readonly webviewTitle: string;
   readonly reveal?: { readonly messageType: string; readonly resultMessageType: string;
@@ -112,24 +108,22 @@ export interface EditorRegistration<TDocument = unknown, TRegistry = unknown> {
 }
 ```
 
-facet 职责：
+上例列出宿主实际使用的注册成员。完整类型见 [SDK 入口](../../ModuleSdk/src/index.ts)。
 
-| facet | 职责 |
+| 成员 | 职责 |
 | --- | --- |
-| `storage` | `text`：`DocumentCodec`（parse/render）；`sources`：`planSources(paths)` / `parse(sources)` / `render(document, previous)` 返回各源新字节 |
-| `catalog` | Catalog 扩展名 + `CatalogAdapter`；宿主负责读取与缓存；`definitions` / `registryDefinitions` 让 Catalog 视图与工程绑定校验不按 editor 分支（B3 回填，`CatalogDefinitionEntry = { kind, id, title, aliases }`） |
-| `semantic` | `describe` / `validate` / `applyOperations` / `references` / `lifecycle`；另有两个**可选**钩子 `guardOperations` / `validateTransition`（见 D.3.1） |
-| `referenceData` | 提取本模块 Reference kind 所需的索引数据；宿主当不透明值存进语义快照 |
-| `references` | `{ kind, createProvider(view), rename?, deleteTarget? }`；内置只保留 `document` 这个 kind |
-| `create` | `choices(context)` 与 `render(choice, context)`；Quick Pick 与保存对话框由宿主负责 |
-| `session` | `createController(input)` 返回会话控制器 |
-| `reveal` | `ReferenceLocation` → Webview 内定位目标；`messageType` / `resultMessageType` 是 Webview 自己监听的类型（宿主零领域知识，必须由模块登记），`createMailbox()` 负责"就绪前先攒、就绪后投递" |
-| `mcp` | `queryCatalog(registry, request)`、`queryDocument("read"|"search", document, request)` |
-| `operationSchema` | 该 editor 的 Operation JSON Schema，由 `visualbridge_project` 返回 |
-| `debug` | 分类展示（见 D.4） |
+| `semantic` | `describe`、`validate`、`applyOperations`、`collectReferences`、`replaceReferenceValues` 以及稳定身份的收集、重映射和删除。两项操作校验钩子见 D.3.1。 |
+| `semantic.references` | 列出 `{ kind, createProvider(loadReferenceData), rename?, deleteTarget? }`。无引用类型时填空数组。引用数据由解析结果的 `referenceData` 提供，按工程及 editor 分开收集。 |
+| `catalog` | 宿主读取并缓存源文件，调用模块解析、建表、枚举定义以及可选的绑定检查。 |
+| `create` | 准备问题并生成文档数据。Quick Pick、路径选择与写入由宿主负责。 |
+| `presentation` | 可选显示名、主题图标 ID 和创建标题，仅在授权并装载后读取。创建能力由 `create` 决定。 |
+| `session` | 打开文档时由工厂构造会话控制器。 |
+| `reveal` | 模块将 `ReferenceLocation` 解释为元素目标，信箱在面板就绪后交付，消息名由模块提供。 |
+| `mcp` | 分别实现 `queryCatalog(registry, request)` 和 `queryDocument(mode, document, request, context)`，MCP 只为同时具备 Catalog 与查询能力的 editor 提供语义工具。 |
+| `operationSchema` | 由 `visualbridge_project` 返回本工程该 editor 的操作 JSON Schema。 |
+| `debug` | 通过分类声明记录消费能力，详见 D.4。 |
 
-- `TDocument` 必须是纯 JSON；宿主会把它作为 Provider Validator 的 `content` 发送。
-- HostApi 只提供：`log`、Project 视图（`projectId`/Document Type/已验证 options）、`catalogs.get`、`references.search|resolve`、`debug`（仅声明了 `debug.categories` 时）。**不提供文件访问、`vscode`、写入接口**；写回一律经 `WorkspaceEdit` 或 NodeHost Project Transaction。
+`TDocument` 必须是纯 JSON，宿主会将它作为 Provider Validator 的 `content` 发送。`activate(host)` 接收日志和本模块的 `project` 视图，含工程 ID、匹配的 Document Type 及选项副本。默认激活时新注册表尚未发布，`catalogs.get` 返回 `undefined`，`references.search/resolve` 返回空列表。实际文档能力通过对应的 facet 上下文和会话宿主提供。模块接口不提供 `vscode` 或直接写入能力，写回经 `WorkspaceEdit` 或 NodeHost Project Transaction 完成。
 
 ### D.3.1 `semantic` facet 的两个可选钩子（B4 扩展，§8-400 已裁决接受）
 
@@ -164,9 +158,11 @@ validateTransition?(
 
 ### D.3.2 SDK 是模块唯一的类型与运行时来源
 
-- 模块源码只允许 import 一个包：`@visualbridge/module-sdk`。Core 的公开类型经 `export type *` 全部可见；领域实现需要的**纯函数**由 SDK 显式导出（白名单）：`canonicalJsonStringify`、`cloneJsonValue`、`compareUtf16CodeUnits`、`createDefaultProperties`、`createUnknownCatalogSource`、`findMatchingDocumentTypes`、`parseCatalogSourceDefinition`、`parseFieldDefinitions`、`parseProjectFile`、`ReferenceService`、`referenceValuesEqual`、`validateFieldValue`。后三个（`parseProjectFile` / `ReferenceService` / `findMatchingDocumentTypes`）供模块测试搭夹具，因为模块工程同样只允许依赖 SDK tgz。
-- 打包链路：`ModuleSdk/scripts/assemble.mjs` 把 Core 的 dist JS 与声明一起装进 `Modules/Sdk/*.tgz`，并把产物里的 `@visualbridge/core` 改写成包内相对路径。于是模块工程只需安装 SDK tgz：esbuild 把这些纯函数内联进 `.vbmodule.js`，产物的 `require` 仍只有 Node 内置（满足 D.2 的自包含要求）。
-- 版本策略：白名单**只增不减**。新增导出属**增量**变化，不改变 `MODULE_API_VERSION`（后者约束 bundle 与宿主的结构契约）；删除导出或改签名必须同时跳 `MODULE_API_VERSION`。
+模块对平台的依赖统一通过 `@visualbridge/module-sdk`。SDK 0.2.0 明列四域与 Shared 实际消费的 45 个 Core 类型，涵盖 Catalog、Document、Field、Reference、Project 和会话。运行函数及常量保留既有显式导出，例如 `canonicalJsonStringify`、`parseProjectFile`、`ReferenceService` 与 `validateFieldValue`。API 1 同时保留原有 Core 与 Protocol 类型通配再导出以兼容旧模块。
+
+本版新增根入口 `MODULE_SDK_VERSION`、`EditorPresentation`，以及 `EditorRegistration.presentation`、`DebugFacet.connectOnOpen` 和构建结果 `inputs`，没有删除导出。删除已承诺类型、运行函数或不兼容地修改注册结构时须升级 API 并提供迁移指引。
+
+打包器将 Core 的 JS、声明和 Protocol 声明复制到 SDK，随包源码及发布产物的引用均改为包内路径。运行 `node ModuleSdk/scripts/check-external.mjs` 在仓外执行独立安装、类型检查与四域构建，核验 TypeScript 和 esbuild 的输入路径。
 
 ## D.4 调试 facet
 
@@ -175,9 +171,11 @@ export interface DebugFacet {
   readonly categories: readonly string[];
   onRecord(record: DebugRecord, context: EditorContext<unknown>): DebugRenderUpdate | undefined;
   readonly windowTitle?: string;
+  readonly connectOnOpen?: boolean;
 }
 
 export interface DebugRecord {
+  readonly kind?: "event" | "queryResult";
   readonly seq: number;
   readonly sessionId: string;
   readonly instanceId: string;
@@ -191,33 +189,26 @@ export interface DebugRecord {
 ```
 
 - 宿主拥有数据面（接收、按契约解码、实例存储、回放、录制）；模块只消费 `DebugRecord`、返回渲染增量，**拿不到原始字节**。
-- 同一分类被多个模块认领 → 按 `modules` 顺序保留第一个，其余 `module.editorConflict`。
+- 记录先按所属工程限定消费者，再按分类、文档投递。缺少工程身份时保留诊断。同工程内重复认领按 `modules` 顺序保留首个成功模块，其余报 `module.editorConflict`。
+- `debug.connectOnOpen` 请求宿主在打开文档时连接 Runtime，宿主负责授权、去重、提示与释放。
 - `onRecord` 抛错 → 捕获、计数、日志，该分类回退 `GenericDebugConsumer`，不影响其他分类。
 - `DebugRecord` / `DebugRenderUpdate` 属于公开契约，发布后形状不可随意改（跨 `apiVersion` 兼容不在本次范围）。
 
 ## D.5 会话控制器与 effect
 
 ```ts
-export interface SessionController<TDocument> {
-  state(document: SessionDocument<TDocument>): JsonValue;
-  handle(message: JsonObject, document: SessionDocument<TDocument>,
-         host: SessionHost): Promise<readonly SessionEffect[]>;
+export interface ModuleSessionController {
+  state(document: ModuleSessionDocument, host: ModuleSessionHost): JsonValue | Promise<JsonValue>;
+  handle(message: ModuleSessionMessage, document: ModuleSessionDocument,
+         host: ModuleSessionHost): Promise<readonly ModuleSessionEffect[]>;
+  checkOperations?(operations: unknown): string | undefined;
   dispose?(): void;
 }
-
-export type SessionEffect =
-  | { readonly kind: "apply"; readonly operations: unknown; readonly label?: string }
-  | { readonly kind: "post"; readonly message: JsonValue }
-  | { readonly kind: "reveal"; readonly location: ReferenceLocation }
-  | { readonly kind: "openDocument"; readonly path: string; readonly documentTypeId?: string }
-  | { readonly kind: "clipboard.write"; readonly text: string }
-  | { readonly kind: "notify"; readonly severity: "info" | "warning" | "error"; readonly message: string };
 ```
 
-- **查询走 `SessionHost`；改变状态的动作一律以 effect 返回**，由宿主按序执行。
-- `apply` 由宿主做 revision 校验后调 `semantic.applyOperations`，再生成 `WorkspaceEdit` 或 Custom Document 更新；陈旧 revision 整批拒绝。
-- 控制器不得 import `vscode`，必须能在假宿主下测试。
-- 宿主先处理三类消息、不转发给控制器：生命周期握手、reference bridge、调试窗口消息。
+- 查询走 `ModuleSessionHost`，状态变化用 effect 返回，宿主按序执行。完整定义见 [Core 会话契约](../../Core/Document/moduleSession.ts)。
+- `apply` 的 `operations` 为文本替换 `{ kind: "text", text }` 或多源文档 `{ kind: "sources", document }`。宿主检查修订号后应用 `WorkspaceEdit` 或 Custom Document 更新，陈旧请求整批拒绝。
+- 控制器不得导入 `vscode`，必须能在假宿主下测试。宿主先处理握手、引用桥与调试窗口消息。
 
 ## D.6 授权与工程布局
 
@@ -228,7 +219,7 @@ export type SessionEffect =
 
 - 授权只在宿主启动或 Trust 变化时读取；Tool 参数不能提权；模块授权与 Provider 授权相互独立。
 
-`Modules/`：独立 npm 工程（**不在根 workspaces**），workspaces = `Shared/Form`、`Graph`、`Entity`、`Structured`、`Table`；含 `build.targets.json`、`scripts/build.mjs`、`Sdk/`（只读 tgz）。根脚本：`build:sdk`（打包到 `Modules/Sdk/`）、`check:sdk`（与已提交 tgz 比字节）、`build:modules`（`npm ci --prefix Modules && npm run build --prefix Modules`）；`VB_SKIP_MODULES=1` 仅本地跳过。
+`Modules/`：独立 npm 工程（**不在根 workspaces**），workspaces = `Shared/Form`、`Shared/Ui`、`Graph`、`Entity`、`Structured`、`Table`；含 `build.targets.json`、`scripts/build.mjs`、`Sdk/`（只读 tgz）。根脚本：`build:sdk`（打包到 `Modules/Sdk/`）、`check:sdk`（与已提交 tgz 比字节）、`build:modules`（`npm ci --prefix Modules && npm run build --prefix Modules`）；`VB_SKIP_MODULES=1` 仅本地跳过。
 
 Webview 资源：解到 `context.globalStorageUri/modules/<sha256>/<key>.js|.css`，设为 `localResourceRoots`；HTML 由宿主统一生成（`<div id="root" data-project-id data-document-type data-relative-path>` + nonce + 样式链接），CSP 固定为四个领域编辑器并集：
 

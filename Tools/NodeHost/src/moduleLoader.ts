@@ -20,11 +20,15 @@ import {
   PROJECT_MODULE_HASH_PATTERN,
   isJsonValue,
   type JsonValue,
+  type DocumentTypeDefinition,
   type ProjectModuleDefinition,
 } from "@visualbridge/core";
 
 /** 模块契约版本；宿主只接受 `manifest.apiVersion` 等于该值的 bundle。 */
 export const MODULE_API_VERSION = 1;
+
+/** 两端用 SDK 的字面量类型检查这个值，避免把 SDK 内嵌的 Core 再打进宿主。 */
+export const HOST_MODULE_SDK_VERSION = "0.2.0";
 
 /** 附录 D.2 的 `module.*` 错误码全集。 */
 export const MODULE_ERROR_CODES = [
@@ -85,18 +89,13 @@ export interface ModuleLoaderOptions {
   readonly projectRoot: string;
   readonly projectId: string;
   readonly modules: readonly ModuleDefinition[];
-  /**
-   * 宿主授予的模块信任状态。A2 不接入信任模型，默认 false（fail-closed）；
-   * B1 必须按 Workspace Trust / `VISUALBRIDGE_MODULES_ENABLED` 显式传入。
-   */
+  readonly documentTypes?: readonly DocumentTypeDefinition[];
+  /** 默认不授权，VS Code / MCP 分别传入各自的授权结果。 */
   readonly trusted?: boolean;
   readonly disabledModuleIds?: readonly string[];
   /** 宿主支持的 SDK 版本；仅用于诊断 `manifest.sdkVersion`。 */
   readonly sdkVersion?: string;
-  /**
-   * 宿主提供的完整 HostApi（log、Project 视图、Catalog/Reference 查询）。
-   * 省略时装载器只提供 `log`，供 A2 fixture 与最小自测使用；B1 必须注入真实宿主。
-   */
+  /** 宿主可提供已绑定当前工程的查询能力。 */
   readonly createHost?: (context: ModuleHostContext) => ModuleLoaderHost;
   readonly log?: (entry: ModuleLoaderLogEntry) => void;
 }
@@ -108,7 +107,7 @@ export interface ModuleHostContext {
   readonly options: JsonObject | undefined;
 }
 
-/** 装载器交给 `activate` 的最小宿主面；完整 HostApi 由 B1 注入。 */
+/** 调用者提供的最小宿主面。 */
 export interface ModuleLoaderHost {
   readonly log: ModuleLogFunction;
 }
@@ -140,6 +139,7 @@ export interface LoadedModule<TRegistration = unknown> {
   /** 实际字节的 `sha256:<hex>`；未成功读取时为 undefined。 */
   readonly hash?: string;
   readonly declaredHash?: string;
+  readonly options?: JsonObject;
 }
 
 export interface ModuleLoadResult<TRegistration = unknown> {
@@ -181,10 +181,11 @@ interface ValidatedEditorRegistration {
   readonly editor: string;
   readonly webview: string;
   readonly webviewTitle: string;
-  readonly references: readonly { readonly kind: string }[];
+  readonly semantic: { readonly references: readonly { readonly kind: string }[] };
   readonly debug?: {
     readonly categories: readonly string[];
     readonly windowTitle?: string;
+    readonly connectOnOpen?: boolean;
     /**
      * 调试记录回调（附录 D.4）。
      *
@@ -211,6 +212,7 @@ interface ModuleState {
   diagnostics: ModuleDiagnostic[];
   manifest: ModuleManifest | undefined;
   registration: ValidatedRegistration | undefined;
+  cleanup?: () => unknown;
   webviews: Readonly<Record<string, ModuleWebview>>;
   entryPath: string | undefined;
   hash: string | undefined;
@@ -227,6 +229,7 @@ export class ModuleLoader<TRegistration = unknown> {
   private resultValue: ModuleLoadResult<TRegistration>;
   private projectId: string;
   private disposed = false;
+  private revision = 0;
 
   private constructor(options: ModuleLoaderOptions, projectRoot: string) {
     this.options = options;
@@ -263,12 +266,15 @@ export class ModuleLoader<TRegistration = unknown> {
     if (this.disposed) {
       throw new ModuleLoaderError("module.loadFailed", "Module loader has been disposed.");
     }
+    const revision = ++this.revision;
     this.disposeRegistrations();
     this.states = [];
     this.claims = emptyClaims();
     this.projectId = projectId;
+    this.resultValue = this.buildResult();
 
-    const claims = this.claims;
+    // refreshStale 也能读取当前结果，故构建期间的认领表不能提前对外可见。
+    const claims = emptyClaims();
     const seenIds = new Set<string>();
     const states: ModuleState[] = [];
     for (const [index, definition] of modules.entries()) {
@@ -285,8 +291,13 @@ export class ModuleLoader<TRegistration = unknown> {
       }
       seenIds.add(definition.id);
       states.push(await this.loadOne(definition, index, claims));
+      if (this.revision !== revision) {
+        this.disposeRegistrations(states);
+        return this.resultValue;
+      }
     }
     this.states = states;
+    this.claims = claims;
     this.resultValue = this.buildResult();
     return this.resultValue;
   }
@@ -300,13 +311,17 @@ export class ModuleLoader<TRegistration = unknown> {
     if (this.disposed) {
       throw new ModuleLoaderError("module.loadFailed", "Module loader has been disposed.");
     }
+    const revision = this.revision;
     for (const state of this.states) {
       if (state.status !== "loaded" && state.status !== "stale") continue;
       if (state.entryPath === undefined || state.hash === undefined) continue;
       let bytes: Buffer;
       try {
-        bytes = await readFile(state.entryPath);
+        const entry = await resolveModuleEntry(this.projectRoot, state.definition.entry);
+        bytes = await readFile(entry);
+        if (revision !== this.revision) return this.resultValue;
       } catch (errorValue) {
+        if (revision !== this.revision) return this.resultValue;
         state.status = "stale";
         addDiagnosticOnce(state.diagnostics, diagnostic(
           "module.notFound",
@@ -343,7 +358,11 @@ export class ModuleLoader<TRegistration = unknown> {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.revision += 1;
     this.disposeRegistrations();
+    this.states = [];
+    this.claims = emptyClaims();
+    this.resultValue = this.buildResult();
   }
 
   private async loadOne(
@@ -351,6 +370,13 @@ export class ModuleLoader<TRegistration = unknown> {
     index: number,
     claims: ClaimTables,
   ): Promise<ModuleState> {
+    const revision = this.revision;
+    // 只有 JSON 对象才克隆。非法 options 仍走当前模块的结构诊断，不能中止其它模块。
+    const validOptions = definition.options === undefined
+      || (isRecord(definition.options) && isJsonValue(definition.options));
+    if (validOptions && definition.options !== undefined) {
+      definition = { ...definition, options: structuredClone(definition.options) };
+    }
     const state = createState(definition, index);
     if (!isIdentifier(definition.id)) {
       state.status = "failed";
@@ -379,10 +405,7 @@ export class ModuleLoader<TRegistration = unknown> {
       ));
       return state;
     }
-    if (
-      definition.options !== undefined
-      && (!isRecord(definition.options) || !isJsonValue(definition.options))
-    ) {
+    if (!validOptions) {
       state.status = "failed";
       state.diagnostics.push(diagnostic(
         "module.optionsInvalid",
@@ -396,6 +419,7 @@ export class ModuleLoader<TRegistration = unknown> {
       const entryPath = await resolveModuleEntry(this.projectRoot, definition.entry);
       state.entryPath = entryPath;
       const bytes = await readModuleBytes(entryPath, definition.entry);
+      if (revision !== this.revision) return state;
       state.hash = hashBytes(bytes);
 
       if (definition.hash !== undefined) {
@@ -475,6 +499,10 @@ export class ModuleLoader<TRegistration = unknown> {
 
       let registration: ValidatedRegistration | undefined;
       try {
+        if (isRecord(registrationValue) && typeof registrationValue.dispose === "function") {
+          state.cleanup = registrationValue.dispose.bind(registrationValue);
+        }
+        if (revision !== this.revision) return state;
         const normalized = normalizeRegistration(
           registrationValue,
           bundle.webviews,
@@ -539,6 +567,12 @@ export class ModuleLoader<TRegistration = unknown> {
       });
     } catch (errorValue) {
       this.recordFailure(state, errorValue);
+    } finally {
+      // activate 成功后即使形状、options 或认领失败，也必须撤销它可能已创建的监听。
+      if (state.status !== "loaded") {
+        this.disposeRegistrations([state]);
+        state.registration = undefined;
+      }
     }
     return state;
   }
@@ -572,7 +606,7 @@ export class ModuleLoader<TRegistration = unknown> {
     }
 
     const referenceConflicts = registration.editors.flatMap((editor, editorIndex) => (
-      editor.references.flatMap((reference, referenceIndex) => {
+      editor.semantic.references.flatMap((reference, referenceIndex) => {
         const owner = claims.referenceKinds.get(reference.kind);
         return owner === undefined
           ? []
@@ -591,7 +625,7 @@ export class ModuleLoader<TRegistration = unknown> {
         diagnostics: referenceConflicts.map(({ kind, owner, editorIndex, referenceIndex }) => diagnostic(
           "module.referenceKindConflict",
           `Reference kind '${kind}' is already provided by module '${owner}'.`,
-          `${modulePath(state.index)}.editors[${editorIndex}].references[${referenceIndex}].kind`,
+          `${modulePath(state.index)}.editors[${editorIndex}].semantic.references[${referenceIndex}].kind`,
         )),
       };
     }
@@ -623,7 +657,7 @@ export class ModuleLoader<TRegistration = unknown> {
 
     for (const editor of registration.editors) {
       claims.editors.set(editor.editor, moduleId);
-      for (const reference of editor.references) {
+      for (const reference of editor.semantic.references) {
         claims.referenceKinds.set(reference.kind, moduleId);
       }
       for (const category of editor.debug?.categories ?? []) {
@@ -638,22 +672,31 @@ export class ModuleLoader<TRegistration = unknown> {
   }
 
   private createHost(context: ModuleHostContext): ModuleLoaderHost {
-    if (this.options.createHost !== undefined) {
-      return this.options.createHost(context);
-    }
-    return {
-      log: (level, message, details) => {
+    const projectId = this.projectId;
+    const host = {
+      project: {
+        projectId,
+        moduleId: context.moduleId,
+        documentTypes: structuredClone((this.options.documentTypes ?? [])
+          .filter((type) => context.manifest.editors.includes(type.editor))),
+        options: context.options,
+      },
+      // 激活发生在当前代次发布前。没有宿主查询服务时不回查旧代次或其他工程。
+      catalogs: { get: () => undefined },
+      references: { search: async () => [], resolve: async () => [] },
+      log: (level: ModuleLogLevel, message: string, details?: JsonValue) => {
         this.log({
           timestamp: new Date().toISOString(),
           level,
           event: "module.log",
-          projectId: this.projectId,
+          projectId,
           moduleId: context.moduleId,
           message,
           ...(details === undefined ? {} : { details }),
         });
       },
     };
+    return { ...host, ...this.options.createHost?.(context) };
   }
 
   private sdkVersionDiagnostic(
@@ -718,14 +761,15 @@ export class ModuleLoader<TRegistration = unknown> {
     });
   }
 
-  private disposeRegistrations(): void {
-    for (const state of this.states) {
+  private disposeRegistrations(states: readonly ModuleState[] = this.states): void {
+    for (const state of states) {
       if (state.disposed) continue;
       state.disposed = true;
-      const registration = state.registration;
-      if (registration === undefined) continue;
+      const cleanup = state.cleanup;
+      delete state.cleanup;
+      if (cleanup === undefined) continue;
       try {
-        registration.dispose?.call(registration);
+        cleanup();
         this.log({
           timestamp: new Date().toISOString(),
           level: "info",
@@ -802,6 +846,7 @@ function toLoadedModule<TRegistration>(state: ModuleState): LoadedModule<TRegist
     ...(registration === undefined ? {} : { registration }),
     webviews: state.webviews,
     ...(state.hash === undefined ? {} : { hash: state.hash }),
+    ...(state.definition.options === undefined ? {} : { options: state.definition.options }),
     ...(state.definition.hash === undefined ? {} : { declaredHash: state.definition.hash }),
   };
 }
@@ -822,6 +867,7 @@ function readBundleShape(value: unknown): {
     webviews = readWebviews(value.webviews);
     activateValue = value.activate;
   } catch (errorValue) {
+    if (errorValue instanceof ModuleLoaderError) throw errorValue;
     throw new ModuleLoaderError(
       "module.manifestInvalid",
       `Module bundle shape could not be read: ${describeError(errorValue)}.`,
@@ -836,12 +882,13 @@ function readBundleShape(value: unknown): {
   }
   if (webviews === undefined) {
     throw new ModuleLoaderError(
-      "module.manifestInvalid",
+      "module.registrationInvalid",
       "Module webviews must be a record of { script, style } strings.",
+      { pathSuffix: "webviews" },
     );
   }
   if (typeof activateValue !== "function") {
-    throw new ModuleLoaderError("module.registrationInvalid", "Module bundle must export activate(host).");
+    throw new ModuleLoaderError("module.registrationInvalid", "Module bundle must export activate(host).", { pathSuffix: "activate" });
   }
   return {
     manifest,
@@ -883,8 +930,10 @@ function normalizeRegistration(
 
   const editors: ValidatedEditorRegistration[] = [];
   const seenEditors = new Set<string>();
+  const seenKinds = new Set<string>();
+  const seenCategories = new Set<string>();
   editorsValue.forEach((editorValue, editorIndex) => {
-    const editorPath = `${modulePath(moduleIndex)}.editors[${editorIndex}]`;
+    const editorPath = `editors[${editorIndex}]`;
     if (!isRecord(editorValue)) {
       fail("Editor registration must be an object.", `editors[${editorIndex}]`);
       return;
@@ -914,72 +963,64 @@ function normalizeRegistration(
       fail("Editor registration must declare webviewTitle.", `editors[${editorIndex}].webviewTitle`);
     }
 
-    // Core 的 DocumentFacet 把存储形态表成判别式字符串（storage），parse/render 由 semantic 承载；
-    // A2 的独立 codec 对象（storage.codec）仍接受，进程内注册源尚未迁移。
-    const storage = editorValue.storage
-      ?? (isRecord(editorValue.semantic) ? editorValue.semantic.storage : undefined);
-    if (storage === "text" || storage === "sources") {
-      // 判别式字符串即合格：DocumentFacet 自带 parse/render。
-    } else if (!isRecord(storage)) {
-      fail("Editor registration must declare storage.", `editors[${editorIndex}].storage`);
-    } else if (storage.kind === "sources" || (storage.kind === undefined && "planSources" in storage)) {
-      if (
-        typeof storage.planSources !== "function"
-        || typeof storage.parse !== "function"
-        || typeof storage.render !== "function"
-      ) {
-        fail(
-          "Sources storage must declare planSources/parse/render.",
-          `editors[${editorIndex}].storage`,
-        );
+    const checkMethods = (
+      name: string,
+      methods: readonly string[],
+      optional: readonly string[] = [],
+    ): void => {
+      const facet = editorValue[name];
+      for (const method of [...methods, ...optional]) {
+        const member = isRecord(facet) ? facet[method] : undefined;
+        if (member === undefined && optional.includes(method)) continue;
+        if (typeof member !== "function") {
+          fail(`${name}.${method} must be a function.`, `${editorPath}.${name}.${method}`);
+        }
       }
-    } else if (storage.kind === "text" || (storage.kind === undefined && "codec" in storage)) {
-      const codec = storage.codec;
-      if (!isRecord(codec) || typeof codec.parse !== "function" || typeof codec.render !== "function") {
-        fail("Text storage must declare codec.parse and codec.render.", `editors[${editorIndex}].storage.codec`);
+    };
+    const checkOwner = (name: string): void => {
+      const facet = editorValue[name];
+      if (!isRecord(facet) || facet.editor !== editor) {
+        fail(`${name}.editor must match the registration editor id.`, `${editorPath}.${name}.editor`);
       }
-    } else {
-      fail(
-        "Storage must declare a text codec or sources planSources/parse/render.",
-        `editors[${editorIndex}].storage`,
-      );
-    }
+    };
 
     const semantic = editorValue.semantic;
     if (!isRecord(semantic)) {
-      fail("Editor registration must declare semantic.", `editors[${editorIndex}].semantic`);
+      fail("Editor registration must declare semantic.", `${editorPath}.semantic`);
+      return;
+    }
+    checkOwner("semantic");
+    checkMethods("semantic", [
+      "describe", "validate", "applyOperations", "collectReferences", "replaceReferenceValues",
+      "collectOwnedIdentities", "remapOwnedIdentities", "deleteOwnedTarget", "renderSources",
+    ], [
+      "renameDocumentId", "renameTarget", "incomingReference", "guardOperations",
+      "validateTransition", "collectAddressableIdentityKeys",
+    ]);
+    if (semantic.storage === "text") {
+      checkMethods("semantic", ["parseText"]);
+    } else if (semantic.storage === "sources") {
+      checkMethods("semantic", ["planSources", "parseSources"]);
     } else {
-      if (semantic.editor !== editor) {
-        fail("semantic.editor must match the registration editor id.", `editors[${editorIndex}].semantic.editor`);
-      }
-      for (const method of [
-        "describe",
-        "validate",
-        "applyOperations",
-        "collectReferences",
-        "replaceReferenceValues",
-      ]) {
-        if (typeof semantic[method] !== "function") {
-          fail(`semantic.${method} must be a function.`, `editors[${editorIndex}].semantic.${method}`);
+      fail("semantic.storage must be 'text' or 'sources'.", `${editorPath}.semantic.storage`);
+    }
+    checkMethods("session", ["createController"]);
+    readReferenceKinds(semantic.references, `${editorPath}.semantic.references`, fail, seenKinds);
+    if (editorValue.references !== undefined) {
+      readReferenceKinds(editorValue.references, `${editorPath}.references`, fail, new Set());
+    }
+    if (editorValue.presentation !== undefined) {
+      const presentation = editorValue.presentation;
+      if (!isRecord(presentation)) {
+        fail("presentation must be an object.", `${editorPath}.presentation`);
+      } else {
+        for (const key of ["displayName", "icon", "createTitle"]) {
+          if (presentation[key] !== undefined && readNonEmptyString(presentation[key]) === undefined) {
+            fail(`presentation.${key} must be a non-empty string.`, `${editorPath}.presentation.${key}`);
+          }
         }
       }
     }
-
-    // 会话面必填（§D.3）：createController（A2 SessionFacet）与真实
-    // ModuleSessionController（state/handle）两种形状都接受。
-    const session = editorValue.session;
-    const isSessionFacet = isRecord(session) && typeof session.createController === "function";
-    const isSessionController = isRecord(session)
-      && typeof session.state === "function"
-      && typeof session.handle === "function";
-    if (!isSessionFacet && !isSessionController) {
-      fail(
-        "Editor registration must declare session.createController (or a session controller with state/handle).",
-        `editors[${editorIndex}].session`,
-      );
-    }
-
-    const references = readReferenceKinds(editorValue.references, `editors[${editorIndex}].references`, fail);
 
     let debug: ValidatedEditorRegistration["debug"];
     if (editorValue.debug !== undefined) {
@@ -996,8 +1037,19 @@ function normalizeRegistration(
           && readNonEmptyString(editorValue.debug.windowTitle) === undefined
         ) {
           fail("debug.windowTitle must be a non-empty string.", `editors[${editorIndex}].debug.windowTitle`);
+        } else if (
+          editorValue.debug.connectOnOpen !== undefined && typeof editorValue.debug.connectOnOpen !== "boolean"
+        ) {
+          fail("debug.connectOnOpen must be boolean.", `${editorPath}.debug.connectOnOpen`);
         } else {
+          categories.forEach((category, i) => {
+            if (seenCategories.has(category)) {
+              fail(`Debug category '${category}' is registered more than once.`, `${editorPath}.debug.categories[${i}]`);
+            }
+            seenCategories.add(category);
+          });
           debug = {
+            ...(editorValue.debug.connectOnOpen === undefined ? {} : { connectOnOpen: editorValue.debug.connectOnOpen }),
             categories,
             // D.4 把 `onRecord` 定义成 facet 的**方法**：注册面投影时必须 bind 到模块导出的那个
             // facet 对象，否则调用时 `this` 是装载器这份投影副本，有状态 facet 会静默丢状态
@@ -1013,52 +1065,23 @@ function normalizeRegistration(
     }
 
     if (editorValue.catalog !== undefined) {
-      // 两种形状都接受：A2 的 dapter.parse/build（进程内注册源）与 Core CatalogFacet 的
-      // parse/build/createRegistry/definitions/registryDefinitions（bundle 用）。
-      const legacyCatalog = isRecord(editorValue.catalog)
-        && isRecord(editorValue.catalog.adapter)
-        && typeof editorValue.catalog.adapter.parse === "function"
-        && typeof editorValue.catalog.adapter.build === "function";
-      const facetCatalog = isRecord(editorValue.catalog)
-        && typeof editorValue.catalog.parse === "function"
-        && typeof editorValue.catalog.build === "function"
-        && typeof editorValue.catalog.createRegistry === "function"
-        && typeof editorValue.catalog.definitions === "function"
-        && typeof editorValue.catalog.registryDefinitions === "function";
-      if (
-        !isRecord(editorValue.catalog)
-        || readStringArray(editorValue.catalog.extensions) === undefined
-        || (!legacyCatalog && !facetCatalog)
-      ) {
-        fail(
-          "catalog must declare extensions plus either adapter.parse/build or a Core CatalogFacet (parse/build/createRegistry/definitions/registryDefinitions).",
-          `editors[${editorIndex}].catalog`,
-        );
+      checkOwner("catalog");
+      checkMethods("catalog", ["parse", "build", "createRegistry", "definitions", "registryDefinitions"], ["bindingIssue"]);
+      if (!isRecord(editorValue.catalog) || readStringArray(editorValue.catalog.extensions) === undefined) {
+        fail("catalog.extensions must be a non-empty unique string array.", `${editorPath}.catalog.extensions`);
       }
     }
-    if (editorValue.create !== undefined) {
-      // 两种形状都接受：SDK CreateFacet（choices/render）与四域真实的 prepare(input)。
-      const createFacet = isRecord(editorValue.create)
-        && typeof editorValue.create.choices === "function"
-        && typeof editorValue.create.render === "function";
-      const prepareFacet = isRecord(editorValue.create)
-        && typeof editorValue.create.prepare === "function";
-      if (!createFacet && !prepareFacet) {
-        fail("create must declare choices/render or prepare(input).", `editors[${editorIndex}].create`);
-      }
-    }
+    if (editorValue.create !== undefined) checkMethods("create", ["prepare", "createDocument"]);
     if (editorValue.mcp !== undefined) {
-      if (
-        !isRecord(editorValue.mcp)
-        || typeof editorValue.mcp.queryCatalog !== "function"
-        || typeof editorValue.mcp.queryDocument !== "function"
-      ) {
-        fail("mcp must declare queryCatalog/queryDocument.", `editors[${editorIndex}].mcp`);
-      }
+      checkOwner("mcp");
+      checkMethods("mcp", ["queryCatalog", "queryDocument"]);
     }
     if (editorValue.reveal !== undefined) {
-      if (!isRecord(editorValue.reveal) || typeof editorValue.reveal.readTarget !== "function") {
-        fail("reveal must declare readTarget.", `editors[${editorIndex}].reveal`);
+      checkMethods("reveal", ["readTarget", "createMailbox"]);
+      for (const key of ["messageType", "resultMessageType"]) {
+        if (!isRecord(editorValue.reveal) || readNonEmptyString(editorValue.reveal[key]) === undefined) {
+          fail(`reveal.${key} must be a non-empty string.`, `${editorPath}.reveal.${key}`);
+        }
       }
     }
     if (editorValue.referenceData !== undefined && typeof editorValue.referenceData !== "function") {
@@ -1076,7 +1099,7 @@ function normalizeRegistration(
       editor,
       webview: webview ?? "",
       webviewTitle: webviewTitle ?? "",
-      references,
+      semantic: semantic as ValidatedEditorRegistration["semantic"],
       ...(debug === undefined ? {} : { debug }),
     });
   });
@@ -1121,14 +1144,12 @@ function readReferenceKinds(
   value: unknown,
   basePath: string,
   fail: (message: string, pathSuffix: string) => void,
-): readonly { readonly kind: string }[] {
-  if (value === undefined) return [];
+  seen: Set<string>,
+): void {
   if (!Array.isArray(value)) {
     fail("references must be an array.", basePath);
-    return [];
+    return;
   }
-  const kinds: { readonly kind: string }[] = [];
-  const seen = new Set<string>();
   value.forEach((entry, index) => {
     if (!isRecord(entry)) {
       fail("Reference kind registration must be an object.", `${basePath}[${index}]`);
@@ -1148,9 +1169,12 @@ function readReferenceKinds(
       return;
     }
     seen.add(kind);
-    kinds.push(entry as { readonly kind: string });
+    for (const method of ["rename", "deleteTarget"]) {
+      if (entry[method] !== undefined && typeof entry[method] !== "function") {
+        fail(`${method} must be a function.`, `${basePath}[${index}].${method}`);
+      }
+    }
   });
-  return kinds;
 }
 
 function validateModuleOptions(
@@ -1268,8 +1292,15 @@ function readWebviews(value: unknown): Readonly<Record<string, ModuleWebview>> |
   if (!isRecord(value)) return undefined;
   const result: Record<string, ModuleWebview> = {};
   for (const [key, entry] of Object.entries(value)) {
-    if (!isWebviewKey(key) || !isRecord(entry) || typeof entry.script !== "string" || typeof entry.style !== "string") {
-      return undefined;
+    const field = `webviews[${JSON.stringify(key)}]`;
+    if (!isWebviewKey(key) || !isRecord(entry)) {
+      throw new ModuleLoaderError("module.registrationInvalid", "Invalid webview key or entry.", { pathSuffix: field });
+    }
+    if (typeof entry.script !== "string" || entry.script.trim().length === 0) {
+      throw new ModuleLoaderError("module.registrationInvalid", "Expected a webview script.", { pathSuffix: field + ".script" });
+    }
+    if (typeof entry.style !== "string") {
+      throw new ModuleLoaderError("module.registrationInvalid", "Expected a webview style string.", { pathSuffix: field + ".style" });
     }
     result[key] = { script: entry.script, style: entry.style };
   }
@@ -1302,7 +1333,9 @@ function isIdentifier(value: string): boolean {
 }
 
 function isWebviewKey(value: string): boolean {
+  // 宿主会把资源键直接用作文件名的一部分。
   return value.length > 0
+    && !/[\\/:*?"<>|\u0000-\u001f]/u.test(value)
     && value !== "__proto__"
     && value !== "constructor"
     && value !== "prototype";

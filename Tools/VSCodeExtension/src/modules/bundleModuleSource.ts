@@ -12,13 +12,10 @@
  *   供不按 editor 分支的宿主代码（语义索引、Catalog、创建、引用重构）使用。
  */
 import type * as vscode from "vscode";
-import { ModuleLoader, type LoadedModule } from "@visualbridge/node-host";
-import type { ModuleRegistration } from "@visualbridge/module-sdk";
-import type { DocumentFacet } from "@visualbridge/core";
-import type { CatalogFacet, CatalogWithSource } from "../catalog/catalogRegistryLoader";
-import type { ModuleCreateFacet } from "../editor/moduleEditorFacets";
+import { HOST_MODULE_SDK_VERSION, ModuleLoader, ProjectModuleRegistry, type LoadedModule } from "@visualbridge/node-host";
+import type { MODULE_SDK_VERSION, ModuleRegistration } from "@visualbridge/module-sdk";
 import type { ProjectContext } from "../project/projectRegistry";
-import { registerDocumentFacets, unregisterDocumentFacets, type HostDocumentFacet } from "./documentFacetRegistry";
+import { moduleDefinitionKey, publishDocumentFacets, unregisterDocumentFacets } from "./documentFacetRegistry";
 import {
   resolveModuleAuthorization,
   type HostLoadedModule,
@@ -45,10 +42,11 @@ export interface BundleModuleSourceOptions {
 }
 
 interface ProjectEntry {
+  readonly project: ProjectContext;
   readonly definitionKey: string;
   /** 建立该条目时的授权态；与当前授权不同就必须重走装载/释放（撤回授权的唯一兜底）。 */
   readonly authorization: ModuleSourceAuthorization;
-  readonly loader: ModuleLoader<ModuleRegistration>;
+  readonly registry: ProjectModuleRegistry<ModuleRegistration>;
   modules: readonly HostLoadedModule[];
   readonly hashes: readonly string[];
   /** 宿主判定不可用的模块（注入失败等）；重新登记 facet 时排除。 */
@@ -56,6 +54,9 @@ interface ProjectEntry {
 }
 
 export function createBundleModuleSource(options: BundleModuleSourceOptions): ModuleRegistrationSource {
+  const requests = new Map<string, number>();
+  let disposed = false;
+  let generation = 0;
   const entries = new Map<string, ProjectEntry>();
   /** 仅测试用：`disposeEntry` 次数。 */
   let disposedEntriesValue = 0;
@@ -69,14 +70,8 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
     rootScheme: project.rootUri.scheme,
     skipModules,
   });
-  /**
-   * `prepare` 串行化。
-   *
-   * Project 的装载是并发的（`syncProjects` 一次性重载多个 Project），而每个 Project 收尾都会做
-   * "删除无人引用的 hash 目录"。若两个 prepare 交错，后者的清理可能删掉前者刚写好的目录
-   * （随后打开文档时 `graph.css: ENOENT`）。串行化后清理只在没有任何解包在飞行时发生。
-   */
-  let prepareQueue: Promise<unknown> = Promise.resolve();
+  // 串行解包，避免不同工程同时写同一 hash 的资产。
+  let assetQueue: Promise<unknown> = Promise.resolve();
 
   const source: ModuleRegistrationSource = {
     get authorization(): ModuleSourceAuthorization {
@@ -86,15 +81,15 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
     },
     authorizationFor,
     cleanStaleWebviews: cleanStaleAssets,
-    async prepare(project, force = false) {
-      // 注意：必须把 `prepareOnce` 包成 thunk 入队。直接 `const run = prepareOnce(...)`
-      // 会在调用处立刻开始解包，等于没排队。
-      const queued = prepareQueue.then(
-        () => prepareOnce(project, force),
-        () => prepareOnce(project, force),
-      );
-      prepareQueue = queued.then(() => undefined, () => undefined);
-      await queued;
+    async prepare(project, force = false, canPublish = () => true) {
+      if (disposed) return;
+      const key = project.markerUri.toString();
+      const request = ++generation;
+      requests.set(key, request);
+      const current = () => !disposed && requests.get(key) === request && canPublish();
+      // 同一轮刷新只启动最后一个请求，慢 activate 不阻塞其他工程或后来的重载。
+      await Promise.resolve();
+      await prepareOnce(project, force, request, current);
     },
     modules(project) {
       return entries.get(project.markerUri.toString())?.modules ?? [];
@@ -102,7 +97,8 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
     refreshStale: async (project) => {
       const entry = entries.get(project.markerUri.toString());
       if (entry === undefined) return [];
-      const result = await entry.loader.refreshStale();
+      const result = await entry.registry.loader.refreshStale();
+      if (entry !== entries.get(project.markerUri.toString())) return [];
       const stale: string[] = [];
       for (const module of result.modules) {
         if (module.status !== "stale") continue;
@@ -122,18 +118,23 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
       const entry = entries.get(projectKey);
       if (entry === undefined) return;
       entry.rejected.add(moduleId);
-      registerDocumentFacets(projectKey, documentFacets(entry.modules, entry.rejected));
+      publishDocumentFacets(entry.project, entry.registry, entry.rejected);
     },
     disposeProject(projectKey) {
+      requests.delete(projectKey);
+      unregisterDocumentFacets(projectKey);
       const entry = entries.get(projectKey);
       if (entry === undefined) return;
       entries.delete(projectKey);
-      disposeEntry(projectKey, entry);
+      disposeEntry(projectKey, entry.registry);
     },
     dispose() {
+      disposed = true;
+      requests.clear();
       for (const [key, entry] of [...entries]) {
         entries.delete(key);
-        disposeEntry(key, entry);
+        unregisterDocumentFacets(key);
+        disposeEntry(key, entry.registry);
       }
     },
     get evaluatedModuleIds(): readonly string[] {
@@ -159,9 +160,10 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
     return runtime.Uri.file(path);
   }
 
-  async function prepareOnce(project: ProjectContext, force: boolean): Promise<void> {
+  async function prepareOnce(project: ProjectContext, force: boolean, request: number, current: () => boolean): Promise<void> {
+    if (!current()) return;
     const key = project.markerUri.toString();
-    const definitionKey = JSON.stringify(project.definition.modules);
+    const definitionKey = moduleDefinitionKey(project);
     // 授权判据必须**先于**幂等短路：生产路径 `ensureProject` 用 `force=false`，
     // 若先按 definitionKey 短路，会话中撤回信任（或 Project Root 变成远端 scheme）时
     // 既不释放旧 loader 也不注销 facet，注册源会一直报 loaded。
@@ -173,20 +175,17 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
       && previous.authorization === authorization) {
       return;
     }
-    if (previous !== undefined) {
-      entries.delete(key);
-      disposeEntry(key, previous);
+    if (authorization !== "trusted") {
+      source.disposeProject(key);
+      return;
     }
-    // 未授权（含 Remote-SSH / devcontainer 的非 file scheme、以及会话中撤回信任）时连 loader 都不创建：
-    // 否则 bundle 会被越权求值、webview 被解包、facet 被登记进全局表。
-    // 条目必须彻底删除：留着一个已 dispose 的条目会让 `modules()` / `evaluatedModuleIds` 继续报 `loaded`。
-    if (authorization !== "trusted") return;
-
     const loader = await ModuleLoader.create<ModuleRegistration>({
       projectRoot: project.rootUri.fsPath,
       projectId: project.definition.projectId,
+      documentTypes: project.definition.documentTypes,
       modules: project.definition.modules,
       trusted: true,
+      sdkVersion: HOST_MODULE_SDK_VERSION satisfies typeof MODULE_SDK_VERSION,
       log: (entry) => {
         const suffix = entry.details === undefined ? "" : ` ${JSON.stringify(entry.details)}`;
         options.output.appendLine(
@@ -195,43 +194,36 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
         );
       },
     });
-    // 登记**只在解包成功后**发生；失败路径的唯一回收点是下面的 catch。
-    //
-    // 不要改成"先 entries.set(pending) 再解包，靠宿主 catch 里的 `disposeProject(markerKey)`
-    // 回收"：那样 `prepareOnce` 的 catch 与宿主重复负责，去掉任何一边都不会泄漏，
-    // 于是"失败后 loader 已被释放"这条断言无法证伪。这里让 catch 成为唯一回收点，
-    // 失败时 loader 除局部变量外没有任何引用，删掉 catch 的回收就是真泄漏（用例会红）。
-    const pending: ProjectEntry = {
-      definitionKey,
-      authorization,
-      loader,
-      modules: [],
-      hashes: [],
-      rejected: new Set<string>(),
-    };
+    const registry = new ProjectModuleRegistry(loader, request);
+    let published = false;
     try {
-      entries.set(key, await buildEntry(project, loader));
-    } catch (errorValue) {
-      disposeEntry(key, pending);
-      throw errorValue;
+      if (!current()) return;
+      const preparing = assetQueue.then(() => current() ? buildEntry(project, registry) : undefined);
+      assetQueue = preparing.then(() => undefined, () => undefined);
+      const next = await preparing;
+      if (!next) return;
+      if (!current() || authorizationFor(project) !== "trusted") return;
+      publishDocumentFacets(project, registry, next.rejected);
+      entries.set(key, next);
+      published = true;
+      if (previous !== undefined) disposeEntry(key, previous.registry);
+    } finally {
+      if (!published) disposeEntry(key, registry);
     }
-    // 清理**不在这里**：装载/重载期间删旧 `<hash>` 目录会让已打开面板（隐藏再显示）加载失败。
-    // 清理只在激活路径 `cleanStaleWebviews()` 做一次。
   }
 
-  function disposeEntry(key: string, entry: ProjectEntry): void {
-    unregisterDocumentFacets(key);
+  function disposeEntry(key: string, registry: ProjectModuleRegistry<ModuleRegistration>): void {
     disposedEntriesValue += 1;
     disposedProjectKeysValue.push(key);
     try {
-      entry.loader.dispose();
+      registry.dispose();
     } catch (errorValue) {
       options.output.appendLine(`[modules] dispose failed: ${String(errorValue)}`);
     }
   }
 
-  async function buildEntry(project: ProjectContext, loader: ModuleLoader<ModuleRegistration>): Promise<ProjectEntry> {
-    const loaded = loader.result.modules;
+  async function buildEntry(project: ProjectContext, registry: ProjectModuleRegistry<ModuleRegistration>): Promise<ProjectEntry> {
+    const loaded = registry.result.modules;
     const modulesRoot = options.modulesRoot.fsPath;
     const unpacked = await unpackModuleWebviews(
       modulesRoot,
@@ -278,12 +270,12 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
       declaredHash: module.declaredHash,
     }));
 
-    registerDocumentFacets(project.markerUri.toString(), documentFacets(modules, new Set<string>()));
     return {
-      definitionKey: JSON.stringify(project.definition.modules),
+      project,
+      definitionKey: moduleDefinitionKey(project),
       // 走到这里必然已通过授权判据，与 `prepareOnce` 算出的那一次一致。
       authorization: "trusted",
-      loader,
+      registry,
       modules,
       hashes: unpacked.map((item) => item.hash),
       rejected: new Set<string>(),
@@ -291,6 +283,12 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
   }
 
   async function cleanStaleAssets(): Promise<void> {
+    const cleaning = assetQueue.then(cleanUnreferenced);
+    assetQueue = cleaning.catch(() => undefined);
+    return cleaning;
+  }
+
+  async function cleanUnreferenced(): Promise<void> {
     const referenced = new Set<string>();
     for (const entry of entries.values()) {
       for (const hash of entry.hashes) referenced.add(hash);
@@ -315,30 +313,4 @@ function registrationView(module: LoadedModule<ModuleRegistration>): HostModuleR
     })),
     dispose: () => registration.dispose?.(),
   };
-}
-
-function documentFacets(
-  modules: readonly HostLoadedModule[],
-  rejected: ReadonlySet<string>,
-): readonly HostDocumentFacet[] {
-  const entries: HostDocumentFacet[] = [];
-  for (const module of modules) {
-    if (rejected.has(module.id)) continue;
-    const bundle = module.bundle;
-    if (bundle === undefined) continue;
-    for (const editor of bundle.registration.editors) {
-      entries.push({
-        moduleId: module.id,
-        hash: bundle.hash,
-        facet: editor.semantic as DocumentFacet<unknown, unknown>,
-        ...(editor.catalog === undefined
-          ? {}
-          : { catalog: editor.catalog as CatalogFacet<CatalogWithSource, unknown> }),
-        ...(editor.create === undefined
-          ? {}
-          : { create: editor.create as ModuleCreateFacet }),
-      });
-    }
-  }
-  return entries;
 }

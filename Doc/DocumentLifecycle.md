@@ -91,7 +91,7 @@ Graph `initialNodeIds` 缺省为 `[]`，但指定 Graph Type 物化初始节点�
 
 - `plan.operation` 中规范化后的完整 operation；
 - `previewHash`；
-- `plan.dependencies` 中共享 Core builder 生成的四项规范依赖：一个 Project、一个聚合全部 Document Type Catalog source 的 Catalog、一个按物理 path/hash 建立的 document set，以及一个去除显示标题和诊断后规范化的 Reference index；
+- `plan.dependencies` 中共享 Core builder 生成的四项规范依赖：一个 Project（含工程文件与所有已装载模块的路径及实际 SHA-256）、一个聚合全部 Document Type Catalog source 的 Catalog、一个按物理 path/hash 建立的 document set，以及一个去除显示标题和诊断后规范化的 Reference index；
 - `plan.baseHashes` 中 operation source 的完整物理来源 Hash：Create 固定为空对象，Copy / Move / Document Delete / contained Delete 均覆盖 source 的整个 physical manifest；
 - `plan.mutations`，其中 Create/Copy/Move 目标以 `targetMustBeAbsent: true` 表达不存在性前置条件；
 - 稳定排序的物理 source mutations；
@@ -265,7 +265,7 @@ Project Transaction 仍只保证本地文件系统进程并发和进程中断恢
 
 ## 11. Dirty editors and external writers
 
-VS Code Host 的 Lifecycle preview 和 apply 都要求 Project 中没有未保存的 VisualBridge TextDocument，也不允许相关 Table Custom Editor 保留未保存状态；否则以 `lifecycle.workspaceDirty` 拒绝请求。独立 MCP 看不到 VS Code 内存缓冲区，只以已保存磁盘字节建立计划；调用方在交叉使用两个 Host 前必须先保存或还原编辑器。MCP 的 Hash 与 dependency manifest 会拒绝已经落盘的外部变化，但不能把未保存缓冲区纳入授权。
+VS Code 预览同时记录工程装载代次，重载后需要重新预览。两端均对规范化字符串的 UTF-8 字节计算摘要，事务写入前再次验证模块文件。VS Code Host 的 Lifecycle preview 和 apply 都要求 Project 中没有未保存的 VisualBridge TextDocument，也不允许相关 Table Custom Editor 保留未保存状态；否则以 `lifecycle.workspaceDirty` 拒绝请求。独立 MCP 看不到 VS Code 内存缓冲区，只以已保存磁盘字节建立计划；调用方在交叉使用两个 Host 前必须先保存或还原编辑器。MCP 的 Hash 与 dependency manifest 会拒绝已经落盘的外部变化，但不能把未保存缓冲区纳入授权。
 
 VisualBridge 无法阻止 Explorer、Git、脚本或其他进程直接复制、移动或删除文件。此类操作属于外部写入：文件监听器刷新 Project/Reference Index，打开编辑器进入外部修改处理，缺失或重复身份成为诊断；系统不会假装这些操作已经通过 Safe Delete，也不会自动修复引用。
 

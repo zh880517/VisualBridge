@@ -17,8 +17,8 @@ import {
 export interface CreateDocumentOptions {
   /** 已解析的目标（Document Browser 等入口直接给出）。 */
   readonly selection?: CreateDocumentSelection;
-  /** 只允许该 editor（四个历史命令各自固定一个领域）。 */
-  readonly editor?: string;
+  /** 历史命令按项目逐个预选模块，仍允许同模块贡献多个 editor。 */
+  readonly moduleId?: string;
   /** 模块可用性门禁：模块未加载（未信任 / 失败 / 停用）时不得执行领域代码。 */
   readonly isEditorAvailable?: (project: ProjectContext, editor: string) => boolean;
 }
@@ -38,8 +38,8 @@ export async function createDocument(
   if (selection === undefined) {
     return;
   }
-  const entry = documentFacetFor(selection.documentType.editor);
-  if (entry === undefined || entry.create === undefined) {
+  const entry = documentFacetFor(selection.project, selection.documentType.editor);
+  if (entry === undefined || entry.create === undefined || (options.moduleId !== undefined && options.moduleId !== entry.moduleId)) {
     void vscode.window.showWarningMessage(
       `编辑器 '${selection.documentType.editor}' 未提供 create facet；请确认对应模块已加载。`,
     );
@@ -55,7 +55,17 @@ export async function createDocument(
     return;
   }
 
+  const current = (): boolean => {
+    const project = projects.projects.find((candidate) =>
+      candidate.markerUri.toString() === selection.project.markerUri.toString());
+    if (project !== undefined && JSON.stringify(project.definition) === JSON.stringify(selection.project.definition)
+      && documentFacetFor(project, selection.documentType.editor) === entry
+      && options.isEditorAvailable?.(project, selection.documentType.editor) !== false) return true;
+    return creationChanged();
+  };
+  if (!current()) return;
   const catalog = await loadDocumentTypeCatalogRegistry(selection.project, selection.documentType);
+  if (!current()) return;
   const input = {
     projectId: selection.project.definition.projectId,
     projectDefinition: selection.project.definition as unknown as JsonValue,
@@ -72,11 +82,11 @@ export async function createDocument(
   }
 
   const answers = await askQuestions(prepared.questions);
-  if (answers === undefined) {
+  if (answers === undefined || !current()) {
     return;
   }
   const target = await vscode.window.showSaveDialog({
-    title: `Create VisualBridge ${titleCase(selection.documentType.editor)} Document`,
+    title: entry.presentation?.createTitle ?? `Create VisualBridge ${titleCase(selection.documentType.editor)} Document`,
     defaultUri: suggestDefaultTarget(
       selection.project,
       selection.documentType,
@@ -84,7 +94,7 @@ export async function createDocument(
       prepared.fallbackExtension,
     ),
   });
-  if (target === undefined) {
+  if (target === undefined || !current()) {
     return;
   }
   const match = projects.resolveDocument(target);
@@ -111,31 +121,50 @@ export async function createDocument(
   );
 }
 
+function creationChanged(): false {
+  void vscode.window.showWarningMessage("工程或模块已更新，请重新选择要创建的文档。");
+  return false;
+}
+
+export function creationTargets(projects: ProjectRegistry, options: CreateDocumentOptions = {}) {
+  return projects.projects.flatMap((project) => project.definition.documentTypes.flatMap((documentType) => {
+    const entry = documentFacetFor(project, documentType.editor);
+    if (entry?.create === undefined || (options.moduleId !== undefined && entry.moduleId !== options.moduleId)
+      || options.isEditorAvailable?.(project, documentType.editor) === false) return [];
+    const name = entry.presentation?.displayName ?? entry.registration.webviewTitle ?? documentType.editor;
+    return [{
+      label: documentType.id,
+      description: `${name} · ${project.definition.projectId}`,
+      detail: documentType.include.join(", "),
+      iconPath: new vscode.ThemeIcon(entry.presentation?.icon ?? "file-code"),
+      generation: entry.generation,
+      selection: { project, documentType },
+    }];
+  }));
+}
+
 async function selectCreationTarget(
   projects: ProjectRegistry,
   options: CreateDocumentOptions,
 ): Promise<CreateDocumentSelection | undefined> {
-  const candidates = projects.projects.flatMap((project) => project.definition.documentTypes
-    .filter((documentType) => documentFacetFor(documentType.editor)?.create !== undefined)
-    .filter((documentType) => options.editor === undefined || documentType.editor === options.editor)
-    .filter((documentType) => options.isEditorAvailable === undefined
-      || options.isEditorAvailable(project, documentType.editor))
-    .map((documentType) => ({
-      label: documentType.id,
-      description: `${titleCase(documentType.editor)} · ${project.definition.projectId}`,
-      detail: documentType.include.join(", "),
-      selection: { project, documentType },
-    })));
+  const candidates = creationTargets(projects, options);
   if (candidates.length === 0) {
     void vscode.window.showWarningMessage("No creatable VisualBridge Document Type is available.");
     return undefined;
   }
-  return (await vscode.window.showQuickPick(candidates, {
+  const picked = await vscode.window.showQuickPick(candidates, {
     title: "Create VisualBridge Document",
     placeHolder: "Select a project-defined Document Type",
     matchOnDescription: true,
     matchOnDetail: true,
-  }))?.selection;
+  });
+  if (picked === undefined) return undefined;
+  const { project, documentType } = picked.selection;
+  if (documentFacetFor(project, documentType.editor)?.generation !== picked.generation) {
+    creationChanged();
+    return undefined;
+  }
+  return picked.selection;
 }
 
 /** 只有一项可选时直接采用（与原 Graph / Entity 的单候选行为一致）。 */

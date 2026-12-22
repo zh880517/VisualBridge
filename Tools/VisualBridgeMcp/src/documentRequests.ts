@@ -9,8 +9,9 @@ export type CatalogAction = "read" | "search";
 
 export interface DocumentCatalogRequest {
   readonly action: CatalogAction;
-  readonly projectFile?: string;
-  readonly documentTypeId?: string;
+  readonly projectFile: string;
+  readonly documentTypeId: string;
+  readonly editor: string;
   readonly kind?: string;
   readonly query: string;
   readonly cursor?: string;
@@ -22,8 +23,9 @@ export type DocumentAction = "read" | "search" | "validate" | "apply";
 
 export interface DocumentRequest {
   readonly action: DocumentAction;
-  readonly projectFile?: string;
-  readonly documentTypeId?: string;
+  readonly projectFile: string;
+  readonly documentTypeId: string;
+  readonly editor: string;
   readonly path: string;
   readonly query: string;
   readonly cursor?: string;

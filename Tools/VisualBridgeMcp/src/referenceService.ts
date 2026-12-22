@@ -183,7 +183,7 @@ export class VisualBridgeReferenceService {
     const project = await this.workspace.resolveProject(projectFile);
     const kinds = requestedKinds === undefined ? undefined : new Set(requestedKinds);
     const documents = this.requireDocuments();
-    const modules = (await this.modules.modulesFor(project)).active;
+    const { active: modules, sources } = await this.modules.modulesFor(project);
     const needsDocumentProvider = kinds === undefined || kinds.has("document");
     const documentSources = needsDocumentProvider
       ? await this.loadDocumentDescriptors(project, documents, modules, options)
@@ -205,7 +205,7 @@ export class VisualBridgeReferenceService {
           ? {}
           : { strictErrorCode: options.strictReferenceDataCode }),
       });
-      moduleReferenceData[module.id] = loaded.data;
+      moduleReferenceData[JSON.stringify([module.id, module.editor])] = loaded.data;
       skippedDiagnostics.push(...skippedReferenceSourceDiagnostics(loaded.skipped));
       registered.forEach((entry) => providers.push(entry.createProvider(async () => loaded.data)));
     }
@@ -213,6 +213,7 @@ export class VisualBridgeReferenceService {
     const sourceDependencyKey = await this.captureSnapshotDependencyKey(project);
     const snapshotDependencyKey = referenceSemanticSnapshotDependencyKey(sourceDependencyKey, {
       project: project.definition,
+      moduleSources: sources,
       modules: moduleReferenceData,
       ...(needsDocumentProvider ? { documents: documentDescriptors } : {}),
     });

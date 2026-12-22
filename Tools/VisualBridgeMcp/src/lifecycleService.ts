@@ -22,6 +22,7 @@ import {
   type DocumentLifecycleDependency,
   type DocumentLifecycleDeleteTarget,
   type DocumentLifecycleOperation,
+  type DocumentLifecyclePhysicalSourceHash,
   type DocumentLifecyclePlan,
   type DocumentLifecyclePreview,
   type DocumentLifecycleReferenceImpact,
@@ -38,6 +39,7 @@ import {
   type StableIdentityRemap,
 } from "@visualbridge/core";
 import type { LoadedDocument, LoadedSourceFile, RenderedSource } from "./documentService.js";
+import { callModuleCodeAsync } from "./moduleCall.js";
 import { McpDocumentService } from "./documentService.js";
 import type { McpModuleRegistry } from "./moduleRegistry.js";
 import {
@@ -163,8 +165,9 @@ export class DocumentLifecycleService {
       errorCode: "lifecycle.invalidSource",
     });
     const referenceService = await this.references.createProjectService(project.projectFile);
-    const dependencies = await buildDependencies(project, indexed);
-    const preconditions = await buildDependencyPreconditions(project, dependencies);
+    const { sources } = await this.modules.modulesFor(project);
+    const dependencies = await buildDependencies(project, indexed, sources);
+    const preconditions = await buildDependencyPreconditions(project, dependencies, sources);
     const identityCollisions = request.operation.kind === "create" || request.operation.kind === "copy"
       ? await this.buildIdentityCollisionIndex(project, indexed, referenceService)
       : undefined;
@@ -201,7 +204,7 @@ export class DocumentLifecycleService {
       baseHashes,
       mutations: prepared.mutations.flatMap((mutation) => mutation.core === undefined ? [] : [mutation.core]),
     };
-    const coreService = new CoreDocumentLifecycleService(async () => plan, hashStable);
+    const coreService = new CoreDocumentLifecycleService(async () => plan, hashPayload);
     const preview = await coreService.preview(request.operation);
     return {
       project,
@@ -240,7 +243,7 @@ export class DocumentLifecycleService {
         `Editor '${context.documentType.editor}' does not support document creation (module '${module.id}' has no create facet).`,
       );
     }
-    const created = await createFacet.createDocument({
+    const created = await callModuleCodeAsync(module.id, "createDocument", () => createFacet.createDocument({
       projectId: project.definition.projectId,
       projectDefinition: project.definition as unknown as JsonValue,
       documentType: context.documentType,
@@ -252,7 +255,7 @@ export class DocumentLifecycleService {
       newStableId: defaultStableId,
       parameters: operation.parameters,
       targetPath: context.path,
-    });
+    }));
     if (!created.success) {
       throw new VisualBridgeMcpError("lifecycle.invalidCreate", created.message);
     }
@@ -671,9 +674,9 @@ async function hydrateOwnedIdentities(
 async function buildDependencies(
   project: ProjectContext,
   indexed: readonly IndexedDocument[],
+  modules: readonly DocumentLifecyclePhysicalSourceHash[],
 ): Promise<readonly DocumentLifecycleDependency[]> {
   const projectPath = path.relative(project.projectRoot, project.absoluteProjectFile).replaceAll("\\", "/");
-  const projectHash = hashBytes(await readFileAbsolute(project.absoluteProjectFile));
   const catalogPaths = [...new Set(project.definition.documentTypes.flatMap((documentType) => documentType.catalogs))].sort(compareUtf16CodeUnits);
   const catalogManifest = await Promise.all(catalogPaths.map(async (catalogPath) => ({
     path: catalogPath,
@@ -686,11 +689,12 @@ async function buildDependencies(
   })));
   return buildCanonicalDocumentLifecycleDependencies({
     projectId: project.definition.projectId,
-    project: { path: projectPath, hash: projectHash },
+    project: { path: projectPath, hash: project.projectHash },
+    modules,
     catalogs: catalogManifest,
     documents: documentManifest,
     index: indexed,
-  }, hashStable);
+  }, hashPayload);
 }
 
 async function buildSourceBaseHashes(
@@ -721,6 +725,7 @@ async function buildSourceBaseHashes(
 async function buildDependencyPreconditions(
   project: ProjectContext,
   dependencies: readonly DocumentLifecycleDependency[],
+  modules: readonly DocumentLifecyclePhysicalSourceHash[],
 ): Promise<readonly ProjectTransactionPrecondition[]> {
   const projectPath = path.relative(project.projectRoot, project.absoluteProjectFile).replaceAll("\\", "/");
   const paths = [...new Set(dependencies.flatMap((dependency) => dependency.paths))].sort(compareUtf16CodeUnits);
@@ -728,7 +733,8 @@ async function buildDependencyPreconditions(
     const absolutePath = sourcePath === projectPath
       ? project.absoluteProjectFile
       : await resolveExistingProjectPath(project, sourcePath);
-    return { path: sourcePath, absolutePath, hash: hashBytes(await readFileAbsolute(absolutePath)) };
+    const loadedHash = sourcePath === projectPath ? project.projectHash : modules.find((entry) => entry.path === sourcePath)?.hash;
+    return { path: sourcePath, absolutePath, hash: loadedHash ?? hashBytes(await readFileAbsolute(absolutePath)) };
   }));
 }
 
@@ -849,16 +855,6 @@ function hashBytes(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function hashStable(value: unknown): string {
-  return createHash("sha256").update(stableStringify(value)).digest("hex");
-}
-
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  return `{${Object.entries(value as Readonly<Record<string, unknown>>)
-    .filter(([, entry]) => entry !== undefined)
-    .sort(([left], [right]) => compareUtf16CodeUnits(left, right))
-    .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`)
-    .join(",")}}`;
+function hashPayload(payload: string): string {
+  return createHash("sha256").update(payload, "utf8").digest("hex");
 }

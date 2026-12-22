@@ -40,6 +40,7 @@ const EXPECTED_COMMANDS = [
   "visualbridge.openDocument",
   "visualbridge.openProjectSettings",
   "visualbridge.refreshProjects",
+  "visualbridge.reloadModules",
   "visualbridge.safeDeleteElement",
   "visualbridge.unsavedDocuments.discardAll",
   "visualbridge.unsavedDocuments.refresh",
@@ -151,7 +152,13 @@ exports.run = async function run() {
     return candidate;
   });
   assert.ok(extension);
+  await test("isolates project modules, editor schemas, reloads and Dialogue", async () => {
+    await require("./projectIsolation.cjs").run(workspacePath);
+  });
 
+  await test("routes repeated element reveals and renews dirty multi-source panels after save", async () => {
+    await require("./sourceReload.cjs").run(workspacePath);
+  });
   await test("runs trusted Project Provider reference and validator requests out of process", async () => {
     assert.equal(vscode.workspace.isTrusted, true);
 
@@ -3312,46 +3319,32 @@ exports.run = async function run() {
     assert.ok(restored.evaluatedModuleIds.includes("visualbridge.entity"), "Restoring trust must reload the modules again.");
   });
 
-  await test("publishes the newest facet when a shared editor is reloaded", async () => {
-    // P1-2：同一 editor 被多个 Project 声明时，重载其中一个必须让**新** bundle 的 facet 成为当前项，
-    // 否则编辑器会话用新 facet、语义索引/Catalog/创建/引用重构仍用旧 facet。
+  await test("keeps shared editor owners independent on reload and disposal", async () => {
     const projectRoot = path.join(workspacePath, "TableSemanticProject");
     const bundleUri = vscode.Uri.file(path.join(projectRoot, "Modules", "table.vbmodule.js"));
     const bundleBefore = await vscode.workspace.fs.readFile(bundleUri);
     const marker = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson")).toString();
     const facetSources = async () => vscode.commands.executeCommand("visualbridge.test.getDocumentFacetSources");
-    const tableFacet = async () => (await facetSources()).find((entry) => entry.editor === "table");
-    let previousHash;
+    const tableFacets = async () => (await facetSources()).filter((entry) => entry.editor === "table");
+    const owner = async () => (await tableFacets()).find((item) => item.ownerKey === marker);
+    const others = async () => (await tableFacets()).filter((item) => item.ownerKey !== marker)
+      .map(({ownerKey, hash}) => [ownerKey, hash]).sort();
+    const before = await others();
+    assert.ok(before.length > 0);
+    const initial = await owner();
+    assert.ok(initial);
     try {
-      const initial = await tableFacet();
-      assert.ok(initial?.current, "The table facet must be registered while trusted.");
-      // 同一 editor 至少有 3 个 Project 声明（TestData 里的三个 Table 工程），这是本条的前提。
-      assert.ok(initial.all.length >= 2, `Expected a shared editor, got ${JSON.stringify(initial.all)}`);
-      assert.ok(initial.all.some((entry) => entry.ownerKey === marker), "The Table project must be one of the owners.");
-      previousHash = initial.current.hash;
-
-      const replaced = Buffer.concat([Buffer.from(bundleBefore), Buffer.from("\n/* facet version probe */\n")]);
-      await vscode.workspace.fs.writeFile(bundleUri, replaced);
+      await vscode.workspace.fs.writeFile(bundleUri, Buffer.concat([Buffer.from(bundleBefore), Buffer.from("\n/* facet version probe */\n")]));
       await vscode.commands.executeCommand("visualbridge.test.reloadModules");
-
-      const reloaded = await tableFacet();
-      assert.ok(reloaded?.current, "The table facet must stay registered after a reload.");
-      assert.notEqual(reloaded.current.hash, previousHash, "The current facet must come from the new bundle.");
-      assert.equal(reloaded.current.ownerKey, marker, "The reloaded Project's facet must win.");
-      const stillOld = reloaded.all.find((entry) => entry.ownerKey !== marker);
-      assert.ok(stillOld, "The other Projects' facets must stay registered as fallbacks.");
-
-      // 撤销新条目后要回退到剩余条目，而不是变 undefined。
-      const afterDispose = await vscode.commands.executeCommand("visualbridge.test.disposeProjectModulesForTest", marker);
-      assert.equal(afterDispose, true, "Disposing the project modules must report success.");
-      const fallback = await tableFacet();
-      assert.ok(fallback?.current, "The table facet must fall back to another Project instead of disappearing.");
-      assert.notEqual(fallback.current.ownerKey, marker, "The fallback must not be the disposed owner.");
+      assert.notEqual((await owner()).hash, initial.hash);
+      assert.deepEqual(await others(), before);
+      assert.equal(await vscode.commands.executeCommand("visualbridge.test.disposeProjectModulesForTest", marker), true);
+      assert.equal(await owner(), undefined);
+      assert.deepEqual(await others(), before);
     } finally {
       await vscode.workspace.fs.writeFile(bundleUri, bundleBefore);
       await vscode.commands.executeCommand("visualbridge.test.reloadModules");
-      const restored = await tableFacet();
-      assert.ok(restored?.current, "The restored module must publish its facet again.");
+      assert.equal((await owner()).hash, initial.hash);
     }
   });
 
@@ -3665,7 +3658,7 @@ exports.run = async function run() {
     const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
     assert.ok(Array.isArray(fixture.cases) && fixture.cases.length >= 12);
     for (const testCase of fixture.cases) {
-      const result = await vscode.commands.executeCommand("visualbridge.test.parseCatalog", "graph", testCase.value);
+      const result = await vscode.commands.executeCommand("visualbridge.test.parseCatalog", "GraphSemanticProject", "graph", testCase.value);
       if (testCase.valid) {
         assert.equal(result.ok, true, `${testCase.label}: expected a valid parse.`);
       } else {

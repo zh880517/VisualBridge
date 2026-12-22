@@ -206,6 +206,12 @@ for (const definition of config.modules) {
     webviews: definition.webviews ?? {},
     workingDirectory: modulesRoot,
   });
+  if (result.manifest.sdkVersion !== config.sdkVersion) {
+    throw new Error(`${definition.id}: expected SDK ${config.sdkVersion}, found ${result.manifest.sdkVersion}`);
+  }
+  for (const input of result.inputs) {
+    if (!isInsideModules(input)) throw new Error(`${definition.id}: bundle input escapes Modules/ ${input}`);
+  }
   built.set(definition.id, {
     id: definition.id,
     outfile,

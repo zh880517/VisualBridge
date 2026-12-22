@@ -150,7 +150,7 @@ export interface ModuleRegistrationSource {
    *
    * `force` 为 true 时丢弃旧 loader（模块定义变化或 Trust 授予后重载）。
    */
-  prepare(project: ProjectContext, force?: boolean): Promise<void>;
+  prepare(project: ProjectContext, force?: boolean, canPublish?: () => boolean): Promise<void>;
   /** 该 Project 的装载结果；未 `prepare` 或未授权时为空数组。 */
   modules(project: ProjectContext): readonly HostLoadedModule[];
   /**

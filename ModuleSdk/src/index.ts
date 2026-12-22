@@ -1,7 +1,7 @@
 /**
  * 模块 SDK 的公开契约。
  *
- * 该入口只导出类型与 `MODULE_API_VERSION`（以及被 re-export 的 Core/Protocol 类型）；
+ * 该入口导出稳定类型、版本常量及显式列出的 Core 运行时函数。
  * 模块 bundle 由 `./build` 打成单个文件，宿主侧装载由 NodeHost 负责。
  * `apiVersion` 是宿主的门禁；`sdkVersion` 只用于诊断。
  */
@@ -25,7 +25,54 @@ import type {
   ReferenceSearchRequest,
 } from "@visualbridge/core";
 
-// 模块作者直接使用 Core 的公开类型与 Protocol 生成的领域类型，避免复制契约。
+// 领域与共享层使用的稳定类型。API 1 同时保留其余类型的通配再导出，避免破坏既有模块。
+export type {
+  CatalogAdapter,
+  CatalogFacet,
+  CatalogSourceDefinition,
+  CatalogWithSource,
+  CreateCatalogView,
+  CreateFacet,
+  CreateFacetInput,
+  DocumentCodec,
+  DocumentDiagnostic,
+  DocumentFacet,
+  DocumentFacetContext,
+  DocumentFacetSourceFile,
+  DocumentLifecycleDeleteTarget,
+  DocumentOperationResult,
+  DocumentParseResult,
+  FieldDefinition,
+  FieldValueDefinition,
+  JsonValue,
+  McpFacet,
+  McpQueryResult,
+  ModuleSessionCatalog,
+  ModuleSessionController,
+  ModuleSessionDocument,
+  ModuleSessionEffect,
+  ModuleSessionFactory,
+  ModuleSessionHost,
+  ModuleSessionMessage,
+  ModuleSessionSource,
+  ModuleSourceFile,
+  ModuleSourcesContext,
+  ModuleSourcesKeyRenamePlan,
+  ModuleSourcesParseResult,
+  ModuleSourcesSessionController,
+  ModuleSourcesStorage,
+  ModuleTextCodec,
+  OwnedStableIdentity,
+  ReferenceCandidate,
+  ReferenceDefinition,
+  ReferenceLocation,
+  ReferenceOccurrence,
+  ReferenceProvider,
+  ReferenceSearchPageRequest,
+  SemanticDocumentAdapter,
+  StableIdentityRemap,
+  VisualBridgeProjectDefinition,
+} from "@visualbridge/core";
 export type * from "@visualbridge/core";
 export type * from "../../Protocol/Generated/contracts";
 
@@ -75,6 +122,9 @@ export {
 
 /** 模块与宿主之间的契约版本；宿主只接受 `manifest.apiVersion` 等于该值的 bundle。 */
 export const MODULE_API_VERSION = 1;
+
+/** SDK 发行版本。构建器写入 manifest，宿主仅用于诊断。 */
+export const MODULE_SDK_VERSION = "0.2.0";
 
 /** JSON 对象；与 Core 的 `ProjectModuleOptions` 形状一致。 */
 export type JsonObject = Readonly<Record<string, JsonValue>>;
@@ -291,6 +341,15 @@ export interface DebugFacet {
   readonly categories: readonly string[];
   onRecord(record: DebugRecord, context: EditorContext<unknown>): DebugRenderUpdate | undefined;
   readonly windowTitle?: string;
+  /** 请求宿主打开此类文档时连接 Runtime，实际连接仍由宿主授权。 */
+  readonly connectOnOpen?: boolean;
+}
+
+/** 展示信息仅供已授权的宿主使用，icon 为主题图标 ID。 */
+export interface EditorPresentation {
+  readonly displayName?: string;
+  readonly icon?: string;
+  readonly createTitle?: string;
 }
 
 /**
@@ -325,6 +384,7 @@ export interface EditorRegistration<TDocument = unknown, TRegistry = unknown> {
   /** bundle `webviews` 中的 key。 */
   readonly webview: string;
   readonly webviewTitle: string;
+  readonly presentation?: EditorPresentation;
   /**
    * 定位面（附录 D.3）：把引用位置翻译成 Webview 认识的定位消息，并负责"已就绪才投递"。
    *

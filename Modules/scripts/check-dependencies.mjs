@@ -17,6 +17,7 @@ const modulesRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const workspace = JSON.parse(await readFile(path.join(modulesRoot, "package.json"), "utf8"));
 // `Shared/Ui` 与 `Shared/Form` 比 Modules/ 根深一层，因此允许任意层数的 `../`；
 // 真正约束是"规范化后必须正好指向 Modules/Sdk/ 下那一个 tgz"（见 `sdkTarballProblem`）。
+const { sdkVersion } = JSON.parse(await readFile(path.join(modulesRoot, "build.targets.json"), "utf8"));
 const SDK_PATH = /^file:((?:\.\.\/)+Sdk\/visualbridge-module-sdk-(\d+\.\d+\.\d+)\.tgz)$/u;
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 
@@ -50,10 +51,10 @@ for (const { directory, record } of packages) {
         const match = SDK_PATH.exec(range);
         if (match === null) {
           problems.push(`${label}: ${field}.@visualbridge/module-sdk must be a relative file: path to Sdk/visualbridge-module-sdk-<x.y.z>.tgz, found '${range}'`);
-        } else if (match[2] !== workspace.version) {
-          problems.push(`${label}: SDK tgz range '${range}' must match workspace version ${workspace.version}`);
-        } else if (path.resolve(modulesRoot, directory, match[1]) !== path.join(modulesRoot, "Sdk", `visualbridge-module-sdk-${workspace.version}.tgz`)) {
-          problems.push(`${label}: SDK tgz range '${range}' must resolve to Modules/Sdk/visualbridge-module-sdk-${workspace.version}.tgz`);
+        } else if (match[2] !== sdkVersion) {
+          problems.push(`${label}: SDK tgz range '${range}' must match sdkVersion ${sdkVersion}`);
+        } else if (path.resolve(modulesRoot, directory, match[1]) !== path.join(modulesRoot, "Sdk", `visualbridge-module-sdk-${sdkVersion}.tgz`)) {
+          problems.push(`${label}: SDK tgz range '${range}' must resolve to Modules/Sdk/visualbridge-module-sdk-${sdkVersion}.tgz`);
         }
         continue;
       }

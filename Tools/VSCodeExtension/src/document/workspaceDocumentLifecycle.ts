@@ -1,3 +1,4 @@
+import { loadedModuleDependencies, projectModuleGeneration } from "../modules/documentFacetRegistry";
 import { createHash } from "node:crypto";
 import * as nodePath from "node:path";
 import * as vscode from "vscode";
@@ -61,6 +62,7 @@ interface DependencySnapshot {
 }
 
 export interface WorkspaceLifecyclePreview {
+  readonly generation: number | undefined;
   readonly project: ProjectContext;
   readonly operation: DocumentLifecycleOperation;
   readonly preview: DocumentLifecyclePreview;
@@ -109,8 +111,10 @@ export class WorkspaceDocumentLifecycle {
         path: relativeProjectPath(project, targetUri),
       },
     };
+    const generation = projectModuleGeneration(project);
     const built = await this.build(project, operation);
-    return { project, operation, preview: built.preview, ...(built.targetPath === undefined ? {} : { targetPath: built.targetPath }) };
+    this.assertCurrent(project, generation);
+    return { project, generation, operation, preview: built.preview, ...(built.targetPath === undefined ? {} : { targetPath: built.targetPath }) };
   }
 
   public async previewCreate(
@@ -132,8 +136,10 @@ export class WorkspaceDocumentLifecycle {
       },
       parameters,
     };
+    const generation = projectModuleGeneration(project);
     const built = await this.build(project, operation);
-    return { project, operation, preview: built.preview, targetPath };
+    this.assertCurrent(project, generation);
+    return { project, generation, operation, preview: built.preview, targetPath };
   }
 
   public async collectOwnedIdentities(document: IndexedDocument): Promise<readonly OwnedStableIdentity[]> {
@@ -157,8 +163,10 @@ export class WorkspaceDocumentLifecycle {
       target: { ...selector(document), path: relativeProjectPath(project, targetUri) },
       stableIdRemap,
     };
+    const generation = projectModuleGeneration(project);
     const built = await this.build(project, operation);
-    return { project, operation, preview: built.preview, ...(built.targetPath === undefined ? {} : { targetPath: built.targetPath }) };
+    this.assertCurrent(project, generation);
+    return { project, generation, operation, preview: built.preview, ...(built.targetPath === undefined ? {} : { targetPath: built.targetPath }) };
   }
 
   public async previewDelete(
@@ -173,12 +181,24 @@ export class WorkspaceDocumentLifecycle {
       source: selector(document),
       target,
     };
+    const generation = projectModuleGeneration(project);
     const built = await this.build(project, operation);
-    return { project, operation, preview: built.preview };
+    this.assertCurrent(project, generation);
+    return { project, generation, operation, preview: built.preview };
+  }
+
+  private assertCurrent(project: ProjectContext, generation: number | undefined): void {
+    const active = this.requireProject(project.definition.projectId);
+    if (active.markerUri.toString() !== project.markerUri.toString()
+      || JSON.stringify(active.definition) !== JSON.stringify(project.definition)
+      || generation === undefined || generation !== projectModuleGeneration(active)) {
+      throw new WorkspaceLifecycleError("lifecycle.conflict", "工程或模块已切换，请重新预览。");
+    }
   }
 
   public async apply(preview: WorkspaceLifecyclePreview): Promise<vscode.Uri | undefined> {
     this.lastApplyIndexStale = false;
+    this.assertCurrent(preview.project, preview.generation);
     this.assertProjectClean(preview.project);
     this.assertLocalProject(preview.project);
     let targetPath = preview.targetPath;
@@ -194,6 +214,7 @@ export class WorkspaceDocumentLifecycle {
             : "Document Index refresh was superseded before lifecycle apply.",
         );
       }
+      this.assertCurrent(preview.project, preview.generation);
       const current = await this.build(preview.project, preview.operation);
       const request = {
         action: "apply" as const,
@@ -225,6 +246,7 @@ export class WorkspaceDocumentLifecycle {
       this.beforeMutateTestHook = undefined;
       if (beforeMutate !== undefined) await beforeMutate();
       this.assertProjectClean(preview.project);
+      this.assertCurrent(preview.project, preview.generation);
       const transactionResult = await transaction.mutate(mutations, current.preconditions);
       if (transactionResult.maintenance !== undefined) {
         this.output.appendLine(
@@ -701,7 +723,10 @@ export class WorkspaceDocumentLifecycle {
       }
     }
     const documents = [...physicalDocumentHashes].map(([path, hash]) => ({ path, hash }));
+    const modules = loadedModuleDependencies(project);
+    for (const { path, hash } of modules) preconditions.set(path, physicalPrecondition(project, path, hash));
     const dependencies = await buildCanonicalDocumentLifecycleDependencies({
+      modules,
       projectId: project.definition.projectId,
       project: { path: projectPath, hash: hashBytes(projectBytes) },
       catalogs: catalogEntries,

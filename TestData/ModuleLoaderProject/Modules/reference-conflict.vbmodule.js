@@ -12,18 +12,33 @@ module.exports = {
       editors: [
         {
           editor: "fixture-ref",
-          storage: {
-            kind: "text",
-            codec: {
-              parse(text) {
-                return { success: true, document: { text }, diagnostics: [] };
-              },
-              render(document) {
-                return document.text;
-              },
-            },
-          },
           semantic: {
+            storage: "text",
+            references: [
+              {
+                kind: "fixture.asset",
+                createProvider() {
+                  return {
+                    kind: "fixture.asset",
+                    async search() {
+                      return [];
+                    },
+                    async resolve() {
+                      return [];
+                    },
+                  };
+                },
+              },
+            ],
+            parseText(text) {
+              return { success: true, document: { text }, diagnostics: [] };
+            },
+            async renderSources(document, sources) {
+              return [{ path: sources[0].path, bytes: Buffer.from(document.text) }];
+            },
+            collectOwnedIdentities() { return []; },
+            remapOwnedIdentities(document) { return { success: true, document, diagnostics: [] }; },
+            deleteOwnedTarget(document) { return { success: true, document, diagnostics: [] }; },
             editor: "fixture-ref",
             describe() {
               return { title: "Reference conflict" };
@@ -41,22 +56,6 @@ module.exports = {
               return { success: true, document, diagnostics: [] };
             },
           },
-          references: [
-            {
-              kind: "fixture.asset",
-              createProvider() {
-                return {
-                  kind: "fixture.asset",
-                  async search() {
-                    return [];
-                  },
-                  async resolve() {
-                    return [];
-                  },
-                };
-              },
-            },
-          ],
           session: {
             createController() {
               return {

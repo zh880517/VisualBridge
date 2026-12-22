@@ -12,18 +12,18 @@ module.exports = {
       editors: [
         {
           editor: "fixture",
-          storage: {
-            kind: "text",
-            codec: {
-              parse(text) {
-                return { success: true, document: { text }, diagnostics: [] };
-              },
-              render(document) {
-                return document.text;
-              },
-            },
-          },
           semantic: {
+            storage: "text",
+            references: [],
+            parseText(text) {
+              return { success: true, document: { text }, diagnostics: [] };
+            },
+            async renderSources(document, sources) {
+              return [{ path: sources[0].path, bytes: Buffer.from(document.text) }];
+            },
+            collectOwnedIdentities() { return []; },
+            remapOwnedIdentities(document) { return { success: true, document, diagnostics: [] }; },
+            deleteOwnedTarget(document) { return { success: true, document, diagnostics: [] }; },
             editor: "fixture",
             describe() {
               return { title: "Conflict" };

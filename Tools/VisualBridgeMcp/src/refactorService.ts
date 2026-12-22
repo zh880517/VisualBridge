@@ -20,6 +20,7 @@ import {
   type ReferenceValueRenamePlan,
 } from "@visualbridge/core";
 import type { McpDocumentService } from "./documentService.js";
+import type { McpModuleRegistry } from "./moduleRegistry.js";
 import {
   ProjectTransactionConflict,
   ProjectTransactionFailure,
@@ -63,6 +64,7 @@ export class ReferenceRefactorService {
     private readonly workspace: VisualBridgeWorkspace,
     private readonly references: VisualBridgeReferenceService,
     private readonly documents: McpDocumentService,
+    private readonly modules: McpModuleRegistry,
   ) {}
 
   public async execute(request: ReferenceRefactorRequest): Promise<Record<string, unknown>> {
@@ -197,7 +199,10 @@ export class ReferenceRefactorService {
       .filter((write) => !write.before.equals(write.after))
       .sort((left, right) => compareUtf16CodeUnits(left.path, right.path));
     if (writes.length === 0) throw new VisualBridgeMcpError("refactor.noChanges", "The refactor did not produce source changes.");
-    const dependencies = await loadDependencyHashes(project);
+    const dependencies = [
+      ...await loadDependencyHashes(project),
+      ...(await this.modules.modulesFor(project)).sources.map(({ path, hash }) => ({ path, baseHash: hash })),
+    ];
     const previewHash = hashStable({
       projectFile: project.projectFile,
       definition: request.definition,
@@ -321,7 +326,7 @@ async function loadDependencyHashes(
     path: catalogPath,
     baseHash: hashBytes(await readFile(await resolveExistingProjectPath(project, catalogPath))),
   })));
-  return [{ path: project.projectFile, baseHash: hashBytes(await readFile(project.absoluteProjectFile)) }, ...catalogs];
+  return [{ path: project.projectFile, baseHash: project.projectHash }, ...catalogs];
 }
 
 function uniqueDocuments(documents: readonly IndexedDocument[]): readonly IndexedDocument[] {

@@ -70,7 +70,7 @@ export async function createWorkspaceLifecycleDocument(
   targetPath: string,
   parameters: Readonly<Record<string, JsonValue>>,
 ): Promise<CreatedWorkspaceLifecycleDocument> {
-  const host = documentFacetFor(documentType.editor);
+  const host = documentFacetFor(project, documentType.editor);
   if (host === undefined || host.create === undefined) {
     throw new Error(`Editor '${documentType.editor}' does not expose create lifecycle semantics.`);
   }
@@ -89,7 +89,7 @@ export async function loadWorkspaceLifecycleDocument(
   project: ProjectContext,
   indexed: IndexedDocument,
 ): Promise<WorkspaceLifecycleDocument> {
-  const host = documentFacetFor(indexed.editor);
+  const host = documentFacetFor(project, indexed.editor);
   if (host === undefined) {
     throw new Error(`Editor '${indexed.editor}' does not expose a built-in lifecycle adapter.`);
   }

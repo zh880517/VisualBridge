@@ -63,6 +63,7 @@ export class WorkspaceDocumentIndex implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly fileWatchers: vscode.Disposable[] = [];
   private readonly semanticStore = new IncrementalSemanticSnapshotStore<PreparedWorkspaceDocument>();
+  private prepared: readonly PreparedWorkspaceDocument[] = [];
   private documentsValue: readonly IndexedDocument[] = [];
   private refreshTimer: NodeJS.Timeout | undefined;
   private refreshPromise: Promise<DocumentIndexRefreshResult> | undefined;
@@ -88,6 +89,10 @@ export class WorkspaceDocumentIndex implements vscode.Disposable {
     this.disposables.push(
       this.changeEmitter,
       this.progressEmitter,
+      modules.onDidChange((marker) => {
+        this.configureWatchers();
+        this.references.removeProjectSnapshot(marker);
+      }),
       projects.onDidChange(() => {
         this.configureWatchers();
         this.scheduleRefresh();
@@ -114,7 +119,7 @@ export class WorkspaceDocumentIndex implements vscode.Disposable {
 
   public incomingReferences(target: IndexedDocument): readonly IncomingDocumentReference[] {
     const targetPaths = new Set(target.sourcePaths);
-    const preparedByDocument = new Map(this.semanticStore.snapshot.values.map((entry) => [
+    const preparedByDocument = new Map(this.prepared.map((entry) => [
       indexedDocumentKey(entry.document),
       entry,
     ]));
@@ -187,6 +192,12 @@ export class WorkspaceDocumentIndex implements vscode.Disposable {
     } finally {
       if (this.refreshPromise === running) this.refreshPromise = undefined;
     }
+  }
+
+  public async waitForRefreshAfter(epoch: number): Promise<DocumentIndexRefreshStats> {
+    await this.refreshPromise;
+    if (this.refreshStats.epoch <= epoch) throw new Error("No new semantic index was published.");
+    return this.refreshStats;
   }
 
   public async rebuild(signal?: AbortSignal): Promise<DocumentIndexRefreshResult> {
@@ -278,6 +289,7 @@ export class WorkspaceDocumentIndex implements vscode.Disposable {
         const snapshot = snapshots.get(project.markerUri.toString());
         if (snapshot !== undefined) this.references.updateProjectSnapshot(project, snapshot);
       }
+      this.prepared = prepared;
       this.documentsValue = sortIndexedDocuments(loaded);
       this.refreshStatsValue = Object.freeze({
         epoch: refreshVersion,
@@ -312,7 +324,7 @@ export class WorkspaceDocumentIndex implements vscode.Disposable {
     this.disposeWatchers();
     const seen = new Set<string>();
     for (const project of this.projects.projects) {
-      for (const documentType of project.definition.documentTypes.filter((entry) => documentFacetFor(entry.editor) !== undefined)) {
+      for (const documentType of project.definition.documentTypes.filter((entry) => documentFacetFor(project, entry.editor) !== undefined)) {
         for (const pattern of [...documentType.include, ...documentType.catalogs]) {
           const key = `${project.rootUri.toString()}\u0000${pattern}`;
           if (seen.has(key)) continue;
@@ -378,7 +390,7 @@ function incomingReferenceNavigation(
   prepared: PreparedWorkspaceDocument | undefined,
   occurrencePath: string,
 ): { readonly navigation: IncomingGraphReferenceNavigation } | Record<string, never> {
-  const resolved = prepared?.incomingReference?.(occurrencePath);
+  const resolved = prepared?.navigation?.get(occurrencePath);
   if (resolved === undefined) return {};
   return {
     navigation: {

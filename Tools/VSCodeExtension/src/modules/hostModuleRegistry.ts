@@ -1,50 +1,5 @@
-/**
- * 宿主侧模块注册表（B1）。
- *
- * 职责（附录 D.2 / D.6）：
- * - 以 Project 为作用域保存模块状态（`loaded` / `failed` / `untrusted` / `disabled` / `stale`）、
- *   诊断、注册与 `dispose`，状态变化时发事件。
- * - 授权：Workspace Trust 且 Project Root 是本地 `file` scheme 才装载；否则全部 `untrusted`，
- *   **注册源不 activate 任何模块**。`onDidGrantWorkspaceTrust` 之后重新装载，无需重载窗口。
- * - 诊断合并进 Project File 诊断集合，并按 `modules[i]` / `documentTypes[i].editor` 定位。
- *
- * 注册源由 `ModuleRegistrationSource` 注入；B1 用进程内适配层，C2 换成 ModuleLoader 适配器。
- *
- * ── B1 已登记缺口（约束 / 为何现在做不到 / 归属）────────────────────────────────
- * 1) 约束：Restricted Mode 下不执行任何模块代码（含 require 时机）。
- *    现状：注册源与所有模块依赖的运行时路径（编辑器会话、文档语义索引、Catalog 解析、
- *    Catalog 绑定校验、create 系列命令与生命周期命令）在模块不可用时全部跳过；但扩展 bundle 仍静态
- *    import 四个领域包，bundle 加载时的包初始化（init_*）无条件发生，`evaluatedModuleIds`
- *    观测不到它。归属：把领域代码移出宿主 = C1（Modules 工程）+ C2（ModuleLoader）+ B2/B3
- *    （模块驱动会话与语义编排）。
- * 2) 约束：模块 Catalog 能力来自模块（附录 D.3 catalog facet）。
- *    现状：四个领域包已就地导出 `catalog` facet，宿主 `modules/documentFacetRegistry.ts`
- *    只做 editor → facet 映射，Catalog 解析/定义浏览/绑定校验都不再按 editor 分支；但解析仍在
- *    宿主 bundle 内执行，只能按 editor 可用性跳过。归属：C1/C2（facet 由 bundle 登记后彻底
- *    移出宿主）。
- * 3) 约束：`modules[].entry` 必须校验真实路径（D.1）。
- *    现状：B1 **完全不解析 entry**（只保存字符串），因此 `module.notFound` / `module.invalidPath`
- *    / `module.entryAlias` 永不触发。归属：C2。注意：Entity/Graph/Provider/Structured/Table
- *    五个 TestData 工程声明的 `Modules/<domain>.vbmodule.js` **尚不存在**（ModuleLoaderProject
- *    的 14 个 fixture bundle 已存在）；C2 实现 entry 解析前必须先补这五个文件，否则 trusted
- *    宿主工程会集体转为 failed。
- * 4) 约束：声明 hash 与 bundle 字节比对（D.1 `module.hashMismatch`）。
- *    现状：B1 只记录声明值并展示前 12 位，没有 bundle 字节可比。归属：C2。
- * 5) 约束：真实 `onDidGrantWorkspaceTrust` 路径要可验证。
- *    现状：VS Code 没有在测试内真正 grant 的公开 API；测试调用的是 initialize 订阅的同一个
- *    `handleGrantedTrust`，订阅本身只能由代码构造保证。归属：无（测试环境限制，已登记）。
- * 6) 约束：`disabled` / `stale` 状态可观测。
- *    现状：`disabled` 只有 editorConflict / apiVersionMismatch 两条路径且内置 id 与 editor
- *    一一对应，实际不可达；`stale` 只在定义变化→重载的瞬态出现。归属：C2/F4 接入后自然覆盖。
- * 7) 约束：dirty Table 自定义文档在模块失效时不得丢编辑。
- *    现状：TableEditorGate 遇到 dirty 面板不 dispose、只提示一次（不做 backup-on-dispose，
- *    因为宿主无法主动发起 backup；VS Code 的 backup 由编辑器侧驱动）。归属：B1 现状即取舍，
- *    C1/C2 的模块驱动 Table 编辑器需要原生 backup。
- * ────────────────────────────────────────────────────────────────────────────
- */
+/** 以工程文件 URI 管理授权、模块诊断和可用性，注册源负责解包与释放。 */
 import * as vscode from "vscode";
-import { MODULE_API_VERSION } from "@visualbridge/node-host";
-import type { JsonValue, VisualBridgeProjectDefinition } from "@visualbridge/core";
 import type { ProjectContext, ProjectRegistry } from "../project/projectRegistry";
 import type {
   HostLoadedModule,
@@ -58,6 +13,7 @@ import type {
   ModuleRegistrationSource,
   ModuleStatus,
 } from "./moduleRegistration";
+import { moduleDefinitionKey } from "./documentFacetRegistry";
 import { moduleUnavailableAuthorization } from "./moduleRegistration";
 
 /** 单个模块在一个 Project 内的状态快照。 */
@@ -119,9 +75,16 @@ interface ProjectModuleSet {
 }
 
 export class HostModuleRegistry implements vscode.Disposable {
-  private readonly changeEmitter = new vscode.EventEmitter<void>();
+  private readonly changeEmitter = new vscode.EventEmitter<string>();
   private readonly disposables: vscode.Disposable[] = [];
   private readonly byProject = new Map<string, ProjectModuleSet>();
+  private readonly requests = new Map<string, symbol>();
+  private isDirty: (project: ProjectContext) => boolean = () => false;
+
+  public guardReload(isDirty: (project: ProjectContext) => boolean): void {
+    this.isDirty = isDirty;
+  }
+
   private readonly pending = new Map<string, Promise<void>>();
   private readonly activationFailures = new Set<string>();
   private activationCountValue = 0;
@@ -170,11 +133,13 @@ export class HostModuleRegistry implements vscode.Disposable {
     const inFlight = this.pending.get(markerKey);
     if (inFlight !== undefined) {
       await inFlight;
-      return;
+      if (this.pending.get(markerKey) !== undefined) return this.ensureProject(project);
     }
+    if (!this.projects.projects.some((item) => item.markerUri.toString() === markerKey
+      && moduleDefinitionKey(item) === moduleDefinitionKey(project))) return;
     const existing = this.byProject.get(markerKey);
     if (existing === undefined
-      || existing.definitionKey !== moduleDefinitionKey(project.definition)
+      || existing.definitionKey !== moduleDefinitionKey(project)
       // 授权撤回（Trust 失效 / Project Root 变成远端 scheme）没有事件：每次按需装载时重读授权，
       // 一旦和上次记录的授权态不同就强制重载，把旧 loader 与注册面拆掉（编辑器因此回退只读）。
       || existing.authorized !== this.isAuthorized(project)) {
@@ -183,7 +148,8 @@ export class HostModuleRegistry implements vscode.Disposable {
   }
 
   public modulesFor(project: ProjectContext): readonly HostModuleState[] {
-    return this.byProject.get(project.markerUri.toString())?.modules ?? [];
+    const set = this.byProject.get(project.markerUri.toString());
+    return set?.definitionKey === moduleDefinitionKey(project) ? set.modules : [];
   }
 
   /**
@@ -241,11 +207,11 @@ export class HostModuleRegistry implements vscode.Disposable {
     }
 
     const set = this.byProject.get(project.markerUri.toString());
-    if (set === undefined) {
+    if (set === undefined || set.definitionKey !== moduleDefinitionKey(project)) {
       return {
         kind: "unavailable",
         reason: "stale",
-        message: "模块状态尚未就绪，已回退为只读视图。",
+        message: "工程模块尚未就绪，已回退为只读视图。存在未保存的文档时，请保存后重新加载模块。",
       };
     }
 
@@ -329,10 +295,10 @@ export class HostModuleRegistry implements vscode.Disposable {
    *
    * 不求值新 bundle：宿主据此提示用户重载（`reloadAllProjects`），由用户决定何时切换。
    */
-  public async refreshStale(): Promise<readonly string[]> {
+  public async refreshStale(only?: ProjectContext): Promise<readonly string[]> {
     if (this.disposed) return [];
     const stale: string[] = [];
-    for (const project of this.projects.projects) {
+    for (const project of only === undefined ? this.projects.projects : [only]) {
       if (!this.isAuthorized(project)) continue;
       const affected = await this.source.refreshStale?.(project) ?? [];
       if (affected.length === 0) continue;
@@ -348,7 +314,7 @@ export class HostModuleRegistry implements vscode.Disposable {
         }),
       });
     }
-    if (stale.length > 0) this.changeEmitter.fire();
+    // stale 仅表示磁盘变更，用户确认前 editorOwners 和编辑会话继续使用同一代。
     return stale;
   }
 
@@ -377,9 +343,11 @@ export class HostModuleRegistry implements vscode.Disposable {
 
   /** 仅测试用：按 marker key 释放某个 Project 的模块与 facet（模拟关闭该工程）。 */
   public disposeProjectModulesForTest(markerKey: string): boolean {
+    this.requests.delete(markerKey);
+    this.pending.delete(markerKey);
     const existed = this.byProject.delete(markerKey);
     this.source.disposeProject(markerKey);
-    if (existed) this.changeEmitter.fire();
+    if (existed) this.changeEmitter.fire(markerKey);
     return existed;
   }
 
@@ -399,6 +367,8 @@ export class HostModuleRegistry implements vscode.Disposable {
     this.disposed = true;
     this.disposables.splice(0).forEach((disposable) => disposable.dispose());
     // 模块注册与 bundle 求值都由注册源持有；这里只负责停止观察。
+    this.requests.clear();
+    this.pending.clear();
     this.source.dispose();
     this.byProject.clear();
     this.changeEmitter.dispose();
@@ -413,19 +383,26 @@ export class HostModuleRegistry implements vscode.Disposable {
     if (this.disposed) return;
     const activeProjects = new Map(this.projects.projects.map((project) => [project.markerUri.toString(), project]));
 
+    for (const key of this.requests.keys()) {
+      if (activeProjects.has(key)) continue;
+      this.requests.delete(key);
+      this.pending.delete(key);
+      if (!this.byProject.has(key)) this.source.disposeProject(key);
+    }
     for (const [markerKey, set] of [...this.byProject]) {
       if (activeProjects.has(markerKey)) continue;
       this.source.disposeProject(markerKey);
       this.byProject.delete(markerKey);
       this.projects.setModuleDiagnostics(set.markerUri, []);
       this.output.appendLine(`[modules] Project '${set.projectId}' closed; module registrations disposed.`);
-      this.changeEmitter.fire();
+      this.changeEmitter.fire(markerKey);
     }
 
     const reloads: Promise<void>[] = [];
     for (const project of activeProjects.values()) {
       const existing = this.byProject.get(project.markerUri.toString());
-      if (existing !== undefined && existing.definitionKey === moduleDefinitionKey(project.definition)) {
+      if (existing !== undefined && existing.definitionKey === moduleDefinitionKey(project)
+        && existing.authorized === this.isAuthorized(project)) {
         continue;
       }
       reloads.push(this.reloadProject(project, reason));
@@ -444,44 +421,44 @@ export class HostModuleRegistry implements vscode.Disposable {
     await Promise.all([...this.projects.projects].map((project) => this.reloadProject(project, reason, force)));
   }
 
-  private reloadProject(project: ProjectContext, reason: string, force = false): Promise<void> {
+  public reloadProject(project: ProjectContext, reason: string, force = false): Promise<void> {
     const markerKey = project.markerUri.toString();
-    const previous = this.pending.get(markerKey) ?? Promise.resolve();
-    const current = previous
-      .catch(() => undefined)
-      .then(() => this.loadProject(project, reason, force));
+    const request = Symbol();
+    this.requests.set(markerKey, request);
+    const expected = moduleDefinitionKey(project);
+    const current = this.loadProject(project, reason, force, () => this.requests.get(markerKey) === request
+      && this.projects.projects.some((item) => item.markerUri.toString() === markerKey && moduleDefinitionKey(item) === expected));
     this.pending.set(markerKey, current);
     return current.finally(() => {
       if (this.pending.get(markerKey) === current) this.pending.delete(markerKey);
     });
   }
 
-  private async loadProject(project: ProjectContext, reason: string, force = false): Promise<void> {
+  private async loadProject(project: ProjectContext, reason: string, force: boolean, current: () => boolean): Promise<void> {
     if (this.disposed) return;
     const markerKey = project.markerUri.toString();
     const previous = this.byProject.get(markerKey);
-    const definitionKey = moduleDefinitionKey(project.definition);
+    const definitionKey = moduleDefinitionKey(project);
 
-    // 定义变了：先把旧注册标记 stale 并发事件，避免 UI 停在 loaded（P1：状态变化要驱动重建）。
-    if (previous !== undefined && previous.definitionKey !== definitionKey
-      && previous.modules.some((module) => module.status === "loaded")) {
-      this.byProject.set(markerKey, {
-        ...previous,
-        modules: previous.modules.map((module) => (
-          module.status === "loaded" ? { ...module, status: "stale" } : module
-        )),
-      });
-      this.changeEmitter.fire();
-    }
-
-    // 未受信任或 VB_SKIP_MODULES=1 时注册源不会求值任何 bundle，这里也不会向它要 manifest。
-    // 授权判据由注册源给出（与 `prepare` 内部同一个函数）：Trusted 且本地 file scheme。
     const authorization = this.source.authorizationFor(project);
+    const canPublish = () => current() && this.source.authorizationFor(project) === authorization
+      && !(previous?.authorized && authorization === "trusted" && reason !== "activationFailure" && this.isDirty(project));
+    if (!canPublish()) {
+      this.output.appendLine(`[modules] ${project.definition.projectId} 有未保存的修改，保留原模块，保存后可重新加载。`);
+      return;
+    }
     let loaderModules: readonly HostLoadedModule[] = [];
     let prepareFailure: string | undefined;
     try {
-      loaderModules = await this.prepareModules(project, force);
+      let deferred = false;
+      await this.source.prepare(project, force, () => {
+        deferred = !canPublish();
+        return !deferred;
+      });
+      if (deferred || !current()) return;
+      loaderModules = this.source.modules(project);
     } catch (errorValue) {
+      if (!canPublish()) return;
       // 单个 Project 的装载失败（例如 webview 解包目录不可写）不得打挂 activate：
       // 只让该 Project 的模块落到 failed，其余 Project 与编辑器照常工作。
       prepareFailure = errorValue instanceof Error ? errorValue.message : String(errorValue);
@@ -640,21 +617,15 @@ export class HostModuleRegistry implements vscode.Disposable {
       documentDiagnostics,
     };
     this.byProject.set(markerKey, set);
+    this.changeEmitter.fire(markerKey);
     await this.publishDiagnostics(set);
+    if (!current()) return;
     this.notifyReloadedModules(previous, set);
 
     const summary = modules.map((module) => `${module.id}=${module.status}`).join(", ");
     this.output.appendLine(`[modules] ${project.definition.projectId}: ${summary || "no declared modules"} (${reason}).`);
-    this.changeEmitter.fire();
   }
 
-  /**
-   * 重载后模块 bundle 版本变了的那些 editor，给用户一条可操作的可见提示。
-   *
-   * 已打开的面板仍持旧 facet/旧 controller，而宿主不会重建会话（`documentEditorProvider` 对
-   * `stale` 只重开只读壳），所以必须明确告诉用户"重新打开文档才会用新版本"。
-   * 旧 `<hash>` 目录在本次会话内保留（清理只在激活时做），所以旧面板不会 404。
-   */
   private notifyReloadedModules(previous: ProjectModuleSet | undefined, next: ProjectModuleSet): void {
     if (previous === undefined || this.disposed) return;
     const previousHashes = new Map(
@@ -668,7 +639,7 @@ export class HostModuleRegistry implements vscode.Disposable {
       for (const editor of editorsOf(module)) reloadedEditors.add(editor);
     }
     if (reloadedEditors.size === 0) return;
-    const message = `模块已更新（${[...reloadedEditors].sort().join(", ")}），请重新打开该文档以使用新版本。`;
+    const message = `工程 ${next.projectId} 的模块已更新（${[...reloadedEditors].sort().join(", ")}），若页面尚未刷新，请重新打开该文档。`;
     this.reloadNotices.push(message);
     if (this.reloadNotices.length > 20) this.reloadNotices.shift();
     this.output.appendLine(`[modules] ${message}`);
@@ -698,13 +669,7 @@ export class HostModuleRegistry implements vscode.Disposable {
         entry.diagnostic,
       ));
     }
-    this.projects.setModuleDiagnostics(project.markerUri, items);
-  }
-
-  private async prepareModules(project: ProjectContext, force = false): Promise<readonly HostLoadedModule[]> {
-    // 授权判断交给注册源：未受信任时它会释放该 Project 的 loader 并立即返回。
-    await this.source.prepare(project, force);
-    return this.source.modules(project);
+    if (this.byProject.get(set.markerKey) === set) this.projects.setModuleDiagnostics(project.markerUri, items);
   }
 
   private isAuthorized(project: ProjectContext): boolean {
@@ -715,17 +680,6 @@ export class HostModuleRegistry implements vscode.Disposable {
   private resolveTrust(): boolean {
     return this.trustOverride ?? this.isWorkspaceTrusted();
   }
-}
-
-function moduleDefinitionKey(definition: VisualBridgeProjectDefinition): string {
-  // `documentTypes[].editor` 参与第二段诊断与 editor 归属，改它也会让旧诊断过期，必须进 key。
-  return JSON.stringify({
-    modules: definition.modules,
-    documentTypes: definition.documentTypes.map((documentType) => ({
-      id: documentType.id,
-      editor: documentType.editor,
-    })),
-  });
 }
 
 function modulePath(index: number): string {

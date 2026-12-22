@@ -12,6 +12,7 @@ import {
   MODULE_ERROR_CODES,
   ModuleLoader,
   ModuleLoaderError,
+  ProjectModuleRegistry,
 } from "../dist/index.js";
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
@@ -409,14 +410,14 @@ test("buildModule output is evaluable by ModuleLoader", async (t) => {
     "  return {",
     "    editors: [{",
     '      editor: "sample",',
-    "      storage: {",
-    '        kind: "text",',
-    "        codec: {",
-    "          parse(text: string) { return { success: true, document: { text }, diagnostics: [] }; },",
-    "          render(document: { text: string }) { return document.text; },",
-    "        },",
-    "      },",
     "      semantic: {",
+    '        storage: "text",',
+    "        references: [],",
+    "        parseText(text: string) { return { success: true, document: { text }, diagnostics: [] }; },",
+    "        async renderSources(document, sources) { return [{ path: sources[0].path, bytes: Buffer.from(document.text) }]; },",
+    "        collectOwnedIdentities() { return []; },",
+    "        remapOwnedIdentities(document) { return { success: true, document, diagnostics: [] }; },",
+    "        deleteOwnedTarget(document) { return { success: true, document, diagnostics: [] }; },",
     '        editor: "sample",',
     '        describe() { return { title: "Sample" }; },',
     "        validate() { return []; },",
@@ -446,6 +447,10 @@ test("buildModule output is evaluable by ModuleLoader", async (t) => {
   });
   assert.equal(built.manifest.id, "visualbridge.integration");
   assert.deepEqual(built.manifest.editors, ["sample"]);
+  const sdkVersion = JSON.parse(await readFile(path.join(REPOSITORY_ROOT, "ModuleSdk", "package.json"), "utf8")).version;
+  assert.equal(built.manifest.sdkVersion, sdkVersion);
+  assert.deepEqual(built.inputs.map((input) => path.relative(temporaryDirectory, input)).sort(),
+    ["module.ts", "webview.css", "webview.ts"]);
   assert.match(built.hash, /^sha256:[0-9a-f]{64}$/u);
   const bytes = await readFile(built.outfile);
   assert.equal(built.hash, `sha256:${createHash("sha256").update(bytes).digest("hex")}`);
@@ -463,6 +468,222 @@ test("buildModule output is evaluable by ModuleLoader", async (t) => {
   assert.equal(loader.result.modules[0].status, "loaded");
   assert.deepEqual([...loader.result.editors.keys()], ["sample"]);
   assert.match(loader.result.modules[0].webviews.sample.script, /in a webview string/u);
+});
+
+test("rejects incompatible registrations before allocating controllers or claiming names", async (t) => {
+  const projectRoot = await copyFixtureProject(t);
+  const good = "Modules/good.vbmodule.js";
+  const source = await readFile(path.join(projectRoot, good), "utf8");
+  const id = "fixture.invalid";
+  const entry = "Modules/invalid.vbmodule.js";
+  for (const [field, mutation] of [
+    ["session.createController", "editor.session = { state() {}, handle() {} };"],
+    ["semantic.parseText", "delete editor.semantic.parseText;"],
+    ["semantic.renderSources", "delete editor.semantic.renderSources;"],
+    ["semantic.planSources", "editor.semantic.storage = 'sources';"],
+    ["semantic.parseSources", "editor.semantic.storage = 'sources'; editor.semantic.planSources = () => [];"],
+    ["semantic.storage", "delete editor.semantic.storage; editor.storage = { kind:'text', codec:{ parse(){}, render(){} } };"],
+    ["semantic.deleteOwnedTarget", "delete editor.semantic.deleteOwnedTarget;"],
+    ["catalog.parse", "editor.catalog = { editor: 'fixture', extensions:['.json'], adapter:{ parse(){}, build(){} } };"],
+    ["create.prepare", "editor.create = { choices(){}, render(){} };"],
+    ["create.createDocument", "editor.create = { prepare(){} };"],
+    ["reveal.messageType", "editor.reveal = { readTarget(){} };"],
+    ["reveal.resultMessageType", "editor.reveal = { readTarget(){}, messageType:'show' };"],
+    ["reveal.createMailbox", "editor.reveal = { readTarget(){}, messageType:'show', resultMessageType:'shown' };"],
+    ["mcp.queryDocument", "editor.mcp = { editor:'fixture', queryCatalog(){} };"],
+    ["debug.connectOnOpen", "editor.debug.connectOnOpen = 'true';"],
+    ["presentation.icon", "editor.presentation = { icon:42 };"],
+    ["webview", "editor.webview = 'missing';"],
+    ["duplicate", "registration.editors.push(editor);"],
+  ]) {
+    await t.test(field, async () => {
+      await writeFile(path.join(projectRoot, entry), source + `
+        module.exports.manifest.id = "${id}";
+        const original = module.exports.activate;
+        module.exports.activate = host => {
+          const registration = original(host);
+          const editor = registration.editors[0];
+          editor.session.createController = () => host.log("error", "constructed");
+          ${mutation}
+          return registration;
+        };`);
+      const { loader, hostLogs } = await createFixtureLoader({
+        projectRoot, modules: [{ id, entry }, { id: "visualbridge.fixture.good", entry: good }],
+      });
+      const [invalid, valid] = loader.result.modules;
+      assert.equal(invalid.status, "failed");
+      const suffix = field === "duplicate" ? "1].editor" : "0]." + field;
+      assert.ok(invalid.diagnostics.some((d) =>
+        d.code === "module.registrationInvalid" && d.path === "modules[0].editors[" + suffix));
+      assert.equal(valid.status, "loaded");
+      assert.equal(loader.result.editors.get("fixture").id, valid.id);
+      assert.equal(loader.result.referenceKinds.get("fixture.asset"), valid.id);
+      assert.equal(loader.result.debugCategories.get("fixture.debug"), valid.id);
+      assert.equal(hostLogs.some((entry) => entry.message === "constructed"), false);
+      assert.equal(hostLogs.filter((entry) => entry.message === "fixture.good.dispose").length, 1);
+      loader.dispose();
+    });
+  }
+});
+
+test("isolates editors, reference kinds, options and debug state by project generation", async () => {
+  const shared = {
+    projectId: "same-business-id",
+    modules: [{ id: "visualbridge.fixture.good", entry: "Modules/good.vbmodule.js", options: { nested: { value: 1 } } }],
+  };
+  const a = await createFixtureLoader(shared);
+  const b = await createFixtureLoader(shared);
+  const first = new ProjectModuleRegistry(a.loader, 11);
+  const second = new ProjectModuleRegistry(b.loader, 12);
+  const left = first.resolveEditor("fixture");
+  const right = second.resolveReferenceKind("fixture.asset");
+  assert.equal(left.hash, right.hash);
+  assert.equal(left.generation, 11);
+  assert.equal(right.generation, 12);
+  assert.equal(first.resolveReferenceKind("fixture.asset"), left);
+  assert.notEqual(left.registration, right.registration);
+  assert.notEqual(left.options.nested, right.options.nested);
+  assert.equal(left.registration.session.createController().state instanceof Function, true);
+  assert.equal(left.registration.debug.onRecord({}, {}).calls, 1);
+  assert.equal(right.registration.debug.onRecord({}, {}).calls, 1);
+  const unavailable = new ProjectModuleRegistry((await createFixtureLoader({ ...shared, trusted: false })).loader, 13);
+  assert.equal(unavailable.resolveEditor("fixture"), undefined);
+  assert.match(unavailable.unavailableReason("fixture"), /trust/u);
+  unavailable.dispose();
+  second.dispose();
+  second.dispose();
+  assert.equal(b.hostLogs.filter((event) => event.message === "fixture.good.dispose").length, 1);
+  assert.deepEqual(second.listEditors(), []);
+  assert.equal(second.resolveReferenceKind("fixture.asset"), undefined);
+  assert.equal(first.resolveEditor("fixture").registration.debug.onRecord({}, {}).calls, 2);
+  first.dispose();
+});
+
+test("late activation cannot republish after a newer reload or close", async (t) => {
+  for (const close of [false, true]) {
+    const projectRoot = await copyFixtureProject(t);
+    const entry = "Modules/good.vbmodule.js";
+    const file = path.join(projectRoot, entry);
+    const started = Promise.withResolvers();
+    const ready = Promise.withResolvers();
+    const disposed = [];
+    await writeFile(file, await readFile(file, "utf8") + `
+      const activate = module.exports.activate;
+      module.exports.activate = async host => {
+        host.started(host.project);
+        await host.ready;
+        return activate(host);
+      };`);
+    const loader = await ModuleLoader.create({
+      projectRoot,
+      projectId: "test",
+      modules: [],
+      trusted: true,
+      documentTypes: ["fixture", "other"].map((editor) => ({ id: editor, editor, include: [], exclude: [], catalogs: [] })),
+      createHost: () => ({
+        started: started.resolve, ready: ready.promise,
+        log: (_, message) => { if (message === "fixture.good.dispose") disposed.push(message); },
+      }),
+    });
+    const loading = loader.reload([
+      { id: "visualbridge.fixture.builtin", entry: "Modules/builtin.vbmodule.js" },
+      { id: "visualbridge.fixture.good", entry, options: { state: "old" } },
+    ]);
+    const view = await started.promise;
+    const pending = await loader.refreshStale();
+    assert.deepEqual(pending.modules, []);
+    assert.equal(pending.editors.size, 0);
+    assert.deepEqual(view.documentTypes.map((d) => d.editor), ["fixture"]);
+    assert.equal(view.options.state, "old");
+    if (close) loader.dispose();
+    else await loader.reload([{ id: "visualbridge.fixture.builtin", entry: "Modules/builtin.vbmodule.js" }]);
+    ready.resolve();
+    await loading;
+    assert.deepEqual([...loader.result.editors.keys()], close ? [] : ["fixture-builtin"]);
+    loader.dispose();
+    assert.equal(disposed.length, 1);
+  }
+});
+
+test("untrusted and disabled modules never evaluate and API mismatch never activates", async (t) => {
+  const projectRoot = await copyFixtureProject(t);
+  const entry = "Modules/probe.vbmodule.js";
+  const id = "fixture.probe";
+  const countFile = path.join(projectRoot, "evaluations");
+  await writeFile(path.join(projectRoot, entry), `
+    const mark = value => require("node:fs").appendFileSync(${JSON.stringify(countFile)}, value);
+    mark("evaluate");
+    module.exports = {
+      manifest: { id: "fixture.probe", apiVersion: 99, version: "old", editors: ["probe"] },
+      activate() { mark("activate"); }, webviews: {},
+    };`);
+  for (const options of [{ trusted: false }, { disabledModuleIds: [id] }, { trusted: true }]) {
+    const { loader } = await createFixtureLoader({ projectRoot, modules: [{ id, entry }], ...options });
+    if (options.trusted === true) {
+      assert.equal(await readFile(countFile, "utf8"), "evaluate");
+      assert.equal(loader.result.modules[0].diagnostics[0].code, "module.apiVersionMismatch");
+    } else {
+      assert.equal(existsSync(countFile), false);
+    }
+    loader.dispose();
+  }
+});
+
+test("all shipped bundles create independent controllers and retain editor metadata", async () => {
+  const expected = ["graph", "entity", "structured", "table"];
+  const { sdkVersion } = JSON.parse(await readFile(path.join(REPOSITORY_ROOT, "Modules", "build.targets.json"), "utf8"));
+  const loader = await ModuleLoader.create({
+    projectRoot: path.join(REPOSITORY_ROOT, "Modules"),
+    projectId: "test",
+    modules: expected.map((id) => ({ id: "visualbridge." + id, entry: id + ".vbmodule.js" })),
+    trusted: true,
+    sdkVersion,
+  });
+  const registry = new ProjectModuleRegistry(loader, 1);
+  assert.deepEqual(loader.result.diagnostics, []);
+  assert.deepEqual(registry.listEditors().map((e) => e.editor), expected);
+  for (const { registration, module, editor } of registry.listEditors()) {
+    assert.equal(module.manifest.sdkVersion, sdkVersion);
+    assert.equal(registration.presentation.displayName.toLowerCase(), editor);
+    assert.ok(registration.presentation.icon);
+    const left = registration.session.createController();
+    const right = registration.session.createController();
+    assert.notEqual(left, right);
+    assert.equal(typeof left.state, "function");
+    assert.equal(typeof right.handle, "function");
+    left.dispose?.();
+    right.dispose?.();
+  }
+  assert.equal(registry.resolveEditor("graph").registration.debug.connectOnOpen, true);
+  const table = registry.resolveEditor("table").registration.reveal;
+  assert.deepEqual(table.readTarget({ sheetId: "sheet", rowId: "row" }), { sheetId: "sheet", rowId: "row" });
+  for (const bad of ["", "a".repeat(513), "\u0001", "\u007f", 42, null]) {
+    assert.equal(table.readTarget({ sheetId: bad, rowId: "row" }), undefined);
+    assert.equal(table.readTarget({ sheetId: "sheet", rowId: bad }), undefined);
+  }
+  registry.dispose();
+});
+
+test("malformed webview resources report the offending key before activation", async (t) => {
+  const projectRoot = await copyFixtureProject(t);
+  const entry = "Modules/good.vbmodule.js";
+  const file = path.join(projectRoot, entry);
+  const source = await readFile(file, "utf8");
+  for (const [mutation, field] of [
+    ["module.exports.webviews.fixture.script = null", 'webviews["fixture"].script'],
+    ["delete module.exports.webviews.fixture.style", 'webviews["fixture"].style'],
+    ["module.exports.webviews['bad/key'] = module.exports.webviews.fixture", 'webviews["bad/key"]'],
+  ]) {
+    await writeFile(file, source + mutation);
+    const { loader, hostLogs } = await createFixtureLoader({
+      projectRoot, modules: [{ id: "visualbridge.fixture.good", entry }],
+    });
+    assert.equal(loader.result.modules[0].status, "failed");
+    assert.equal(loader.result.diagnostics[0].code, "module.registrationInvalid");
+    assert.equal(loader.result.diagnostics[0].path, "modules[0]." + field);
+    assert.deepEqual(hostLogs, []);
+    loader.dispose();
+  }
 });
 
 async function createFixtureLoader(overrides = {}) {

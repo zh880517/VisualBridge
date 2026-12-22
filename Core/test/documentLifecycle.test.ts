@@ -336,6 +336,24 @@ test("shared dependency builder canonicalizes the same physical and Reference sn
   ]);
 });
 
+test("lifecycle binds preview to the loaded module bytes even when the project and documents are unchanged", async () => {
+  const hashPayload = (payload: string) => createHash("sha256").update(payload).digest("hex");
+  const dependencies = async (hash: string) => {
+    const result = await buildCanonicalDocumentLifecycleDependencies({
+      projectId: "sample.project",
+      project: { path: "VisualBridge.project.vbjson", hash: "project" },
+      modules: [{ path: "Modules\\probe.vbmodule.js", hash }],
+      catalogs: [],
+      documents: [],
+      index: [],
+    }, hashPayload);
+    return result.find((entry) => entry.kind === "project")!;
+  };
+  const before = await dependencies("A1");
+  assert.deepEqual(before.paths, ["Modules/probe.vbmodule.js", "VisualBridge.project.vbjson"]);
+  assert.notEqual(before.hash, (await dependencies("A2")).hash);
+});
+
 test("lifecycle canonical ordering is a UTF-16 total order independent of reverse Unicode input", () => {
   const ordered = ["Z", "a", "e\u0301", "é", "\uD83D", "😀", "\uDE00", "\uE000"];
   const reversed = [...ordered].reverse();

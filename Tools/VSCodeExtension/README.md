@@ -25,7 +25,7 @@ code --install-extension .\Tools\VSCodeExtension\artifacts\visualbridge.vsix --f
 
 ## Project 与文件路由
 
-Project File 的 `documentTypes[].editor` 是可扩展的稳定 Adapter ID，Project Schema 与 Core 接受任意合法值。当前 VSIX 为 `graph`、`entity`、`structured` 和 `table` 注册领域 Adapter；匹配其他稳定 ID 的文本文件仍可进入通用只读 Document Shell，显示 Project、Document Type、Adapter ID、路径和当前源码，但没有领域编辑、Catalog 语义、语义索引、Reference 或 Lifecycle。MCP Project API 会把这类声明保留为 `adapterAvailable: false`，需要领域 Adapter 的 MCP 操作不可用。稳定 `id` 表示项目业务子类，`include` / `exclude` 拥有文件归属；扩展名不是类型判别器。
+Project File 的 `documentTypes[].editor` 是可扩展的稳定 Adapter ID，Project Schema 与 Core 接受任意合法值。VS Code 按工程文件 URI 和 editor 查找 `modules[]` 装载的实现。每个工程可使用独立版本，同一模块也能提供多个 editor。不可用的 editor 进入通用只读 Document Shell，显示 Project、Document Type、Adapter ID、路径和可安全预览的文本源码，但没有领域编辑、Catalog 语义、语义索引、Reference 或 Lifecycle。MCP Project API 会把这类声明保留为 `adapterAvailable: false`，需要领域 Adapter 的 MCP 操作不可用。稳定 `id` 表示项目业务子类，`include` / `exclude` 拥有文件归属；扩展名不是类型判别器。
 
 Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.vbentity` 和 `.vbconfig`，但这些只是静态便利入口，文件仍必须被 Project Registry 唯一匹配到一个声明的稳定 `editor` ID。项目自定义后缀使用 **VisualBridge: Open Document**、Documents 视图或工作区级 `workbench.editorAssociations`；已注册 ID 进入对应领域编辑器，未注册 ID 进入通用只读 Shell。`.csv`、`.xlsx` 等通用格式不会通过用户级关联被 VisualBridge 全局强制接管；Table 使用可选的通配 Custom Editor，并在打开后验证 Project 归属。
 
@@ -38,11 +38,12 @@ Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.
 | `visualbridge.refreshProjects` | VisualBridge: Refresh Projects | 重新发现并验证工作区 Project。 |
 | `visualbridge.openDocument` | VisualBridge: Open Document | 按 Project Registry 打开 Explorer/URI 指向的语义文档。 |
 | `visualbridge.openProjectSettings` | VisualBridge: Open Project Settings | 打开有效 Project File 的结构化 Settings Editor。 |
+| `visualbridge.reloadModules` | VisualBridge: Reload Modules | 为选中的受信任本地工程重新装载模块。存在未保存的编辑时，可选择保存后重载或稍后处理。 |
 | `visualbridge.createGraphDocument` | VisualBridge: Create Graph Document | 创建 Graph 文档。 |
 | `visualbridge.createEntityDocument` | VisualBridge: Create Entity Document | 创建 Entity 文档。 |
 | `visualbridge.createStructuredDocument` | VisualBridge: Create Structured Config | 创建 Structured Config。 |
 | `visualbridge.createTableDocument` | VisualBridge: Create Table Document | 创建 CSV-compatible 或 XLSX Table。 |
-| `visualbridge.createDocument` | VisualBridge: Create Document | 从 Project Document Type 统一选择并创建。 |
+| `visualbridge.createDocument` | VisualBridge: Create Document | 按工程列出具有创建能力的 Document Type，选择后通过 Lifecycle 新建。 |
 | `visualbridge.safeDeleteElement` | VisualBridge: Safe Delete Element | 由领域编辑器携带结构化目标发起元素 Safe Delete；不接受无目标的手工删除。 |
 | `visualbridge.manageUnsavedDocuments` | VisualBridge: Show Unsaved Documents | 聚焦 Unsaved Documents 视图；Lifecycle 的 workspaceDirty 报错也可直接打开。 |
 | `visualbridge.unsavedDocuments.refresh` | Refresh Unsaved Documents | 刷新未保存文档视图。 |
@@ -87,7 +88,7 @@ Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.
 | `visualbridge.projectSettingsEditor` | `default` | `VisualBridge.project.vbjson` 的 Project Settings。 |
 | `visualbridge.documentEditor` | `default` | `.vbgraph`、`.vbentity`、`.vbconfig` 的便利入口；已注册文本 Adapter 进入领域会话，未注册稳定 ID 进入通用只读 Shell。 |
 | `visualbridge.documentEditor.option` | `option` | 任意扩展名的可选文本 Document 入口，沿用同一 Adapter/Shell 路由。 |
-| `visualbridge.tableEditor` | `option` | 任意扩展名的可选 Table Custom Editor，实际要求 Project Registry 匹配 `editor: "table"`。 |
+| `visualbridge.tableEditor` | `option` | 多源文档的兼容入口，根据已授权 editor 声明的 `semantic.storage: "sources"` 路由。 |
 
 ## 当前编辑能力
 
@@ -95,7 +96,7 @@ Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.
 - Entity V1 / Entity Catalog V1：根字段、有序 Component 卡片、搜索添加、启用、拖动、复制、Safe Delete、共享递归 Form/Reference 和外部修改冲突提示。
 - Structured Config V1：Project 唯一类型绑定、完整递归字段、Reference、确定性 JSON、Undo/Redo 和外部修改冲突提示。
 - Table V1 / Table Catalog V1：CSV family、XLSX、稳定记录列表虚拟化、搜索、共享 Form、行操作、Reference、完整 physical manifest Hash 和阶段化保存。
-- 未注册稳定 Adapter ID：通用只读 Document Shell，只显示匹配元数据与当前源码，不建立领域会话、语义索引或 Lifecycle 能力。
+- 未注册稳定 Adapter ID：通用只读 Document Shell，只显示匹配元数据、原因和可安全预览的文本源码，不建立领域会话、语义索引或 Lifecycle 能力。
 - Project Settings：Document Root/Type、glob、Catalog、Table Layout、Provider 的结构化 Operation 与 WorkspaceEdit。
 - Document Browser / Catalog Browser：统一索引、Problems、Reference、Refactor、Lifecycle 和 Catalog 来源状态。
 
@@ -103,7 +104,7 @@ Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.
 
 ## Trust、诊断与日志
 
-扩展声明 `untrustedWorkspaces.supported=true` 和 `virtualWorkspaces.supported=false`。Restricted Mode 可以加载源文档、Catalog 和声明式内置能力，但绝不启动 Project Provider。Provider 是当前用户权限下的受信任 `.mjs` 工程代码，只在 Workspace Trust 允许时以独立子进程运行；它只能通过 V2 协议增加 Reference/Validator，不能增加写 Operation。
+扩展声明 `untrustedWorkspaces.supported=true` 和 `virtualWorkspaces.supported=false`。Restricted Mode 可检查 Project File，领域文档仅显示只读 Shell，不装载模块、不运行模块 Catalog 解析器，也不启动 Project Provider。授予 Trust 后，本地工程的 `modules[]` 以受信任的进程内代码执行，`VB_SKIP_MODULES=1` 可跳过模块装载。Provider 是当前用户权限下的受信任 `.mjs` 工程代码，只在 Workspace Trust 允许时以独立子进程运行；它只能通过 V2 协议增加 Reference/Validator，不能增加写 Operation。
 
 - Project、Catalog、Document、Reference 和 Provider 诊断发布到 VS Code **Problems**。
 - Project/Index 刷新、Provider stderr/结构化生命周期、Lifecycle、Refactor 和事务摘要写入 **Output / VisualBridge**。
@@ -138,4 +139,4 @@ Runner 使用官方 `@vscode/test-electron` 和固定 VS Code `1.105.1`，把 `T
 npm run test:vscode:cli
 ```
 
-该命令检查精确 `kyl.visualbridge` 身份/版本、Extension entry、全部 manifest JSON Schema、icon、五个 UI JS/CSS bundle（四类文档编辑器与 Project Settings），拒绝测试文件、打包脚本和 source map 泄漏，然后通过固定 VS Code runtime 证明安装包能够从 `workspaceContains` 激活、调用注册命令并打开 Graph Custom Editor。CLI 安装成功不等同于所有交互通过；领域 Operation 和页面行为仍由 Core/Editor/Host 自动化分别验证。
+该命令检查精确 `kyl.visualbridge` 身份/版本、Extension entry、全部 manifest JSON Schema、icon、Project Settings 的 Webview JS/CSS 和宿主 bundle 的依赖边界（四域 Webview 资源由工程模块分发），拒绝测试文件、打包脚本和 source map 泄漏，然后通过固定 VS Code runtime 证明安装包能够从 `workspaceContains` 激活、调用注册命令并打开 Graph Custom Editor。CLI 安装成功不等同于所有交互通过；领域 Operation 和页面行为仍由 Core/Editor/Host 自动化分别验证。

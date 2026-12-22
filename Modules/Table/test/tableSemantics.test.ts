@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { parseProjectFile } from "@visualbridge/module-sdk";
-import type * as ProjectFixture from "../../../TestData/projectFixture.js";
 import ExcelJS = require("exceljs");
 import {
   applyTableOperations,
@@ -30,14 +29,6 @@ import {
 } from "../index";
 
 const fixtureRoot = path.resolve(__dirname, "../../../../TestData/TableSemanticProject");
-
-// dist 布局比源码多一层，运行时按编译输出深度解析仓库根的共享 fixture；类型走源码路径。
-const { createTestProject } = require(path.resolve(
-  __dirname,
-  "../../../..",
-  "TestData",
-  "projectFixture.js",
-)) as typeof ProjectFixture;
 
 async function loadFixture(): Promise<{
   readonly tableType: TableTypeDefinition;
@@ -76,15 +67,17 @@ async function loadFixture(): Promise<{
 }
 
 test("Project File v2 reads the Table layout from the visualbridge.table module options", () => {
-  const project = (layout: unknown): string => JSON.stringify(createTestProject({
+  const project = (layout: unknown): string => JSON.stringify({
+    formatVersion: 2,
     projectId: "sample.table",
+    documentTypes: [],
     documentRoots: ["Tables"],
     modules: [{
       id: "visualbridge.table",
       entry: "Modules/table.vbmodule.js",
       options: { tableLayout: layout },
     }],
-  }));
+  });
 
   const valid = parseProjectFile(project({ nameKeyRow: 3, dataStartRow: 5 }));
   assert.equal(valid.success, true);

@@ -8,7 +8,7 @@
 
 ## 激活与公开入口
 
-扩展在工作区包含 `VisualBridge.project.vbjson` 时激活。激活过程创建 Project Registry、Project Provider Service、Workspace Document Index、Reference Service、Reference Refactor、Document Lifecycle、三个文本文档编辑会话族、Table CustomDocument Provider、Project Settings Provider，以及 Documents、Catalogs、Problems / References、Unsaved Documents 四棵 Tree View；随后启动供 Unity Editor 连接的本地 Editor Bridge Server（Windows 命名管道与 loopback TCP，按窗口发布带 token 的发现记录并心跳，用 Project Registry 与文档索引应答 open/reveal 请求），创建连接 Runtime 实例的 Runtime Bridge 客户端服务，并为 manifest 的 `visualbridge-runtime` attach 型调试注册 configuration provider 与 inline 适配器工厂（只检查会话：单伪线程、文档快照变量树与漂移信息，不支持断点/单步/求值）。Runtime 实例发现、Runtime Bridge 协议与 Graph 执行过程可视化的冻结设计见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)，Editor Bridge / Runtime Bridge 的接入与验证步骤见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)；本文只记录它们在宿主激活期的接线。服务、provider、watcher、diagnostic collection、Bridge 服务端、调试注册和命令都进入扩展订阅统一释放。
+扩展在工作区包含 `VisualBridge.project.vbjson` 时激活。激活过程创建 Project Registry、Project Provider Service、Workspace Document Index、Reference Service、Reference Refactor、Document Lifecycle、通用文本编辑器、多源 CustomDocument Provider、Project Settings Provider，以及 Documents、Catalogs、Problems / References、Unsaved Documents 四棵 Tree View；随后启动供 Unity Editor 连接的本地 Editor Bridge Server（Windows 命名管道与 loopback TCP，按窗口发布带 token 的发现记录并心跳，用 Project Registry 与文档索引应答 open/reveal 请求），创建连接 Runtime 实例的 Runtime Bridge 客户端服务，并为 manifest 的 `visualbridge-runtime` attach 型调试注册 configuration provider 与 inline 适配器工厂（只检查会话：单伪线程、文档快照变量树与漂移信息，不支持断点/单步/求值）。Runtime 实例发现、Runtime Bridge 协议与 Graph 执行过程可视化的冻结设计见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)，Editor Bridge / Runtime Bridge 的接入与验证步骤见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)；本文只记录它们在宿主激活期的接线。服务、provider、watcher、diagnostic collection、Bridge 服务端、调试注册和命令都进入扩展订阅统一释放。
 
 manifest 当前公开 4 个 Custom Editor view type：
 
@@ -17,11 +17,11 @@ manifest 当前公开 4 个 Custom Editor view type：
 | `visualbridge.projectSettingsEditor` | Project File 的 TextDocument 编辑器 |
 | `visualbridge.documentEditor` | 默认 Graph/Entity/Structured 文本文档入口 |
 | `visualbridge.documentEditor.option` | 项目自定义后缀使用的显式打开入口 |
-| `visualbridge.tableEditor` | CSV family/XLSX 的 CustomDocument 编辑器 |
+| `visualbridge.tableEditor` | 多源 CustomDocument 入口，沿用 Table 的历史 ID |
 
-`visualbridge.documentEditor` 与 `.option` 由同一个 Provider 接受，再由 Project Registry 的可扩展稳定 `documentTypes[].editor` ID 路由：已注册的 `graph`、`entity`、`structured` 进入领域会话，未注册 ID 进入显示 Project/Type/Adapter/路径和当前源码的通用只读 Document Shell。Shell 不建立领域编辑、语义索引、Reference 或 Lifecycle。Table 独立使用 CustomDocument，因为一个逻辑文档可能拥有多个 CSV 物理源或一个二进制 workbook。所有 view 都允许同一文档打开多个编辑器实例，并设置 `retainContextWhenHidden: false`。
+`visualbridge.documentEditor` 与 `.option` 使用同一个 Provider。VS Code 根据静态文件关联打开入口，实际路由由所属工程的 `documentTypes[].editor` 和已装载模块的 `semantic.storage` 决定。`text` 使用 TextDocument，`sources` 使用 CustomDocument。一个逻辑文档可以拥有多个物理源，如多文件 CSV 或单个 XLSX。所有 view 都允许同一文档打开多个编辑器实例，并设置 `retainContextWhenHidden: false`。
 
-四棵 Tree View 是 `visualbridge.documents`、`visualbridge.catalogs`、`visualbridge.documentDetails` 和 `visualbridge.unsavedDocuments`；Unsaved Documents 常驻列出全部已编辑未保存的 VisualBridge 文档（语义文档、Project 元数据/Catalog、Table 编辑器），标题实时显示未保存数量，点击条目按类型显式路由到 Custom Editor（语义文档走可选文档编辑器并按 Registry 进入领域会话或只读 Shell，Table 走表格编辑器，Project 标记与 Catalog 走 default 解析），标题栏提供全部保存与放弃所有改动按钮，并随文本编辑、保存、打开/关闭与 Table 编辑器状态自动刷新。Documents 中的文件是叶子节点，文件名后直接显示 Problems 与 References 图标和数量；选择文件会让同层级、可折叠的 `visualbridge.documentDetails` 显示该文件的两组扁平详情。文件行的两个内联图标可展开并聚焦对应分组，Problems 使用中文说明，问题项右键可复制中文详情。用户命令面由 `Tools/VSCodeExtension/package.json` 的 `contributes.commands` 决定（本文不重复计数，完整清单见 [`Tools/VSCodeExtension/README.md`](../Tools/VSCodeExtension/README.md) 的 Command ID 表）：Project 刷新/打开、Project Settings、四类文档创建、通用创建、元素安全删除、未保存文档管理（聚焦 Unsaved Documents 视图，另含该视图的刷新、全部保存、放弃所有改动三个按钮命令；Lifecycle 的 `lifecycle.workspaceDirty` 报错也可直接打开）；Document Browser 的刷新、搜索、全量校验、打开、创建、复制、重命名路径、移动、安全删除、显示 Problems、显示 References、复制问题详情、揭示引用和重命名引用目标；Catalog Browser 的刷新与打开。`visualbridge.test.*` 内部测试命令只在非 Production Extension Host 注册，不计入公开命令面；另有引用跳转命令 `visualbridge.revealReference` 由扩展激活代码在运行时注册、不进入 manifest，也不出现在命令面板，只供工作区引用服务、Document Browser 与 Editor Bridge Server 的跳转流程内部调用。
+四棵 Tree View 是 `visualbridge.documents`、`visualbridge.catalogs`、`visualbridge.documentDetails` 和 `visualbridge.unsavedDocuments`；Unsaved Documents 常驻列出全部已编辑未保存的 VisualBridge 文档（语义文档、Project 元数据/Catalog、Table 编辑器），标题实时显示未保存数量，点击条目按类型显式路由到 Custom Editor（语义文档走可选文档编辑器并按 Registry 进入领域会话或只读 Shell，Table 走表格编辑器，Project 标记与 Catalog 走 default 解析），标题栏提供全部保存与放弃所有改动按钮，并随文本编辑、保存、打开/关闭与 Table 编辑器状态自动刷新。Documents 中的文件是叶子节点，文件名后直接显示 Problems 与 References 图标和数量；选择文件会让同层级、可折叠的 `visualbridge.documentDetails` 显示该文件的两组扁平详情。文件行的两个内联图标可展开并聚焦对应分组，Problems 使用中文说明，问题项右键可复制中文详情。用户命令面由 `Tools/VSCodeExtension/package.json` 的 `contributes.commands` 决定（本文不重复计数，完整清单见 [`Tools/VSCodeExtension/README.md`](../Tools/VSCodeExtension/README.md) 的 Command ID 表）：Project 刷新/打开、Project Settings、模块重载、四类文档创建、通用创建、元素安全删除、未保存文档管理（聚焦 Unsaved Documents 视图，另含该视图的刷新、全部保存、放弃所有改动三个按钮命令；Lifecycle 的 `lifecycle.workspaceDirty` 报错也可直接打开）；Document Browser 的刷新、搜索、全量校验、打开、创建、复制、重命名路径、移动、安全删除、显示 Problems、显示 References、复制问题详情、揭示引用和重命名引用目标；Catalog Browser 的刷新与打开。`visualbridge.test.*` 内部测试命令只在非 Production Extension Host 注册，不计入公开命令面；另有引用跳转命令 `visualbridge.revealReference` 由扩展激活代码在运行时注册、不进入 manifest，也不出现在命令面板，只供工作区引用服务、Document Browser 与 Editor Bridge Server 的跳转流程内部调用。
 
 ## Project Registry 与编辑器路由
 
@@ -34,17 +34,26 @@ flowchart TD
     Registry --> Match["normalize project-relative path"]
     Match --> Unique{"exactly one Document Type?"}
     Unique -->|no| Reject["diagnostic / no editor route"]
-    Unique -->|yes| Family{"editor family"}
-    Family --> Graph[Graph session]
-    Family --> Entity[Entity session]
-    Family --> Structured[Structured session]
-    Family --> Table[Table CustomDocument]
-    Family --> Unknown[Unregistered stable ID read-only shell]
+    Unique -->|yes| Resolve["按工程文件 URI 和 editor 查找模块"]
+    Resolve --> Storage{"semantic.storage"}
+    Storage -->|text| Text["TextDocument 和独立面板会话"]
+    Storage -->|sources| Multi["CustomDocument 和多源事务"]
+    Resolve -->|不可用| Unknown["只读 Shell"]
 ```
 
 Registry 使用文件 watcher 监听 Project File 的创建、修改和删除，并合并短时间内的重复事件。每次刷新重新发现并解析工程，拒绝无效 UTF-8、无效 Project、重复 `projectId`、Document Type 归属歧义、Catalog 编辑器冲突、越界/不可用路径和逃出根目录的 canonical path。多个 Project 嵌套时按根路径从具体到宽泛排序，使最近工程边界优先。
 
-打开文件时，Host 先得到所属 Project 的规范相对路径，再按 `documentRoots`、`include` 和 `exclude` 查找匹配的 Document Type。只有唯一匹配才进入编辑器；文件后缀本身不决定业务类型。Table 路由到 `visualbridge.tableEditor`，其余文本类型进入通用文档 view，再由已注册 Adapter 创建 Graph/Entity/Structured 会话或由未注册稳定 ID 创建只读 Shell。Document Browser 只聚合已有语义 Adapter 的索引项；`VisualBridge: Open Document` 和默认文件关联最终都经过同一 Registry 判断。
+Host 根据规范相对路径、`documentRoots`、`include` 和 `exclude` 查找唯一匹配的 Document Type。会话、Catalog、引用服务、索引和重构共用该工程的注册表。同名 editor 可以在各工程使用不同 bundle，同一模块也可以在同一工程贡献多个 editor。业务 `projectId` 只负责从跨进程请求定位到工程。注册表以 Project File 的 URI 区分工程。
+
+**VisualBridge: Create Document** 逐工程列出具有 `create` 能力的 Document Type。历史命令预选模块，仍需保留工程和类型。`presentation.displayName`、`presentation.icon` 与 `presentation.createTitle` 分别控制显示名、主题图标与保存对话框标题。未提供时，Host 使用已有 Webview 标题或 editor ID、通用文件图标与默认创建标题。选择过程中如注册表已替换，须重新选择。生命周期预览提交前还会检查工程代次和源文件基线。
+
+### 模块更新和未保存的编辑
+
+扩展监听工程声明的 `.vbmodule.js` 文件创建、修改和删除。实际字节变化后先提示，确认之前继续使用原有会话和语义。选择稍后时，可用 **VisualBridge: Reload Modules**（`visualbridge.reloadModules`）对指定的受信任本地工程重新装载。未更新的其他工程保持原会话。重载采用以下规则。
+
+- 该工程有未保存的文本文档或多源编辑时，可保存后重载或稍后处理。多个面板共享同一个文档，只需保存一次。取消、保存失败、保存期间再次编辑或仍有写入在途时，保留当前模块和草稿。多份文档依次保存，各自遵守原有冲突检查和事务边界。
+- 新注册表发布后，文本面板用原 TextDocument 重新建立会话，重新握手。干净的多源面板按原分栏重新打开，从磁盘构造新 CustomDocument。旧会话的待投递定位、异步状态和引用不能写回新一代。
+- 若强制失效（例如撤回授权）发生时仍有多源草稿，保留面板和内存草稿，暂停旧模块的编辑。请勿直接关闭未保存的面板。未授权时不能继续调用该模块序列化源文件。恢复相同的工程声明和模块字节后可再次保存，宿主在新会话中核对原始源文件清单与每份基线 Hash，再通过 Project Transaction 写入。
 
 ## Webview ready、token 与 epoch
 
@@ -69,7 +78,7 @@ sequenceDiagram
 
 panel 隐藏时 Host 使当前 epoch/token 失效并把 reveal mailbox 标为不可用；再次可见时建立新 token 并重新握手。由于 `retainContextWhenHidden` 为 false，Host 同时支持页面仍存活和页面已重建两种情况，不依赖 Webview 私有内存恢复权威状态。
 
-Graph、Entity 和 Table 的 reveal 使用 mailbox。请求有 request id，Webview ACK 后才从队列移除；隐藏或销毁时未确认请求可交接到可用 panel。Table 在同一逻辑 CustomDocument 的多个 panel 间使用 generation/latest-wins 选择当前目标。Structured 引用当前只需打开文档，没有元素级 reveal mailbox。
+引用跳转先校验工程、相对路径和 Document Type 归属。仅含文档身份的目标直接打开。元素目标完整交给该工程 editor 的 `reveal.readTarget`，不支持或无效的目标会返回错误。未加载时只显示只读 Shell。宿主根据 `semantic.storage` 选择接收面板，通过 `reveal.createMailbox` 暂存请求，用模块登记的消息类型投递并等待 Webview ACK。隐藏期间等待握手，多源文档在多个 panel 间只保留最新请求，在接收者关闭时由其他 panel 接手。
 
 ## 文本文档：Undo/Redo、保存和外部冲突
 
@@ -106,7 +115,9 @@ Table 使用 `CustomEditorProvider<TableCustomDocument>`，内存语义模型是
 
 ## Workspace Trust 与运行边界
 
-manifest 声明支持 untrusted workspace，但这只表示声明式 Project/Catalog/Document 能在受限模式下解析和编辑。Project Provider 是工程提供的可执行 `.mjs`，只有在 workspace trusted、工程使用本地 `file` URI 且声明了 provider 时才启动；授予 Trust 后服务重新建立 provider hosts。provider 始终运行在独立 Node 进程，不能加载进 Extension Host。
+Restricted Mode 允许发现和检查 Project File。领域模块仅在 Workspace Trust 已授予、根目录为本地 `file` URI 且未设置 `VB_SKIP_MODULES=1` 时装载。缺失、未授权或装载失败的 editor 退到禁用脚本的只读 Shell，只显示静态元数据、原因和可确认是纯文本的源码。无法确认的二进制源不作文本预览。授予 Trust 后重新解析工程与模块，已打开的只读 Shell 可切回真实编辑器。
+
+模块是受信任的进程内代码，工程隔离限定实现的归属，无法隔离系统权限。Project Provider 使用独立的授权和生命周期，只在受信任的本地工程用独立 Node 子进程执行声明的 `.mjs`，通过 Provider V2 扩展校验与引用能力。两类授权互不替代。更多说明见[模块系统](ModuleSystem.md)和[项目 Provider](ProjectProvider.md)。
 
 扩展明确不支持 virtual workspace。Lifecycle、Table 多来源写入、Project Transaction 和 provider 都以本地文件系统语义为前提；Remote/Web 场景不能从单文件读取成功推断为受支持。
 

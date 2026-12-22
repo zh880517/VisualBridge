@@ -223,6 +223,14 @@
   font-size: 11px;
 }
 
+/* 高对比主题的内联代码背景可能与 descriptionForeground 同色。 */
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .component-source code,
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) button.component-add {
+  color: var(--vb-color-foreground);
+  background: var(--vb-color-surface);
+  border: 1px solid var(--vb-color-border);
+}
+
 .add-dialog input[type="search"] {
   width: 100%;
   min-width: 0;

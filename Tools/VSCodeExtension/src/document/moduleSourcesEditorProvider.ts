@@ -6,9 +6,9 @@
  * （源规划、解析、渲染、Operation 应用、引用与 Provider 校验）全部委托模块的
  * `storage: "sources"` 与 `session` facet。
  *
- * 视图 id 仍是 `visualbridge.tableEditor`：它是 `package.json` 的注册名，重命名归 C1。
+ * 多源编辑器沿用 `visualbridge.tableEditor` 兼容旧文件关联。
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import * as nodePath from "node:path";
 import * as vscode from "vscode";
 import {
@@ -16,7 +16,8 @@ import {
   ProjectTransactionFailure,
   withProjectTransaction,
 } from "@visualbridge/node-host";
-import { compareUtf16CodeUnits, type DocumentDiagnostic, type JsonValue, type ReferenceLocation } from "@visualbridge/core";
+import { compareUtf16CodeUnits, type DocumentDiagnostic, type JsonValue } from "@visualbridge/core";
+import { withSessionWrite } from "../editor/moduleReloadGate";
 import type { HostModuleRegistry } from "../modules/hostModuleRegistry";
 import type { DocumentMatch, ProjectContext, ProjectRegistry } from "../project/projectRegistry";
 import { handleReferenceMessage } from "../reference/referenceMessages";
@@ -26,7 +27,9 @@ import type {
   WorkspaceReferenceTargetRenameResult,
 } from "../refactor/workspaceReferenceRefactor";
 import {
+  assertDocumentRoute,
   loadModuleEditorFacets,
+  openSessionDocument,
   stampRevealMessage,
   type ModuleEditorFacets,
   type ModuleRevealMailbox,
@@ -62,6 +65,7 @@ interface WebviewMessage extends Readonly<Record<string, unknown>> {
 }
 
 interface PendingReveal {
+  readonly moduleGeneration: number;
   readonly sequence: number;
   readonly target: unknown;
 }
@@ -118,6 +122,8 @@ export class ModuleSourcesCustomDocument implements vscode.CustomDocument {
   private disposed = false;
 
   public revision = 1;
+  public acknowledgedReveals = 0;
+  public readonly referenceOwnerId = randomUUID();
   public savedDocument: JsonValue;
   /** 磁盘源不可解析时从备份恢复：没有可比较的"已保存基线"，强制为脏。 */
   private forcedDirty = false;
@@ -143,6 +149,14 @@ export class ModuleSourcesCustomDocument implements vscode.CustomDocument {
     // 因此恢复出的 CustomDocument 与 VS Code 的语义一致：脏的。
     this.savedDocument = cloneJson(savedDocument);
     this.forcedDirty = forceDirty;
+  }
+
+  public get isCurrent(): boolean {
+    return !this.disposed && this.facets.isCurrent();
+  }
+
+  public assertCurrent(): void {
+    if (!this.isCurrent) throw new Error("工程模块已变化，请重新打开文档。");
   }
 
   public get isDirty(): boolean {
@@ -173,8 +187,9 @@ export class ModuleSourcesCustomDocument implements vscode.CustomDocument {
     this.forcedDirty = false;
   }
 
-  public markSaved(sourceBytes: ReadonlyMap<string, Uint8Array>): void {
-    this.savedDocument = cloneJson(this.document);
+  public markSaved(sourceBytes: ReadonlyMap<string, Uint8Array>, persisted: JsonValue): void {
+    // 保存过程中可能又收到一次编辑，只有本次序列化的快照已落盘。
+    this.savedDocument = persisted;
     this.forcedDirty = false;
     for (const source of this.sources) {
       const bytes = sourceBytes.get(source.path);
@@ -193,6 +208,7 @@ export class ModuleSourcesCustomDocument implements vscode.CustomDocument {
     this.disposed = true;
     this.didDispose?.(this);
     this.stateEmitter.dispose();
+    this.controller.dispose?.();
   }
 }
 
@@ -245,12 +261,13 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     }
     // moduleId 一律来自注册表：宿主不再复刻 editor → module 的字面量映射。
     await this.modules.ensureProject(match.project);
+    assertDocumentRoute(this.projects, uri, match);
     const availability = this.modules.editorAvailability(match.project, match.documentType.editor);
     if (availability.kind !== "available") {
       throw new Error(availability.message);
     }
     const moduleId = availability.moduleId;
-    const facets = await loadModuleEditorFacets(
+    const facets = loadModuleEditorFacets(
       match.project,
       moduleId,
       match.documentType.editor,
@@ -272,6 +289,8 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       : await readBackup(vscode.Uri.parse(openContext.backupId));
     const options = moduleOptions(match, moduleId);
     const loaded = await loadSources(uri, match, facets, catalog, options, this.projects, backup);
+    assertDocumentRoute(this.projects, uri, match);
+    if (!facets.isCurrent()) throw new Error("打开文档时工程模块已变化，请重试。");
     const controller = facets.createController();
     const document = new ModuleSourcesCustomDocument(
       uri,
@@ -289,18 +308,18 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
         this.publishReferenceDocument(current);
         this.notifyDocumentChange();
       },
-      (current) => facets.sources?.removeDocument?.(current.uri.toString()),
+      (current) => facets.sources?.removeDocument?.(current.referenceOwnerId),
     );
-    this.publishReferenceDocument(document);
-    // 与改造前一致：open 只并 Catalog + 源解析/校验 + Reference/Provider。
-    // `loaded.diagnostics` 与控制器 state 都会产出一次 `validateTableDocument`，
-    // `updateDiagnostics` 按诊断身份去重，Problems 里不会出现重复条目。
-    this.updateDiagnostics(document, [
-      ...catalog.diagnostics,
-      ...loaded.diagnostics,
-      ...await this.semanticDiagnostics(document),
-    ]);
-    return document;
+    try {
+      const diagnostics = await this.semanticDiagnostics(document);
+      document.assertCurrent();
+      this.publishReferenceDocument(document);
+      this.updateDiagnostics(document, [...catalog.diagnostics, ...loaded.diagnostics, ...diagnostics]);
+      return document;
+    } catch (error) {
+      document.dispose();
+      throw error;
+    }
   }
 
   public async resolveCustomEditor(
@@ -308,7 +327,8 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     panel: vscode.WebviewPanel,
   ): Promise<void> {
     const facets = document.facets;
-    panel.title = `${document.match.documentType.id}: ${nodePath.basename(document.uri.fsPath)}`;
+    document.assertCurrent();
+    panel.title = `${facets.displayName}: ${nodePath.basename(document.uri.fsPath)}`;
     const nonce = createNonce();
     const webviewRoot = vscode.Uri.joinPath(this.extensionUri, "dist", "webview");
     // 脚本/样式来自模块 bundle 的解包目录（`<globalStorage>/modules/<sha256>/`），
@@ -406,6 +426,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       if (currentPanels?.size === 0) {
         this.panels.delete(document);
         this.documentRevealGenerations.delete(document);
+        this.diagnostics.delete(document.uri);
       } else if (currentPanels !== undefined) {
         void this.handoffPendingReveal(document, currentPanels).catch((errorValue: unknown) => {
           this.output.appendLine(`[${facets.editor}] Reveal handoff failed: ${formatError(errorValue)}`);
@@ -417,7 +438,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
 
   public isEditorReady(uri: vscode.Uri): boolean {
     for (const [document, panels] of this.panels) {
-      if (document.sources.some((source) => source.uri.toString() === uri.toString())
+      if (document.isCurrent && document.sources.some((source) => source.uri.toString() === uri.toString())
         && [...panels].some((panel) => {
           const state = this.panelRevealStates.get(panel);
           return state?.mailbox.isReady === true && panel.active && panel.visible;
@@ -429,6 +450,9 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
   }
 
   public getTestState(uri: vscode.Uri): {
+    readonly revealCount: number;
+    readonly generation: number | undefined;
+    readonly hash: string | undefined;
     readonly panelCount: number;
     readonly activeReadyPanelCount: number;
     readonly pendingRevealCount: number;
@@ -443,6 +467,9 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       .filter(([document]) => document.sources.some((source) => source.uri.toString() === uriKey));
     const matchingPanels = matchingDocuments.flatMap(([, panels]) => [...panels]);
     const base = {
+      revealCount: matchingDocuments[0]?.[0].acknowledgedReveals ?? 0,
+      generation: matchingDocuments[0]?.[0].facets.generation,
+      hash: matchingDocuments[0]?.[0].facets.hash,
       panelCount: matchingPanels.length,
       activeReadyPanelCount: matchingPanels.filter((panel) => {
         const state = this.panelRevealStates.get(panel);
@@ -461,41 +488,13 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       : { ...base, lastRevealResult: lastReveal.result, lastRevealTarget: lastReveal.target };
   }
 
-  public async revealReference(value: unknown): Promise<void> {
-    const location = readReferenceLocation(value);
-    if (location === undefined) {
-      throw new Error("Invalid Table reference location.");
-    }
-    const project = this.projects.projects.find((candidate) => candidate.definition.projectId === location.projectId);
-    if (project === undefined) {
-      throw new Error(`VisualBridge Project '${location.projectId}' is not open.`);
-    }
-    const uri = vscode.Uri.joinPath(project.rootUri, ...location.path.split("/"));
-    const match = this.projects.resolveDocument(uri);
-    if (match?.project.markerUri.toString() !== project.markerUri.toString()
-      || match.documentType.id !== location.documentTypeId) {
-      throw new Error("Table reference location is outside its declared Project Document Type.");
-    }
-    await this.modules.ensureProject(project);
-    const availability = this.modules.editorAvailability(project, match.documentType.editor);
-    const facets = availability.kind === "available"
-      ? await loadModuleEditorFacets(
-        project,
-        availability.moduleId,
-        match.documentType.editor,
-        this.modules.bundleFor(project, availability.moduleId),
-        { references: this.references, log: (line) => this.output.appendLine(line) },
-      )
-      : undefined;
-    const target = facets?.reveal?.readTarget(location);
-    if (target === undefined) {
-      throw new Error(facets?.reveal?.invalidLocationMessage ?? "Invalid Table reference location.");
-    }
+  public async revealTarget(uri: vscode.Uri, target: unknown, generation: number): Promise<void> {
     const sourceUri = uri.toString();
     const revealGeneration = ++this.revealSequence;
     this.clearRevealResults(sourceUri);
     for (const [document, panels] of this.panels) {
       if (!document.sources.some((source) => source.uri.toString() === sourceUri)) continue;
+      if (document.facets.generation !== generation) throw new Error("文档仍由旧模块占用，请先完成保存。");
       this.beginDocumentReveal(document, revealGeneration);
       const panel = chooseRevealPanel(panels);
       const state = panel === undefined ? undefined : this.panelRevealStates.get(panel);
@@ -508,7 +507,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       await this.sendPanelReveal(document, panel, state, state.epoch.capture());
       return;
     }
-    const pending: PendingReveal = { sequence: revealGeneration, target };
+    const pending: PendingReveal = { sequence: revealGeneration, target, moduleGeneration: generation };
     this.pendingReveals.set(sourceUri, pending);
     try {
       await vscode.commands.executeCommand("vscode.openWith", uri, SOURCES_EDITOR_VIEW_TYPE);
@@ -589,7 +588,34 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
   }
 
   public async saveCustomDocument(document: ModuleSourcesCustomDocument): Promise<void> {
-    await this.saveToSources(document);
+    if (document.isCurrent) {
+      await this.saveToSources(document);
+      return;
+    }
+    // 强制失效前留下的内存草稿只允许由同一版本的全新会话保存，不再调用被释放的控制器。
+    assertDocumentRoute(this.projects, document.uri, document.match);
+    const project = document.match.project;
+    const bundle = this.modules.bundleFor(project, document.moduleId);
+    if (!document.isDirty || bundle?.hash !== document.facets.hash) {
+      throw new Error("无法保存暂停的多源草稿，请先恢复原工程和模块版本。");
+    }
+    const current = await this.openCustomDocument(document.uri, {
+      backupId: undefined,
+      untitledDocumentData: undefined,
+    });
+    try {
+      const bases = new Map(document.sources.map((source) => [source.path, source.baseHash]));
+      if (current.facets.hash !== document.facets.hash || current.moduleId !== document.moduleId
+        || current.sources.length !== bases.size
+        || current.sources.some((source) => bases.get(source.path) !== source.baseHash)) {
+        throw new Error("恢复草稿时发现模块或源文件已变化，已取消写入。");
+      }
+      current.update(document.document);
+      await this.saveToSources(current);
+      document.markSaved(new Map(current.sources.map((source) => [source.path, source.originalBytes])), current.savedDocument);
+    } finally {
+      current.dispose();
+    }
   }
 
   /**
@@ -610,9 +636,12 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     return this.lastPublishedDiagnostics.get(uri.toString()) ?? { raw: [], published: [] };
   }
 
-  public async applyOperationsForTest(uri: vscode.Uri, operations: unknown): Promise<void> {
+  public async applyOperationsForTest(uri: vscode.Uri, operations: unknown, native = false): Promise<void> {
     const document = this.openDocument(uri);
-    await this.applyOperations(document, operations, document.revision, undefined, false);
+    // 需要原生 dirty / Save / Undo 时必须把真实面板交给生产执行器。
+    const panel = native ? [...this.panels.get(document) ?? []].find((candidate) => candidate.active) : undefined;
+    if (native && panel === undefined) throw new Error("No active multi-source panel.");
+    await this.applyOperations(document, operations, document.revision, panel, false);
   }
 
   /**
@@ -650,6 +679,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       await this.reject(document, panel, STALE_REVISION_MESSAGE);
       return;
     }
+    document.assertCurrent();
     const refactor = await this.applyExistingKeyRefactor(document, operations, confirmRefactor);
     if (refactor !== undefined) {
       if (!refactor.success) {
@@ -670,6 +700,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       await this.reject(document, panel, message);
       return;
     }
+    document.assertCurrent();
     const effects = await document.controller.handle(
       { type: "applyOperations", operations: operations as JsonValue },
       this.createSnapshot(document),
@@ -753,10 +784,17 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     if (bytes === undefined) {
       throw new Error("Table source rendering did not produce the active source.");
     }
-    await atomicWrite(destination, bytes);
+    document.assertCurrent();
+    await withSessionWrite(document.match.project, () => atomicWrite(destination, bytes));
   }
 
   public async revertCustomDocument(document: ModuleSourcesCustomDocument): Promise<void> {
+    if (!document.isCurrent) {
+      // 明确放弃已停用模块的草稿时不再调用其代码，门禁会用当前模块重新打开磁盘源。
+      document.markReverted();
+      document.update(document.savedDocument);
+      return;
+    }
     const loaded = await loadSources(
       document.uri,
       document.match,
@@ -765,6 +803,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       document.options,
       this.projects,
     );
+    document.assertCurrent();
     document.sources.splice(0, document.sources.length, ...loaded.sources);
     document.document = cloneJson(loaded.document);
     document.savedDocument = cloneJson(loaded.savedDocument);
@@ -854,6 +893,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     message: WebviewMessage,
     webviewEpoch: number,
   ): Promise<void> {
+    if (!document.isCurrent) return;
     const initialState = this.panelRevealStates.get(panel);
     if (initialState === undefined || !this.isCurrentPanelEpoch(panel, initialState, webviewEpoch)) return;
     if (message.type === "ready") {
@@ -897,6 +937,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     state.sourceUri = undefined;
     state.sourceTarget = undefined;
     state.revealGeneration = undefined;
+    if (isCurrentReveal) document.acknowledgedReveals += 1;
     if (isCurrentReveal && !result.found) {
       this.output.appendLine(
         `[${document.facets.editor}] Reveal target was not found: ${result.message ?? "unknown target"}`,
@@ -938,6 +979,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     expectedRevision: number,
   ): Promise<void> {
     for (const effect of effects) {
+      document.assertCurrent();
       switch (effect.kind) {
         case "apply": {
           if (document.revision !== expectedRevision) {
@@ -997,20 +1039,14 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
           break;
         }
         case "reveal": {
-          // reveal effect 携带 `ReferenceLocation`；用它走与 reference bridge 相同的定位路径。
-          if (panel === undefined || document.facets.reveal === undefined) break;
-          const target = document.facets.reveal.readTarget(effect.location);
-          if (target === undefined) break;
-          const state = this.panelRevealStates.get(panel);
-          if (state === undefined) break;
-          state.mailbox.enqueue(target);
-          panel.reveal();
-          await this.sendPanelReveal(document, panel, state, state.epoch.capture());
+          if (effect.location.projectId !== document.match.project.definition.projectId) {
+            throw new Error("Reference location is outside its declared Project.");
+          }
+          await vscode.commands.executeCommand("visualbridge.revealReference", effect.location);
           break;
         }
         case "openDocument": {
-          const uri = vscode.Uri.joinPath(document.match.project.rootUri, ...effect.path.split("/"));
-          await vscode.commands.executeCommand("vscode.openWith", uri, "visualbridge.documentEditor.option");
+          await openSessionDocument(this.projects, document.match.project, effect);
           break;
         }
       }
@@ -1027,7 +1063,13 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
   }
 
   private async saveToSources(document: ModuleSourcesCustomDocument): Promise<number> {
+    return withSessionWrite(document.match.project, () => this.commitSources(document));
+  }
+
+  private async commitSources(document: ModuleSourcesCustomDocument): Promise<number> {
+    const persisted = cloneJson(document.document);
     const rendered = await this.renderAllSources(document);
+    document.assertCurrent();
     const writes = document.sources.flatMap((source) => {
       const bytes = rendered.get(source.path);
       return bytes === undefined || hashBytes(bytes) === source.baseHash ? [] : [{
@@ -1045,7 +1087,10 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       try {
         const result = await withProjectTransaction(
           document.match.project.rootUri.fsPath,
-          (transaction) => transaction.commit(writes),
+          (transaction) => {
+            document.assertCurrent();
+            return transaction.commit(writes);
+          },
         );
         if (result.maintenance !== undefined) {
           this.output.appendLine(`[${document.facets.editor}] ${result.maintenance.code}: ${result.maintenance.message}`);
@@ -1054,12 +1099,13 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
         throw tableSaveTransactionError(errorValue);
       }
     }
-    document.markSaved(rendered);
+    document.markSaved(rendered, persisted);
     this.updateDiagnostics(document, await this.semanticDiagnostics(document));
     return writes.length;
   }
 
   private async renderAllSources(document: ModuleSourcesCustomDocument): Promise<ReadonlyMap<string, Uint8Array>> {
+    document.assertCurrent();
     const storage = document.facets.sources?.storage;
     if (storage === undefined) {
       throw new Error("The multi-source editor storage facet is unavailable.");
@@ -1083,8 +1129,10 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     document: ModuleSourcesCustomDocument,
     targetPanel?: vscode.WebviewPanel,
   ): Promise<boolean> {
+    if (!document.isCurrent) return false;
+    const revision = document.revision;
     const state = await document.controller.state(this.createSnapshot(document), this.createHost(document));
-    if (!isRecord(state)) return false;
+    if (!document.isCurrent || document.revision !== revision || !isRecord(state)) return false;
     this.publishMessageDiagnostics(document, state);
     const message = { ...state, revision: document.revision };
     const panels = targetPanel === undefined
@@ -1151,7 +1199,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     if (candidates.length === 0 || state.mailbox.deliverable !== undefined) return;
     const selected = candidates.sort((left, right) => right.pending.sequence - left.pending.sequence)[0];
     candidates.forEach((entry) => this.pendingReveals.delete(entry.sourceUri));
-    if (selected !== undefined) {
+    if (selected !== undefined && selected.pending.moduleGeneration === document.facets.generation) {
       const currentGeneration = this.documentRevealGenerations.get(document);
       if (currentGeneration !== undefined && selected.pending.sequence < currentGeneration) return;
       if (currentGeneration === undefined || selected.pending.sequence > currentGeneration) {
@@ -1232,7 +1280,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
       && generation !== undefined
       && generation === this.documentRevealGenerations.get(document)
       && !this.pendingReveals.has(state.sourceUri)) {
-      this.pendingReveals.set(state.sourceUri, { sequence: generation, target });
+      this.pendingReveals.set(state.sourceUri, { sequence: generation, target, moduleGeneration: document.facets.generation });
     }
   }
 
@@ -1310,6 +1358,7 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
     document: ModuleSourcesCustomDocument,
     items: readonly DocumentDiagnostic[],
   ): void {
+    if (!document.isCurrent) return;
     const published = dedupeDiagnostics(items);
     this.lastPublishedDiagnostics.set(document.uri.toString(), { raw: [...items], published: [...published] });
     this.diagnostics.set(document.uri, published.map((item) => {
@@ -1325,10 +1374,11 @@ implements vscode.CustomEditorProvider<ModuleSourcesCustomDocument>, vscode.Disp
   }
 
   private publishReferenceDocument(document: ModuleSourcesCustomDocument): void {
+    if (!document.isCurrent) return;
     const publish = document.facets.sources?.publishDocument;
     if (publish === undefined) return;
     publish({
-      ownerId: document.uri.toString(),
+      ownerId: document.referenceOwnerId,
       project: document.match.project,
       documentTypeId: document.match.documentType.id,
       document: document.document,
@@ -1577,46 +1627,8 @@ async function readBackup(uri: vscode.Uri): Promise<SourcesBackup> {
   return value as SourcesBackup;
 }
 
-function readReferenceLocation(value: unknown): ReferenceLocation | undefined {
-  if (!isRecord(value)
-    || !isIdentifier(value.projectId)
-    || !isIdentifier(value.documentTypeId)
-    || !isProjectRelativePath(value.path)
-    || (value.sheetId !== undefined && !isTableLocationId(value.sheetId))
-    || (value.rowId !== undefined && !isTableLocationId(value.rowId))) {
-    return undefined;
-  }
-  return {
-    projectId: value.projectId,
-    documentTypeId: value.documentTypeId,
-    path: value.path,
-    ...(value.sheetId === undefined ? {} : { sheetId: value.sheetId }),
-    ...(value.rowId === undefined ? {} : { rowId: value.rowId }),
-  };
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isIdentifier(value: unknown): value is string {
-  return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
-}
-
-function isTableLocationId(value: unknown): value is string {
-  return typeof value === "string"
-    && value.length > 0
-    && value.length <= 512
-    && !/[\u0000-\u001f\u007f]/u.test(value);
-}
-
-function isProjectRelativePath(value: unknown): value is string {
-  return typeof value === "string"
-    && value.length > 0
-    && !value.startsWith("/")
-    && !value.includes("\\")
-    && !value.includes("\0")
-    && value.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
 }
 
 function hashBytes(value: Uint8Array): string {

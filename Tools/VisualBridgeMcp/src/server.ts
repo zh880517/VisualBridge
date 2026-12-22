@@ -32,7 +32,7 @@ const providerService = new McpProjectProviderService(
 );
 const documents = new McpDocumentService(workspace, modules);
 const referenceService = new VisualBridgeReferenceService(workspace, modules, providerService);
-const refactorService = new ReferenceRefactorService(workspace, referenceService, documents);
+const refactorService = new ReferenceRefactorService(workspace, referenceService, documents, modules);
 const lifecycleService = new DocumentLifecycleService(workspace, referenceService, documents, modules);
 const runtimeService = new RuntimeService(workspace);
 // 双向注入：Document 读/写要校验 Reference，Reference 装载要读文档。
@@ -61,6 +61,7 @@ function createServer(): McpServer {
     async ({ action, projectFile, editor, documentTypeId, query, cursor, limit }) => handle(async () => {
       if (action === "discover") {
         const discovery = await workspace.discoverProjects();
+        modules.retainProjects(discovery.projects);
         return {
           projects: discovery.projects.map((project) => ({
             projectFile: project.projectFile,
@@ -76,9 +77,10 @@ function createServer(): McpServer {
       const project = await workspace.resolveProject(projectFile);
       if (action === "read") {
         const moduleSet = await modules.modulesFor(project);
-        const editorStatus = new Map(moduleSet.reports.flatMap((report) => (
-          report.editors.map((entry) => [entry, report.status] as const)
-        )));
+        const editorStatus = new Map<string, string>();
+        for (const entry of moduleSet.reports.flatMap((report) => report.editors)) {
+          if (editorStatus.get(entry.editor) !== "loaded") editorStatus.set(entry.editor, entry.moduleStatus);
+        }
         const supportedEditors = moduleSet.active.map((entry) => entry.editor).sort();
         return {
           projectFile: project.projectFile,
@@ -90,21 +92,7 @@ function createServer(): McpServer {
           })),
           modulesEnabled: moduleSet.enabled,
           supportedEditors,
-          modules: moduleSet.reports.map((report) => {
-            const registration = modules.registrations().find((entry) => entry.id === report.id);
-            return {
-              id: report.id,
-              entry: report.entry,
-              status: report.status,
-              ...(report.version === undefined ? {} : { version: report.version }),
-              ...(report.sha256 === undefined ? {} : { sha256: report.sha256 }),
-              editors: report.editors.map((entry) => ({
-                editor: entry,
-                ...(registration === undefined ? {} : { operationSchema: registration.operationSchema }),
-              })),
-              diagnostics: report.diagnostics,
-            };
-          }),
+          modules: moduleSet.reports,
           projectProviders: {
             enabled: providerService.authorization.enabled,
             declared: project.definition.providers.map((provider) => ({
@@ -154,11 +142,11 @@ function createServer(): McpServer {
     },
     async ({ action, projectFile, documentTypeId, editor, kind, query, cursor, limit, selector }) =>
       handle(async () => {
-        const resolved = await workspace.resolveDocumentType(editor, projectFile, documentTypeId);
         const request: DocumentCatalogRequest = {
           action,
-          projectFile: resolved.project.projectFile,
-          documentTypeId: resolved.documentType.id,
+          projectFile,
+          documentTypeId,
+          editor,
           ...(kind === undefined ? {} : { kind }),
           query,
           ...(cursor === undefined ? {} : { cursor }),
@@ -181,12 +169,12 @@ function createServer(): McpServer {
     },
     async ({ action, projectFile, documentTypeId, editor, path: documentPath, query, cursor, limit, selector }) =>
       handle(async () => {
-        const resolved = await workspace.resolveDocument(documentPath, editor, projectFile, documentTypeId);
         const request: DocumentRequest = {
           action,
-          projectFile: resolved.project.projectFile,
-          documentTypeId: resolved.documentType.id,
-          path: resolved.path,
+          projectFile,
+          documentTypeId,
+          editor,
+          path: documentPath,
           query,
           ...(cursor === undefined ? {} : { cursor }),
           limit,
@@ -208,12 +196,12 @@ function createServer(): McpServer {
     },
     async ({ projectFile, documentTypeId, editor, path: documentPath, baseHash, operations }) =>
       handle(async () => {
-        const resolved = await workspace.resolveDeclaredDocument(documentPath, editor, projectFile, documentTypeId);
         return documents.executeDocument({
           action: "apply",
-          projectFile: resolved.project.projectFile,
-          documentTypeId: resolved.documentType.id,
-          path: resolved.path,
+          projectFile,
+          documentTypeId,
+          editor,
+          path: documentPath,
           query: "",
           limit: 1,
           selector: {},
@@ -532,7 +520,7 @@ const runtimeInputSchema = z.object({
 
 async function handle(action: () => Promise<Record<string, unknown>>) {
   try {
-    const result = await action();
+    const result = await modules.withRequest(action);
     const status = typeof result.status === "string" && ["preview", "applied", "unchanged", "invalid", "blocked", "conflict"].includes(result.status)
       ? result.status as "preview" | "applied" | "unchanged" | "invalid" | "blocked" | "conflict"
       : "ok";

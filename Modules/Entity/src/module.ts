@@ -42,6 +42,7 @@ const editor: EditorRegistration = {
   mcp: entityMcpFacet,
   webview: "entity",
   webviewTitle: "Entity",
+  presentation: { displayName: "Entity", icon: "symbol-class", createTitle: "New Entity" },
   operationSchema: entityOperationSchema,
   reveal: {
     messageType: ENTITY_REVEAL_MESSAGE_TYPE,

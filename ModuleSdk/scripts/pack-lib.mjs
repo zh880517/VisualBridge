@@ -6,6 +6,7 @@
  * 字节只由仓库内容决定，不受 Node/npm/zlib 版本影响；代价是 tgz 不再缩小。
  */
 
+import { rewritePackagePaths } from "./packagePaths.mjs";
 import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -97,7 +98,9 @@ async function collectEntries(packageRoot, manifest) {
     entries.push({
       path: relativePath,
       archivePath: `package/${relativePath}`,
-      data: await readFile(absolutePath),
+      data: relativePath.startsWith("src/") && relativePath.endsWith(".ts")
+        ? Buffer.from(rewritePackagePaths(await readFile(absolutePath, "utf8"), absolutePath, path.join(packageRoot, "dist")))
+        : await readFile(absolutePath),
       mode: binTargets.has(relativePath) ? EXECUTABLE_MODE : FILE_MODE,
     });
   }

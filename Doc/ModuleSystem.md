@@ -19,8 +19,9 @@ flowchart LR
   Entity --> Bundle
   Structured --> Bundle
   Table --> Bundle
-  Bundle --> Host["Tools/VSCodeExtension<br/>ModuleLoader"]
-  NodeHost["Tools/NodeHost<br/>ModuleLoader"] --> Host
+  Bundle --> NodeHost["Tools/NodeHost<br/>ModuleLoader + ProjectModuleRegistry"]
+  NodeHost --> Host["VS Code 每个工程的模块与 Webview 资产"]
+  NodeHost --> MCP["MCP 按请求固定的工程模块"]
 ```
 
 - `Core/`：与宿主无关的领域契约与公共类型；不得引用 VS Code、Webview DOM 或 Unity API。
@@ -52,16 +53,17 @@ flowchart LR
 | facet | 语义 |
 | --- | --- |
 | `editor` | 稳定 editor id，被 Project 的 `documentTypes[].editor` 引用 |
+| `presentation` | 可选显示名 `displayName`、主题图标 `icon`、新建标题 `createTitle` |
 | `semantic` | 必填；`DocumentFacet`（解析、序列化、Operation、校验） |
 | `catalog` | Catalog 解析与绑定 |
 | `create` | 新建文档（`prepare` + `createDocument`） |
 | `session` | 打开文档时构造会话控制器（工厂，不在 `activate` 期建会话） |
 | `webview` / `webviewTitle` | 必填；对应 bundle `webviews` 的 key 与标题 |
 | `reveal` | 把引用位置翻译成 Webview 定位消息（消息类型由模块登记） |
-| `references` / `referenceData` | 引用种类与文档侧数据 |
+| `semantic.references` / `referenceData` | 引用种类与文档侧数据 |
 | `mcp` | MCP 工具侧的文档语义 |
 | `operationSchema` | Operation JSON Schema，由 `visualbridge_project` 返回 |
-| `debug` | 调试展示 facet（分类、窗口标题、`onRecord`） |
+| `debug` | 调试展示 facet（分类、窗口标题、`onRecord`、可选的 `connectOnOpen`） |
 
 装载器会做四类跨模块冲突校验：editor id 重复（`module.editorConflict`）、reference kind 重复（`module.referenceKindConflict`）、debug 分类重复（同样报 `module.editorConflict`）、以及 registration 形状非法（`module.registrationInvalid`）。冲突时**先成功声明者保留**，后声明者被停用并回退只读，不静默覆盖。
 
@@ -76,7 +78,7 @@ Project File 的 `modules` 是必填数组，每项声明稳定 `id`、`.vbmodul
 | `options` | 可选 JSON 对象；形状由模块的 `validateOptions` 校验，宿主不理解其业务含义 |
 | `hash` | 可选 `sha256:<小写 hex>`；声明后与 bundle 实际字节比对，不符即停用 |
 
-`documentTypes[].editor` 只是稳定 Adapter ID。未注册的 ID 仍是合法声明：宿主用通用只读 Document Shell 显示 Project、Document Type、Adapter ID、路径与源码，不提供领域编辑、Catalog 语义、Reference 或 Lifecycle。模块未加载（`untrusted` / `failed` / `disabled` / `stale`）时，其 editor 也回退到只读 Shell，并给出原因。
+`documentTypes[].editor` 只是稳定 Adapter ID。未注册的 ID 仍是合法声明：宿主用通用只读 Document Shell 显示 Project、Document Type、Adapter ID、路径与源码，不提供领域编辑、Catalog 语义、Reference 或 Lifecycle。模块未加载（`untrusted` / `failed` / `disabled`）时，其 editor 回退到只读 Shell，并给出原因。只有能确认是文本时才预览源码。
 
 内置四域的 Project 声明与 bundle 产物在 `Modules/`；模块 `options` 的领域含义（例如 Table 的 `tableLayout`）由各模块自己的文档说明。
 
@@ -88,6 +90,14 @@ Project File 的 `modules` 是必填数组，每项声明稳定 `id`、`.vbmodul
 2. **Restricted Mode 零执行**：未信任工作区里不装载任何模块；此时领域文档以只读 Shell 打开，Project File 的模块诊断说明原因。宿主与注册源各写一份判据会造成 Remote-SSH/devcontainer 下的越权，代码注释与测试都锁住这一点。
 3. **装载顺序**：路径规范化与别名检查 → 读字节并计算 SHA-256 → `vm.compileFunction` → manifest 校验 → `activate` → registration / options / editor 冲突校验。任一步失败只影响该模块，其它编辑器不受影响。
 4. **状态**：`loaded`、`failed`、`untrusted`、`disabled`、`stale`。`hashMismatch` 与 `apiVersionMismatch` 归 `disabled`（文件被动过或契约版本不符，宿主拒绝执行），其余装载错误归 `failed`；`stale` 表示模块文件在已装载后发生变化、需要重新装载，宿主先标记再重建。
+
+### 工程归属与切换
+
+VS Code 按工程文件 URI 发布整份注册表，MCP 按已核验的工程文件绝对路径维护独立实例。业务 `projectId` 用于定位请求。`modules[]` 指定实现和选项，`documentTypes[].editor` 从本工程选取注册项。同一 bundle 可提供多个 editor。语义、Catalog、创建、控制器、定位和操作 Schema 来自同一注册项。不同工程只按内容摘要复用 Webview 静态资源。模块关闭、冲突或加载失败后，宿主不会向其他工程查找同名 editor。
+
+VS Code 监听声明入口的新增、删除与修改。`stale` 表示磁盘与已装载内容有差异。确认前，现有会话仍绑定原版本。可以选择稍后处理，通过 `visualbridge.reloadModules` 重新加载指定工程。保存失败、仍有编辑或在途写入会延后切换。定义变化期间，新定义不能使用旧选项。成功切换后，干净面板重新绑定，旧预览需要重新生成。宿主在整份注册表可用后才发布，并释放旧 loader。迟到的准备结果只能释放自己的资源。
+
+MCP 的启用开关为 `VISUALBRIDGE_MODULES_ENABLED`。进程启动后，工具参数无法改变授权。请求开始时按工程核验声明、入口和实际字节，同一请求固定一次解析结果。变化时下一次请求建立新实例，最后一个使用旧实例的请求结束后释放它。Provider V2 在独立子进程运行，有独立的授权、可执行入口和生命周期，详见 [Provider 契约](ProjectProvider.md)。
 
 ## 6. 构建与 SDK 升级
 
@@ -101,7 +111,7 @@ npm run check:sdk          # 校验 SDK tgz 与声明一致
 ```
 
 - `build:sdk` 用仓库自带的确定性打包器（最小 ustar writer + gzip stored 块，**不使用 `npm pack`**）产出 `.tgz`，字节只由仓库内容决定，因此 `check:sdk` 的字节基线**跨 Node/npm/zlib 版本稳定**；`check:sdk` 重新打包后与已提交的 `Modules/Sdk/*.tgz` 逐字节比较。
-- SDK 升级：模块 manifest 的 `apiVersion` 必须等于宿主 `MODULE_API_VERSION`（当前 1）。不匹配会被 `module.apiVersionMismatch` 停用（`disabled`）；`sdkVersion` 只产生 warning 诊断、不参与门禁。
+- SDK 0.2.0 由构建工具注入 `sdkVersion`，模块自行管理 `version`。旧包可以缺省 `sdkVersion`。模块 manifest 的 `apiVersion` 必须等于宿主 `MODULE_API_VERSION`（当前 1）。不匹配会被 `module.apiVersionMismatch` 停用（`disabled`）；`sdkVersion` 只产生 warning 诊断、不参与门禁。
 - 模块工程只依赖 `Modules/Sdk/*.tgz` 与自己的构建依赖（React、React Flow 等由 `buildModule` 打进 bundle/Webview IIFE）；**bundle 运行期**只允许 `require` Node 内置模块，打包产物必须可求值、manifest 合法。
 
 ## 7. 故障定位
@@ -150,9 +160,9 @@ npm run check:sdk          # 校验 SDK tgz 与声明一致
 本节条目都是模块平台的**既定边界**（归属：模块平台设计本身，不是待办任务）；每条给出边界、原因与用户可见后果。模块级故障的定位与错误码见 §7。
 
 1. **模块不做沙箱**：模块在扩展宿主进程内执行，与宿主同特权；`require` 只放行 Node 内置模块是**打包约定**，不是安全边界（`process`、`global`、动态 `import()` 仍按 Node 语义可用）。宿主不把原始字节交给模块是接口约定，不是隔离。只能装载已经审查的工程模块。
-2. **`Editors/Ui` 与 `Modules/Shared/Ui` 的源码逐字节相同，但包清单与 tsconfig 不同**：`index.ts`、`src/**`、`test/**` 共 10 个文件逐字节一致；`package.json`、`tsconfig.json`、`tsconfig.test.json` 因两套 root 而不同——`Modules/Shared/Ui` 的 tsconfig extends `@visualbridge/module-sdk/tsconfig/webview.json`，`package.json` 额外声明 `@visualbridge/module-sdk` 的 `file:../../Sdk/*.tgz` 依赖与 `@types/node`/`@types/react-dom`，测试 tsconfig 改为 extends 自身；`Editors/Ui` 的 tsconfig extends 主仓库的 `tsconfig.editor.base.json`。原因是 `Modules/` 是独立 npm root，不能反向依赖主仓库。`Modules/Shared/Form` 是模块侧独有（`Editors/Form` 已在 G2a 删除，无宿主副本）。`Modules/Shared/Ui` 的**源码**必须与 `Editors/Ui` 同步修改，当前没有门禁自动比对字节。
-3. **模块信任与文档只读是两件事**：Restricted Mode 下模块零执行、文档只读；授予 Trust 后模块重新装载，但**已打开的只读 Shell 不会自动升级**为领域编辑器，需要重新打开文档。
+2. **共享 UI** 以 `Editors/Ui` 为发布源。`npm run build:sdk` 同步模块侧入口、源码和测试，保留两套清单与 tsconfig。`npm run check:sdk` 检查双向文件集合和字节，防止仓外模块使用过期副本。
+3. **只读与授权** 在 Restricted Mode 下只显示静态信息。授予 Trust 后宿主重新解析工程，已打开的只读壳可切换为领域编辑器。
 4. **editor 归属按状态优先级**：同一 editor 被多个**已加载**模块声明时，loader 把后声明者判 `disabled` 并报 `module.editorConflict`，同一 editor 只有一个可用 owner；宿主组装归属时**已加载模块优先**于 failed/disabled/untrusted 的同名声明，因此先声明但失败的模块不会遮蔽后面真正可用的模块，失败的那一方回退只读 Shell 并给出原因。
 5. **模块 options 的校验归模块**：宿主只保证它是 JSON 对象并转发给 `validateOptions`；没有 `validateOptions` 的模块，`options` 写错不会报错，只会在运行期表现为默认行为。
-6. **SDK tgz 的 `src` 不自包含**：打包的源码含指向主仓库 `Protocol/Generated/contracts` 的相对路径；把 SDK 装到仓库外只做类型检查时，需要同时提供该目录或改用声明产物。
-7. **不做模块市场、签名与远程下载，也不做热替换**：模块只能由 Project File 声明、从工作区内的 `.vbmodule.js` 装载，信任判据是 Workspace Trust（VS Code）与 `VISUALBRIDGE_MODULES_ENABLED` + 路径边界（MCP），没有签名校验、没有远程分发；bundle 改动只能重新装载（先标 `stale`），没有运行期热替换；跨 `apiVersion` 也不做兼容（§6）。原因：第一版只解决"可拆、可加载"，多一套分发与签名会连带引入新的信任模型。后果：换模块版本必须改 Project 声明并重新加载工程。归属：模块平台设计边界，不是待办。
+6. **仓外构建** 使用已发布的 SDK tgz、独立 lockfile 和声明依赖。运行 `node ModuleSdk/scripts/check-external.mjs` 可复验四域。第五领域的独立示例见 [Dialogue 构建入口](../TestData/ProjectModuleIsolation/Dialogue/build.mjs)。
+7. **发行边界** 目前使用本地单文件 bundle。更新同路径的 bundle 时，若 Project 固定了 `hash`，需同步更新声明。分离资源与延迟解包的实测见 [性能评估](WorkspaceIndexPerformance.md#13-模块分发与延迟解包评估)。

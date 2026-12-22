@@ -15,7 +15,7 @@ export function readonlyShellTitle(match: DocumentMatch, uri: vscode.Uri): strin
 export function createReadonlyShellHtml(
   webview: vscode.Webview,
   match: DocumentMatch,
-  documentText: string,
+  documentText: string | undefined,
   message: string,
 ): string {
   const projectId = escapeHtml(match.project.definition.projectId);
@@ -23,9 +23,8 @@ export function createReadonlyShellHtml(
   const editor = escapeHtml(match.documentType.editor);
   const relativePath = escapeHtml(match.relativePath);
   const notice = escapeHtml(message);
-  // 表格文档可能是 XLSX 二进制源；只读视图不预览内容，避免把二进制当文本渲染。
-  const sourceBlock = match.documentType.editor === "table"
-    ? `<p class="hint">表格源文件可能是 CSV/XLSX 等二进制源，只读视图不展示内容。</p>`
+  const sourceBlock = documentText === undefined
+    ? `<p class="hint">无法确认源文件是纯文本，已隐藏内容。</p>`
     : `<pre>${escapeHtml(documentText)}</pre>`;
 
   return `<!doctype html>

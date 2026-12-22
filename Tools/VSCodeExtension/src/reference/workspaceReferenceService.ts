@@ -11,7 +11,7 @@ import {
   type ReferenceProvider,
   type ReferenceResolution,
 } from "@visualbridge/core";
-import { documentFacetEntries } from "../modules/documentFacetRegistry";
+import { documentFacetEntries, projectModuleGeneration } from "../modules/documentFacetRegistry";
 import type { ProjectContext, ProjectRegistry } from "../project/projectRegistry";
 import type { WorkspaceProjectProviderService } from "../provider/workspaceProjectProviderService";
 import { loadProjectReferenceSnapshots } from "../document/workspaceSemanticSnapshotBuilder";
@@ -27,7 +27,7 @@ export interface WorkspaceReferenceDataEntry {
   readonly data: unknown;
 }
 
-/** 每个 Project 的语义快照：内建 `document` 候选 + 按模块分组的引用数据。 */
+/** 每个 Project 的语义快照：内建 `document` 候选 + 按 editor 分组的引用数据。 */
 export interface WorkspaceProjectSemanticSnapshot {
   readonly dependencyKey: string;
   readonly documents: readonly DocumentReferenceDocument[];
@@ -40,7 +40,7 @@ interface ReferenceQuickPickItem extends vscode.QuickPickItem {
 
 interface OpenDocumentReferenceData {
   readonly projectKey: string;
-  readonly moduleId: string;
+  readonly editor: string;
   readonly documentTypeId: string;
   readonly sourcePaths: ReadonlySet<string>;
   readonly data: unknown;
@@ -104,8 +104,8 @@ export class WorkspaceReferenceService implements vscode.Disposable {
   ): void {
     const key = project.markerUri.toString();
     const referenceData: Record<string, readonly WorkspaceReferenceDataEntry[]> = {};
-    for (const [moduleId, entries] of Object.entries(snapshot.referenceData)) {
-      referenceData[moduleId] = Object.freeze(entries.map((entry) => Object.freeze({
+    for (const [editor, entries] of Object.entries(snapshot.referenceData)) {
+      referenceData[editor] = Object.freeze(entries.map((entry) => Object.freeze({
         documentTypeId: entry.documentTypeId,
         sourcePaths: Object.freeze([...entry.sourcePaths]) as readonly string[],
         data: entry.data,
@@ -119,8 +119,11 @@ export class WorkspaceReferenceService implements vscode.Disposable {
     this.fallbackSnapshots.delete(key);
   }
 
-  public removeProjectSnapshot(project: ProjectContext): void {
-    const key = project.markerUri.toString();
+  public removeProjectSnapshot(project: ProjectContext | string): void {
+    const key = typeof project === "string" ? project : project.markerUri.toString();
+    for (const [owner, entry] of this.openDocuments) {
+      if (entry.projectKey === key) this.openDocuments.delete(owner);
+    }
     this.snapshots.delete(key);
     this.fallbackSnapshots.delete(key);
   }
@@ -241,13 +244,14 @@ export class WorkspaceReferenceService implements vscode.Disposable {
   /**
    * 已打开文档的实时引用数据（编辑中、尚未落盘时优先于快照）。
    *
-   * `data` 的形状由模块自己决定：宿主只按 (moduleId, documentTypeId, sourcePaths) 覆盖快照条目。
+   * `data` 的形状由模块自己决定：宿主只按 (editor, documentTypeId, sourcePaths) 覆盖快照条目。
    */
   public updateModuleDocument(
     ownerId: string,
     project: ProjectContext,
     input: {
       readonly moduleId: string;
+      readonly editor: string;
       readonly documentTypeId: string;
       readonly sourcePaths: readonly string[];
       readonly data: unknown;
@@ -255,7 +259,7 @@ export class WorkspaceReferenceService implements vscode.Disposable {
   ): void {
     this.openDocuments.set(ownerId, {
       projectKey: project.markerUri.toString(),
-      moduleId: input.moduleId,
+      editor: input.editor,
       documentTypeId: input.documentTypeId,
       sourcePaths: new Set(input.sourcePaths),
       data: input.data,
@@ -281,17 +285,24 @@ export class WorkspaceReferenceService implements vscode.Disposable {
     snapshotOverride?: WorkspaceProjectSemanticSnapshot,
   ): Promise<ReferenceService> {
     const snapshot = snapshotOverride ?? this.snapshots.get(project.markerUri.toString());
-    const loadSnapshot = () => this.loadSnapshot(project, snapshotOverride);
+    const generation = projectModuleGeneration(project);
+    const loadSnapshot = async () => {
+      const value = await this.loadSnapshot(project, snapshotOverride);
+      if (projectModuleGeneration(project) !== generation) throw new Error("工程模块已变化，请刷新引用。");
+      return value;
+    };
     const providers: ReferenceProvider[] = [
       createDocumentReferenceProvider(async () => (await loadSnapshot()).documents),
     ];
-    for (const entry of documentFacetEntries()) {
-      // `references` 在契约里是必填，但 bundle 求值后宿主无法强制：缺失时按"没有引用 kind"
-      // 处理，避免一个不合规模块让整个文档索引失败（契约校验属于 Loader 的 `registrationInvalid`）。
-      for (const kind of entry.facet.references ?? []) {
-        providers.push(kind.createProvider(async () => (
-          this.withOpenDocuments(project, entry.moduleId, await loadSnapshot())
-        )));
+    for (const entry of documentFacetEntries(project)) {
+      for (const kind of entry.facet.references) {
+        try {
+          providers.push(kind.createProvider(async () => (
+            this.withOpenDocuments(project, entry.facet.editor, await loadSnapshot())
+          )));
+        } catch (error) {
+          this.output.appendLine(`[reference] module.callFailed ${entry.moduleId}/${kind.kind}: ${String(error)}`);
+        }
       }
     }
     providers.push(...await this.providers?.referenceProviders(project) ?? []);
@@ -316,7 +327,7 @@ export class WorkspaceReferenceService implements vscode.Disposable {
         referenceData: {},
       })
       .catch((errorValue: unknown) => {
-        this.fallbackSnapshots.delete(key);
+        if (this.fallbackSnapshots.get(key) === loading) this.fallbackSnapshots.delete(key);
         this.output.appendLine(`[reference] Semantic snapshot for '${project.definition.projectId}' is unavailable: ${formatError(errorValue)}`);
         throw errorValue;
       });
@@ -326,13 +337,14 @@ export class WorkspaceReferenceService implements vscode.Disposable {
 
   private withOpenDocuments(
     project: ProjectContext,
-    moduleId: string,
+    editor: string,
     snapshot: WorkspaceProjectSemanticSnapshot,
   ): readonly unknown[] {
-    const entries = snapshot.referenceData[moduleId] ?? [];
+    const entries = snapshot.referenceData[editor] ?? [];
     const projectKey = project.markerUri.toString();
     const overrides = selectCurrentOverrides([...this.openDocuments.values()]
-      .filter((entry) => entry.projectKey === projectKey && entry.moduleId === moduleId));
+      .filter((entry) => entry.projectKey === projectKey
+        && entry.editor === editor));
     if (overrides.length === 0) {
       return entries.map((entry) => entry.data);
     }

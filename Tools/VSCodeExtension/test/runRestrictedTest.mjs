@@ -1,3 +1,4 @@
+import { createIsolationProjects } from "../../../TestData/ProjectModuleIsolation/fixture.mjs";
 import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,6 +31,9 @@ try {
     mkdir(extensionsPath, { recursive: true }),
     mkdir(cachePath, { recursive: true }),
   ]);
+
+  const { a2 } = await createIsolationProjects(workspacePath);
+  await writeFile(path.join(temporaryPath, "a2.bundle"), a2);
   await writeFile(path.join(userDataPath, "User", "settings.json"), `${JSON.stringify({
     "security.workspace.trust.enabled": true,
     "security.workspace.trust.startupPrompt": "never",

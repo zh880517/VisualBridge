@@ -35,6 +35,7 @@ const editor: EditorRegistration = {
   mcp: structuredMcpFacet,
   webview: "structured",
   webviewTitle: "Structured",
+  presentation: { displayName: "Structured", icon: "symbol-struct", createTitle: "New Structured" },
   operationSchema: structuredOperationSchema,
   session: {
     // 工厂：宿主打开文档时调用，得到本次会话的控制器。

@@ -21,7 +21,8 @@ import { fileURLToPath } from "node:url";
 const modulesRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.dirname(modulesRoot);
 const bundleIds = ["entity", "graph", "structured", "table"];
-const sdkTarball = path.join(modulesRoot, "Sdk", "visualbridge-module-sdk-0.1.0.tgz");
+const { sdkVersion, targets: distributionTargets } = await readJson(path.join(modulesRoot, "build.targets.json"));
+const sdkTarball = path.join(modulesRoot, "Sdk", `visualbridge-module-sdk-${sdkVersion}.tgz`);
 const installedSdk = path.join(modulesRoot, "node_modules", "@visualbridge", "module-sdk");
 
 async function exists(target) {
@@ -173,7 +174,6 @@ async function sdkState() {
   return "ok";
 }
 
-const distributionTargets = (await readJson(path.join(modulesRoot, "build.targets.json"))).targets;
 const missingDistribution = [];
 for (const target of distributionTargets) {
   // 只检查该目标工程**自己声明**的模块：构建只分发声明过的 bundle，多查会永远报缺。
@@ -201,9 +201,10 @@ const missingBundles = [];
 for (const id of bundleIds) {
   if (!(await exists(path.join(modulesRoot, `${id}.vbmodule.js`)))) missingBundles.push(`${id}.vbmodule.js`);
 }
+if (!(await exists(sdkTarball))) throw new Error(`[modules] 缺少 SDK 发行包 ${sdkTarball}`);
 const sdkDrift = missingNodeModules ? "absent" : await sdkState();
 
-if (!missingNodeModules && sdkDrift !== "drift" && !String(sdkDrift).startsWith("drift:")
+if (sdkDrift === "ok"
   && missingBundles.length === 0 && missingDistribution.length === 0) {
   console.log("[modules] ensure: node_modules、4 个 bundle、7 个目标与 SDK tgz 条目全集一致，跳过供给。");
   process.exit(0);
@@ -218,7 +219,7 @@ if (missingNodeModules) {
 if (sdkDrift === "drift" || String(sdkDrift).startsWith("drift:")) {
   const detail = String(sdkDrift).startsWith("drift:") ? `（${String(sdkDrift).slice("drift:".length)}）` : "";
   console.log(
-    `[modules] ensure: 已安装的 @visualbridge/module-sdk 与 Modules/Sdk/visualbridge-module-sdk-0.1.0.tgz 不一致${detail}，需要重装该依赖。`,
+    `[modules] ensure: 已安装的 @visualbridge/module-sdk 与 Modules/Sdk/${path.basename(sdkTarball)} 不一致${detail}，需要重装该依赖。`,
   );
   await assertEngineMatches();
   console.log("[modules] ensure: 重装 @visualbridge/module-sdk 后继续。");
@@ -226,7 +227,7 @@ if (sdkDrift === "drift" || String(sdkDrift).startsWith("drift:")) {
   runNpm(["ci", "--prefix", modulesRoot]);
 }
 
-if (missingBundles.length > 0 || missingDistribution.length > 0) {
+if (sdkDrift !== "ok" || missingBundles.length > 0 || missingDistribution.length > 0) {
   const missing = [...missingBundles, ...missingDistribution];
   console.log(`[modules] ensure: 缺失 ${missing.length} 个产物（${missing.slice(0, 4).join(", ")}${missing.length > 4 ? ", …" : ""}），执行 node Modules/scripts/build.mjs。`);
   run(process.execPath, [path.join(modulesRoot, "scripts", "build.mjs")]);

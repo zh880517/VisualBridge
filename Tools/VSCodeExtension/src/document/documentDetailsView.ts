@@ -58,7 +58,10 @@ export class DocumentDetailsView implements vscode.TreeDataProvider<DocumentDeta
 
   public readonly onDidChangeTreeData = this.changeEmitter.event;
 
-  public constructor(private readonly documents: WorkspaceDocumentIndex) {
+  public constructor(
+    private readonly documents: WorkspaceDocumentIndex,
+    private readonly editorTitle: (document: IndexedDocument) => string,
+  ) {
     this.tree = vscode.window.createTreeView(DOCUMENT_DETAILS_VIEW_ID, {
       treeDataProvider: this,
       showCollapseAll: true,
@@ -78,7 +81,7 @@ export class DocumentDetailsView implements vscode.TreeDataProvider<DocumentDeta
       return item;
     }
     if (node.kind === "diagnostic") {
-      const message = localizeDocumentDiagnostic(node.diagnostic);
+      const message = localizeDocumentDiagnostic(node.diagnostic, this.editorTitle(node.document));
       const severity = node.diagnostic.severity === "error" ? "错误" : "警告";
       const item = new vscode.TreeItem(message, vscode.TreeItemCollapsibleState.None);
       item.contextValue = "visualbridge.diagnostic";
@@ -284,7 +287,7 @@ export class DocumentDetailsView implements vscode.TreeDataProvider<DocumentDeta
   }
 }
 
-export function localizeDocumentDiagnostic(diagnostic: DocumentDiagnostic): string {
+export function localizeDocumentDiagnostic(diagnostic: DocumentDiagnostic, editorTitle?: string): string {
   const quoted = [...diagnostic.message.matchAll(/'([^']*)'/g)].map((match) => match[1]);
   if (diagnostic.code === "reference.missingTarget") {
     return `引用值“${quoted[0] ?? "未知"}”无法解析为“${quoted[1] ?? "未知"}”类型。`;
@@ -303,7 +306,7 @@ export function localizeDocumentDiagnostic(diagnostic: DocumentDiagnostic): stri
     return "无法读取文档源文件，请检查文件是否存在、编码是否正确以及是否被其他程序占用。";
   }
 
-  const scope = diagnosticScopeTitle(diagnostic.code);
+  const scope = diagnosticScopeTitle(diagnostic.code, editorTitle);
   const reason = diagnosticReasonTitle(diagnostic.code);
   const related = quoted.length === 0
     ? ""
@@ -311,10 +314,10 @@ export function localizeDocumentDiagnostic(diagnostic: DocumentDiagnostic): stri
   return `${scope}${reason}（${diagnostic.code}）。${related}`.trim();
 }
 
-export function copiedDiagnosticText(node: DocumentDiagnosticNode): string {
+export function copiedDiagnosticText(node: DocumentDiagnosticNode, editorTitle?: string): string {
   return [
     `级别：${node.diagnostic.severity === "error" ? "错误" : "警告"}`,
-    `问题：${localizeDocumentDiagnostic(node.diagnostic)}`,
+    `问题：${localizeDocumentDiagnostic(node.diagnostic, editorTitle)}`,
     `文件：${node.document.path}`,
     `位置：${node.diagnostic.path}`,
     `代码：${node.diagnostic.code}`,
@@ -361,23 +364,12 @@ function sameDocument(left: IndexedDocument, right: IndexedDocument): boolean {
     && left.path === right.path;
 }
 
-function diagnosticScopeTitle(code: string): string {
+function diagnosticScopeTitle(code: string, editorTitle?: string): string {
   const prefix = code.split(".", 1)[0];
-  return prefix === "graph"
-    ? "Graph 文档"
-    : prefix === "entity"
-      ? "Entity 文档"
-      : prefix === "table"
-        ? "Table 文档"
-        : prefix === "structured"
-          ? "Structured 文档"
-          : prefix === "field"
-            ? "字段"
-            : prefix === "catalog"
-              ? "Catalog"
-              : prefix === "provider"
-                ? "Project Provider"
-                : "文档";
+  if (prefix === "field") return "字段";
+  if (prefix === "catalog") return "Catalog";
+  if (prefix === "provider") return "Project Provider";
+  return editorTitle === undefined ? "文档" : `${editorTitle} 文档`;
 }
 
 function diagnosticReasonTitle(code: string): string {
@@ -417,8 +409,8 @@ function referenceTooltip(node: DocumentReferenceNode): string {
     `引用类型：${occurrence.definition.kind}`,
     `引用值：${String(occurrence.value)}`,
     ...(navigation === undefined ? [] : [
-      `Graph：${navigation.graphTitle}`,
-      ...(navigation.nodeTitle === undefined ? [] : [`节点：${navigation.nodeTitle}`]),
+      `来源：${navigation.graphTitle}`,
+      ...(navigation.nodeTitle === undefined ? [] : [`元素：${navigation.nodeTitle}`]),
       ...(navigation.fieldPath === undefined ? [] : [`字段：${navigation.fieldPath}`]),
     ]),
     `位置：${occurrence.path}`,

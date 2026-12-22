@@ -21,6 +21,8 @@ import {
 } from "@visualbridge/core";
 import {
   documentFacetEntries,
+  projectModuleGeneration,
+  loadedModuleDependencies,
   documentFacetFor,
   loadDocumentTypeCatalogRegistry,
   type HostDocumentFacet,
@@ -83,6 +85,7 @@ export class WorkspaceReferenceRefactor {
       void vscode.window.showWarningMessage("Cross-project reference refactors are not supported.");
       return;
     }
+    const generation = projectModuleGeneration(project);
     const newValue = await promptReplacement(selected.occurrence.value);
     if (newValue === undefined) {
       return;
@@ -92,11 +95,11 @@ export class WorkspaceReferenceRefactor {
       void vscode.window.showWarningMessage(planned.message);
       return;
     }
-    if (!supportsRenameKind(planned.plan.kind)) {
+    if (!supportsRenameKind(project, planned.plan.kind)) {
       void vscode.window.showWarningMessage(`Reference Provider '${planned.plan.kind}' does not expose a rename adapter.`);
       return;
     }
-    const result = await this.applyPlan(project, planned.plan, { confirm: true });
+    const result = await this.applyPlan(project, generation, planned.plan, { confirm: true });
     if (result.success) {
       if (result.maintenance === undefined) {
         void vscode.window.showInformationMessage(
@@ -117,6 +120,7 @@ export class WorkspaceReferenceRefactor {
     if (project === undefined || request.location.projectId !== request.projectId) {
       return blocked("refactor.targetUnavailable", "The reference target Project is not open.");
     }
+    const generation = projectModuleGeneration(project);
     const resolution = await this.references.resolve(project, request.definition, request.oldValue);
     if (resolution.status === "providerUnavailable") {
       return blocked(
@@ -136,10 +140,10 @@ export class WorkspaceReferenceRefactor {
       resolution: { status: "resolved", candidates: [target] },
     }, request.newValue);
     if (!planned.success) return blocked(`refactor.${planned.reason}`, planned.message);
-    if (!supportsRenameKind(planned.plan.kind)) {
+    if (!supportsRenameKind(project, planned.plan.kind)) {
       return blocked("refactor.unsupportedTarget", `Reference Provider '${planned.plan.kind}' does not expose a rename adapter.`);
     }
-    const result = await this.applyPlan(project, planned.plan, {
+    const result = await this.applyPlan(project, generation, planned.plan, {
       confirm: request.confirm,
       allowOpenTableTarget: true,
     });
@@ -158,9 +162,13 @@ export class WorkspaceReferenceRefactor {
 
   private async applyPlan(
     project: ProjectContext,
+    generation: number | undefined,
     plan: ReferenceValueRenamePlan,
     options: { readonly confirm: boolean; readonly allowOpenTableTarget?: boolean },
   ): Promise<WorkspaceReferenceTargetRenameResult> {
+    const current = () => generation !== undefined && generation === projectModuleGeneration(project)
+      && this.findProject(project.definition.projectId)?.markerUri.toString() === project.markerUri.toString();
+    if (!current()) return blocked("refactor.conflict", "工程或模块已切换，请重新预览。");
     const newResolution = await this.references.resolve(project, {
       kind: plan.kind,
       target: plan.target.target,
@@ -225,7 +233,7 @@ export class WorkspaceReferenceRefactor {
     if (lateOpenConflict !== undefined) return blocked(lateOpenConflict.code, lateOpenConflict.message);
 
     try {
-      await commitWrites(project, writes, prepared);
+      await commitWrites(project, writes, prepared, current);
     } catch (errorValue) {
       this.output.appendLine(`[refactor] Commit failed: ${formatError(errorValue)}`);
       return blocked("refactor.commitFailed", `Refactor was not applied: ${formatError(errorValue)}`);
@@ -236,7 +244,7 @@ export class WorkspaceReferenceRefactor {
       readonly message: string;
     }[] = [];
     this.references.invalidate();
-    if (allowedTarget !== undefined && documentFacetFor(allowedTarget.editor)?.facet.storage === "sources") {
+    if (allowedTarget !== undefined && documentFacetFor(project, allowedTarget.editor)?.facet.storage === "sources") {
       try {
         const injectedFailure = this.takeCommittedRefreshFailureForTest("tableEditor");
         if (injectedFailure !== undefined) throw new Error(injectedFailure);
@@ -306,7 +314,7 @@ export class WorkspaceReferenceRefactor {
     if (documentType === undefined || documentType.editor !== indexed.editor) {
       throw new Error(`Document Type '${indexed.documentTypeId}' is no longer declared.`);
     }
-    const host = documentFacetFor(indexed.editor);
+    const host = documentFacetFor(project, indexed.editor);
     if (host === undefined) throw new Error(`Editor '${indexed.editor}' does not support reference refactors.`);
     const catalog = await loadDocumentTypeCatalogRegistry(project, documentType);
     const sources: DocumentFacetSourceFile[] = [];
@@ -383,7 +391,7 @@ export class WorkspaceReferenceRefactor {
       }
       const match = this.projects.resolveDocument(text.uri);
       if (match?.project.markerUri.toString() === project.markerUri.toString()
-        && documentFacetFor(match.documentType.editor) !== undefined) {
+        && documentFacetFor(project, match.documentType.editor) !== undefined) {
         dirtyTextEditorPaths.push(match.relativePath);
       }
     }
@@ -441,11 +449,11 @@ function requireStringValue(value: string | number): string {
 }
 
 /** 某个 Reference kind 是否被已加载模块登记为可改名目标（`document` 走 `renameDocumentId`）。 */
-function supportsRenameKind(kind: string): boolean {
+function supportsRenameKind(project: ProjectContext, kind: string): boolean {
   if (kind === "document") {
-    return documentFacetEntries().some((entry) => entry.facet.renameDocumentId !== undefined);
+    return documentFacetEntries(project).some((entry) => entry.facet.renameDocumentId !== undefined);
   }
-  return documentFacetEntries().some((entry) => (
+  return documentFacetEntries(project).some((entry) => (
     entry.facet.renameTarget !== undefined
     && (entry.facet.references ?? []).some((facet) => facet.kind === kind)
   ));
@@ -517,22 +525,28 @@ async function commitWrites(
   project: ProjectContext,
   writes: readonly PreparedWrite[],
   dependencies: readonly PreparedWrite[],
+  current: () => boolean,
 ): Promise<void> {
   const ordered = [...writes].sort((left, right) => compareUtf16CodeUnits(left.uri.fsPath, right.uri.fsPath));
   const dependencyByPath = new Map(dependencies.map((dependency) => [dependency.uri.fsPath, dependency]));
-  await withProjectTransaction(project.rootUri.fsPath, (transaction) => transaction.commit(
-    ordered.map((write) => ({
-      path: nodePath.relative(project.rootUri.fsPath, write.uri.fsPath).replaceAll("\\", "/"),
-      absolutePath: write.uri.fsPath,
-      before: write.before,
-      after: write.after,
-    })),
-    [...dependencyByPath.values()].map((dependency) => ({
-      path: nodePath.relative(project.rootUri.fsPath, dependency.uri.fsPath).replaceAll("\\", "/"),
-      absolutePath: dependency.uri.fsPath,
-      hash: hashBytes(dependency.before),
-    })),
-  ));
+  await withProjectTransaction(project.rootUri.fsPath, (transaction) => {
+    if (!current()) throw new Error("工程或模块已切换，请重新预览。");
+    return transaction.commit(
+      ordered.map((write) => ({
+        path: nodePath.relative(project.rootUri.fsPath, write.uri.fsPath).replaceAll("\\", "/"),
+        absolutePath: write.uri.fsPath,
+        before: write.before,
+        after: write.after,
+      })),
+      [...dependencyByPath.values()].map((dependency) => ({
+        path: nodePath.relative(project.rootUri.fsPath, dependency.uri.fsPath).replaceAll("\\", "/"),
+        absolutePath: dependency.uri.fsPath,
+        hash: hashBytes(dependency.before),
+      })).concat(loadedModuleDependencies(project).map(({path, hash}) => ({
+        path, hash, absolutePath: sourceUri(project, path).fsPath,
+      }))),
+    );
+  });
 }
 
 function sourceUri(project: ProjectContext, path: string): vscode.Uri {

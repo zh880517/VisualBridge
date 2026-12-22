@@ -2,14 +2,14 @@
 
 ## 定位与范围
 
-`Tools/VisualBridgeMcp` 是本地 Authoring Project 的 stdio MCP 入口。它让 AI 通过与 VS Code 相同的 Project、Catalog、Document Operation 和 Reference 语义访问 Graph、Entity、Structured、Table，不直接读写业务载体，也不复制领域规则。
+`Tools/VisualBridgeMcp` 是本地 Authoring Project 的 stdio MCP 入口。它让 AI 通过与 VS Code 相同的 Project、Catalog、Document Operation 和 Reference 语义访问工程已授权的领域模块。四个标准领域为 Graph、Entity、Structured、Table。新增领域通过模块注册同一套接口。
 
 当前范围：
 
 - 发现、读取 VisualBridge Project，并分页列出其声明文档。
-- 读取和搜索四类内置 Catalog Registry。
-- 读取、搜索和校验四类内置 Document。
-- 通过一个统一入口批量执行 GraphOperation、EntityOperation、StructuredOperation 或 TableOperation。
+- 读取和搜索当前工程中各 editor 的 Catalog Registry。
+- 读取、搜索和校验已注册的 Document。
+- 通过一个统一入口批量执行当前 editor 支持的 Operation。
 - 搜索、解析稳定引用，以及预览和提交项目级引用重构。
 - 通过统一 Lifecycle 入口预览或提交 Document 创建、复制、移动和安全删除。
 - 只读检查本机 Unity Runtime 实例：枚举发现记录、读取运行时快照、查询文档 Source 映射与工作区漂移。
@@ -24,27 +24,22 @@
 flowchart LR
   AI[AI Host] -->|stdio MCP| Server[MCP V2 Server]
   Server --> Project[Project Workspace]
-  Server --> Registry[MCP Document Adapter Registry]
+  Server --> Registry[MCP 模块授权与请求快照]
   Server --> Provider[Shared Project Provider Host]
-  Registry --> G[Graph Adapter]
-  Registry --> E[Entity Adapter]
-  Registry --> S[Structured Adapter]
-  Registry --> T[Table Adapter]
-  G --> Core[Core contracts and references]
-  E --> Core
-  S --> Core
-  T --> Core
+  Registry --> Loader[NodeHost ModuleLoader]
+  Loader --> A[工程 A 的 ProjectModuleRegistry]
+  Loader --> B[工程 B 的 ProjectModuleRegistry]
+  A --> EA[工程 A 的 editor 与引用提供者]
+  B --> EB[工程 B 的 editor 与引用提供者]
+  EA --> Core[Core contracts and references]
+  EB --> Core
   Provider --> Core
-  G --> Domains[领域模块 Parser / Catalog / Validator / Operation / Serializer]
-  E --> Domains
-  S --> Domains
-  T --> Domains
   Server --> Persistence[Host locks and persistence]
   Persistence --> Text[Graph / Entity / Structured text]
   Persistence --> Carriers[CSV family / XLSX workbook]
 ```
 
-Core 的 `SemanticDocumentAdapter`、`DocumentCodec` 和 `CatalogAdapter` 只描述宿主无关语义。领域模块把已有 Parser、Registry、Validator、Operation、Reference Collector 与 Serializer 组合成 Adapter。MCP Host Registry 按 Project 已解析出的 `DocumentType.editor` 选择 Adapter；请求中的 `editor` 只是显式选择约束，不能绕过 Project 的 `include` / `exclude`、自定义扩展名或唯一 Document Type 匹配。
+MCP 用已校验的 Project File 绝对路径区分工程，再按 `documentTypes[].editor` 取该工程的注册项。请求中的 `editor` 必须与 Project 的 `include`、`exclude` 和 Document Type 匹配。一份 bundle 可注册多个 editor，各自提供 `semantic`、`catalog`、`mcp`、可选的 `create` 及 `operationSchema`，共享同一份模块 options。不同工程可以使用同名模块、相同 editor 和相同相对路径，MCP 不会跨工程补全缺失能力。
 
 文件系统发现、安全路径、symlink 越界拒绝、Hash、锁和持久化属于 MCP Host。Table 保留多物理来源和二进制 Codec，不被降级为单文本文件。
 
@@ -85,6 +80,16 @@ node Tools/VisualBridgeMcp/dist/server.js
 ```
 
 stdout 只承载 MCP 协议。Transport 错误和 Provider stderr 写入进程 stderr；Project 发现、路径、Schema 与工具执行失败通过结构化 MCP Tool Error 返回，不承诺额外 stderr 副本。发现过程递归查找 `VisualBridge.project.vbjson`，跳过 `.git`、`.codegraph`、`node_modules` 和 Unity `Library`。无效 Project 与重复 `projectId` 返回发现问题，不成为可选择上下文。
+
+### 模块授权与重载
+
+上面的配置默认禁用模块。此时 Project 发现、定义和文档清单仍可用，领域请求返回 `document.editorUnsupported`，`details.reason` 为 `modulesDisabled`，不读取或求值模块入口。确认工作区和模块可信后，在启动环境设置 `VISUALBRIDGE_MODULES_ENABLED=1` 并重启 MCP。只有 `1` 启用模块，未设置、空串或 `0` 均禁用，其他值导致启动失败。Tool 参数和 VS Code 的 Trust 设置都不能改变本进程的授权。
+
+已授权的模块作为受信任代码在 MCP 进程内运行。Project Provider V2 单独使用 `VISUALBRIDGE_PROVIDER_ENABLED` 与 `VISUALBRIDGE_PROVIDER_ALLOWLIST`，在独立进程提供自定义查询和校验。模块授权不会放行 Provider，反之亦然。
+
+每次工具调用首次使用工程时重新核验入口真实路径和文件 SHA-256。入口必须在工作区和工程根内，且不能经由链接或路径别名。工程文件或入口字节变化后，MCP 依据已有授权重新装载该工程，新请求从新注册表查询能力。即使声明中省略 `hash`、manifest 版本未变，换包仍会触发重载。失败模块只返回当前诊断，修复文件后下一请求重新核验。相同请求内的嵌套索引、引用和写入使用同一代模块。旧实例在最后一个使用它的请求结束后释放，重新 `discover` 时移除已消失或失效工程的登记，退出进程时统一释放。
+
+模块的 `apiVersion` 不兼容时不调用 `activate`。SDK 构建工具注入 `sdkVersion`，旧包缺少该字段仍可用，版本差异只产生 `module.sdkVersionMismatch` 警告。模块自有的 `version` 用于展示。详见[模块系统](ModuleSystem.md)。
 
 ## V2 稳定工具面
 
@@ -141,7 +146,7 @@ Copy 调用方必须从语义 source 构造完整 `stableIdRemap`：每个 Adapt
 
 Create/Copy 的唯一性检查先用每个现存 Document 的正式 Lifecycle Adapter 输出建立 Project-wide collision index，再按严格值类型、`kind` 和 `collisionScope` 查找目标。它覆盖没有 Reference definition 的 Graph Edge、Table dedup 等身份，不以字符串模式或 Reference Provider 代替 identity contract。remap 校验失败时 preview 仍同时返回已经确认的 `target.exists` / `target.typeMismatch` blocker，不丢失 target 分析结果。
 
-Create 的 `parameters` 按 editor 固定且拒绝未知字段：
+Create 的 `parameters` 由所选 editor 的 `create` 校验，标准模块使用下表。
 
 | editor | strict `parameters` | 语义 |
 | --- | --- | --- |
@@ -210,7 +215,7 @@ Apply 请求必须重复完全相同的 operation：
       "kind": "project",
       "key": "sample.game",
       "hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "paths": ["VisualBridge.project.vbjson"]
+      "paths": ["Modules/entity.vbmodule.js", "VisualBridge.project.vbjson"]
     },
     {
       "kind": "catalog",
@@ -236,11 +241,13 @@ Apply 请求必须重复完全相同的 operation：
 
 Apply 必须原样提交 preview 使用的完整 operation、`previewHash`、`planPayload`、完整 `plan.baseHashes` 和完整 `plan.dependencies`；服务端在 Project 锁内重建当前计划并比较。调用方不能删减“不相关”的来源或依赖，也不能在 apply 时重新生成身份。
 
+Lifecycle 的 `project` 依赖覆盖 Project File 和实际装载的模块字节。MCP 和 VS Code 都直接对 Core 返回的规范 `planPayload` UTF-8 字节计算 SHA-256。引用重构也把工程与模块文件纳入预览摘要和事务前置条件。升级宿主或替换模块后需要重新预览，即使源文档未变。普通编辑的 `baseHash` 保持物理来源语义，服务端在提交前额外检查工程与模块字节，调用者发现版本变化时应重新读取操作 Schema。
+
 Copy preview 只把副本内部引用记为 `internalRetarget`，把仍指向 closure 外或明确 `allowMissing` 的引用记为 `outboundPreserved`。它不产生 `targetLocationChanged`，因为 remap 后的副本是新身份；只有保持身份不变的 Move 使用该 impact 描述 Location path 变化。
 
 上例中的 64 字符 Hash 和 `planPayload` 只是满足 Schema 的示意值；真实 apply 必须逐字使用同一次 preview 返回值，不能使用示例常量。Apply 缺少任一字段会被 Schema 拒绝；preview 反过来也会拒绝这些 apply-only 字段。
 
-Delete target 是严格判别联合：
+Delete target 要求带 `kind`，具体字段由模块校验。标准模块支持以下形式。
 
 ```text
 { kind: "document" }
@@ -334,7 +341,9 @@ Document Delete 的 `plan.ownedIdentities` 包含整个 Document；`entity.compo
 }
 ```
 
-`read` 返回完整 Project 定义、每个 Document Type 的 `adapterAvailable` 和当前内置 `supportedEditors`。`listDocuments` 可按 `editor`、`documentTypeId` 和路径查询过滤，并使用不透明 `cursor` / `nextCursor` 分页。调用方必须把 Cursor 原样回传给产生它的同类查询；解析或修改属于不受支持的行为，跨查询复用会被拒绝。
+`read` 返回完整 Project 定义、每个 Document Type 的 `adapterAvailable`、`moduleStatus` 与该工程的 `supportedEditors`。模块列表按工程声明顺序返回状态、诊断、可用的版本与实际 `sha256`。从 `modules[].editors[]` 中按目标 editor 取 `operationSchema`。每个条目还报告 `moduleStatus` 与 `adapterAvailable`。模块成功装载但缺少 `catalog` 或 `mcp` 时，`missingCapabilities` 列出缺失项，该 editor 不进入 `supportedEditors`，领域请求返回 `document.editorUnsupported` 与原因 `missingCapabilities`。查询能力可用时仍需模块提供 `create` 才能新建。
+
+`listDocuments` 可按 `editor`、`documentTypeId` 和路径查询过滤，并使用不透明 `cursor` / `nextCursor` 分页。调用方必须把 Cursor 原样回传给产生它的同类查询。
 
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_project.input
 {
@@ -346,7 +355,9 @@ Document Delete 的 `plan.ownedIdentities` 包含整个 Document；`entity.compo
 }
 ```
 
-普通 Project/Catalog 查询的 Cursor V1 绑定原始请求中的 Tool、action、Project、Document Type、editor、path、kind、query 与 selector，不绑定页面大小，并用 checksum 拒绝意外修改。Table Record/Catalog 查询使用快照绑定 Cursor，同时绑定有序物理来源 Manifest 和 Catalog 内容 Hash；Reference 查询使用 Core Reference Cursor，并绑定 Project Semantic Snapshot 依赖键。Project Provider V2 的 Reference Cursor 还封装 Provider Host 实例、入口 Hash、进程 generation、Provider continuation 与 Provider Snapshot Hash，所以可连续读取超过 200 条候选而不会在 Host 本地截断。Provider continuation 最多 16,384 个字符；MCP 外层 Reference Cursor 的输入上限为 262,144 个字符，以容纳 JSON 与 base64url 封装后的合法 continuation，调用方仍只能原样回传。跨查询 Cursor 返回 `cursor.queryMismatch`，损坏、checksum 不匹配或未知版本返回 `cursor.invalid`，来源、语义快照、Provider 入口/进程或候选快照改变返回 `cursor.snapshotChanged`。
+Project 清单使用查询绑定 Cursor V1。Catalog 和 Document 分页使用快照 Cursor，除请求选择器外会绑定当前 editor 的模块 Hash、options 和 Catalog 内容 Hash，Document 还绑定有序物理来源摘要。Reference 查询使用 Core Reference Cursor，并绑定工程语义快照依赖键。各类 Cursor 都不绑定页面大小。
+
+Project Provider V2 的 Reference Cursor 还封装 Provider Host 实例、入口 Hash、进程 generation、Provider continuation 与 Provider Snapshot Hash，超过 200 条候选仍可连续读取。Provider continuation 最多 16,384 个字符，MCP 外层 Reference Cursor 的输入上限为 262,144 个字符。跨查询复用返回 `cursor.queryMismatch`，损坏、checksum 不匹配或未知版本返回 `cursor.invalid`，快照变化返回 `cursor.snapshotChanged`。
 
 ## Catalog 契约
 
@@ -367,7 +378,7 @@ Catalog 查询必须显式传入：
 }
 ```
 
-内置 kind：
+标准模块支持以下 kind。
 
 | editor | read kind | search kind |
 | --- | --- | --- |
@@ -568,7 +579,9 @@ Lifecycle 与普通 Operation 的业务状态：
 
 ## Reference 与 Refactor
 
-`visualbridge_references` 始终提供 `document`、`entity.component`、`graph.element` 和 `table.row` 内置 Provider，并在 MCP 启动时授权后注册 Project File 声明的自定义 kind。所有 Provider 都区分 `resolved`、`missing`、`ambiguous` 与 `providerUnavailable`；目标使用稳定语义 selector，路径和显示名只出现在返回 Location。`search` 返回可选 `nextCursor`；后续页必须原样传回 `cursor`。Cursor 绑定 kind、规范 target、规范 query、严格值类型候选位置，以及由 Project File、Catalog 和 Authoring 来源内容组成的物理 Manifest 与本次实际解析得到的精确语义快照。内置 Provider 只消费已捕获语义对象，不会在生成候选时二次读取可能已经改变的磁盘来源。
+`visualbridge_references` 的 `document` Provider 由宿主提供，候选来自工程中可用的 editor。`entity.component`、`graph.element`、`table.row` 等 kind 由当前工程对应模块的 `semantic.references` 登记。模块提供的引用数据以模块 ID 和 editor 共同区分，单个模块可同时提供多种语义。已授权的 Project Provider 可额外提供自定义 kind。
+
+引用解析区分 `resolved`、`missing`、`ambiguous` 与 `providerUnavailable`。目标使用稳定语义 selector，路径和显示名只用于返回结果。`search` 返回可选 `nextCursor`，后续页必须原样传回 `cursor`。Cursor 绑定 kind、规范 target、规范 query、严格值类型候选位置，以及 Project File、实际模块字节、Catalog 和 Authoring 来源摘要与本次解析的语义快照。
 
 | kind | target |
 | --- | --- |
@@ -627,5 +640,9 @@ Project Provider 授权只从启动环境读取：`VISUALBRIDGE_PROVIDER_ENABLED
 ```text
 npm test --workspace @visualbridge/mcp
 ```
+
+双工程回归使用[仓外构建夹具](../TestData/ProjectModuleIsolation/fixture.mjs)。它在系统临时目录安装独立 lockfile 锁定的 SDK tgz 与 TypeScript，执行类型检查和打包，逐一验证宿主与 Webview 构建输入都来自临时目录。A、B 的双 editor 模块使用相同 ID、路径和源文档，B 额外声明 [Dialogue](../TestData/ProjectModuleIsolation/Dialogue/dialogue.ts)。同一 stdio 连接执行 A → B → A 的 Project read，首个 editor 的 Schema 标题应依次为 `A1`、`B2`、`A1`。B 的第二个 editor 应得到 `B2-second`。替换 A1 为相同版本号的 A2 后，旧 Lifecycle 和重构预览均不能提交。
+
+Dialogue 的标准对照流程在 B 创建 `Docs/New.dialogue`，写入 `Updated` 后重读，诊断为空。空字符串操作返回 `line.invalid` 并保持文件字节不变。`dialogue.line` 引用将 `line1` 定位到 `Docs/Main.dialogue`。重命名主文档 ID 后，两个文件的 `target` 都变为 `renamed-dialogue`。同一用例同时验证双 editor 的创建、读写、引用和重构。
 
 stdio 测试使用官方 MCP Client 和临时 Project 副本，精确验证八个工具、strict input/output schema、annotation、四类 Catalog/read/search/validate/apply、Entity 自定义 `.herojson`、Lifecycle Create/Copy/Move/Delete、共享四项 dependency 结构、Copy 完整 source `baseHashes`、preview 冲突、普通删除 Operation guard、无效批次字节不变、两个独立 MCP 进程的 stale `baseHash` 冲突、查询绑定 Cursor、损坏 Table 的统一无错误读取、CSV family、XLSX、Reference、项目级 Refactor、死亡持锁进程恢复，以及恢复遇到未知外部字节时不覆盖。Runtime 检查工具以进程内假 Runtime 实例（真实 TCP + 发现记录心跳）验证 `listInstances`、快照过滤、租约抢占/释放与漂移三态。没有 Unity 测试。

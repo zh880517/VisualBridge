@@ -98,6 +98,14 @@ flowchart LR
 
 Graph 的分类是 `graph`，facet 在 [`Modules/Graph/src/graphDebugFacet.ts`](../Modules/Graph/src/graphDebugFacet.ts)；它把契约方法名归一成界面事件种类（`NodeStarted → nodeStart` 等），并把 `InstanceStarted` / `InstanceStopped` 载荷里**恰好出现**的 `documentId` 原样透传，作为宿主按文档投递增量的提示。
 
+### 5.4 多工程归属
+
+宿主先用 [工程调试路由](../Tools/VSCodeExtension/src/debug/projectDebugFacets.ts) 确定工程，再在该工程内按分类分发。记录可通过契约解码出的 `projectId`、已绑定的实例或唯一匹配的 `documentId` 确定归属。单一工程独占的分类保留旧行为。同名分类有多个工程认领后，缺少身份、身份冲突或目标已卸载的记录仅进入通用观察者，并在 Output 记录原因。关闭 A 后，A 的迟到记录不能转给 B。工程内仍执行首个有效声明优先和冲突诊断。
+
+每条在线或录制时间轴分别持有工程注册、实例归属、窗口历史和回执。Webview 实时更新、快照、重置与重新同步都先匹配工程文件 URI，再匹配 editor 和文档。单工程重载只注销它的消费者并向新实例补投可确认归属的记录，跨工程共享分类采用从记录重放。Graph 通过 `debug.connectOnOpen` 请求连接，早期 API 1 的标准 Graph 未声明时沿用原行为。宿主负责连接和释放。
+
+**协议边界**　现有 Runtime 发现记录、调试记录的固定字段和 `.vbdrec` 头都没有稳定的工程指纹。`sessionId`、`endpointId` 和进程号不足以推断工程。若需要在缺少可解析身份时完整重放跨工程同名实例，应单独设计连接握手、实例键和录制头的兼容扩展。本轮保持原传输与协议。
+
 ## 6. 录制与回看
 
 录制文件 `.vbdrec` 只录 Unity→VS Code 方向的帧，录制与回看的服务在 [`Tools/VSCodeExtension/src/debug/`](../Tools/VSCodeExtension/src/debug/)：录制按“第一个可用源”绑定（Editor 腿优先），Runtime 腿只覆盖 ch1。

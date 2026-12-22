@@ -23,6 +23,7 @@
   - [Editor Bridge 与冻结决策](UnityIntegrationArchitectureEditorBridge.md)：Editor Bridge spike/冻结设计、Unity Adapter API 决策、命令与验证层级、已冻结与待关闭决策。
   - [Runtime Bridge 与 Graph 执行观察](UnityIntegrationArchitectureRuntime.md)：Runtime 产物形态、实例发现、Runtime Bridge 协议、DAP 检查适配器与 Graph 执行过程可视化。
 - [VS Code Host](VSCodeHost.md)：激活、Project Registry、Custom Editor 路由、Webview epoch、保存/冲突、诊断、Trust，以及 Bridge 与调试注册的激活期接线。
+- [工程模块隔离验收](ProjectModuleIsolation.md) 记录了双工程、跨宿主、版本切换与独立领域的回归结果和限制。
 - [模块系统](ModuleSystem.md)：领域模块的 bundle 形态、Project 声明、授权与装载、构建与 SDK 升级、故障定位与 `module.*` 错误码表。
 - [调试架构](DebugArchitecture.md)：接口式调试契约、生成器、消息格式、宿主消费层、录制与回看边界、扩展方式，以及累积的已知限制与取舍。
 - [Form Field Editor](FormFieldEditor.md)：跨 Graph、Entity、Structured、Table 的共享字段语义、React 控件、Reference Bridge 和提交边界。

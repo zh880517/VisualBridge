@@ -1,3 +1,4 @@
+import { createIsolationProjects } from "../../../TestData/ProjectModuleIsolation/fixture.mjs";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -32,6 +33,9 @@ try {
     mkdir(providerStatePath, { recursive: true }),
     mkdir(runtimeDiscoveryPath, { recursive: true }),
   ]);
+
+  const { a2 } = await createIsolationProjects(workspacePath);
+  await writeFile(path.join(temporaryPath, "a2.bundle"), a2);
   const providerProjectPath = path.join(
     workspacePath,
     "ProviderSemanticProject",

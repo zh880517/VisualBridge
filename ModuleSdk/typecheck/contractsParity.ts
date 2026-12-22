@@ -94,3 +94,11 @@ declare const registrationWithoutSession: Omit<SdkEditorRegistration, "session">
 // @ts-expect-error session 必填：缺 session 的注册面不得赋值给 EditorRegistration。
 export const registrationRequiresSession: SdkEditorRegistration = registrationWithoutSession;
 export const sessionMemberIsExactlyFactory: Equal<SdkEditorRegistration["session"], SdkModuleSessionFactory> = true;
+
+// 类型检查也覆盖模块作者可选的展示信息与连接需求。
+export const presentation: NonNullable<SdkEditorRegistration["presentation"]> = {
+  displayName: "Example", icon: "symbol-class", createTitle: "New Example",
+};
+export const connectOnOpen: NonNullable<SdkEditorRegistration["debug"]>["connectOnOpen"] = true;
+// @ts-expect-error 必须导出会话工厂，不能把 controller 当作工厂使用。
+export const legacySession: SdkEditorRegistration["session"] = sdkSession;

@@ -12,7 +12,7 @@ import { createDocument } from "../commands/createDocument";
 import type { CreateDocumentSelection } from "../commands/createDocumentSupport";
 import type { ProjectContext, ProjectRegistry } from "../project/projectRegistry";
 import type { HostModuleRegistry } from "../modules/hostModuleRegistry";
-import { documentFacetFor } from "../modules/documentFacetRegistry";
+import { documentFacetFor, type HostDocumentFacet } from "../modules/documentFacetRegistry";
 import {
   REVEAL_REFERENCE_COMMAND,
   type WorkspaceReferenceService,
@@ -84,7 +84,7 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
       treeDataProvider: this,
       showCollapseAll: true,
     });
-    this.details = new DocumentDetailsView(documents);
+    this.details = new DocumentDetailsView(documents, (document) => this.editorTitle(document));
     this.disposables.push(
       this.changeEmitter,
       this.tree,
@@ -160,17 +160,19 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
       const documents = this.documentsForType(node.project, node.documentType);
       const moduleMessage = this.unavailableModuleMessage(node.project, node.documentType.editor);
       const item = new vscode.TreeItem(node.documentType.id, vscode.TreeItemCollapsibleState.Expanded);
-      item.contextValue = "visualbridge.documentType";
+      const entry = moduleMessage === undefined ? documentFacetFor(node.project, node.documentType.editor) : undefined;
+      const title = entry?.presentation?.displayName ?? entry?.registration.webviewTitle ?? node.documentType.editor;
+      item.contextValue = entry?.create === undefined ? "visualbridge.documentType" : "visualbridge.documentType.creatable";
       item.iconPath = moduleMessage === undefined
-        ? editorIcon(node.documentType.editor)
+        ? new vscode.ThemeIcon(entry?.presentation?.icon ?? "file-code")
         : new vscode.ThemeIcon("lock");
       item.description = moduleMessage === undefined
-        ? `${editorTitle(node.documentType.editor)} · ${documents.length}`
+        ? `${title} · ${documents.length}`
         : "未加载（只读 Shell）";
       item.tooltip = new vscode.MarkdownString([
         `**${node.documentType.id}**`,
         "",
-        `Editor: ${editorTitle(node.documentType.editor)}`,
+        `Editor: ${title}`,
         `Include: ${node.documentType.include.join(", ")}`,
         ...(moduleMessage === undefined ? [] : ["", `Module: ${moduleMessage}`]),
       ].join("\n"));
@@ -185,7 +187,7 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
         vscode.TreeItemCollapsibleState.None,
       );
       item.contextValue = "visualbridge.document";
-      item.iconPath = editorIcon(node.document.editor);
+      item.iconPath = new vscode.ThemeIcon(this.editorEntry(node.document)?.presentation?.icon ?? "file-code");
       item.description = node.document.path;
       item.tooltip = documentTooltip(node.document, counts.errors, counts.warnings, referenceCount);
       item.command = {
@@ -212,14 +214,8 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
         .map((project) => ({ kind: "project", project }));
     }
     if (node.kind === "project") {
-      // 与语义索引/新建/引用同源：受信任时只有"有 facet"的 editor 才列举，避免浏览树与索引分叉。
-      // 未受信任或 VB_SKIP_MODULES=1 时没有任何 facet，此时仍按 Project File 的 documentTypes
-      // 列出各类型，让子节点用 `unavailableModuleMessage` 说明原因（否则整棵树只剩空项目）。
-      // 判据必须按 Project 取：进程级 `authorization` 把 scheme 当 `file`，远端 Project 会被判成
-      // trusted 而 facet 表是空的，于是整棵树被滤成空。
-      const modulesAuthorized = this.modules.authorizationFor(node.project) === "trusted";
+      // 只列出本工程的声明；未装载的类型保留只读原因，不暴露创建按钮和索引项。
       const types: DocumentTypeNode[] = node.project.definition.documentTypes
-        .filter((documentType) => !modulesAuthorized || documentFacetFor(documentType.editor) !== undefined)
         .slice()
         .sort((left, right) => compareUtf16CodeUnits(`${left.editor}\u0000${left.id}`, `${right.editor}\u0000${right.id}`))
         .map((documentType) => ({ kind: "documentType", project: node.project, documentType }));
@@ -348,6 +344,16 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
     ));
   }
 
+  private editorEntry(document: IndexedDocument) {
+    const project = this.projects.projects.find((entry) => entry.definition.projectId === document.projectId);
+    return project === undefined ? undefined : documentFacetFor(project, document.editor);
+  }
+
+  private editorTitle(document: IndexedDocument): string {
+    const entry = this.editorEntry(document);
+    return entry?.presentation?.displayName ?? entry?.registration.webviewTitle ?? document.editor;
+  }
+
   private async search(): Promise<void> {
     const quickPick = vscode.window.createQuickPick<vscode.QuickPickItem & { readonly document: IndexedDocument }>();
     quickPick.title = "Search VisualBridge Documents";
@@ -359,7 +365,7 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
         const counts = diagnosticCounts([document]);
         return {
           label: document.title,
-          description: `${editorTitle(document.editor)} · ${document.documentTypeId}`,
+          description: `${this.editorTitle(document)} · ${document.documentTypeId}`,
           detail: `${document.projectId} · ${document.path}${counts.errors + counts.warnings === 0
             ? ""
             : ` · ${counts.errors} 个错误 · ${counts.warnings} 个警告`}`,
@@ -469,7 +475,7 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
 
   private async copyProblem(node: DocumentDetailsNode | undefined): Promise<void> {
     if (node?.kind !== "diagnostic") return;
-    await vscode.env.clipboard.writeText(copiedDiagnosticText(node));
+    await vscode.env.clipboard.writeText(copiedDiagnosticText(node, this.editorTitle(node.document)));
     void vscode.window.showInformationMessage("已复制问题详情。");
   }
 
@@ -478,6 +484,8 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
     const project = this.projects.projects.find((entry) => entry.definition.projectId === node.document.projectId);
     if (project === undefined) return;
     if (!this.assertEditorLoaded(project, node.document.editor, title)) return;
+    const entry = documentFacetFor(project, node.document.editor);
+    if (entry === undefined) return;
     const current = vscode.Uri.joinPath(project.rootUri, ...node.document.path.split("/"));
     const target = await vscode.window.showSaveDialog({
       title: `${title} — stable IDs and references remain unchanged`,
@@ -486,6 +494,7 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
     });
     if (target === undefined || target.toString() === current.toString()) return;
     try {
+      this.assertCurrent(project, entry);
       const preview = await this.lifecycle.previewMove(node.document, target);
       if (this.showPreviewBlockers(preview.preview.plan.blockers)) return;
       const physicalCount = preview.preview.plan.mutations.length;
@@ -507,6 +516,8 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
     const project = this.projects.projects.find((entry) => entry.definition.projectId === node.document.projectId);
     if (project === undefined) return;
     if (!this.assertEditorLoaded(project, node.document.editor, "Copy Document")) return;
+    const entry = documentFacetFor(project, node.document.editor);
+    if (entry === undefined) return;
     const current = vscode.Uri.joinPath(project.rootUri, ...node.document.path.split("/"));
     try {
       const target = await vscode.window.showSaveDialog({
@@ -515,8 +526,10 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
         saveLabel: "Copy Document",
       });
       if (target === undefined || target.toString() === current.toString()) return;
+      this.assertCurrent(project, entry);
       const identities = await this.lifecycle.collectOwnedIdentities(node.document);
-      const stableIdRemap = documentFacetFor(node.document.editor)?.facet.storage === "sources"
+      this.assertCurrent(project, entry);
+      const stableIdRemap = entry.facet.storage === "sources"
         ? await promptExplicitRemap(identities)
         : identities.map((identity): StableIdentityRemap => ({
             identityKey: identity.identityKey,
@@ -524,6 +537,7 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
             to: `${identity.kind.replace(/[^A-Za-z0-9._-]/g, "_")}_${randomUUID()}`,
           }));
       if (stableIdRemap === undefined) return;
+      this.assertCurrent(project, entry);
       const preview = await this.lifecycle.previewCopy(node.document, target, stableIdRemap);
       if (this.showPreviewBlockers(preview.preview.plan.blockers)) return;
       const confirmed = await vscode.window.showInformationMessage(
@@ -573,6 +587,13 @@ export class DocumentBrowser implements vscode.TreeDataProvider<DocumentBrowserN
     return false;
   }
 
+  private assertCurrent(project: ProjectContext, entry: HostDocumentFacet): void {
+    const owner = this.projects.projects.find((item) => item.markerUri.toString() === project.markerUri.toString());
+    if (!owner || documentFacetFor(owner, entry.facet.editor) !== entry) {
+      throw new Error("工程模块已更新，请重新选择文档。");
+    }
+  }
+
   private showLifecycleError(errorValue: unknown): void {
     const error = errorValue instanceof WorkspaceLifecycleError
       ? `${errorValue.code}: ${errorValue.message}`
@@ -615,7 +636,7 @@ async function promptExplicitRemap(
   const remap: StableIdentityRemap[] = [];
   for (const identity of identities) {
     const input = await vscode.window.showInputBox({
-      title: `Copy Table — remap ${identity.kind}`,
+      title: `Copy Document — remap ${identity.kind}`,
       prompt: `${identity.identityKey}: enter a new ${typeof identity.value} key (current: ${String(identity.value)})`,
       validateInput(value) {
         if (value.length === 0) return "A new business key is required; VisualBridge will not guess it.";
@@ -645,22 +666,6 @@ function diagnosticCounts(documents: readonly IndexedDocument[]): { readonly err
     }
   }));
   return { errors, warnings };
-}
-
-function editorTitle(editor: string): string {
-  return editor.length === 0 ? editor : `${editor[0]!.toUpperCase()}${editor.slice(1)}`;
-}
-
-function editorIcon(editor: string): vscode.ThemeIcon {
-  return new vscode.ThemeIcon(editor === "graph"
-    ? "type-hierarchy"
-    : editor === "entity"
-      ? "symbol-class"
-      : editor === "structured"
-        ? "symbol-struct"
-        : editor === "table"
-          ? "table"
-          : "file-code");
 }
 
 function documentTooltip(

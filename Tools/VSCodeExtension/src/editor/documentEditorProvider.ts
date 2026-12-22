@@ -11,13 +11,13 @@
  */
 import * as nodePath from "node:path";
 import * as vscode from "vscode";
-import type { ReferenceLocation } from "@visualbridge/core";
+import { isTextPreview } from "./referenceLocation";
 import type { DocumentMatch, ProjectRegistry } from "../project/projectRegistry";
 import type { HostModuleRegistry } from "../modules/hostModuleRegistry";
 import type { ModuleEditorAvailability, ModuleEditorFallbackReason } from "../modules/moduleRegistration";
 import type { WorkspaceReferenceService } from "../reference/workspaceReferenceService";
 import { SOURCES_EDITOR_VIEW_TYPE } from "../document/moduleSourcesEditorProvider";
-import { loadModuleEditorFacets, type ModuleEditorFacets } from "./moduleEditorFacets";
+import { assertDocumentRoute, loadModuleEditorFacets, type ModuleEditorFacets } from "./moduleEditorFacets";
 import { ModuleTextEditorSession } from "./moduleTextEditorSession";
 import { createReadonlyShellHtml, readonlyShellTitle } from "./readonlyShell";
 import {
@@ -42,7 +42,7 @@ interface ReadonlyShell {
   readonly panel: vscode.WebviewPanel;
   readonly match: DocumentMatch;
   state: ReadonlyShellState;
-  text: string;
+  text: string | undefined;
 }
 
 export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
@@ -54,15 +54,19 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
    * 因此两条时间轴不会互相污染；退出回看时解绑并清空 Webview（见 `detachReplayDebugFacetWindowBridge`）。
    */
   private replayDebugFacetWindow: DebugFacetWindowBridge | undefined;
-  private readonly pendingReveals = new Map<string, unknown>();
+  private readonly pendingReveals = new Map<string, { readonly target: unknown; readonly generation: number }>();
   private readonly initializedPanels = new Map<string, Set<vscode.WebviewPanel>>();
   /** 同一文档可以开多个只读 Shell（split），每个面板各自维护原因文案。 */
   private readonly readonlyShells = new Map<string, Set<ReadonlyShell>>();
   private readonly pendingReopens = new Set<string>();
-  /** 文本会话面板 → 它所属的文档；模块转 failed/stale 时据此关闭会话。 */
+  /** 会话代次变化时在原面板重建，保留分栏和 TextDocument 编辑历史。 */
   private readonly sessionPanels = new Map<
     vscode.WebviewPanel,
-    { readonly documentUri: vscode.Uri; readonly match: DocumentMatch }
+    {
+      readonly document: vscode.TextDocument;
+      readonly facets: ModuleEditorFacets;
+      readonly dispose: () => void;
+    }
   >();
   private readonly sessionDiagnostics = new Map<
     string,
@@ -78,6 +82,7 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     private readonly diagnostics: vscode.DiagnosticCollection,
     private readonly output: vscode.OutputChannel,
     private readonly modules: HostModuleRegistry,
+    private readonly captureTestState = false,
   ) {}
 
   /**
@@ -100,53 +105,70 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     // 模块未装载（未信任 / 加载失败 / 已停用 / 未声明）时回退只读 Shell：不进入领域会话，
     // 也不把文档交给多源编辑器，从而保证 Restricted Mode 下不执行任何模块代码。
     await this.modules.ensureProject(match.project);
+    assertDocumentRoute(this.projects, document.uri, match);
+    await this.mountSession(document, webviewPanel, match);
+  }
+
+  private async mountSession(
+    document: vscode.TextDocument,
+    webviewPanel: vscode.WebviewPanel,
+    match: DocumentMatch,
+  ): Promise<void> {
     const availability = this.modules.editorAvailability(match.project, match.documentType.editor);
     if (availability.kind === "unavailable") {
       this.showReadonlyShell(document, webviewPanel, match, availability);
       return;
     }
 
-    const facets = await this.loadFacets(match, availability.moduleId);
+    const facets = this.loadFacets(match, availability.moduleId);
     if (facets === undefined) {
-      webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] };
-      webviewPanel.title = `${match.documentType.id}: ${nodePath.basename(document.uri.fsPath)}`;
-      webviewPanel.webview.html = createEditorHtml(webviewPanel.webview, match, document.getText());
-      this.registerFallbackPanel(document, webviewPanel);
+      this.showReadonlyShell(document, webviewPanel, match, {
+        kind: "unavailable", reason: "failed", message: "无法加载编辑器资源，请重新加载模块。",
+      });
       return;
     }
-
     if (facets.storage === "sources") {
       webviewPanel.dispose();
       await vscode.commands.executeCommand("vscode.openWith", document.uri, SOURCES_EDITOR_VIEW_TYPE);
       return;
     }
 
-    webviewPanel.title = `${match.documentType.id}: ${nodePath.basename(document.uri.fsPath)}`;
+    webviewPanel.title = `${facets.displayName}: ${nodePath.basename(document.uri.fsPath)}`;
     const diagnosticsOwner = this.createDiagnosticsOwner(document.uri);
-    const session = new ModuleTextEditorSession({
-      extensionUri: this.extensionUri,
-      document,
-      panel: webviewPanel,
-      match,
-      projects: this.projects,
-      references: this.references,
-      publishDiagnostics: diagnosticsOwner.publish,
-      output: this.output,
-      facets,
-      controller: facets.createController(),
-      options: moduleOptions(match, availability.moduleId),
-      onWebviewReady: () => this.hydrateDebugFacetSession(session),
-      // G1d：resync 的回复只能投回**发起消息的那个 Webview**，且快照按该会话的文档过滤。
-      onDebugFacetResync: (message) => {
-        const bridge = this.activeDebugFacetWindow();
-        if (bridge === undefined) return [];
-        const target: DebugFacetWindowTarget = {
-          editor: facets.editor,
-          ...(session.documentId === undefined ? {} : { documentId: session.documentId }),
-        };
-        return bridge.handleWebviewMessage(target, message).replies;
-      },
-    });
+    let session: ModuleTextEditorSession;
+    try {
+      session = new ModuleTextEditorSession({
+        captureTestState: this.captureTestState,
+        extensionUri: this.extensionUri,
+        document,
+        panel: webviewPanel,
+        match,
+        projects: this.projects,
+        references: this.references,
+        publishDiagnostics: diagnosticsOwner.publish,
+        output: this.output,
+        facets,
+        options: moduleOptions(match, availability.moduleId),
+        onWebviewReady: () => this.hydrateDebugFacetSession(session),
+        // G1d：resync 的回复只能投回**发起消息的那个 Webview**，且快照按该会话的文档过滤。
+        onDebugFacetResync: (message) => {
+          const bridge = this.activeDebugFacetWindow();
+          if (bridge === undefined) return [];
+          const target: DebugFacetWindowTarget = {
+            projectKey: session.projectKey,
+            editor: facets.editor,
+            ...(session.documentId === undefined ? {} : { documentId: session.documentId }),
+          };
+          return bridge.handleWebviewMessage(target, message).replies;
+        },
+      });
+    } catch (error) {
+      diagnosticsOwner.dispose();
+      this.showReadonlyShell(document, webviewPanel, match, {
+        kind: "unavailable", reason: "failed", message: `无法创建编辑器会话。${String(error)}`,
+      });
+      return;
+    }
     const uriKey = document.uri.toString();
     let sessions = this.textSessions.get(uriKey);
     if (sessions === undefined) {
@@ -154,28 +176,33 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
       this.textSessions.set(uriKey, sessions);
     }
     sessions.add(session);
-    this.sessionPanels.set(webviewPanel, { documentUri: document.uri, match });
-    const panelSubscription = webviewPanel.onDidDispose(() => {
-      this.sessionPanels.delete(webviewPanel);
-      diagnosticsOwner.dispose();
-      this.removeSession(uriKey, session);
-    });
-    try {
-      await session.open();
-      const pendingReveal = this.pendingReveals.get(uriKey);
-      if (pendingReveal !== undefined) {
-        this.pendingReveals.delete(uriKey);
-        await session.reveal(pendingReveal);
-      }
-      // E10：页面已真正打开（webview 会话就绪）才通知宿主按需连接 Runtime 桥。
-      this.documentOpenedEmitter.fire(match);
-    } catch (error) {
+    const dispose = (): void => {
       panelSubscription.dispose();
       this.sessionPanels.delete(webviewPanel);
       diagnosticsOwner.dispose();
       this.removeSession(uriKey, session);
+      session.dispose();
+    };
+    const panelSubscription = webviewPanel.onDidDispose(dispose);
+    const owner = { document, facets, dispose };
+    this.sessionPanels.set(webviewPanel, owner);
+    try {
+      await session.open();
+      if (this.sessionPanels.get(webviewPanel) !== owner || !facets.isCurrent()) return;
+      const pendingReveal = this.pendingReveals.get(uriKey);
+      if (pendingReveal !== undefined) {
+        this.pendingReveals.delete(uriKey);
+        if (pendingReveal.generation === facets.generation) await session.reveal(pendingReveal.target);
+      }
+      this.documentOpenedEmitter.fire(match);
+    } catch (error) {
+      if (this.sessionPanels.get(webviewPanel) === owner) dispose();
       throw error;
     }
+  }
+
+  public getTextEditorTestState(uri: vscode.Uri) {
+    return { sessions: [...this.textSessions.get(uri.toString()) ?? []].map((session) => session.moduleTestState) };
   }
 
   public isEditorReady(uri: vscode.Uri): boolean {
@@ -364,11 +391,11 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
   ): void {
     const seen = new Set<string>();
     for (const bridge of bridges) {
-      for (const { category, editor } of bridge?.knownCategories() ?? []) {
-        const key = `${editor}\u0000${category}`;
+      for (const { category, editor, projectKey } of bridge?.knownCategories() ?? []) {
+        const key = `${projectKey}\u0000${editor}\u0000${category}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        this.postDebugFacetMessage({ editor }, { type: DEBUG_FACET_RESET_MESSAGE, category });
+        this.postDebugFacetMessage({ editor, ...(projectKey && { projectKey }) }, { type: DEBUG_FACET_RESET_MESSAGE, category });
       }
     }
   }
@@ -377,7 +404,7 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     let posted = 0;
     for (const sessions of this.textSessions.values()) {
       for (const session of sessions) {
-        if (!session.matchesEditor(target.editor)) continue;
+        if (target.projectKey !== session.projectKey || !session.matchesEditor(target.editor)) continue;
         if (!matchesDebugFacetDocument(session.documentId, target.documentId)) continue;
         void session.postHostMessage(message);
         posted += 1;
@@ -406,6 +433,7 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     const bridge = this.activeDebugFacetWindow();
     if (bridge === undefined || !session.isReady) return;
     const target: DebugFacetWindowTarget = {
+      projectKey: session.projectKey,
       editor: session.editorName,
       ...(session.documentId === undefined ? {} : { documentId: session.documentId }),
     };
@@ -437,7 +465,8 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     editor: string,
     operations: unknown,
   ): void {
-    const session = [...this.textSessions.get(uri.toString()) ?? []][0];
+    const sessions = [...this.textSessions.get(uri.toString()) ?? []].filter((item) => item.matchesEditor(editor));
+    const session = sessions.find((item) => item.isReady) ?? sessions[0];
     if (session === undefined) throw new Error(`No active ${editor} editor session was found.`);
     session.assertOperationsAllowedForTest(operations);
   }
@@ -448,7 +477,8 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     operations: unknown,
     revisionOverride?: number,
   ): Promise<void> {
-    const session = [...this.textSessions.get(uri.toString()) ?? []][0];
+    const sessions = [...this.textSessions.get(uri.toString()) ?? []].filter((item) => item.matchesEditor(editor));
+    const session = sessions.find((item) => item.isReady) ?? sessions[0];
     if (session === undefined) throw new Error(`No active ${editor} editor session was found.`);
     await session.applyOperationsForTest(operations, revisionOverride);
   }
@@ -473,57 +503,30 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     await session.applyOperationsAfterExternalWriteForTest(externalText, operations);
   }
 
-  /** 元素级定位：目标形状由模块的 `reveal` facet 解析（Graph 节点 / Entity 组件…）。 */
-  public async revealElementReference(location: ReferenceLocation): Promise<void> {
-    if (!isProjectRelativePath(location.path)) {
-      throw new Error("Invalid VisualBridge reference location.");
-    }
-    const project = this.projects.projects.find(
-      (candidate) => candidate.definition.projectId === location.projectId,
-    );
-    if (project === undefined) {
-      throw new Error(`VisualBridge Project '${location.projectId}' is not open.`);
-    }
-    const uri = vscode.Uri.joinPath(project.rootUri, ...location.path.split("/"));
-    const match = this.projects.resolveDocument(uri);
-    if (match?.project.markerUri.toString() !== project.markerUri.toString()
-      || match.documentType.id !== location.documentTypeId) {
-      throw new Error("Reference location is outside its declared Project Document Type.");
-    }
-    await this.modules.ensureProject(project);
-    const availability = this.modules.editorAvailability(project, match.documentType.editor);
-    if (availability.kind === "unavailable") {
-      // 只读回退：定位目标形状由模块解析，模块未加载时不解析任何领域数据，只打开只读 Shell。
-      await vscode.commands.executeCommand("vscode.openWith", uri, OPTIONAL_EDITOR_VIEW_TYPE);
-      return;
-    }
-    const facets = await this.loadFacets(match, availability.moduleId);
-    const target = facets?.reveal?.readTarget(location);
-    if (target === undefined) {
-      throw new Error(facets?.reveal?.invalidLocationMessage ?? "Invalid VisualBridge reference location.");
-    }
+  public async revealTarget(uri: vscode.Uri, target: unknown, generation: number): Promise<void> {
     const uriKey = uri.toString();
-    const session = [...this.textSessions.get(uriKey) ?? []][0];
+    const sessions = [...this.textSessions.get(uriKey) ?? []].filter((session) => session.generation === generation);
+    const session = sessions.find((candidate) => candidate.isReady) ?? sessions[0];
     if (session !== undefined) {
       await session.reveal(target);
       return;
     }
-    this.pendingReveals.set(uriKey, target);
+    const pending = { target, generation };
+    this.pendingReveals.set(uriKey, pending);
     try {
       await vscode.commands.executeCommand("vscode.openWith", uri, OPTIONAL_EDITOR_VIEW_TYPE);
     } catch (error) {
-      if (this.pendingReveals.get(uriKey) === target) {
+      if (this.pendingReveals.get(uriKey) === pending) {
         this.pendingReveals.delete(uriKey);
       }
       throw error;
     }
   }
 
-  private async loadFacets(match: DocumentMatch, moduleId: string): Promise<ModuleEditorFacets | undefined> {
+  private loadFacets(match: DocumentMatch, moduleId: string): ModuleEditorFacets | undefined {
     try {
-      const bundle = this.modules.modulesFor(match.project)
-        .find((module) => module.id === moduleId)?.bundle;
-      return await loadModuleEditorFacets(
+      const bundle = this.modules.bundleFor(match.project, moduleId);
+      return loadModuleEditorFacets(
         match.project,
         moduleId,
         match.documentType.editor,
@@ -536,35 +539,27 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
-  private registerFallbackPanel(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): void {
-    const documentSubscription = vscode.workspace.onDidChangeTextDocument((event) => {
-      if (event.document.uri.toString() !== document.uri.toString()) {
-        return;
-      }
-      void webviewPanel.webview.postMessage({ type: "documentChanged", text: event.document.getText() });
-    });
-    const projectSubscription = this.projects.onDidChange(() => {
-      const refreshedMatch = this.projects.resolveDocument(document.uri);
-      if (refreshedMatch === undefined) {
-        webviewPanel.dispose();
-        void vscode.commands.executeCommand("vscode.openWith", document.uri, "default");
-      }
-    });
-    webviewPanel.onDidDispose(() => {
-      documentSubscription.dispose();
-      projectSubscription.dispose();
-      this.removeInitializedPanel(document.uri.toString(), webviewPanel);
-    });
-    this.addInitializedPanel(document.uri.toString(), webviewPanel);
-  }
-
   private closeUnavailableSessions(): void {
     for (const [panel, owner] of [...this.sessionPanels]) {
-      const availability = this.modules.editorAvailability(owner.match.project, owner.match.documentType.editor);
-      // `stale` 只是模块定义变化→重载的瞬态；等重载落定再决定是否关闭。
-      if (availability.kind === "available" || availability.reason === "stale") continue;
-      panel.dispose();
-      this.scheduleEditorReopen(owner.documentUri);
+      if (owner.facets.isCurrent()) continue;
+      const match = this.projects.resolveDocument(owner.document.uri);
+      owner.dispose();
+      if (match === undefined) {
+        // 工程关闭不能连同最后一个视图一起销毁脏 TextDocument。
+        if (owner.document.isDirty) {
+          panel.webview.options = { enableScripts: false, localResourceRoots: [] };
+          panel.webview.html = "";
+          void vscode.window.showTextDocument(owner.document, { preview: false }).then(() => panel.dispose());
+        } else {
+          panel.dispose();
+        }
+        continue;
+      }
+      // 原位重建，每个 split 保留自己的面板和同一个 TextDocument 的原生编辑历史。
+      panel.webview.html = "";
+      void this.mountSession(owner.document, panel, match).catch((error) => {
+        this.output.appendLine(`[modules] Session reload failed for '${match.relativePath}': ${String(error)}`);
+      });
     }
   }
 
@@ -578,7 +573,7 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     this.pendingReopens.add(key);
     setTimeout(() => {
       this.pendingReopens.delete(key);
-      void vscode.commands.executeCommand("vscode.openWith", uri, OPTIONAL_EDITOR_VIEW_TYPE).then(
+      void vscode.commands.executeCommand("visualbridge.openDocument", uri).then(
         undefined,
         (errorValue: unknown) => {
           this.output.appendLine(`[modules] Reopening '${key}' failed: ${String(errorValue)}`);
@@ -596,7 +591,8 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
     const uriKey = document.uri.toString();
     webviewPanel.webview.options = { enableScripts: false, localResourceRoots: [] };
     webviewPanel.title = readonlyShellTitle(match, document.uri);
-    webviewPanel.webview.html = createReadonlyShellHtml(webviewPanel.webview, match, document.getText(), availability.message);
+    const text = shellText(document);
+    webviewPanel.webview.html = createReadonlyShellHtml(webviewPanel.webview, match, text, availability.message);
 
     const shell: ReadonlyShell = {
       documentUri: document.uri,
@@ -607,7 +603,7 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
         message: availability.message,
         ...(availability.moduleId === undefined ? {} : { moduleId: availability.moduleId }),
       },
-      text: document.getText(),
+      text,
     };
     let shells = this.readonlyShells.get(uriKey);
     if (shells === undefined) {
@@ -618,7 +614,7 @@ export class DocumentEditorProvider implements vscode.CustomTextEditorProvider {
 
     const documentSubscription = vscode.workspace.onDidChangeTextDocument((event) => {
       if (event.document.uri.toString() !== uriKey) return;
-      shell.text = event.document.getText();
+      shell.text = shellText(event.document);
       webviewPanel.webview.html = createReadonlyShellHtml(webviewPanel.webview, match, shell.text, shell.state.message);
     });
     const projectSubscription = this.projects.onDidChange(() => {
@@ -753,83 +749,7 @@ function diagnosticIdentity(diagnostic: vscode.Diagnostic): string {
   ].join("\u0000");
 }
 
-function isProjectRelativePath(value: string): boolean {
-  return !value.includes("\\")
-    && !value.split("/").some((segment) => segment.length === 0 || segment === "." || segment === "..");
-}
-
-function createEditorHtml(
-  webview: vscode.Webview,
-  match: DocumentMatch,
-  documentText: string,
-): string {
-  const nonce = createNonce();
-  const initialText = JSON.stringify(documentText).replaceAll("<", "\\u003c");
-  const projectId = escapeHtml(match.project.definition.projectId);
-  const documentType = escapeHtml(match.documentType.id);
-  const editor = escapeHtml(match.documentType.editor);
-  const relativePath = escapeHtml(match.relativePath);
-
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
-  <title>VisualBridge Editor</title>
-  <style>
-    body { margin: 0; color: var(--vscode-foreground); background: var(--vscode-editor-background); font-family: var(--vscode-font-family); }
-    header { padding: 16px 20px; border-bottom: 1px solid var(--vscode-panel-border); }
-    h1 { margin: 0 0 10px; font-size: 18px; font-weight: 600; }
-    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: 12px; color: var(--vscode-descriptionForeground); }
-    dt { font-weight: 600; }
-    dd { margin: 0; font-family: var(--vscode-editor-font-family); }
-    main { padding: 20px; }
-    .notice { margin: 0 0 12px; color: var(--vscode-descriptionForeground); }
-    pre { box-sizing: border-box; min-height: 240px; margin: 0; padding: 14px; overflow: auto; white-space: pre-wrap; border: 1px solid var(--vscode-input-border); background: var(--vscode-textCodeBlock-background); font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>VisualBridge Document</h1>
-    <dl>
-      <dt>Project</dt><dd>${projectId}</dd>
-      <dt>Type</dt><dd>${documentType}</dd>
-      <dt>Editor module</dt><dd>${editor}</dd>
-      <dt>Path</dt><dd>${relativePath}</dd>
-    </dl>
-  </header>
-  <main>
-    <p class="notice">The document shell is active. Domain-specific editing will load here.</p>
-    <pre id="source"></pre>
-  </main>
-  <script nonce="${nonce}">
-    const source = document.getElementById('source');
-    source.textContent = ${initialText};
-    window.addEventListener('message', (event) => {
-      if (event.data?.type === 'documentChanged') {
-        source.textContent = event.data.text;
-      }
-    });
-  </script>
-</body>
-</html>`;
-}
-
-function createNonce(): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let value = "";
-  for (let index = 0; index < 32; index += 1) {
-    value += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-  }
-  return value;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+function shellText(document: vscode.TextDocument): string | undefined {
+  const text = document.getText();
+  return text.includes("\uFFFD") || !isTextPreview(Buffer.from(text)) ? undefined : text;
 }
