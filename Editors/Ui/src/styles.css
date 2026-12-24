@@ -49,13 +49,17 @@ button,
 input,
 textarea,
 select {
-  font: 13px var(--vb-font-ui);
+  font: var(--vscode-font-size, 13px) var(--vb-font-ui);
 }
 
 body {
+  padding: 0;
   color: var(--vb-color-foreground);
   background: var(--vb-color-background);
 }
+
+body:is(.vscode-dark, .vscode-high-contrast) { color-scheme: dark; }
+body:is(.vscode-light, .vscode-high-contrast-light) { color-scheme: light; }
 
 code,
 pre,
@@ -78,7 +82,7 @@ button:hover:not(:disabled) {
 }
 
 button.secondary {
-  color: var(--vb-color-foreground);
+  color: var(--vscode-button-secondaryForeground, var(--vb-color-foreground));
   background: var(--vscode-button-secondaryBackground, var(--vb-color-surface));
 }
 
@@ -142,6 +146,39 @@ button.danger {
   border-bottom: 1px solid var(--vb-color-border);
 }
 
+.vb-document-path {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.vb-document-path > *,
+.vb-editor-status > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vb-document-path > span {
+  color: var(--vb-color-muted);
+}
+
+.vb-document-path > strong {
+  flex-shrink: 0;
+  max-width: 100%;
+  font-weight: 600;
+}
+
+.vb-text-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  white-space: nowrap;
+}
+
 .vb-editor-status {
   justify-content: space-between;
   overflow: hidden;
@@ -169,6 +206,7 @@ button.danger {
 
 .vb-save-state {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   color: var(--vb-color-muted);
@@ -227,7 +265,8 @@ button.danger {
 .vb-field-label {
   padding-top: 5px;
   overflow: hidden;
-  color: var(--vb-color-muted);
+  color: var(--vb-color-foreground);
+  overflow-wrap: anywhere;
   text-overflow: ellipsis;
 }
 
@@ -308,9 +347,17 @@ body.vscode-high-contrast-light select {
   border-color: var(--vscode-contrastBorder, currentColor);
 }
 
-@media (max-width: 700px) {
-  .vb-field {
+.vb-fields[data-density="regular"] {
+  container: vb-properties / inline-size;
+}
+
+@container vb-properties (max-width: 460px) {
+  .vb-fields > .vb-field {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+
+  .vb-field-label {
+    padding-top: 0;
   }
 }

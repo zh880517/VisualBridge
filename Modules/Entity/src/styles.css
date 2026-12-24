@@ -1,18 +1,12 @@
-.entity-path,
-.entity-type-label {
-  overflow: hidden;
-  color: var(--vb-color-muted);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .entity-scroll {
   overflow: auto;
 }
 
 .entity-content {
+  --vb-property-label-ratio: .26fr;
+  --vb-property-value-ratio: .74fr;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   width: min(1040px, calc(100% - 32px));
   margin: 0 auto;
@@ -21,10 +15,9 @@
 
 .entity-card {
   overflow: hidden;
-  background: var(--vscode-editorWidget-background);
-  border: 1px solid var(--vscode-panel-border);
+  background: var(--vb-color-surface);
+  border: 1px solid var(--vb-color-border);
   border-radius: 5px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 
 .entity-header-card {
@@ -44,6 +37,21 @@
 .entity-card-heading {
   align-items: flex-start;
   margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--vb-color-border);
+}
+
+.entity-card-heading > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entity-card-heading > code,
+.component-source code {
+  max-width: 45%;
+  overflow-wrap: anywhere;
+  font: 12px var(--vb-font-code);
 }
 
 .entity-card-heading p,
@@ -54,15 +62,22 @@
 }
 
 .entity-title-input {
-  width: min(520px, 70vw);
+  display: block;
+  width: 100%;
   margin-top: 3px;
+  margin-left: -6px;
   padding: 3px 5px;
   color: var(--vscode-foreground);
   font-size: 20px;
   font-weight: 600;
   background: transparent;
   border: 1px solid transparent;
+  border-radius: var(--vb-radius-small);
   outline: none;
+}
+
+.entity-title-input:hover:not(:disabled) {
+  border-color: var(--vb-control-border);
 }
 
 .entity-title-input:focus {
@@ -83,6 +98,16 @@
 .add-dialog h2 {
   margin: 3px 0 0;
   font-size: 16px;
+}
+
+.component-section-heading h2 span {
+  display: inline-block;
+  padding: 1px 6px;
+  vertical-align: 2px;
+  font-size: 11px;
+  color: var(--vscode-badge-foreground, var(--vb-color-foreground));
+  background: var(--vscode-badge-background, var(--vb-color-surface));
+  border-radius: 10px;
 }
 
 .component-list {
@@ -203,9 +228,9 @@
   flex: 0 0 24px;
   width: 24px;
   height: 22px;
-  color: #ffffff;
+  color: var(--vscode-badge-foreground, var(--vb-color-foreground));
   font: 700 9px/1 var(--vscode-font-family);
-  background: linear-gradient(135deg, #9b4fba, #68217a);
+  background: var(--vscode-badge-background, var(--vb-control-background));
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
   place-items: center;
 }
@@ -219,6 +244,7 @@
 }
 
 .component-source code {
+  max-width: none;
   color: var(--vscode-descriptionForeground);
   font-size: 11px;
 }
@@ -307,13 +333,22 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) button.component-add
   background: var(--vscode-list-inactiveSelectionBackground);
 }
 
+.add-list-item:hover:not(:disabled) {
+  color: var(--vscode-list-hoverForeground, var(--vb-color-foreground));
+  background: var(--vscode-list-hoverBackground, var(--vb-control-background));
+}
+
+.add-list-item strong,
 .add-list-item span,
 .add-list-item code {
   overflow: hidden;
-  color: var(--vscode-descriptionForeground);
-  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.add-list-item :is(span, code) {
+  color: var(--vb-color-muted);
+  font-size: 11px;
 }
 
 .entity-loading {
@@ -338,19 +373,41 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) button.component-add
   border-color: var(--vscode-inputValidation-errorBorder);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 580px) {
   .entity-content {
     width: calc(100% - 20px);
   }
 
+  .entity-header-card,
+  .component-body {
+    padding: 12px;
+  }
+
+  .entity-card-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .entity-card-heading > code {
+    max-width: 100%;
+    justify-self: start;
+  }
+
   .component-card-header {
-    flex-wrap: wrap;
+    gap: 7px;
   }
 
-  .component-card-header > code {
-    display: none;
-  }
+  .dialog-viewport { padding: 10px; }
 
+  .add-list-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+@media (max-width: 320px) {
+  .component-card-header { flex-wrap: wrap; }
   .component-actions {
     width: 100%;
     justify-content: flex-end;

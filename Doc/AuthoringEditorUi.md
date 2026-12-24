@@ -72,9 +72,15 @@ Webview 不读取或缓存主题 ID。VS Code 在主题切换时更新 `--vscode
 
 Graph 的 React Flow Canvas、节点卡片、连线、端口、MiniMap、Controls 和 Inspector 保留领域 CSS。节点使用较大的圆角、分层表面、轻量阴影和清晰选中轮廓；Data Port 保持方形，Flow Port 保持圆形。连线颜色来自数据类型或 VS Code 图表 Token。高对比度下边框和形状仍能独立表达状态。
 
+标题条和小地图按节点的实际端口区分职责。子图和子图接口优先使用紫色，动态流程输出组或多个流程输出使用橙色。其余节点中，只有流程输出而无流程输入的入口使用绿色，没有流程端口的数据节点使用青色，普通动作使用蓝色。色值随 VS Code 主题变化。高对比度主题下标题使用纯色底，保留侧边色条。选中轮廓与执行高亮独立显示。
+
+初次打开时，宽度不超过 760px 的图编辑器默认收起检查器。右侧箭头可展开覆盖式检查器，工具栏保留面包屑和保存状态，小地图在此宽度下隐藏。
+
 ### Entity、Table 与 Structured
 
 三者共用 Form Field 与 `regular` 属性布局。Entity 的 Component 卡片、Table 的 Sheet/记录导航、Structured 的单文档容器属于领域布局。字段标签、Control、Object/List、Reference、Color、Focus 和错误态属于公共层。普通 UI 不使用 Tweakpane 的字体。
+
+工具栏用 `DocumentPath` 显示相对路径，空间不足时优先保留文件名，悬停可查看完整路径。`regular` 属性网格按自身可用宽度切换布局，宽度不超过 460px 时标签放在控件上方。Table 在 620px 及以下改为上方选记录、下方编辑字段。
 
 ### Project Settings
 

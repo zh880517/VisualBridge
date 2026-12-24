@@ -8,19 +8,28 @@
   --vb-property-value-ratio: .72fr;
   --vb-property-row-gap: 12px;
   --vb-property-column-gap: 18px;
-  width: min(960px, calc(100% - 32px));
+  width: min(880px, calc(100% - 32px));
   margin: 20px auto 48px;
   padding: 20px 22px 28px;
   background: var(--vb-color-surface);
   border: 1px solid var(--vb-color-border);
   border-radius: var(--vb-radius-panel);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--vb-color-foreground) 12%, transparent);
 }
 
 .structured-card > header {
-  margin-bottom: 20px;
-  padding-bottom: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--vb-color-border);
+}
+
+.structured-card header span {
+  font-size: 12px;
+  color: var(--vb-color-muted);
 }
 
 .structured-card h1 {
@@ -29,6 +38,7 @@
 }
 
 .structured-card header p {
+  grid-column: 1 / -1;
   margin: 6px 0 0;
   color: var(--vb-color-muted);
   font-size: 12px;

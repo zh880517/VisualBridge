@@ -87,12 +87,6 @@
   align-items: center;
 }
 
-.vb-reference-editor > input {
-  min-width: 0;
-  color: var(--vb-control-foreground);
-  background: var(--vb-control-background);
-}
-
 .vb-reference-actions {
   display: flex;
   gap: 3px;

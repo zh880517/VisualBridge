@@ -15,6 +15,7 @@ import {
 import {
   cloneJsonValue,
   graphDataTypeStyle,
+  graphNodeTone,
   jsonValuesEqual,
   newId,
 } from "../model/graphUtils";
@@ -68,7 +69,7 @@ export function VisualBridgeNode({ data, selected }: NodeProps<GraphFlowNode>): 
     && debug.executingNodeId === data.model.id;
   return (
     <article className={`graph-node${selected ? " selected" : ""}${revealed ? " revealed" : ""}${executing ? ` executing${debug?.replay === true ? " executing-replay" : ""}` : ""}${data.model.kind === "subgraph" ? " subgraph" : ""}`}>
-      <header className="graph-node-header" title={data.model.title || data.typeTitle}>
+      <header className={`graph-node-header ${graphNodeTone(data)}`} title={data.model.title || data.typeTitle}>
         <span className={`graph-node-icon${data.nodeType?.icon === undefined ? " empty" : ""}`} aria-hidden="true">
           {data.nodeType?.icon ?? ""}
         </span>

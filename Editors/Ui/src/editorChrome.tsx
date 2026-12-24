@@ -13,6 +13,17 @@ export function EditorToolbar(props: HTMLAttributes<HTMLElement>): ReactElement 
   return <header {...props} className={joinClassNames("vb-editor-toolbar", props.className)} />;
 }
 
+/** 空间不足时先截断目录，保留文件名和完整路径提示。 */
+export function DocumentPath({ path }: { readonly path: string }): ReactElement {
+  const split = path.lastIndexOf("/") + 1;
+  return (
+    <span className="vb-document-path" title={path}>
+      {split > 0 && <span>{path.slice(0, split)}</span>}
+      <strong>{path.slice(split)}</strong>
+    </span>
+  );
+}
+
 export function EditorStatusBar(props: HTMLAttributes<HTMLElement> & {
   readonly error?: boolean;
 }): ReactElement {

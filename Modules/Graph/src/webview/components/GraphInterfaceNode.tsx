@@ -105,7 +105,7 @@ export function VisualBridgeInterfaceNode({ data }: NodeProps<GraphFlowNode>): R
   };
   return (
     <article className={`graph-interface-node ${data.side}${revealedPortId === undefined ? "" : " revealed"}`}>
-      <header>
+      <header className="tone-subgraph">
         <span>{data.title}</span>
         {data.editable && (
           <span className="graph-interface-actions vb-list-actions nodrag nowheel">

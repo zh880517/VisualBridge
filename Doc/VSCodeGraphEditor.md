@@ -151,7 +151,7 @@ Catalog 路径相对于该标记文件解析。宿主将它们加载进同一个
 - 当有效的新 Edge 使用一个已被占用且有效连接上限为一的 Port 时，自动替换既有 Edge。编辑器在同一个宿主操作批次中先移除旧 Edge 再添加新 Edge；多连接上限的 Port 仍会报告容量，而不是猜测应移除哪条 Edge。
 - 双击 subgraph 进入其内部，并使用面包屑导航返回。
 - 在调用点和子 Graph 画布两侧都渲染 subgraph 的公开接口。子画布拥有不可删除的 Input Parameters 与 Output Parameters 接口 Node。空列表暴露一个 Add 图标；已有条目的行将拖拽、向后添加与删除放在一起，支持直接重命名、指针排序和 `Alt+↑/↓`。在子 Graph 内部或父调用 Node 外部建立的第一个具体连接会锁定共享 Data Type。移除最后一个连接会将其解锁为 `any`。动态参数默认仍在父调用 Node 上可见，未锁定的 `any` 状态以浅灰色渲染。Graph Inspector 仍不管理接口。
-- 通过 Node Type 的 `icon` 字段配置可选的文本字形。每个 Node 在标题前预留固定的图标槽位，即使某些类型省略图标也能保持标题对齐。工具栏复选框分别控制 Node Type 副标题和稳定的 Node 实例 ID；类型默认可见，ID 默认隐藏。两者都是瞬态视图状态，不参与序列化。
+- 通过 Node Type 的 `icon` 字段配置可选的文本字形，未配置时标题可使用图标位置。节点标题条与小地图采用相同的[职责配色](AuthoringEditorUi.md#graph)，端口和连线继续使用类型配色。工具栏复选框分别控制 Node Type 副标题和稳定的 Node 实例 ID；类型默认可见，ID 默认隐藏。两者都是瞬态视图状态，不参与序列化。
 - 静态 flow 输入与输出紧随 Node Type 之后、属性编辑器和数据 Port 之前渲染。与属性绑定的数据输入保持在其编辑器旁边，其余静态数据 Port 排在属性区之后。动态手柄渲染在独立的元素行上，而不位于静态 Port 区。
 - 双击 Node 头部编辑其标题。Catalog 定义的字段直接在每个 Node 上以文本、多行、数字/范围、复选框、下拉选择、JSON、Reference 和只读形式编辑。字段与其匹配的数据输入手柄共享一行；连接期间字面量编辑器被隐藏，回退值予以保留。断开连接后恢复该值与编辑器。
 - Graph 属性复用共享的 Form 字段定义、递归校验器、Reference 遍历和 `FieldValueEditor`。Graph Catalog V4 没有单独的 `required` 方言；新实例化的字段使用其声明的确定性 `defaultValue`。

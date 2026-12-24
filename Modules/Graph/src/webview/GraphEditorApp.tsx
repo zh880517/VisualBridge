@@ -99,7 +99,7 @@ export function GraphEditorApp(): React.JSX.Element {
   const [picker, setPicker] = useState<NodePickerState>();
   const [subgraphPickerOpen, setSubgraphPickerOpen] = useState(false);
   const [subgraphPosition, setSubgraphPosition] = useState<GraphPosition>();
-  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(() => window.matchMedia("(max-width: 760px)").matches);
   const [showNodeTypes, setShowNodeTypes] = useState(true);
   const [showNodeIds, setShowNodeIds] = useState(false);
   const [pendingRevealRequest, setPendingRevealRequest] = useState<GraphRevealRequest>();

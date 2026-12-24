@@ -3,6 +3,7 @@ import type { JsonValue } from "@visualbridge/module-sdk";
 import type {
   DataTypeDefinition,
   GraphAtomicNode,
+  GraphCanvasNodeData,
   GraphClipboardPayload,
   GraphDefinition,
   GraphDocument,
@@ -12,6 +13,18 @@ import type {
   SelectionHistoryEntry,
   SelectionSnapshot,
 } from "../types";
+
+/** 只按端口职责区分标题色，避免依赖项目自定义的分类名或本地化标题。 */
+export function graphNodeTone(data: GraphCanvasNodeData): string {
+  if (data.flavor === "interface" || data.model.kind === "subgraph") return "tone-subgraph";
+  const groups = data.nodeType?.dynamicPortGroups ?? [];
+  if (groups.some(({ port }) => port.kind === "flow" && port.direction === "output")) return "tone-branch";
+  const flow = data.ports.filter((port) => port.kind === "flow");
+  if (flow.length === 0) return "tone-data";
+  const outputs = flow.filter((port) => port.direction === "output").length;
+  if (outputs > 1) return "tone-branch";
+  return outputs === flow.length ? "tone-entry" : "tone-action";
+}
 
 export function keepValidSelection(selection: Selection | undefined, graph: GraphDefinition): Selection | undefined {
   if (selection === undefined) {

@@ -6,6 +6,7 @@ import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import type { DocumentDiagnostic, JsonValue } from "@visualbridge/module-sdk";
 import {
   CommonIcon,
+  DocumentPath,
   EditorShell,
   EditorStatusBar,
   EditorToolbar,
@@ -242,16 +243,15 @@ function TableEditorApp(): ReactElement {
   return (
     <EditorShell className="table-app">
       <EditorToolbar className="table-toolbar">
+        <DocumentPath path={rootElement!.dataset.relativePath ?? ""} />
         <SaveState dirty={state.isDirty} pending={pending} pendingLabel="修改中" />
-        <span className="table-path">{rootElement!.dataset.relativePath}</span>
-        <IconButton
-          className="secondary"
-          icon="add"
-          label="新增记录"
-          title="新增记录"
+        <Button
+          className="vb-text-action"
           disabled={pending || sheet === undefined || definition === undefined}
           onClick={() => insertRowAt(sheet?.rows.length ?? 0)}
-        />
+        >
+          <CommonIcon name="add" />新增记录
+        </Button>
       </EditorToolbar>
       <nav className="sheet-tabs" aria-label="表格分表">
         {state.document.sheets.map((candidate) => (
@@ -285,7 +285,7 @@ function TableEditorApp(): ReactElement {
                   aria-label="搜索当前分表记录"
                 />
               </div>
-              <div className="record-count">
+              <div className="record-count" role="status">
                 <span>{query.trim().length === 0 ? `${sheet.rows.length} 条记录` : `${filteredRows.length} / ${sheet.rows.length} 条记录`}</span>
               </div>
               <DragDropProvider
@@ -313,7 +313,7 @@ function TableEditorApp(): ReactElement {
                   getItemKey={tableRecordListEntryKey}
                   scrollToKey={selectedRowId}
                   ariaLabel="当前分表记录"
-                  emptyContent={<p className="record-empty">没有匹配的记录</p>}
+                  emptyContent={<p className="record-empty">{sheet.rows.length === 0 ? "暂无记录，点击「新增记录」开始" : "没有匹配的记录"}</p>}
                   renderItem={(entry) => (
                     <SortableRecordItem
                       row={entry.row}
@@ -336,11 +336,11 @@ function TableEditorApp(): ReactElement {
             </NavigatorPane>
             <InspectorPane className="record-editor">
               {selectedRow === undefined
-                ? <p className="record-editor-empty">从左侧选择一条记录开始编辑。</p>
+                ? <p className="record-editor-empty">请选择一条记录开始编辑。</p>
                 : (
                   <>
                     <header className="record-editor-header">
-                      <h1>{displayRowName(selectedRow, definition)}</h1>
+                      <h1 title={displayRowName(selectedRow, definition)}>{displayRowName(selectedRow, definition)}</h1>
                       <div className="record-actions">
                         <IconButton
                           className="secondary"
@@ -416,6 +416,7 @@ function SortableRecordItem(props: {
     >
       <Button
         className={`record-item${props.row.changedColumnIds.length > 0 ? " changed" : ""}`}
+        title={props.name}
         aria-pressed={props.active}
         onClick={props.onSelect}
       >

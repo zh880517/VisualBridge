@@ -16,13 +16,12 @@ import type {
 import type { EntityComponentInstance, EntityDocument, EntityOperation } from "../entityDocument";
 import {
   CommonIcon,
+  DocumentPath,
   EditorShell,
   EditorStatusBar,
   EditorToolbar,
-  IconButton,
   ListItemActions,
   SaveState,
-  ToolbarSpacer,
 } from "../../../Shared/Ui/index";
 import {
   FieldsEditor,
@@ -231,17 +230,15 @@ function EntityEditorApp(): ReactElement {
   return (
     <EditorShell className="entity-app">
       <EditorToolbar className="entity-toolbar">
+        <DocumentPath path={rootElement!.dataset.relativePath ?? ""} />
         <SaveState dirty={state.isDirty} pending={pending} pendingLabel="修改中" />
-        <span className="entity-path">{rootElement!.dataset.relativePath}</span>
-        <ToolbarSpacer />
-        <span className="entity-type-label">{entityType?.title ?? state.document.entityTypeId}</span>
       </EditorToolbar>
       <div className="entity-scroll">
         <div className="entity-content">
           <section className="entity-card entity-header-card">
             <div className="entity-card-heading">
               <div>
-                <span className="eyebrow">实体</span>
+                <span className="eyebrow">实体 · {entityType?.title ?? state.document.entityTypeId}</span>
                 <TitleEditor
                   title={state.document.title}
                   disabled={pending}
@@ -249,7 +246,7 @@ function EntityEditorApp(): ReactElement {
                 />
                 <p>{entityType?.description ?? state.document.entityTypeId}</p>
               </div>
-              <code>{state.document.documentId}</code>
+              <code title={state.document.documentId}>{state.document.documentId}</code>
             </div>
             {entityType === undefined
               ? <UnknownTypeNotice typeId={state.document.entityTypeId} />
@@ -269,20 +266,17 @@ function EntityEditorApp(): ReactElement {
           </section>
 
           <div className="component-section-heading">
-            <div>
-              <span className="eyebrow">组件</span>
-              <h2>{state.document.components.length} 个组件</h2>
-            </div>
-            <IconButton
-              className="component-add"
-              icon="add"
-              label="添加组件"
+            <h2>组件 <span>{state.document.components.length}</span></h2>
+            <Button
+              className="component-add vb-text-action"
               disabled={pending || !state.catalogReady || entityType === undefined}
               onClick={() => {
                 setAddIndex(state.document.components.length);
                 setAddOpen(true);
               }}
-            />
+            >
+              <CommonIcon name="add" />添加组件
+            </Button>
           </div>
 
           <DragDropProvider
@@ -511,6 +505,7 @@ function AddComponentDialog(props: {
             <input
               autoFocus
               type="search"
+              aria-label="搜索组件"
               placeholder="搜索分组、路径、类型或旧 ID"
               value={query}
               onChange={(event) => setQuery(event.target.value)}

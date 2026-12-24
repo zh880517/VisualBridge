@@ -21,11 +21,18 @@ button.link {
 
 .graph-app {
   --vb-status-height: 24px;
+  --vb-toolbar-height: auto;
 }
 
 .graph-toolbar {
-  gap: 8px;
-  padding: 7px 10px;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  padding: 6px 12px;
+}
+
+.graph-toolbar > button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .graph-hint {
@@ -37,13 +44,31 @@ button.link {
   display: flex;
   align-items: center;
   min-width: 0;
-  overflow: hidden;
+  max-width: 30%;
+  overflow-x: auto;
+  scrollbar-width: thin;
   white-space: nowrap;
 }
 
 .graph-breadcrumb span {
   display: flex;
   align-items: center;
+  min-width: min-content;
+}
+
+.graph-breadcrumb .link {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-breadcrumb .link[aria-current] {
+  color: var(--vb-color-foreground);
+  font-weight: 600;
+}
+
+.graph-breadcrumb .link:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, var(--vb-color-surface));
 }
 
 .graph-breadcrumb i {
@@ -64,10 +89,11 @@ button.link {
 
 .graph-toolbar-option input {
   margin: 0;
+  accent-color: var(--vb-color-focus);
 }
 
 .graph-metadata {
-  max-width: 46%;
+  max-width: 20%;
   overflow: hidden;
   color: var(--vscode-descriptionForeground);
   font-size: 12px;
@@ -181,7 +207,7 @@ button.link {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: 360px;
+  width: min(360px, calc(100% - 32px));
   max-height: 58%;
   padding: 12px;
   overflow: auto;
@@ -330,10 +356,13 @@ button.link {
 .react-flow {
   color: var(--vb-color-foreground);
   background: var(--vb-color-background);
-  --vb-graph-node-background: color-mix(in srgb, var(--vb-color-surface) 94%, var(--vb-color-focus) 6%);
-  --vb-graph-node-header: color-mix(in srgb, var(--vb-color-sidebar) 91%, var(--vb-color-focus) 9%);
-  --vb-graph-grid: color-mix(in srgb, var(--vb-color-muted) 38%, transparent);
-  --vb-graph-shadow: color-mix(in srgb, var(--vb-color-foreground) 18%, transparent);
+  --vb-graph-node-background: color-mix(in srgb, var(--vb-color-surface) 97%, var(--vb-color-foreground));
+  --vb-graph-node-border: color-mix(in srgb, var(--vb-graph-node-background) 76%, var(--vb-color-foreground));
+  --vb-graph-grid: color-mix(in srgb, var(--vb-color-muted) 32%, transparent);
+  --vb-graph-shadow: var(--vscode-widget-shadow, transparent);
+  --vb-graph-flow: var(--vscode-charts-orange, var(--vb-color-focus));
+  --vb-graph-blue: var(--vscode-charts-blue, var(--vb-color-focus));
+  --vb-graph-green: var(--vscode-charts-green, var(--vb-color-focus));
   --xy-background-color: var(--vb-color-background);
   --xy-edge-stroke: var(--vb-color-focus);
   --xy-edge-stroke-selected: var(--vscode-charts-orange);
@@ -341,11 +370,35 @@ button.link {
   --xy-handle-background-color: var(--vb-color-focus);
   --xy-handle-border-color: var(--vb-color-background);
   --xy-minimap-background-color: var(--vb-color-surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--vb-color-background) 68%, transparent);
+  --xy-minimap-mask-stroke-color: var(--vb-color-focus);
+  --xy-minimap-node-background-color: var(--vb-color-muted);
   --xy-controls-button-background-color: var(--vb-color-surface);
   --xy-controls-button-background-color-hover: var(--vscode-list-hoverBackground);
   --xy-controls-button-color: var(--vb-color-foreground);
   --xy-controls-button-color-hover: var(--vb-color-foreground);
   --xy-controls-button-border-color: var(--vb-color-border);
+}
+
+/* 标题与小地图共享类别色。端口和连线继续表达 Catalog 的数据类型。 */
+.tone-entry { --vb-node-accent: var(--vb-graph-green); }
+.tone-data { --vb-node-accent: color-mix(in srgb, var(--vb-graph-green) 52%, var(--vb-graph-blue)); }
+.tone-action { --vb-node-accent: var(--vb-graph-blue); }
+.tone-branch { --vb-node-accent: var(--vb-graph-flow); }
+.tone-subgraph { --vb-node-accent: var(--vscode-charts-purple, var(--vb-color-focus)); }
+
+.react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--vb-color-border);
+  border-radius: var(--vb-radius-panel);
+}
+
+.react-flow__minimap-node {
+  --xy-minimap-node-background-color: color-mix(in srgb, var(--vb-node-accent, var(--vb-color-muted)) 76%, var(--vb-color-surface));
+}
+
+.react-flow__minimap-mask {
+  vector-effect: non-scaling-stroke;
 }
 
 .react-flow__pane.selection {
@@ -376,7 +429,7 @@ button.link {
 }
 
 .react-flow__edge.graph-edge-flow .react-flow__edge-path {
-  stroke: var(--vscode-charts-orange);
+  stroke: var(--vb-graph-flow);
 }
 
 .react-flow__node-visualBridgeNode {
@@ -395,9 +448,9 @@ button.link {
   overflow: visible;
   color: var(--vscode-editorWidget-foreground, var(--vb-color-foreground));
   background: var(--vb-graph-node-background);
-  border: 1px solid color-mix(in srgb, var(--vb-color-border) 76%, var(--vb-color-focus) 24%);
+  border: 1px solid var(--vb-graph-node-border);
   border-radius: 10px;
-  box-shadow: 0 8px 24px var(--vb-graph-shadow);
+  box-shadow: 0 3px 8px var(--vb-graph-shadow);
   transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
 }
 
@@ -406,42 +459,60 @@ button.link {
   border-width: 2px;
 }
 
-.graph-node.selected {
+.graph-node.selected,
+.graph-node:focus-within {
   border-color: var(--vscode-contrastActiveBorder, var(--vb-color-focus));
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--vb-color-focus) 78%, transparent),
-    0 10px 28px var(--vb-graph-shadow);
+}
+
+.graph-node.selected {
+  outline: 2px solid var(--vscode-contrastActiveBorder, var(--vb-color-focus));
+  outline-offset: 1px;
+}
+
+.graph-node-header,
+.graph-interface-node header {
+  color: inherit;
+  background: linear-gradient(105deg,
+    color-mix(in srgb, var(--vb-node-accent) 28%, var(--vb-graph-node-background)),
+    color-mix(in srgb, var(--vb-node-accent) 10%, var(--vb-graph-node-background)));
+  border-bottom: 1px solid color-mix(in srgb, var(--vb-node-accent) 34%, var(--vb-graph-node-background));
+  border-radius: 9px 9px 0 0;
+  box-shadow: inset 4px 0 var(--vb-node-accent);
 }
 
 .graph-node-header {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 38px;
-  padding: 9px 12px;
+  padding: 7px 12px;
   overflow: hidden;
-  color: var(--vscode-sideBarTitle-foreground);
+  font-size: 14px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: var(--vb-graph-node-header);
-  border-bottom: 1px solid color-mix(in srgb, var(--vb-color-border) 72%, transparent);
-  border-radius: 9px 9px 0 0;
 }
 
 .graph-node-icon {
   display: grid;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
+  color: color-mix(in srgb, var(--vb-node-accent) 50%, currentColor);
+  background: var(--vb-graph-node-background);
+  border-radius: 5px;
   overflow: hidden;
   font-size: 14px;
   line-height: 1;
   place-items: center;
 }
 
+.graph-node-header:has(.graph-node-icon.empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .graph-node-icon.empty {
-  visibility: hidden;
+  display: none;
 }
 
 .graph-node-title-input {
@@ -471,8 +542,8 @@ button.link {
 
 .graph-node-type {
   padding: 7px 12px 4px;
-  color: var(--vscode-descriptionForeground);
-  font-size: 12px;
+  color: var(--vb-color-muted);
+  font-size: 11px;
 }
 
 .graph-node-type,
@@ -486,8 +557,7 @@ button.link {
   display: grid;
   gap: 6px;
   padding: 6px 12px 8px;
-  border-top: 1px solid color-mix(in srgb, var(--vb-color-border) 72%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--vb-color-border) 72%, transparent);
+  border-block: 1px solid color-mix(in srgb, var(--vb-graph-node-border) 56%, transparent);
 }
 
 .graph-node-property {
@@ -577,7 +647,6 @@ button.link {
 }
 
 .graph-node-property-connected em {
-  color: var(--graph-data-color, var(--vscode-charts-blue));
   font-style: normal;
   text-align: right;
 }
@@ -585,8 +654,8 @@ button.link {
 .graph-node-property > span,
 .graph-node-no-properties {
   overflow: hidden;
-  color: var(--vscode-descriptionForeground);
-  font-size: 11px;
+  color: color-mix(in srgb, var(--vb-color-foreground) 65%, var(--vb-color-muted));
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -597,9 +666,10 @@ button.link {
   width: 100%;
   min-width: 0;
   padding: 4px 5px;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border);
+  color: var(--vb-control-foreground);
+  background: var(--vb-control-background);
+  border: 1px solid var(--vb-control-border);
+  border-radius: var(--vb-radius-small);
   outline: none;
 }
 
@@ -615,7 +685,7 @@ button.link {
   font-size: 11px;
 }
 
-.graph-node-property input:focus,
+.graph-node-property input:not([type="checkbox"]):focus,
 .graph-node-property select:focus,
 .graph-node-property textarea:focus {
   border-color: var(--vscode-focusBorder);
@@ -675,7 +745,6 @@ button.link {
 
 .graph-list-field-port.enabled {
   padding-left: 4px;
-  color: var(--graph-data-color, var(--vscode-descriptionForeground));
 }
 
 .graph-list-field-port > strong {
@@ -744,7 +813,6 @@ button.link {
 
 .graph-list-connected em,
 .graph-list-element-connected em {
-  color: var(--graph-data-color, var(--vscode-charts-blue));
   font-style: normal;
 }
 
@@ -889,7 +957,7 @@ button.link {
   padding: 2px 12px;
   overflow: visible;
   color: var(--vscode-foreground);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -899,12 +967,17 @@ button.link {
   text-overflow: ellipsis;
 }
 
+.graph-node-property-connected em,
+.graph-list-field-port.enabled,
+.graph-list-connected em,
+.graph-list-element-connected em,
+.graph-interface-parameter-type,
 .graph-port.data {
-  color: var(--graph-data-color, var(--vscode-charts-blue));
+  color: color-mix(in srgb, var(--graph-data-color, var(--vb-graph-blue)) 32%, var(--vb-color-foreground));
 }
 
 .graph-port.flow {
-  color: var(--vscode-charts-orange);
+  color: color-mix(in srgb, var(--vb-graph-flow) 32%, var(--vb-color-foreground));
 }
 
 .react-flow__handle.graph-handle {
@@ -915,7 +988,7 @@ button.link {
   min-height: 13px;
   background: var(--vb-color-focus);
   border: 2px solid var(--vb-graph-node-background);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--vb-color-border) 72%, transparent);
+  box-shadow: 0 0 0 1px var(--vb-graph-node-border);
 }
 
 .react-flow__handle.graph-handle.data {
@@ -924,7 +997,7 @@ button.link {
 }
 
 .react-flow__handle.graph-handle.flow {
-  background: var(--vscode-charts-orange);
+  background: var(--vb-graph-flow);
   border-radius: 50%;
 }
 
@@ -939,9 +1012,9 @@ button.link {
   overflow: visible;
   color: var(--vscode-editorWidget-foreground, var(--vb-color-foreground));
   background: var(--vb-graph-node-background);
-  border: 1px dashed var(--vb-color-focus);
+  border: 1px dashed var(--vb-graph-node-border);
   border-radius: 10px;
-  box-shadow: 0 8px 24px var(--vb-graph-shadow);
+  box-shadow: 0 3px 8px var(--vb-graph-shadow);
 }
 
 .graph-interface-node header {
@@ -949,12 +1022,10 @@ button.link {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
-  color: var(--vscode-descriptionForeground);
-  font-size: 11px;
+  padding: 7px 12px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  border-bottom: 1px solid var(--vscode-panel-border);
 }
 
 .graph-interface-actions {
@@ -1029,7 +1100,6 @@ button.link {
 .graph-interface-parameter-type {
   max-width: 72px;
   overflow: hidden;
-  color: var(--graph-data-color, var(--vscode-descriptionForeground));
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1086,6 +1156,16 @@ button.link {
   font-size: 20px;
   border-radius: 0;
   border-right: 1px solid var(--vb-color-border);
+}
+
+button.graph-inspector-toggle.secondary {
+  background: transparent;
+  color: var(--vb-color-muted);
+}
+
+button.graph-inspector-toggle.secondary:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, var(--vb-color-surface));
+  color: var(--vb-color-foreground);
 }
 
 .graph-inspector {
@@ -1318,15 +1398,70 @@ button.graph-node-type-option:hover {
   text-align: left;
 }
 
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .react-flow {
+  --vb-graph-node-background: var(--vb-color-background);
+  --vb-graph-node-border: var(--vb-color-border);
+}
+
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) :is(.graph-node-header, .graph-interface-node header) {
+  background: var(--vb-color-surface);
+  border-color: var(--vb-color-border);
+}
+
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) :is(.graph-node-icon, .graph-port, .graph-node-type) {
+  color: var(--vb-color-foreground);
+}
+
+@media (max-width: 980px) {
+  .graph-metadata {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
-  .graph-content {
-    grid-template-columns: minmax(0, 1fr);
+  .graph-toolbar {
+    gap: 4px 8px;
+    padding: 5px 8px;
   }
 
-  .graph-inspector,
-  .graph-inspector-shell,
-  .graph-breadcrumb,
-  .graph-metadata {
+  .graph-toolbar > button {
+    padding-inline: 6px;
+  }
+
+  .graph-breadcrumb {
+    flex: 1 1 calc(100% - 90px);
+    max-width: none;
+    order: -2;
+  }
+
+  .graph-toolbar .vb-save-state {
+    order: -1;
+  }
+
+  .graph-toolbar .vb-toolbar-spacer {
+    display: none;
+  }
+
+  /* 窄窗口下检查器覆盖画布，展开时不压缩节点视口。 */
+  .graph-content {
+    grid-template-columns: minmax(0, 1fr) 34px;
+  }
+
+  .graph-inspector-shell:not(.collapsed) {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 5;
+    width: min(320px, 100%);
+    box-shadow: -4px 0 12px var(--vscode-widget-shadow, transparent);
+  }
+
+  .react-flow__minimap {
+    display: none;
+  }
+}
+
+@media (max-width: 370px) {
+  .graph-option-prefix {
     display: none;
   }
 }

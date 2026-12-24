@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { DocumentDiagnostic } from "@visualbridge/module-sdk";
 import type { StructuredOperation } from "../structuredDocument";
-import { EditorShell, EditorStatusBar, EditorToolbar, SaveState } from "../../../Shared/Ui/index";
+import { DocumentPath, EditorShell, EditorStatusBar, EditorToolbar, SaveState } from "../../../Shared/Ui/index";
 import { FieldsEditor, WebviewReferenceBridge } from "../../../Shared/Form/index";
 import {
   createSetFieldOperation,
@@ -82,12 +82,14 @@ function StructuredEditorApp(): ReactElement {
   return (
     <EditorShell className="structured-app">
       <EditorToolbar className="structured-toolbar">
+        <DocumentPath path={rootElement!.dataset.relativePath ?? ""} />
         <SaveState dirty={state.isDirty} pending={pending} pendingLabel="正在修改" />
       </EditorToolbar>
       <main className="structured-scroll">
         <section className="structured-card">
           <header>
             <h1>{state.configType.title}</h1>
+            <span>{state.configType.properties.length} 个字段</span>
             {state.configType.description !== undefined && <p>{state.configType.description}</p>}
           </header>
           <FieldsEditor

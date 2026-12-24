@@ -43,7 +43,7 @@ import {
   isNodeTypeAvailable,
   planDeleteSelection,
 } from "../model/graphCatalog";
-import { findGraphPath } from "../model/graphUtils";
+import { findGraphPath, graphNodeTone } from "../model/graphUtils";
 import type {
   ConnectionNodeOption,
   GraphCatalogRegistry,
@@ -302,25 +302,27 @@ export function GraphEditorView({
           {path.map((item, index) => (
             <span key={item.id}>
               {index > 0 && <i>/</i>}
-              <button type="button" className="link" onClick={() => setActiveGraphId(item.id)}>{item.title}</button>
+              <button type="button" className="link" title={item.title} aria-current={index === path.length - 1 ? "page" : undefined} onClick={() => setActiveGraphId(item.id)}>{item.title}</button>
             </span>
           ))}
         </nav>
-        <label className="graph-toolbar-option">
+        <label className="graph-toolbar-option" title="显示节点类型">
           <input
             type="checkbox"
+            aria-label="显示节点类型"
             checked={showNodeTypes}
             onChange={(event) => setShowNodeTypes(event.target.checked)}
           />
-          <span>显示节点类型</span>
+          <span><span className="graph-option-prefix">显示节点</span>类型</span>
         </label>
-        <label className="graph-toolbar-option">
+        <label className="graph-toolbar-option" title="显示节点 ID">
           <input
             type="checkbox"
+            aria-label="显示节点 ID"
             checked={showNodeIds}
             onChange={(event) => setShowNodeIds(event.target.checked)}
           />
-          <span>显示节点 ID</span>
+          <span><span className="graph-option-prefix">显示节点 </span>ID</span>
         </label>
         <button
           type="button"
@@ -334,6 +336,7 @@ export function GraphEditorView({
         <button
           type="button"
           className={`secondary${debugDrawerOpen ? " active" : ""}`}
+          aria-expanded={debugDrawerOpen}
           title="打开执行调试面板（观察当前图的运行时执行实例）"
           onClick={() => setDebugDrawerOpen((open) => !open)}
         >
@@ -348,8 +351,8 @@ export function GraphEditorView({
           pendingLabel={saveState.label}
           title={saveState.title}
         />
-        <span className="graph-metadata" title={rootMetadata.relativePath}>
-          {rootMetadata.projectId} · {rootMetadata.documentType} · {rootMetadata.relativePath}
+        <span className="graph-metadata" title={`${rootMetadata.projectId} · ${rootMetadata.documentType} · ${rootMetadata.relativePath}`}>
+          {rootMetadata.relativePath}
         </span>
       </EditorToolbar>
 
@@ -404,7 +407,12 @@ export function GraphEditorView({
                           maxZoom={2}
                         >
                           <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
-                          <MiniMap pannable zoomable nodeStrokeWidth={3} />
+                          <MiniMap<GraphFlowNode>
+                            pannable
+                            zoomable
+                            style={{ width: 152, height: 104 }}
+                            nodeClassName={(node) => graphNodeTone(node.data)}
+                          />
                           <Controls showInteractive={false} />
                         </ReactFlow>
                         </GraphDebugContext.Provider>
@@ -417,6 +425,7 @@ export function GraphEditorView({
                 <button
                   type="button"
                   className="graph-inspector-toggle secondary"
+                  aria-expanded={!inspectorCollapsed}
                   aria-label={inspectorCollapsed ? "展开图检查器" : "折叠图检查器"}
                   title={inspectorCollapsed ? "展开图检查器" : "折叠图检查器"}
                   onClick={() => setInspectorCollapsed((value) => !value)}

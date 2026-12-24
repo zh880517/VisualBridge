@@ -3,6 +3,7 @@ import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CommonIcon } from "../src/commonIcons";
 import {
+  DocumentPath,
   EditorShell,
   EditorStatusBar,
   EditorToolbar,
@@ -56,6 +57,13 @@ test("editor shell parts render their semantic elements with merged classes", ()
     renderToStaticMarkup(<EditorToolbarGroup className="left" />),
     /^<div class="vb-toolbar-group left"><\/div>$/,
   );
+});
+
+test("document paths retain the full tooltip and prioritize the file name", () => {
+  const nested = renderToStaticMarkup(<DocumentPath path="Game/Config/Hero.character" />);
+  assert.match(nested, /title="Game\/Config\/Hero.character"/);
+  assert.match(nested, /<span>Game\/Config\/<\/span><strong>Hero.character<\/strong>/);
+  assert.match(renderToStaticMarkup(<DocumentPath path="Game.settingsdata" />), /<strong>Game.settingsdata<\/strong>/);
 });
 
 test("SaveState exposes its kind through class and data attributes", () => {
