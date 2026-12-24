@@ -4,7 +4,8 @@
  * 只有三个来源参与判定，Tool 参数无法提权：
  * 1. `VISUALBRIDGE_MODULES_ENABLED` 环境变量（只接受 `0` / `1` / 未设置）；
  * 2. Project File 的 `modules[]` 声明；
- * 3. 模块 entry 的 realpath 必须落在 `VISUALBRIDGE_WORKSPACE` 内（拒绝 junction/symlink 逃逸）。
+ * 3. 模块 entry 先按 Project File 的 `moduleRoot` 解析，再要求 realpath 落在
+ *    `VISUALBRIDGE_WORKSPACE` 内（拒绝 junction/symlink 逃逸）。
  *
  * 与 Provider 授权相互独立：模块授权失败只影响该 editor 的领域请求。
  */
@@ -70,7 +71,8 @@ export async function verifyModuleEntry(
   workspaceRoot: string,
 ): Promise<ModuleEntryVerification> {
   const trustedRoot = await workspaceRealPath(workspaceRoot);
-  const lexical = path.resolve(project.projectRoot, ...moduleDefinition.entry.split("/"));
+  const moduleRoot = path.resolve(project.projectRoot, ...(project.definition.moduleRoot ?? ".").split("/"));
+  const lexical = path.resolve(moduleRoot, ...moduleDefinition.entry.split("/"));
   const lexicalIssue = containmentIssue(project, moduleDefinition, trustedRoot, lexical, "entry", "module.invalidPath");
   if (lexicalIssue !== undefined) {
     return { status: "untrusted", diagnostics: [lexicalIssue] };

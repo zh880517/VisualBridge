@@ -5,8 +5,10 @@ import { cloneJsonValue, isJsonValue, type JsonValue } from "../Form/field";
 export const PROJECT_FILE_NAME = "VisualBridge.project.vbjson";
 export const PROJECT_FILE_GLOB = `**/${PROJECT_FILE_NAME}`;
 export const PROJECT_FORMAT_VERSION = 2;
-/** 模块条目 entry 的固定后缀；entry 本身是 Project 内规范化的相对路径。 */
+/** 模块条目 entry 的固定后缀；entry 相对于 moduleRoot 使用规范化路径。 */
 export const PROJECT_MODULE_ENTRY_SUFFIX = ".vbmodule.js";
+/** 模块 bundle 根目录，相对于 Project File，可指向独立的工具/插件目录。 */
+export const PROJECT_MODULE_ROOT_DEFAULT = ".";
 /** 模块条目可选 hash 的形状；只校验格式，不校验值（值与 bundle 字节的比对属于模块加载）。 */
 export const PROJECT_MODULE_HASH_PATTERN = /^sha256:[0-9a-f]{64}$/u;
 /** formatVersion 不受支持时的诊断码；v1 不自动升级。 */
@@ -54,6 +56,8 @@ export interface VisualBridgeProjectDefinition {
   readonly formatVersion: typeof PROJECT_FORMAT_VERSION;
   readonly projectId: string;
   readonly documentRoots: readonly string[];
+  /** 模块 bundle 的根目录，相对于 Project File；默认是 Project File 所在目录。 */
+  readonly moduleRoot?: string;
   /**
    * 模块声明只做结构校验；documentTypes[].editor 与已加载模块提供者的一致性校验延后到模块装载，
    * 本层不加载模块。
@@ -102,13 +106,14 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
 
   rejectUnknownKeys(
     value,
-    ["formatVersion", "projectId", "documentRoots", "modules", "documentTypes", "providers"],
+    ["formatVersion", "projectId", "documentRoots", "moduleRoot", "modules", "documentTypes", "providers"],
     "$",
     issues,
   );
 
   const projectId = readIdentifier(value.projectId, "projectId", issues);
   const documentRoots = readRelativePaths(value.documentRoots, "documentRoots", issues);
+  const moduleRoot = readModuleRoot(value.moduleRoot, "moduleRoot", issues);
   const modules = readModules(value.modules, issues);
   const documentTypes = readDocumentTypes(value.documentTypes, issues);
   if (value.provider !== undefined) {
@@ -131,6 +136,7 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
       formatVersion: PROJECT_FORMAT_VERSION,
       projectId,
       documentRoots,
+      moduleRoot: moduleRoot ?? PROJECT_MODULE_ROOT_DEFAULT,
       modules,
       documentTypes,
       providers,
@@ -143,6 +149,9 @@ export function serializeProjectFile(project: VisualBridgeProjectDefinition): st
     formatVersion: PROJECT_FORMAT_VERSION,
     projectId: project.projectId,
     documentRoots: [...project.documentRoots],
+    ...(project.moduleRoot === undefined || project.moduleRoot === PROJECT_MODULE_ROOT_DEFAULT
+      ? {}
+      : { moduleRoot: project.moduleRoot }),
     modules: project.modules.map((module) => ({
       id: module.id,
       entry: module.entry,
@@ -172,6 +181,31 @@ export function serializeProjectFile(project: VisualBridgeProjectDefinition): st
       })),
     }),
   }, undefined, 2)}\n`;
+}
+
+function readModuleRoot(
+  value: unknown,
+  path: string,
+  issues: ProjectFileIssue[],
+): string | undefined {
+  if (value === undefined) return PROJECT_MODULE_ROOT_DEFAULT;
+  if (typeof value !== "string"
+    || value.length === 0
+    || value.includes("\\")
+    || value.includes("//")
+    || value.startsWith("/")
+    || /^[A-Za-z]:\//u.test(value)
+    || /[\u0000-\u001f\u007f-\u009f]/u.test(value)) {
+    issues.push({ path, message: "Expected a normalized relative module root using '/' separators." });
+    return undefined;
+  }
+  const segments = value.split("/");
+  if (segments.some((segment) => segment.length === 0 || (segment === "." && value !== "."))) {
+    issues.push({ path, message: "Expected a normalized relative module root using '/' separators." });
+    return undefined;
+  }
+  // `.` 与 `..` 是这里有意允许的路径段，用于把 bundle 放在独立工具目录。
+  return value;
 }
 
 function readModules(

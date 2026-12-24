@@ -4,6 +4,14 @@
 
 当前 VSIX 是私有 `UNLICENSED` 产物，不通过 Marketplace 分发。Unity 侧的离线领域链（Structured/Entity/Graph Catalog 生成，Structured/Entity/Graph/Table 编译产物生成与检查）、最小 Editor Bridge 与 Runtime Bridge 服务器已在 Unity Package 中实现；本扩展宿主承载 Editor Bridge 服务器（本机 NDJSON，open/reveal），并通过 Runtime Bridge 协议枚举/连接 Runtime 实例（快照、租约、Source 映射），Graph 执行观察经同一条连接的统一调试通道（ch1）。Debug 面为 `visualbridge-runtime` DAP 只检查适配器（attach 型：单伪线程、文档快照变量树与漂移信息），能力声明如实为空：不支持断点/单步/求值——这是 VB-UX-11 冻结的设计边界，项目方已明确不做断点，Graph 执行过程只观察不中断；执行实例的实时跟踪与时间轴回放在 Graph 编辑器页内完成，不经 DAP。
 
+目标项目不保存 VSIX。正式安装从 GitHub Release 清单获取 VSIX 资产：
+
+```text
+https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json
+```
+
+下载 `assets` 中 `kind` 为 `vsix` 的 `url`，再执行 `code --install-extension <下载的VSIX> --force`。VSIX 安装在用户级 VS Code 扩展目录，项目只引用 `VisualBridge.project.vbjson` 和 `moduleRoot` 指向的模块 bundle。CLI/MCP 需要 Node.js `22.22.1`。
+
 ## 安装与首次使用
 
 完整流程见 [安装与快速开始](../../Doc/GettingStarted.md)。从仓库根目录构建并执行隔离包验证：

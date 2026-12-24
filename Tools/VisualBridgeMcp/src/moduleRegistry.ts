@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import path from "node:path";
 import type {
   CatalogFacet,
   CreateFacet,
@@ -212,8 +213,10 @@ export class McpModuleRegistry {
     const sources: DocumentLifecyclePhysicalSourceHash[] = [];
     let registry: ProjectModuleRegistry<ModuleRegistration> | undefined;
     if (evaluable.length > 0) {
+      const moduleRoot = project.definition.moduleRoot ?? ".";
       const loader = await ModuleLoader.create<ModuleRegistration>({
         projectRoot: project.projectRoot,
+        moduleRoot,
         projectId: project.definition.projectId,
         documentTypes: project.definition.documentTypes,
         modules: evaluable,
@@ -230,7 +233,15 @@ export class McpModuleRegistry {
         for (const module of registry.result.modules) {
           const { id, entry, status, manifest, diagnostics } = module;
           const sha256 = module.hash?.replace(/^sha256:/u, "");
-          if (status === "loaded" && sha256 !== undefined) sources.push({ path: entry, hash: sha256 });
+          if (status === "loaded" && sha256 !== undefined) {
+            sources.push({
+              // 外置 bundle 没有 Project-relative 物理路径，使用绝对路径让 CLI 读取与校验同一文件。
+              path: moduleRoot === "."
+                ? entry
+                : path.resolve(project.projectRoot, ...moduleRoot.split("/"), ...entry.split("/")),
+              hash: sha256,
+            });
+          }
           const editors: EditorReport[] = [];
           for (const editor of manifest?.editors ?? []) {
             const resolved = registry.resolveEditor(editor);

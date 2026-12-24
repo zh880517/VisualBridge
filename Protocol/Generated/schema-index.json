@@ -274,7 +274,7 @@
     {
       "file": "Schema/visualbridge-project.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-project.schema.json",
-      "sha256": "570524000c45fb85e1d6c134a2b1dcee2fd8821521d797bd5c3843de45b65cb9",
+      "sha256": "7f1977ff884a677dc08de4c291f75d897bcb705080c9744b3758db363c2a05c5",
       "definitions": [
         "identifier",
         "module",

@@ -30,7 +30,8 @@
     "dist",
     "src",
     "tsconfig",
-    "README.md"
+    "README.md",
+    "docs"
   ],
   "engines": {
     "node": "22.22.1"

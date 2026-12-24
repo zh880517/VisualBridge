@@ -1,0 +1,48 @@
+name: VisualBridge Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.1
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run package:vscode
+      - run: npm run build:sdk
+      - run: npm run build:modules
+      - name: Stage module bundles
+        shell: bash
+        run: |
+          mkdir -p Products/modules
+          cp Modules/Graph/*.vbmodule.js Products/modules/ || true
+          cp Modules/Entity/*.vbmodule.js Products/modules/ || true
+          cp Modules/Structured/*.vbmodule.js Products/modules/ || true
+          cp Modules/Table/*.vbmodule.js Products/modules/ || true
+          (cd Products/modules && zip -q "../VisualBridge-Modules-${GITHUB_REF_NAME#v}.zip" *.vbmodule.js)
+      - name: Package Unity Package fallback asset
+        shell: bash
+        run: |
+          mkdir -p Products/unity-package/com.kyle.visualbridge
+          cp -R Packages/com.kyle.visualbridge/. Products/unity-package/com.kyle.visualbridge/
+          (cd Products/unity-package && zip -qr "../VisualBridge-UnityPackage-${GITHUB_REF_NAME#v}.zip" com.kyle.visualbridge)
+          rm -rf Products/unity-package
+      - name: Generate release manifest
+        shell: bash
+        run: node Tools/Release/generate-manifest.mjs --version "${GITHUB_REF_NAME#v}" --tag "$GITHUB_REF_NAME"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release create "$GITHUB_REF_NAME" Products/"${GITHUB_REF_NAME#v}"/* --generate-notes --verify-tag

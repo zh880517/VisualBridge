@@ -181,6 +181,7 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
     }
     const loader = await ModuleLoader.create<ModuleRegistration>({
       projectRoot: project.rootUri.fsPath,
+      moduleRoot: project.definition.moduleRoot ?? ".",
       projectId: project.definition.projectId,
       documentTypes: project.definition.documentTypes,
       modules: project.definition.modules,

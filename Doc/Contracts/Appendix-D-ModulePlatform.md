@@ -25,7 +25,8 @@
 
 - `formatVersion` 只接受 `2`；`1` 报 `project.formatVersionUnsupported`，**不自动升级**。
 - `modules` 必填（可为空数组）；`id` 在 Project 内唯一且必须等于 bundle 的 `manifest.id`；内置 id 固定为 `visualbridge.graph|entity|structured|table`，editor id 仍是 `graph|entity|structured|table`。
-- `entry`：Project 内规范化、`/` 分隔、无 `.`/`..`、真实路径不越界且非符号链接别名，后缀必须 `.vbmodule.js`。
+- `moduleRoot`：可选的模块产物根目录，相对于 Project File，可使用 `..` 指向工作区内独立工具目录；未声明时为 `.`。
+- `entry`：相对于 `moduleRoot` 的规范化路径，使用 `/` 分隔、无 `.`/`..` 段，真实路径不越界且非符号链接别名，后缀必须 `.vbmodule.js`。
 - `options`：可选 JSON 对象；Core 只校验是对象，内容由模块 `validateOptions` 校验，诊断定位到 `modules[i].options`。
 - `hash`：可选 `sha256:<hex>`；声明后加载时比对，不符报 `module.hashMismatch` 并停用；省略则只记录。
 - 两段校验：Core 只校验结构；模块加载后宿主再检查每个 `documentTypes[].editor` 恰好由一个已加载模块提供。多个模块声明同一 editor/分类 → 按 `modules` 顺序保留第一个，其余 `module.editorConflict` 并停用。

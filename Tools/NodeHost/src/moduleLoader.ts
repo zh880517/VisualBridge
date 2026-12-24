@@ -87,6 +87,8 @@ export type ModuleDefinition = ProjectModuleDefinition;
 
 export interface ModuleLoaderOptions {
   readonly projectRoot: string;
+  /** 模块 bundle 根目录，相对于 Project File 所在目录；缺省为 projectRoot。 */
+  readonly moduleRoot?: string;
   readonly projectId: string;
   readonly modules: readonly ModuleDefinition[];
   readonly documentTypes?: readonly DocumentTypeDefinition[];
@@ -222,6 +224,7 @@ interface ModuleState {
 export class ModuleLoader<TRegistration = unknown> {
   private readonly options: ModuleLoaderOptions;
   private readonly projectRoot: string;
+  private readonly moduleRoot: string;
   private readonly trusted: boolean;
   private readonly disabledModuleIds: ReadonlySet<string>;
   private states: readonly ModuleState[] = [];
@@ -231,9 +234,10 @@ export class ModuleLoader<TRegistration = unknown> {
   private disposed = false;
   private revision = 0;
 
-  private constructor(options: ModuleLoaderOptions, projectRoot: string) {
+  private constructor(options: ModuleLoaderOptions, projectRoot: string, moduleRoot: string) {
     this.options = options;
     this.projectRoot = projectRoot;
+    this.moduleRoot = moduleRoot;
     this.projectId = options.projectId;
     this.trusted = options.trusted ?? false;
     this.disabledModuleIds = new Set(options.disabledModuleIds ?? []);
@@ -245,7 +249,8 @@ export class ModuleLoader<TRegistration = unknown> {
     options: ModuleLoaderOptions,
   ): Promise<ModuleLoader<TRegistration>> {
     const projectRoot = await resolveProjectRoot(options.projectRoot);
-    const loader = new ModuleLoader<TRegistration>(options, projectRoot);
+    const moduleRoot = await resolveModuleRoot(projectRoot, options.moduleRoot);
+    const loader = new ModuleLoader<TRegistration>(options, projectRoot, moduleRoot);
     await loader.reload(options.modules, options.projectId);
     return loader;
   }
@@ -317,7 +322,7 @@ export class ModuleLoader<TRegistration = unknown> {
       if (state.entryPath === undefined || state.hash === undefined) continue;
       let bytes: Buffer;
       try {
-        const entry = await resolveModuleEntry(this.projectRoot, state.definition.entry);
+        const entry = await resolveModuleEntry(this.moduleRoot, state.definition.entry);
         bytes = await readFile(entry);
         if (revision !== this.revision) return this.resultValue;
       } catch (errorValue) {
@@ -416,7 +421,7 @@ export class ModuleLoader<TRegistration = unknown> {
     }
 
     try {
-      const entryPath = await resolveModuleEntry(this.projectRoot, definition.entry);
+      const entryPath = await resolveModuleEntry(this.moduleRoot, definition.entry);
       state.entryPath = entryPath;
       const bytes = await readModuleBytes(entryPath, definition.entry);
       if (revision !== this.revision) return state;
@@ -1362,6 +1367,35 @@ async function resolveProjectRoot(projectRoot: string): Promise<string> {
   return resolved;
 }
 
+async function resolveModuleRoot(projectRoot: string, moduleRoot: string | undefined): Promise<string> {
+  if (moduleRoot === undefined || moduleRoot === ".") return projectRoot;
+  if (typeof moduleRoot !== "string" || moduleRoot.length === 0
+    || moduleRoot.includes("\\") || moduleRoot.includes("//")
+    || moduleRoot.startsWith("/") || moduleRoot.includes(":")
+    || /[\u0000-\u001f\u007f-\u009f]/u.test(moduleRoot)) {
+    throw new ModuleLoaderError("module.invalidPath", "Module root must be a normalized relative path using '/' separators.");
+  }
+  if (moduleRoot.split("/").some((segment) => segment.length === 0 || (segment === "." && moduleRoot !== "."))) {
+    throw new ModuleLoaderError("module.invalidPath", "Module root must be a normalized relative path using '/' separators.");
+  }
+  const lexical = path.resolve(projectRoot, ...moduleRoot.split("/"));
+  let resolved: string;
+  try {
+    resolved = await realpath(lexical);
+  } catch (errorValue) {
+    throw new ModuleLoaderError(
+      "module.notFound",
+      `Module root '${moduleRoot}' is unavailable: ${describeError(errorValue)}.`,
+      { cause: errorValue },
+    );
+  }
+  const stat = await lstat(resolved);
+  if (!stat.isDirectory()) {
+    throw new ModuleLoaderError("module.invalidPath", `Module root '${moduleRoot}' must be a directory.`);
+  }
+  return resolved;
+}
+
 async function resolveModuleEntry(projectRoot: string, entry: string): Promise<string> {
   validateModuleEntry(entry);
   const segments = entry.split("/");
@@ -1466,7 +1500,7 @@ function validateModuleEntry(entry: string): void {
   ) {
     throw new ModuleLoaderError(
       "module.invalidPath",
-      `Module entry '${entry}' must be a normalized project-relative path using '/' separators.`,
+      `Module entry '${entry}' must be a normalized relative path using '/' separators.`,
       { pathSuffix: "entry" },
     );
   }
@@ -1499,7 +1533,7 @@ function ensureInside(root: string, candidate: string, displayPath: string): voi
   if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new ModuleLoaderError(
       "module.invalidPath",
-      `Module entry '${displayPath}' leaves the Project root.`,
+      `Module entry '${displayPath}' leaves the module root.`,
       { pathSuffix: "entry" },
     );
   }

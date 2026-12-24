@@ -263,7 +263,7 @@ export namespace VisualBridgeProjectProvider {
 // 来源：Protocol/Schema/visualbridge-project.schema.json
 // $id: https://visualbridge.dev/schema/visualbridge-project.schema.json
 export namespace VisualBridgeProject {
-  export type Root = { readonly "documentRoots": readonly string[]; readonly "documentTypes": readonly ({ readonly "catalogs"?: readonly string[]; readonly "editor": string; readonly "exclude"?: readonly ((SafeGlob) & (string))[]; readonly "id": string; readonly "include": readonly ((SafeGlob) & (string))[] })[]; readonly "formatVersion": 2; readonly "modules": readonly Module[]; readonly "projectId": string; readonly "providers"?: readonly Provider[] };
+  export type Root = { readonly "documentRoots": readonly string[]; readonly "documentTypes": readonly ({ readonly "catalogs"?: readonly string[]; readonly "editor": string; readonly "exclude"?: readonly ((SafeGlob) & (string))[]; readonly "id": string; readonly "include": readonly ((SafeGlob) & (string))[] })[]; readonly "formatVersion": 2; readonly "moduleRoot"?: string; readonly "modules": readonly Module[]; readonly "projectId": string; readonly "providers"?: readonly Provider[] };
   export type Identifier = string;
   export type Module = { readonly "entry": string; readonly "hash"?: string; readonly "id": Identifier; readonly "options"?: { readonly [key: string]: unknown } };
   export type Provider = { readonly "args": readonly string[]; readonly "capabilities": ProviderCapabilities; readonly "entry": string; readonly "id": Identifier };

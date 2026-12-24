@@ -79,6 +79,8 @@ node Tools/VisualBridgeMcp/dist/server.js
 }
 ```
 
+目标项目不保存 MCP 源码、`node_modules` 或 VSIX。可以把 `Tools/VisualBridgeMcp/dist`、`Tools/NodeHost/dist` 和模块 bundle 放在独立的 VisualBridge 工具目录，AI Host 的 `args` 指向该目录中的 `server.js`，`VISUALBRIDGE_WORKSPACE` 指向配置工程或其上级工作区。VSIX 通过 GitHub Release 安装到用户级 VS Code，MCP 仍需要本机 Node.js 22.22.1。
+
 stdout 只承载 MCP 协议。Transport 错误和 Provider stderr 写入进程 stderr；Project 发现、路径、Schema 与工具执行失败通过结构化 MCP Tool Error 返回，不承诺额外 stderr 副本。发现过程递归查找 `VisualBridge.project.vbjson`，跳过 `.git`、`.codegraph`、`node_modules` 和 Unity `Library`。无效 Project 与重复 `projectId` 返回发现问题，不成为可选择上下文。
 
 ### 模块授权与重载

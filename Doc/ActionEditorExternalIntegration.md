@@ -54,7 +54,7 @@ ActionEditor/
 
 开发模式下，ActionEditor 的 `Packages/manifest.json` 使用相对本地路径。
 
-```json
+```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "com.kyle.visualbridge": "file:../External/VisualBridge/Packages/com.kyle.visualbridge"
 }
@@ -114,7 +114,7 @@ VS Code 扩展打包时，TypeScript Core 会作为扩展构建依赖被打入�
 
 `Tools/VisualBridge/source-lock.json` 建议记录：
 
-```json
+```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "repository": "VisualBridge",
   "commit": "<commit-sha>",
@@ -126,11 +126,11 @@ VS Code 扩展打包时，TypeScript Core 会作为扩展构建依赖被打入�
 }
 ```
 
-VisualBridge 当前不需要面向外部市场发布 VS Code 扩展。成品由 VisualBridge 产品包提供安装和更新工具，安装工具读取产品清单、校验 SHA-256、安装扩展 bundle，并在更新失败时保留上一版本用于回滚。
+VisualBridge 当前不需要面向外部市场发布 VS Code 扩展。VSIX 通过 GitHub Release 交付，目标项目不保存 VSIX。安装工具读取 [Release 清单](https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json)，校验 SHA-256 后安装扩展 bundle，并在更新失败时保留上一版本用于回滚。
 
-首次安装需要一个可交付的 bootstrap 成品。后续更新可以由已安装的扩展工具准备新版本，并在 VS Code 重启时完成替换。VSIX 可以作为内部安装载荷保留，不需要发布到 Marketplace。
+首次安装需要一个可交付的 bootstrap 成品。后续更新可以由已安装的扩展工具准备新版本，并在 VS Code 重启时完成替换。VSIX 可以作为 Release 内部资产保留，不需要发布到 Marketplace。目标项目只提交 `VisualBridge.project.vbjson`、Catalog、Authoring 文档和项目开发配置目录。
 
-正式使用不依赖开发机上的 `D:/GitHub/VisualBridge` 绝对路径。ActionEditor 可以引用固定的 Unity 包成品目录或归档，VS Code 插件使用固定的扩展和模块成品。
+正式使用不依赖开发机上的 `D:/GitHub/VisualBridge` 绝对路径。ActionEditor 可以引用固定的 Unity 包成品目录或归档，VS Code 插件使用 GitHub Release 获取 VSIX，Project File 使用 `moduleRoot` 引用固定的模块成品目录。
 
 ## 6. VisualBridge 开发仓库的源码与成品
 
@@ -252,7 +252,7 @@ ActionEditor/
 
 ActionEditor 的包引用必须指向具体的 Unity 包目录：
 
-```json
+```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "com.kyle.visualbridge": "file:../External/VisualBridge/Packages/com.kyle.visualbridge"
 }
@@ -350,7 +350,7 @@ ActionEditor 扩展不应复制 `ModuleSdk` 源码，也不应把 TypeScript SDK
 
 开发联调模式使用 VisualBridge 源码中的 SDK：
 
-```json
+```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "devDependencies": {
     "@visualbridge/module-sdk": "file:../../../VisualBridge/ModuleSdk"
@@ -360,7 +360,7 @@ ActionEditor 扩展不应复制 `ModuleSdk` 源码，也不应把 TypeScript SDK
 
 稳定同步模式使用 VisualBridge 构建出的 SDK 成品：
 
-```json
+```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "devDependencies": {
     "@visualbridge/module-sdk": "file:../VisualBridgeSdk/module-sdk-0.1.0.tgz"
@@ -374,7 +374,7 @@ ActionEditor 扩展不应复制 `ModuleSdk` 源码，也不应把 TypeScript SDK
 
 可以使用 npm 的 Git 依赖，但当前 `ModuleSdk` 位于 VisualBridge monorepo 的子目录中。npm Git 依赖默认把整个 Git 仓库作为一个 package 根目录，不能直接把 `ModuleSdk` 子目录当成独立 package 安装。因此当前仓库不建议直接写成：
 
-```json
+```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "@visualbridge/module-sdk": "git+https://example.com/VisualBridge.git#main"
 }
@@ -388,7 +388,7 @@ ActionEditor 扩展不应复制 `ModuleSdk` 源码，也不应把 TypeScript SDK
 
 如果以后把 SDK 拆成独立仓库，Git 依赖可以写成：
 
-```json
+```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "@visualbridge/module-sdk": "git+https://example.com/VisualBridgeModuleSdk.git#v0.2.0"
 }

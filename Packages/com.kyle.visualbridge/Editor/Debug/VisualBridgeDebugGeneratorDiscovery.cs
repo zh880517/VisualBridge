@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using UnityEditor;
 using VisualBridge.Diagnostics;
 
 namespace VisualBridge.Editor
@@ -25,42 +26,14 @@ namespace VisualBridge.Editor
         public static IReadOnlyList<Type> DiscoverInterfaces()
         {
             var discovered = new List<Type>();
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            foreach (var type in TypeCache.GetTypesWithAttribute<VisualBridgeDebugerAttribute>())
             {
-                if (assembly.IsDynamic || IsTestAssembly(assembly))
+                if (type == null || !type.IsInterface || IsTestAssembly(type.Assembly))
                 {
                     continue;
                 }
 
-                Type[] types;
-                try
-                {
-                    types = assembly.GetTypes();
-                }
-                catch (ReflectionTypeLoadException exception)
-                {
-                    types = exception.Types.Where(type => type != null).ToArray();
-                }
-                catch (Exception)
-                {
-                    // 无法反射的程序集不参与扫描；契约接口必须能被正常反射到。
-                    continue;
-                }
-
-                foreach (var type in types)
-                {
-                    if (type == null || !type.IsInterface)
-                    {
-                        continue;
-                    }
-
-                    if (type.GetCustomAttribute<VisualBridgeDebugerAttribute>(false) == null)
-                    {
-                        continue;
-                    }
-
-                    discovered.Add(type);
-                }
+                discovered.Add(type);
             }
 
             return discovered

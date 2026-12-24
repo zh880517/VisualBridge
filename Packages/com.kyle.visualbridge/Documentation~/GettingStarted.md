@@ -1,0 +1,29 @@
+# 新工程接入
+
+## 1. 安装 Package
+
+在目标工程 `Packages/manifest.json` 中固定 Git URL、Release tag 或完整 commit。正式工程不要引用 `main` 或其他浮动分支。
+
+```json
+"com.kyle.visualbridge": "https://github.com/zh880517/VisualBridge.git?path=Packages/com.kyle.visualbridge#v0.1.0"
+```
+
+Git 客户端必须可用。VisualBridge 自身开发宿主可以继续使用 `file:../../Packages/com.kyle.visualbridge`。
+
+## 2. 打开设置页
+
+打开 `Project Settings / VisualBridge`。首次打开时会创建 `ProjectSettings/VisualBridgeSettings.asset`。先选择游戏配置工程目录，再确认 `VisualBridge.project.vbjson` 文件路径。
+
+## 3. 准备 Authoring Project
+
+Authoring Project 只保存 Project File、Catalog、文档源和项目开发配置。模块 bundle 可以放在独立的 VisualBridge 工具目录，由 Project File 的 `moduleRoot` 指向。按 [AuthoringProject.md](AuthoringProject.md) 创建最小 Project File 和文档根。
+
+## 4. 安装 VSIX 与选择工具链
+
+VSIX 不写入目标 Unity 工程。工具链默认从 `https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json` 读取 GitHub Release 清单，选择并校验 `kind` 为 `vsix` 的资产后安装到用户级 VS Code 环境。CLI/MCP 仍由 Node.js 22.22.1 运行。
+
+在 SDK 区域选择 SDK 版本并导入。在模块区域选择内置或项目模块，校验 API 版本和 SHA-256 后导入。模块导入会把 `moduleRoot` 与 `modules[].entry` 写回 Project File，目标工程无需保存 VSIX。
+
+## 5. 配置 Profile 和生成产物
+
+继续使用 `ProjectSettings/VisualBridgeIntegration.json` 配置 Catalog Export 和 Compile 输出。依次执行 Catalog Generate、Authoring Compile，再从 VS Code 打开工程。Check 命令退出码为 `2` 时表示发现 drift，需要重新 Generate。

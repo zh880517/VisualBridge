@@ -13,12 +13,14 @@ namespace VisualBridge.Editor
             string rootPath,
             string projectId,
             IReadOnlyList<string> documentRoots,
+            string moduleRoot,
             IReadOnlyList<VisualBridgeAuthoringModule> modules,
             IReadOnlyList<VisualBridgeAuthoringDocumentType> documentTypes)
         {
             RootPath = rootPath;
             ProjectId = projectId;
             DocumentRoots = documentRoots;
+            ModuleRoot = moduleRoot;
             Modules = modules;
             DocumentTypes = documentTypes;
         }
@@ -28,6 +30,9 @@ namespace VisualBridge.Editor
         public string ProjectId { get; }
 
         public IReadOnlyList<string> DocumentRoots { get; }
+
+        // 模块 bundle 根目录，相对于 Project File，可位于独立工具/插件目录。
+        public string ModuleRoot { get; }
 
         // 只做结构校验；documentTypes[].editor 与已加载模块的一致性校验延后到模块装载。
         public IReadOnlyList<VisualBridgeAuthoringModule> Modules { get; }
@@ -105,9 +110,10 @@ namespace VisualBridge.Editor
                 root,
                 "$",
                 new[] { "formatVersion", "projectId", "documentRoots", "modules", "documentTypes" },
-                new[] { "providers" });
+                new[] { "providers", "moduleRoot" });
             var projectId = RequireIdentifier(root["projectId"], "$.projectId");
             var documentRoots = ReadRelativePaths(root["documentRoots"], "$.documentRoots", true, true);
+            var moduleRoot = root["moduleRoot"] == null ? "." : ReadModuleRoot(root["moduleRoot"], "$.moduleRoot");
             var modules = ReadModules(root["modules"]);
             var documentTypes = ReadDocumentTypes(root["documentTypes"]);
 
@@ -120,6 +126,7 @@ namespace VisualBridge.Editor
                 Path.GetDirectoryName(Path.GetFullPath(projectPath)),
                 projectId,
                 documentRoots,
+                moduleRoot,
                 modules,
                 documentTypes);
         }
@@ -490,6 +497,26 @@ namespace VisualBridge.Editor
             {
                 throw Error("compile.projectInvalidPath", path, "Dot and empty path segments are forbidden.");
             }
+        }
+
+        private static string ReadModuleRoot(JToken token, string path)
+        {
+            var value = RequireString(token, path);
+            if (string.IsNullOrWhiteSpace(value)
+                || value.StartsWith("/", StringComparison.Ordinal)
+                || value.Contains("\\")
+                || value.Contains("//")
+                || value.Contains(":")
+                || value.Any(char.IsControl))
+            {
+                throw Error("compile.projectInvalidPath", path, "Expected a normalized relative module root using '/' separators.");
+            }
+            if (value.Split('/').Any(segment => segment.Length == 0 || (segment == "." && value != ".")))
+            {
+                throw Error("compile.projectInvalidPath", path, "Expected a normalized relative module root using '/' separators.");
+            }
+
+            return value;
         }
 
         private static bool MatchSegments(

@@ -14,11 +14,13 @@ namespace VisualBridge.Diagnostics
         {
             get
             {
+#pragma warning disable UAC0009 // noEngineReferences 运行时必须保留 Development Build 编译边界，不能改用 UnityEngine.Debug.isDebugBuild。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 return true;
 #else
                 return false;
 #endif
+#pragma warning restore UAC0009
             }
         }
 

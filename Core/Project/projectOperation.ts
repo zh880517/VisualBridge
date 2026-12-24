@@ -13,6 +13,7 @@ import { cloneJsonValue, isJsonValue } from "../Form/field";
 export type ProjectOperation =
   | { readonly type: "project.setProjectId"; readonly projectId: string }
   | { readonly type: "project.setDocumentRoots"; readonly documentRoots: readonly string[] }
+  | { readonly type: "project.setModuleRoot"; readonly moduleRoot: string }
   | { readonly type: "project.addModule"; readonly module: ProjectModuleDefinition; readonly index?: number }
   | { readonly type: "project.upsertModule"; readonly module: ProjectModuleDefinition; readonly index?: number }
   | { readonly type: "project.removeModule"; readonly moduleId: string }
@@ -49,6 +50,7 @@ export function applyProjectOperations(
   }
   let projectId = document.projectId;
   let documentRoots = [...document.documentRoots];
+  let moduleRoot = document.moduleRoot ?? ".";
   const modules = document.modules.map(cloneModule);
   const documentTypes = document.documentTypes.map(cloneDocumentType);
   const providers = document.providers.map(cloneProvider);
@@ -60,6 +62,9 @@ export function applyProjectOperations(
         break;
       case "project.setDocumentRoots":
         documentRoots = [...operation.documentRoots];
+        break;
+      case "project.setModuleRoot":
+        moduleRoot = operation.moduleRoot;
         break;
       case "project.addModule": {
         if (modules.some((entry) => entry.id === operation.module.id)) {
@@ -231,6 +236,7 @@ export function applyProjectOperations(
     formatVersion: document.formatVersion,
     projectId,
     documentRoots,
+    moduleRoot,
     modules,
     documentTypes,
     providers,
@@ -278,6 +284,11 @@ function readOperation(
       return isStringArray(entry.documentRoots)
         ? { type: entry.type, documentRoots: entry.documentRoots }
         : invalidField(path, "documentRoots", "Expected a string array.", issues);
+    case "project.setModuleRoot":
+      checkKeys(entry, ["type", "moduleRoot"], path, issues);
+      return typeof entry.moduleRoot === "string"
+        ? { type: entry.type, moduleRoot: entry.moduleRoot }
+        : invalidField(path, "moduleRoot", "Expected a string.", issues);
     case "project.addModule":
     case "project.upsertModule": {
       checkKeys(entry, ["type", "module", "index"], path, issues);

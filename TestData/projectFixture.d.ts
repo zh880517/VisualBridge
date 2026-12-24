@@ -6,6 +6,7 @@ export interface TestProjectOptions {
   readonly formatVersion?: number;
   readonly projectId?: string;
   readonly documentRoots?: readonly string[];
+  readonly moduleRoot?: string;
   readonly modules?: readonly unknown[];
   readonly documentTypes?: readonly unknown[];
   readonly providers?: readonly unknown[];

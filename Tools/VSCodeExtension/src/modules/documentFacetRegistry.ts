@@ -27,8 +27,8 @@ const definitionKeys = new WeakMap<ProjectContext["definition"], string>();
 export function moduleDefinitionKey(project: ProjectContext): string {
   const cached = definitionKeys.get(project.definition);
   if (cached !== undefined) return cached;
-  const { projectId, modules, documentTypes } = project.definition;
-  const key = JSON.stringify({ projectId, modules, documentTypes });
+  const { projectId, moduleRoot, modules, documentTypes } = project.definition;
+  const key = JSON.stringify({ projectId, moduleRoot, modules, documentTypes });
   definitionKeys.set(project.definition, key);
   return key;
 }

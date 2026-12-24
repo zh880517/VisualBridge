@@ -99,6 +99,12 @@ function ProjectEditorApp(): ReactElement {
         <SectionTitle title="常规" />
         <LabeledInput label="工程 ID" value={project.projectId} disabled={pending} onCommit={(projectId) => submit([{ type: "project.setProjectId", projectId }])} />
         <StringList label="文档根目录" values={project.documentRoots} disabled={pending} group="document-roots" placeholder="Config" onCommit={(documentRoots) => submit([{ type: "project.setDocumentRoots", documentRoots }])} />
+        <LabeledInput
+          label="模块产物根目录"
+          value={project.moduleRoot ?? "."}
+          disabled={pending}
+          onCommit={(moduleRoot) => submit([{ type: "project.setModuleRoot", moduleRoot }])}
+        />
       </section>
 
       <section className="settings-section">

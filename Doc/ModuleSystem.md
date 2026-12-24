@@ -126,7 +126,7 @@ npm run check:sdk          # 校验 SDK tgz 与声明一致
 | 症状 | 先查什么 |
 | --- | --- |
 | 打开文档只显示只读 Shell，提示需要信任工作区 | Workspace Trust 是否授予、Project Root 是否本地 `file` scheme；`VB_SKIP_MODULES` 是否被设置 |
-| Project File 上 `modules[i].entry` 报错 | `entry` 是否存在、是否 `.vbmodule.js`、是否经过符号链接/大小写别名、是否越出 Project Root |
+| Project File 上 `modules[i].entry` 报错 | `entry` 是否存在、是否 `.vbmodule.js`、是否经过符号链接/大小写别名、是否越出 `moduleRoot`；`moduleRoot` 相对于 Project File，可指向工作区内独立工具目录 |
 | `modules[i].hash` 报 `module.hashMismatch` | 声明 hash 与实际字节是否一致；重新构建 bundle 后是否忘了更新声明 |
 | 模块状态是 `stale` | 模块文件在装载后被改动；重新装载（或重开窗口）后确认是否仍为 `stale` |
 | `modules[i].options` 报 `module.optionsInvalid` | 模块自己的 `validateOptions` 诊断，按 `path`（如 `$.debug`）定位 |

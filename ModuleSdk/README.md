@@ -91,3 +91,7 @@ bridge.postMessage({ type: "example.hello" });
 - tgz 由仓库内确定性 ustar + gzip(stored) packer 生成，不依赖 `npm pack`/zlib 版本；
 - SDK 的声明会内嵌 Core 公开 `.d.ts` 与 Protocol `contracts.d.ts`，因此 Core
   公开 API 变化但未重打包也会被 `check:sdk` 检出。
+
+## 扩展文档
+
+发布的 SDK tgz 同时包含 `docs/`。模块作者可以阅读 [模块扩展指南](docs/ModuleExtensionGuide.md)、[API 说明](docs/ModuleSdkApi.md)、[构建说明](docs/ModuleBuild.md)、[打包与导入](docs/ModulePackaging.md) 和 [最小模块示例](docs/Examples/MinimalModule.md)。

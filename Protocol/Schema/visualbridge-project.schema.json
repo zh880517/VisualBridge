@@ -28,6 +28,11 @@
         "pattern": "^(?:\\.|(?!/)(?![A-Za-z]:/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+)$"
       }
     },
+    "moduleRoot": {
+      "type": "string",
+      "description": "Relative path from this Project File to the directory containing module bundle artifacts. It may point to a sibling tool/plugin directory and may use '.' or '..' segments.",
+      "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*[\\u0000-\\u001f\\u007f-\\u009f])(?!.*\\\\)(?!.*//).+$"
+    },
     "modules": {
       "type": "array",
       "description": "Authoring modules this Project declares. Empty is allowed; each entry is loaded from a single '.vbmodule.js' bundle.",

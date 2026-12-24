@@ -25,6 +25,11 @@ test("packs deterministic gzip bytes with a stable, sorted file list", async () 
     "dist/core/index.d.ts",
     "dist/core/index.js",
     "tsconfig/module.json",
+    "docs/ModuleExtensionGuide.md",
+    "docs/ModuleSdkApi.md",
+    "docs/ModuleBuild.md",
+    "docs/ModulePackaging.md",
+    "docs/Examples/MinimalModule.md",
   ]) {
     assert.equal(first.files.includes(expected), true, `missing ${expected}`);
   }
@@ -35,6 +40,8 @@ test("packs deterministic gzip bytes with a stable, sorted file list", async () 
   assert.equal(tarBytes.includes(Buffer.from("package/package.json")), true);
   assert.equal(tarBytes.includes(Buffer.from("package/dist/core/index.d.ts")), true);
   assert.equal(tarBytes.includes(Buffer.from("package/dist/core/index.js")), true);
+  assert.equal(tarBytes.includes(Buffer.from("package/docs/ModuleExtensionGuide.md")), true);
+  assert.equal(tarBytes.includes(Buffer.from("package/docs/Examples/MinimalModule.md")), true);
 });
 
 // 模块运行时面必须随包分发：`Modules/` 是独立工程，解析不到 `@visualbridge/core`，
