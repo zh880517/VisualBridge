@@ -22,6 +22,7 @@ import {
   graphOperationSchema,
   createGraphSessionController,
   validateGraphOptions,
+  graphExportFacet,
 } from "../index";
 import {
   GRAPH_REVEAL_MESSAGE_TYPE,
@@ -35,6 +36,7 @@ export const manifest = {
   version: "0.1.0",
   apiVersion: MODULE_API_VERSION,
   editors: ["graph"],
+  metadata: { formatVersion: 1, namespace: "visualbridge.graph" },
 } as const;
 
 
@@ -64,5 +66,5 @@ const editor: EditorRegistration = {
 };
 
 export function activate(_host: ModuleHost): ModuleRegistration {
-  return { editors: [editor], validateOptions: validateGraphOptions };
+  return { editors: [editor], validateOptions: validateGraphOptions, exportFacet: graphExportFacet };
 }

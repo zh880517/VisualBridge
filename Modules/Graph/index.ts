@@ -29,3 +29,4 @@ export * from "./src/graphDocumentFacet";
 export * from "./src/graphMcpFacet";
 export * from "./src/graphDebugFacet";
 export * from "./src/graphOperationSchema";
+export * from "./src/exportFacet";

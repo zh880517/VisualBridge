@@ -27,3 +27,4 @@ export * from "./src/structuredCreateFacet";
 export * from "./src/structuredDocumentFacet";
 export * from "./src/structuredMcpFacet";
 export * from "./src/structuredOperationSchema";
+export * from "./src/exportFacet";

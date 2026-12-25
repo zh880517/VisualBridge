@@ -28,3 +28,4 @@ export * from "./src/entityCreateFacet";
 export * from "./src/entityDocumentFacet";
 export * from "./src/entityMcpFacet";
 export * from "./src/entityOperationSchema";
+export * from "./src/exportFacet";

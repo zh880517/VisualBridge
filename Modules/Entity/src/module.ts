@@ -19,6 +19,7 @@ import {
   entityDocumentFacet,
   entityMcpFacet,
   entityOperationSchema,
+  entityExportFacet,
 } from "../index";
 import {
   ENTITY_REVEAL_MESSAGE_TYPE,
@@ -32,6 +33,7 @@ export const manifest = {
   version: "0.1.0",
   apiVersion: MODULE_API_VERSION,
   editors: ["entity"],
+  metadata: { formatVersion: 1, namespace: "visualbridge.entity" },
 } as const;
 
 const editor: EditorRegistration = {
@@ -58,5 +60,5 @@ const editor: EditorRegistration = {
 };
 
 export function activate(_host: ModuleHost): ModuleRegistration {
-  return { editors: [editor] };
+  return { editors: [editor], exportFacet: entityExportFacet };
 }

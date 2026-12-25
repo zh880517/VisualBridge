@@ -18,6 +18,7 @@ import {
   structuredDocumentFacet,
   structuredMcpFacet,
   structuredOperationSchema,
+  structuredExportFacet,
 } from "../index";
 
 export const manifest = {
@@ -25,6 +26,7 @@ export const manifest = {
   version: "0.1.0",
   apiVersion: MODULE_API_VERSION,
   editors: ["structured"],
+  metadata: { formatVersion: 1, namespace: "visualbridge.structured" },
 } as const;
 
 const editor: EditorRegistration = {
@@ -44,5 +46,5 @@ const editor: EditorRegistration = {
 };
 
 export function activate(_host: ModuleHost): ModuleRegistration {
-  return { editors: [editor] };
+  return { editors: [editor], exportFacet: structuredExportFacet };
 }
