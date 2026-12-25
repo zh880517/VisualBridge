@@ -148,11 +148,16 @@ namespace VisualBridge.Editor
                     column,
                     columnPath,
                     new[] { "id", "title", "valueType", "defaultValue", "nameKey", "cellEncoding" },
-                    new[] { "aliases", "description", "dataTypeId", "editor", "reference", "fields", "item", "nameKeyAliases" });
+                    new[] { "aliases", "description", "dataTypeId", "editor", "reference", "fields", "item", "nameKeyAliases", "dictionary" });
                 VisualBridgeStructuredCatalogValidator.RequireNonEmptyString(column["nameKey"], columnPath + ".nameKey");
                 if (column["nameKeyAliases"] != null)
                 {
                     RequireNonEmptyStringArray(column["nameKeyAliases"], columnPath + ".nameKeyAliases");
+                }
+
+                if (column["dictionary"] != null)
+                {
+                    ValidateDictionary(column, columnPath + ".dictionary");
                 }
 
                 // 剥掉 Table 专属键后复用共享 field 校验（含 value shape / editor / defaultValue 一致性）。
@@ -248,6 +253,51 @@ namespace VisualBridge.Editor
                     return;
                 default:
                     throw Error("catalog.invalidCellEncodingKind", path + ".kind", "Expected scalar, json or delimited.");
+            }
+        }
+
+        private static void ValidateDictionary(JObject column, string path)
+        {
+            var dictionary = VisualBridgeStructuredCatalogValidator.RequireObject(column["dictionary"], path);
+            VisualBridgeStructuredCatalogValidator.RequireKeys(
+                dictionary,
+                path,
+                new[] { "keyFieldId", "valueFieldId" },
+                Array.Empty<string>());
+            if (column.Value<string>("valueType") != "array"
+                || !(column["item"] is JObject item)
+                || item.Value<string>("valueType") != "object"
+                || !(item["fields"] is JArray fields))
+            {
+                throw Error("catalog.invalidDictionary", path, "Dictionary columns must be arrays of key/value objects.");
+            }
+
+            var keyFieldId = VisualBridgeStructuredCatalogValidator.RequireIdentifier(dictionary["keyFieldId"], path + ".keyFieldId");
+            var valueFieldId = VisualBridgeStructuredCatalogValidator.RequireIdentifier(dictionary["valueFieldId"], path + ".valueFieldId");
+            var fieldIds = new HashSet<string>(fields.Values<JObject>().Select(field => field.Value<string>("id")), StringComparer.Ordinal);
+            if (!fieldIds.Contains(keyFieldId) || !fieldIds.Contains(valueFieldId) || string.Equals(keyFieldId, valueFieldId, StringComparison.Ordinal))
+            {
+                throw Error("catalog.invalidDictionary", path, "Dictionary keyFieldId and valueFieldId must name distinct item fields.");
+            }
+
+            if (column["defaultValue"] is JArray defaults)
+            {
+                var keys = new HashSet<string>(StringComparer.Ordinal);
+                for (var index = 0; index < defaults.Count; index++)
+                {
+                    var entry = defaults[index] as JObject;
+                    var key = entry?[keyFieldId];
+                    if (key == null || key.Type == JTokenType.Null)
+                    {
+                        throw Error("catalog.invalidDictionaryDefault", $"{path}.defaultValue[{index}]", "Dictionary defaults require a non-null key.");
+                    }
+
+                    var identity = key.ToString(Newtonsoft.Json.Formatting.None);
+                    if (!keys.Add(identity))
+                    {
+                        throw Error("catalog.duplicateDictionaryKey", $"{path}.defaultValue[{index}].{keyFieldId}", $"Duplicate dictionary key '{identity}'.");
+                    }
+                }
             }
         }
 

@@ -57,7 +57,7 @@ namespace VisualBridge.Editor
 
     /// <summary>
     /// Table Compiler：把 CSV family 文档按 Document Type 聚合编译成确定性产物、source mapping 与独立
-    /// manifest（manifest.table.json）。Table 是纯消费方——无 Exporter，table catalog 以提交文件为准；
+    /// manifest（manifest.table.json）。Table Catalog 由 Unity Editor Exporter 生成，Compiler 只消费已生成产物；
     /// 消费语义（nameKey 列映射、cell encoding、key column、跨分区去重）镜像 VS Code 侧权威实现。
     /// 序列化、Hash 与原子提交复用 Structured Compiler。
     /// </summary>
@@ -96,12 +96,19 @@ namespace VisualBridge.Editor
             VisualBridgeStructuredCompiler.RequireFrozenOutputRoot(profile);
             VisualBridgeStructuredCompiler.RejectOutputAlias(profile.CompileOutputRoot);
 
+            var catalogCheck = VisualBridgeTableCatalogExporter.Export(profile.ProjectRoot, VisualBridgeCatalogExportMode.Check);
+            if (catalogCheck.DriftDetected)
+            {
+                var paths = string.Join(", ", catalogCheck.Outputs.Where(output => output.Changed).Select(output => output.Path));
+                throw Error("compile.catalogDrift", "$.catalogExports", "Generated Table Catalogs are stale: " + paths);
+            }
+
             var project = VisualBridgeAuthoringProjectParser.Parse(profile.AuthoringProjectPath);
             var inputSnapshots = new Dictionary<string, VisualBridgeStructuredCompiler.InputSnapshot>(VisualBridgeStructuredCompiler.FilePathComparer);
             VisualBridgeStructuredCompiler.AddInput(inputSnapshots, profile.ProfilePath);
             VisualBridgeStructuredCompiler.AddInput(inputSnapshots, profile.AuthoringProjectPath);
 
-            var registry = BuildRegistry(project, inputSnapshots);
+            var registry = BuildRegistry(profile, project, inputSnapshots);
             var routedDocuments = DiscoverDocuments(project, registry.Routes);
             var routedFiles = new List<RoutedFile>();
             foreach (var document in routedDocuments.OrderBy(value => value.RelativePath, StringComparer.Ordinal))
@@ -254,6 +261,7 @@ namespace VisualBridge.Editor
         }
 
         private static Registry BuildRegistry(
+            VisualBridgeResolvedProfile profile,
             VisualBridgeAuthoringProject project,
             IDictionary<string, VisualBridgeStructuredCompiler.InputSnapshot> inputs)
         {
@@ -266,7 +274,12 @@ namespace VisualBridge.Editor
                     "Authoring Project must declare the tableLayout option of the 'visualbridge.table' module for Table Document Types.");
             }
 
-            // Table 无 Exporter：catalog 不在 profile 导出闭包中，以提交文件为准（严格解析 + 校验）。
+            var catalogExports = profile.CatalogExports
+                .Where(value => value.OutputPath.EndsWith(".vbtablecatalog", StringComparison.Ordinal))
+                .ToDictionary(value => value.OutputPath, value => value, VisualBridgeStructuredCompiler.FilePathComparer);
+            var requireGeneratedCatalogs = catalogExports.Count != 0;
+
+            // Table Catalog 必须来自 Unity Profile 注册的 C# Exporter 输出。
             var catalogByPath = new Dictionary<string, CatalogDescriptor>(VisualBridgeStructuredCompiler.FilePathComparer);
             foreach (var documentType in tableDocumentTypes)
             {
@@ -278,12 +291,22 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Table Catalog does not exist.");
                     }
 
+                    VisualBridgeResolvedCatalogExport catalogExport = null;
+                    if (requireGeneratedCatalogs && !catalogExports.TryGetValue(catalogPath, out catalogExport))
+                    {
+                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Table Catalog is not an output registered by the Unity Integration Profile.");
+                    }
+
                     if (!catalogByPath.ContainsKey(catalogPath))
                     {
                         var bytes = VisualBridgeStructuredCompiler.ReadInputBytes(catalogPath);
                         var hash = VisualBridgeStructuredCompiler.HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.tableCatalogInvalidJson");
                         VisualBridgeTableCatalogValidator.Validate(catalog);
+                        if (requireGeneratedCatalogs && !string.Equals(catalog.Value<string>("catalogId"), catalogExport.CatalogId, StringComparison.Ordinal))
+                        {
+                            throw Error("compile.catalogMetadataMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
+                        }
                         catalogByPath.Add(catalogPath, new CatalogDescriptor(catalogRelativePath, catalogPath, hash, catalog));
                         VisualBridgeStructuredCompiler.AddInput(inputs, catalogPath, bytes, hash);
                     }
@@ -469,6 +492,11 @@ namespace VisualBridge.Editor
                         {
                             cells[columnId] = DecodeCell(raw, column, file.RelativePath + "#R" + sourceRowNumber + "." + columnId);
                         }
+
+                        ValidateDictionaryCell(
+                            column,
+                            cells[columnId],
+                            file.RelativePath + "#R" + sourceRowNumber + "." + columnId);
                     }
 
                     var rowId = BuildRowId(keyColumn, cells, physicalSheetId, sourceRowNumber, usedKeys, file.RelativePath);
@@ -755,6 +783,32 @@ namespace VisualBridge.Editor
         private static JToken DecodeCell(string raw, JObject column, string path)
         {
             return DecodeValue(raw, column, (JObject)column["cellEncoding"], path);
+        }
+
+        private static void ValidateDictionaryCell(JObject column, JToken value, string path)
+        {
+            if (!(column["dictionary"] is JObject dictionary) || !(value is JArray entries))
+            {
+                return;
+            }
+
+            var keyFieldId = dictionary.Value<string>("keyFieldId");
+            var identities = new HashSet<string>(StringComparer.Ordinal);
+            for (var index = 0; index < entries.Count; index++)
+            {
+                var entry = entries[index] as JObject;
+                var key = entry == null || keyFieldId == null ? null : entry[keyFieldId];
+                if (key == null || key.Type == JTokenType.Null || (key.Type == JTokenType.String && key.Value<string>().Length == 0))
+                {
+                    throw Error("table.invalidDictionaryKey", path + "[" + index + "]." + keyFieldId, "Dictionary entry key cannot be empty.");
+                }
+
+                var identity = StableValueKey(key);
+                if (!identities.Add(identity))
+                {
+                    throw Error("table.duplicateDictionaryKey", path + "[" + index + "]." + keyFieldId, $"Duplicate dictionary key '{identity}'.");
+                }
+            }
         }
 
         private static JToken DecodeValue(string raw, JObject definition, JObject encoding, string path)

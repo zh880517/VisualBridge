@@ -1,4 +1,4 @@
-Skill ID	Skill Name	Power
-Id	Name	Power
-101	Fireball	25
-102	Blink	0
+Skill ID	Skill Name	Power	Costs
+Id	Name	Power	Costs
+101	Fireball	25	1|2;2|1
+102	Blink	0	3|1

@@ -372,11 +372,12 @@
     {
       "file": "Schema/visualbridge-table-catalog.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-table-catalog.schema.json",
-      "sha256": "05e0fea3c73f1290cab52ef4ecbacd79d96ad074232794453fa3ac3f90680f7c",
+      "sha256": "3975e39bee3ecce0c7538277713ed3e7f6e5650e5fbd12d08b9219b70a9d7be3",
       "definitions": [
         "cellEncoding",
         "column",
         "csv",
+        "dictionary",
         "editor",
         "editorOption",
         "field",
@@ -396,7 +397,7 @@
     {
       "file": "Schema/visualbridge-unity-integration-profile.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-unity-integration-profile.schema.json",
-      "sha256": "53b4f6ca22c63bd97e155b99b9340a68c5c46a4afdae740ac8387bb69872e2ca",
+      "sha256": "864075aecb97eff3d3532d6b5e0fee2b72b496ce7f88472ac071892f056256be",
       "definitions": [
         "catalogExport",
         "identifier",

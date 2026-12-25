@@ -24,6 +24,10 @@ export interface TableColumnDefinition extends FieldDefinition {
   readonly nameKey: string;
   readonly nameKeyAliases: readonly string[];
   readonly cellEncoding: TableCellEncodingDefinition;
+  readonly dictionary?: {
+    readonly keyFieldId: string;
+    readonly valueFieldId: string;
+  };
 }
 
 export interface TableSheetDefinition {
@@ -441,7 +445,7 @@ function readColumns(
       entry,
       [
         "id", "title", "aliases", "description", "valueType", "dataTypeId", "defaultValue",
-        "editor", "reference", "fields", "item", "nameKey", "nameKeyAliases", "cellEncoding",
+        "editor", "reference", "fields", "item", "nameKey", "nameKeyAliases", "cellEncoding", "dictionary",
       ],
       entryPath,
       diagnostics,
@@ -459,6 +463,7 @@ function readColumns(
       `${entryPath}.cellEncoding`,
       diagnostics,
     );
+    const dictionary = readDictionary(entry.dictionary, field, `${entryPath}.dictionary`, diagnostics);
     if (field === undefined || nameKey === undefined || cellEncoding === undefined) {
       return [];
     }
@@ -468,8 +473,58 @@ function readColumns(
     for (const physicalName of [nameKey, ...nameKeyAliases]) {
       registerUnique(nameKeyOwners, physicalName, field.id, entryPath, "name key", diagnostics);
     }
-    return [{ ...field, nameKey, nameKeyAliases, cellEncoding }];
+    return [{ ...field, nameKey, nameKeyAliases, cellEncoding, ...(dictionary === undefined ? {} : { dictionary }) }];
   });
+}
+
+function readDictionary(
+  value: unknown,
+  field: FieldValueDefinition | undefined,
+  path: string,
+  diagnostics: DocumentDiagnostic[],
+): TableColumnDefinition["dictionary"] | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) {
+    diagnostics.push(error("tableCatalog.invalidDictionary", path, "Expected an object."));
+    return undefined;
+  }
+  checkKeys(value, ["keyFieldId", "valueFieldId"], path, diagnostics);
+  const keyFieldId = readIdentifier(value.keyFieldId, `${path}.keyFieldId`, diagnostics);
+  const valueFieldId = readIdentifier(value.valueFieldId, `${path}.valueFieldId`, diagnostics);
+  if (field?.valueType !== "array" || field.item?.valueType !== "object" || field.item.fields === undefined) {
+    diagnostics.push(error("tableCatalog.invalidDictionary", path, "Dictionary columns must be arrays of object entries."));
+    return undefined;
+  }
+  const fieldIds = new Set(field.item.fields.map((entry) => entry.id));
+  if (keyFieldId === undefined || valueFieldId === undefined || keyFieldId === valueFieldId
+    || !fieldIds.has(keyFieldId) || !fieldIds.has(valueFieldId)) {
+    diagnostics.push(error("tableCatalog.invalidDictionary", path, "Dictionary keyFieldId and valueFieldId must name distinct item fields."));
+    return undefined;
+  }
+  if (Array.isArray(field.defaultValue)) {
+    const keys = new Set<string>();
+    for (const [index, entry] of field.defaultValue.entries()) {
+      if (!isRecord(entry) || entry[keyFieldId] === undefined || entry[keyFieldId] === null) {
+        diagnostics.push(error(
+          "tableCatalog.invalidDictionaryDefault",
+          `${path}.defaultValue[${index}]`,
+          "Dictionary defaults require a non-null key.",
+        ));
+        continue;
+      }
+      const identity = JSON.stringify(entry[keyFieldId]);
+      if (keys.has(identity)) {
+        diagnostics.push(error(
+          "tableCatalog.duplicateDictionaryKey",
+          `${path}.defaultValue[${index}].${keyFieldId}`,
+          `Duplicate dictionary key '${identity}'.`,
+        ));
+      } else {
+        keys.add(identity);
+      }
+    }
+  }
+  return { keyFieldId, valueFieldId };
 }
 
 function readCellEncoding(

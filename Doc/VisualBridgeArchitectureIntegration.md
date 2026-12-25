@@ -14,7 +14,7 @@
 - Editor Compiler 严格读取 Project、Catalog 与 Document，按 `documentRoots`/`include`/`exclude` 和 Document Type ID 唯一路由，在 `Library/VisualBridge/Compiled` 生成可重建 artifact、source mapping 与 managed manifest；
 - 菜单、Unity batchmode Generate/Check 与 EditMode tests 复用同一 Export/Compile 服务，VS Code 和 Bridge 均不是前置。
 
-Graph Catalog V4 与 Entity Catalog V1 的 Unity Export、以及 Structured / Entity / Table / Graph 四域的离线 Compile 均已落地。Graph Exporter 把稳定 `catalogId`/显示根 `title`、Graph/Node Type 的显式全局无歧义 ID、节点 Catalog 归属、Graph 用途、`supportedCatalogIds`、`portConnectionRules`、允许节点 selector、实例数量约束、初始节点以及 typed subgraph 目标类型写入确定性 Catalog；C# 全名只作为 `source` 追踪信息，不能充当持久身份。Entity Catalog Exporter 只扫描正式项目中使用的普通 class / struct，不引入 `ScriptableObject` 包装层，并将数值、颜色、List 和普通自定义结构递归映射到全项目共享字段模型。Table 是纯消费方：`.vbtablecatalog` 由 VS Code 侧创作并提交，Unity 侧只校验并编译 CSV family（XLSX 载体编译不在 V1 范围）。
+Graph Catalog V4、Entity Catalog V1 和 Table Catalog V1 的 Unity Export，以及 Structured / Entity / Table / Graph 四域的离线 Compile 均已落地。Graph Exporter 把稳定 `catalogId`/显示根 `title`、Graph/Node Type 的显式全局无歧义 ID、节点 Catalog 归属、Graph 用途、`supportedCatalogIds`、`portConnectionRules`、允许节点 selector、实例数量约束、初始节点以及 typed subgraph 目标类型写入确定性 Catalog；C# 全名只作为 `source` 追踪信息，不能充当持久身份。Entity 和 Table Catalog Exporter 只扫描正式项目中注册的普通 class / struct，不引入 `ScriptableObject` 包装层，并将字段递归映射到全项目共享字段模型。Table Exporter 生成 `.vbtablecatalog`，Unity、VS Code 和 MCP 都只消费该产物；Unity 编译阶段仍只支持 CSV family（XLSX 载体编译不在 V1 范围）。
 
 已冻结的决策是**不建立公开 Unity Adapter API**（不注册 Catalog Generator、Importer、Compiler 或 Debug Mapping），维持 per-domain batch 服务加 internal 共享层；Authoring 协议只冻结 Catalog/Document 输入输出和稳定身份约束，不冻结 Unity 内部注册 API。决策依据与重开条件见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) §13.3。
 

@@ -197,17 +197,6 @@ namespace VisualBridge.Editor
                 throw Error("catalog.unityTypeUnsupported", path, "UnityEngine value types, including Vector and Color, are unsupported in V1.");
             }
 
-            if (typeof(IDictionary).IsAssignableFrom(type)
-                || (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(Dictionary<,>)
-                    || type.GetGenericTypeDefinition() == typeof(IDictionary<,>)
-                    || type.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>)))
-                || type.GetInterfaces().Any(interfaceType => interfaceType.IsGenericType
-                    && (interfaceType.GetGenericTypeDefinition() == typeof(IDictionary<,>)
-                        || interfaceType.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>))))
-            {
-                throw Error("catalog.dictionaryUnsupported", path, "Dictionaries are unsupported.");
-            }
-
             if (type.IsPointer || type.IsByRef || type == typeof(object))
             {
                 throw Error("catalog.typeUnsupported", path, $"Type '{type}' is unsupported.");
@@ -234,6 +223,29 @@ namespace VisualBridge.Editor
             }
 
             itemType = null;
+            return false;
+        }
+
+        internal static bool TryGetDictionaryTypes(Type type, out Type keyType, out Type valueType)
+        {
+            var candidate = type.IsGenericType
+                && (type.GetGenericTypeDefinition() == typeof(Dictionary<,>)
+                    || type.GetGenericTypeDefinition() == typeof(IDictionary<,>)
+                    || type.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>))
+                ? type
+                : type.GetInterfaces().FirstOrDefault(interfaceType => interfaceType.IsGenericType
+                    && (interfaceType.GetGenericTypeDefinition() == typeof(IDictionary<,>)
+                        || interfaceType.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>)));
+            if (candidate != null)
+            {
+                var arguments = candidate.GetGenericArguments();
+                keyType = arguments[0];
+                valueType = arguments[1];
+                return true;
+            }
+
+            keyType = null;
+            valueType = null;
             return false;
         }
 

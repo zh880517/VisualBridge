@@ -111,6 +111,14 @@ export function validateTableDocument(
           return;
         }
         validateFieldValue(value, column, `sheets.${sheet.id}.rows[${rowIndex}].${column.id}`, diagnostics);
+        if (column.dictionary !== undefined) {
+          validateDictionaryEntries(
+            value,
+            column.dictionary.keyFieldId,
+            `sheets.${sheet.id}.rows[${rowIndex}].${column.id}`,
+            diagnostics,
+          );
+        }
       });
       if (definition.keyColumnId !== undefined) {
         const keyColumn = resolveTableColumn(definition, definition.keyColumnId);
@@ -167,6 +175,46 @@ export function validateTableDocument(
     });
   }
   return diagnostics;
+}
+
+function validateDictionaryEntries(
+  value: JsonValue,
+  keyFieldId: string,
+  path: string,
+  diagnostics: DocumentDiagnostic[],
+): void {
+  if (!Array.isArray(value)) return;
+  const identities = new Map<string, number>();
+  value.forEach((entry, index) => {
+    if (!isRecord(entry) || !(keyFieldId in entry)) {
+      diagnostics.push(error(
+        "table.invalidDictionaryKey",
+        `${path}[${index}].${keyFieldId}`,
+        "Dictionary entry key is missing.",
+      ));
+      return;
+    }
+    const key = entry[keyFieldId] as JsonValue;
+    if (key === null || key === undefined || (typeof key === "string" && key.length === 0)) {
+      diagnostics.push(error(
+        "table.invalidDictionaryKey",
+        `${path}[${index}].${keyFieldId}`,
+        "Dictionary entry key cannot be empty.",
+      ));
+      return;
+    }
+    const identity = stableValueKey(key);
+    const previous = identities.get(identity);
+    if (previous !== undefined) {
+      diagnostics.push(error(
+        "table.duplicateDictionaryKey",
+        `${path}[${index}].${keyFieldId}`,
+        `Duplicate dictionary key '${displayValue(key)}' is already used by entry ${previous}.`,
+      ));
+      return;
+    }
+    identities.set(identity, index);
+  });
 }
 
 /**

@@ -168,6 +168,66 @@ namespace VisualBridge.Editor
                     ["value"] = name,
                 }));
             }
+            else if (TryGetDictionaryTypes(type, out var keyType, out var valueType))
+            {
+                var keyDefinition = BuildValueDefinition(keyType, FieldMetadata.ForNestedValue(), recursionStack, path + "{key}", false);
+                var valueDefinition = BuildValueDefinition(valueType, FieldMetadata.ForNestedValue(), recursionStack, path + "{value}", false);
+                var item = new JObject
+                {
+                    ["valueType"] = "object",
+                    ["dataTypeId"] = "dictionary.entry",
+                    ["defaultValue"] = new JObject
+                    {
+                        ["key"] = keyDefinition["defaultValue"]?.DeepClone() ?? JValue.CreateNull(),
+                        ["value"] = valueDefinition["defaultValue"]?.DeepClone() ?? JValue.CreateNull(),
+                    },
+                    ["fields"] = new JArray
+                    {
+                        MakeSyntheticField("key", "Key", keyDefinition),
+                        MakeSyntheticField("value", "Value", valueDefinition),
+                    },
+                };
+                definition = new JObject
+                {
+                    ["valueType"] = "array",
+                    ["dataTypeId"] = metadata.DataTypeId ?? "dictionary",
+                    ["defaultValue"] = new JArray(),
+                    ["item"] = item,
+                };
+                if (metadata.DefaultJson != null)
+                {
+                    defaultValue = ParseDefault(metadata.DefaultJson, path);
+                    if (!(defaultValue is JArray defaultArray))
+                    {
+                        throw Error("catalog.invalidDefault", path + ".defaultJson", "Dictionary defaults must use an array of key/value entries.");
+                    }
+
+                    foreach (var entry in defaultArray)
+                    {
+                        ValidateDefaultAgainstDefinition(entry, item, path + ".defaultJson[]");
+                    }
+
+                    var defaultKeys = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var entry in defaultArray.Cast<JObject>())
+                    {
+                        var key = entry["key"];
+                        if (key == null || key.Type == JTokenType.Null)
+                        {
+                            throw Error("catalog.invalidDictionaryKey", path + ".defaultJson[]", "Dictionary default entries require a non-null key.");
+                        }
+
+                        var identity = Canonicalize(key).ToString(Formatting.None);
+                        if (!defaultKeys.Add(identity))
+                        {
+                            throw Error("catalog.duplicateDictionaryKey", path + ".defaultJson[]", $"Dictionary default contains duplicate key '{identity}'.");
+                        }
+                    }
+
+                    definition["defaultValue"] = Canonicalize(defaultArray);
+                }
+                ValidateExplicitEditor(metadata, "array", path);
+                return definition;
+            }
             else if (TryGetListItem(type, out var itemType))
             {
                 var itemMetadata = FieldMetadata.ForNestedValue();
@@ -270,6 +330,15 @@ namespace VisualBridge.Editor
                 ["valueType"] = valueType,
                 ["dataTypeId"] = dataTypeId,
             };
+        }
+
+        private static JObject MakeSyntheticField(string id, string title, JObject definition)
+        {
+            var field = (JObject)definition.DeepClone();
+            field["id"] = id;
+            field["title"] = title;
+            field["aliases"] = new JArray();
+            return field;
         }
 
         private static JObject BuildEditor(FieldMetadata metadata, string kind, bool inferredInteger, IEnumerable<JObject> options)

@@ -131,9 +131,19 @@
           "items": { "$ref": "#/$defs/nonEmptyString" },
           "default": []
         },
-        "cellEncoding": { "$ref": "#/$defs/cellEncoding" }
+        "cellEncoding": { "$ref": "#/$defs/cellEncoding" },
+        "dictionary": { "$ref": "#/$defs/dictionary" }
       },
       "allOf": [{ "$ref": "#/$defs/valueShape" }],
+      "additionalProperties": false
+    },
+    "dictionary": {
+      "type": "object",
+      "required": ["keyFieldId", "valueFieldId"],
+      "properties": {
+        "keyFieldId": { "$ref": "#/$defs/identifier" },
+        "valueFieldId": { "$ref": "#/$defs/identifier" }
+      },
       "additionalProperties": false
     },
     "field": {
@@ -271,6 +281,15 @@
           "additionalProperties": false
         }
       ]
+    },
+    "dictionary": {
+      "type": "object",
+      "required": ["keyFieldId", "valueFieldId"],
+      "properties": {
+        "keyFieldId": { "const": "key" },
+        "valueFieldId": { "const": "value" }
+      },
+      "additionalProperties": false
     }
   }
 }

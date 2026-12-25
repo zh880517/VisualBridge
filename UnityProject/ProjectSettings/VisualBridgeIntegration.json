@@ -22,6 +22,14 @@
       ]
     },
     {
+      "catalogId": "sample.unity.table",
+      "title": "Unity Gameplay Tables",
+      "output": "VisualBridgeAuthoring/Catalog/Gameplay.vbtablecatalog",
+      "types": [
+        "VisualBridge.Sample.SkillTableRow, Assembly-CSharp"
+      ]
+    },
+    {
       "catalogId": "sample.unity.graph",
       "title": "Unity Gameplay Graphs",
       "output": "VisualBridgeAuthoring/Catalog/Gameplay.vbgraphcatalog",

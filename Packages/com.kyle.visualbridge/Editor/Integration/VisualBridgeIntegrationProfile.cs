@@ -141,9 +141,10 @@ namespace VisualBridge.Editor
                 var outputPath = ResolveProjectPath(projectRoot, outputRelative, path + ".output");
                 if (!outputRelative.EndsWith(".vbstructuredcatalog", StringComparison.Ordinal)
                     && !outputRelative.EndsWith(".vbentitycatalog", StringComparison.Ordinal)
-                    && !outputRelative.EndsWith(".vbgraphcatalog", StringComparison.Ordinal))
+                    && !outputRelative.EndsWith(".vbgraphcatalog", StringComparison.Ordinal)
+                    && !outputRelative.EndsWith(".vbtablecatalog", StringComparison.Ordinal))
                 {
-                    throw Error("profile.invalidCatalogOutput", path + ".output", "Catalog output must end with '.vbstructuredcatalog', '.vbentitycatalog' or '.vbgraphcatalog'.");
+                    throw Error("profile.invalidCatalogOutput", path + ".output", "Catalog output must end with '.vbstructuredcatalog', '.vbentitycatalog', '.vbgraphcatalog' or '.vbtablecatalog'.");
                 }
 
                 if (!catalogIds.Add(catalogId))

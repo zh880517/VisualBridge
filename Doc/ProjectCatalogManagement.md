@@ -144,11 +144,11 @@ sequenceDiagram
 }
 ```
 
-- `unknown`：当前没有可信的外部来源 Hash；这是没有导出器托管的 Catalog（例如由 VS Code 侧创作提交的 `.vbtablecatalog`）允许的明确状态。
+- `unknown`：当前没有可信的外部来源 Hash；这是未接入代码导出器的外部 Catalog 允许的状态。正式 Unity Table Catalog 由 Table Exporter 生成并使用 `current`。
 - `current`：Catalog 内容来自 `sourceHash` 指定的来源快照。
 - `stale`：Catalog 仍来自 `sourceHash`，但外部系统已报告不同的 `currentSourceHash`。两个 Hash 相同会被 Parser 拒绝。
 
-当前 Unity 侧的 Structured、Entity 与 Graph 三个 Catalog Exporter 负责计算并更新各自受管 Catalog 的来源状态（三者复用同一 internal 共享实现）；VS Code 与 MCP 不扫描或解释 C# 来自行推测 Hash。Table 没有 Unity 导出器，其 `.vbtablecatalog` 由 VS Code 侧创作提交，来源状态保持 `unknown`。Editor Bridge 与 Runtime Bridge 都不得改变这项 ownership。Catalog 类型内部已有的 `source.providerId`/`typeName` 是类型导航元数据，与顶层 Catalog 来源快照不是同一概念。
+当前 Unity 侧的 Structured、Entity、Graph 与 Table 四个 Catalog Exporter 负责计算并更新各自受管 Catalog 的来源状态，并复用同一 internal 共享实现；VS Code 与 MCP 不扫描或解释 C# 来自行推测 Hash。Editor Bridge 与 Runtime Bridge 都不得改变这项 ownership。Catalog 类型内部已有的 `source.providerId`/`typeName` 是类型导航元数据，与顶层 Catalog 来源快照不是同一概念。
 
 ## 6. Catalog Browser
 

@@ -68,7 +68,7 @@ Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，V1 结构如�
 
 ## 5. 领域 Catalog Export 与 Compile
 
-四个领域共用第 4 节的 Integration Profile、同一编译输出根与同一套退出码语义（`0` 成功、`1` 执行失败、`2` 表示 Check 发现 drift）；其中 Structured / Entity / Graph 各有 Catalog Export 与 Compile，Table 是纯消费方，只有 Compile 没有 Exporter。Runtime Bridge 见第 6 节，Editor Bridge 见第 7 节。
+四个领域共用第 4 节的 Integration Profile、同一编译输出根与同一套退出码语义（`0` 成功、`1` 执行失败、`2` 表示 Check 发现 drift）；Structured、Entity、Graph 和 Table 都有 Catalog Export 与 Compile。Runtime Bridge 见第 6 节，Editor Bridge 见第 7 节。
 
 ### 5.1 Structured Catalog Export
 
@@ -141,9 +141,9 @@ Graph 领域的 Catalog 导出按 `.vbgraphcatalog` 扩展名路由到 `VisualBr
 
 ### 5.7 Table Compile（CSV family）
 
-Table 是纯消费方：Unity 侧没有 Table Exporter，catalog（`.vbtablecatalog`）由 VS Code 侧创作并提交；Unity 只编译 CSV family 文档（`.xlsx` 以 `table.xlsxUnsupported` 拒绝——OOXML 解析不在 V1 依赖边界内）：
+Table Catalog 由 Unity Editor 侧的 Table Exporter 生成，VS Code、MCP 和 Table Compiler 只读取生成的 `.vbtablecatalog`；Unity 只编译 CSV family 文档（`.xlsx` 以 `table.xlsxUnsupported` 拒绝——OOXML 解析不在 V1 依赖边界内）：
 
-- 入口：菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
+- Catalog 入口：菜单 **Tools / VisualBridge / Generate Table Catalogs**；batchmode `VisualBridge.Editor.VisualBridgeTableCatalogBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。编译入口：菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
 - 前置：Project File 需在 `id` 为 `visualbridge.table` 的模块里声明 `options.tableLayout {nameKeyRow, dataStartRow}`（缺失报 `compile.tableLayoutMissing`，形状非法报 `compile.projectInvalidTableLayout`）；table documentType 的 id 必须在其声明 catalog 中唯一解析到 tableType。
 - 语义：nameKey 列映射、cell encoding（scalar/json/delimited）、key column 与 rowId（`{sheetDefinitionId}:{物理名}:key-{值}`）、跨分区有效行去重（error/keepFirst/keepLast）全部复刻 VS Code 权威语义；产物按 documentType 聚合为 `documents/{projectId}/{documentTypeId}/{tableTypeId}.vbcompiled.json` + mapping + `manifest.table.json`。
 - 注意：Project File 任何变更都会改变 `projectSha256`，四个编译器（Structured/Entity/Graph/Table）都会按输入 Hash 报 drift，需统一重新 Generate。
@@ -213,6 +213,8 @@ $unityProject = (Resolve-Path .\UnityProject).Path
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Check -logFile "$env:TEMP\visualbridge-compile-check.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-entity-compile-generate.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Check -logFile "$env:TEMP\visualbridge-entity-compile-check.log"
+& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCatalogBatch.Generate -logFile "$env:TEMP\visualbridge-table-catalog-generate.log"
+& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCatalogBatch.Check -logFile "$env:TEMP\visualbridge-table-catalog-check.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-table-compile-generate.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCompilerBatch.Check -logFile "$env:TEMP\visualbridge-table-compile-check.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-graph-compile-generate.log"

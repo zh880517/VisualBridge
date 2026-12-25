@@ -402,6 +402,96 @@ test("Table operations are atomic and serialization preserves header layout", as
   );
 });
 
+test("Dictionary columns validate default-shaped entries and reject duplicate keys", () => {
+  const tableType: TableTypeDefinition = {
+    id: "sample.dictionary",
+    title: "Dictionary",
+    aliases: [],
+    csv: { delimiter: "\t" },
+    sheets: [{
+      id: "items",
+      aliases: [],
+      title: "Items",
+      name: "Items",
+      nameAliases: [],
+      rowDisplayNamePattern: "{id}",
+      keyColumnId: "id",
+      columns: [
+        {
+          id: "id",
+          title: "ID",
+          aliases: [],
+          valueType: "number" as const,
+          dataTypeId: "int",
+          defaultValue: 1,
+          fields: [],
+          nameKey: "Id",
+          nameKeyAliases: [],
+          cellEncoding: { kind: "scalar" },
+        },
+        {
+          id: "costs",
+          title: "Costs",
+          aliases: [],
+          valueType: "array" as const,
+          dataTypeId: "dictionary.int.int",
+          defaultValue: [],
+          fields: [],
+          item: {
+            valueType: "object" as const,
+            dataTypeId: "dictionary.entry",
+            defaultValue: { key: 0, value: 0 },
+            fields: [
+              { id: "key", title: "Key", aliases: [], valueType: "number" as const, dataTypeId: "int", defaultValue: 0, fields: [] },
+              { id: "value", title: "Value", aliases: [], valueType: "number" as const, dataTypeId: "int", defaultValue: 0, fields: [] },
+            ],
+          },
+          nameKey: "Costs",
+          nameKeyAliases: [],
+          cellEncoding: { kind: "delimited", separator: ";", item: { kind: "delimited", separator: "|" } },
+          dictionary: { keyFieldId: "key", valueFieldId: "value" },
+        },
+      ],
+    }],
+  };
+  const layout = { nameKeyRow: 2, dataStartRow: 3 };
+  const parsed = parseCsvTable("Header ID\tHeader Costs\nId\tCosts\n1\t1|2;2|1\n", tableType, layout, "Items");
+  assert.equal(parsed.success, true, JSON.stringify(parsed.diagnostics));
+  if (!parsed.success) return;
+  assert.deepEqual(parsed.document.sheets[0]?.rows[0]?.cells.costs, [{ key: 1, value: 2 }, { key: 2, value: 1 }]);
+  assert.deepEqual(validateTableDocument(parsed.document, tableType), []);
+
+  const duplicate = parseCsvTable("Header ID\tHeader Costs\nId\tCosts\n1\t1|2;1|3\n", tableType, layout, "Items");
+  assert.equal(duplicate.success, true, JSON.stringify(duplicate.diagnostics));
+  if (!duplicate.success) return;
+  assert.equal(validateTableDocument(duplicate.document, tableType).some(
+    (diagnostic) => diagnostic.code === "table.duplicateDictionaryKey",
+  ), true);
+
+  const dictionarySheet = tableType.sheets[0]!;
+  const duplicateDefaultCatalog = parseTableCatalog(JSON.stringify({
+    formatVersion: 1,
+    catalogId: "sample.dictionary",
+    title: "Dictionary",
+    source: { status: "unknown" },
+    tableTypes: [{
+      id: "sample.dictionary",
+      title: "Dictionary",
+      csv: { delimiter: "\t" },
+      sheets: [{
+        ...dictionarySheet,
+        columns: dictionarySheet.columns.map((column) => column.id === "costs"
+          ? { ...column, defaultValue: [{ key: 1, value: 2 }, { key: 1, value: 3 }] }
+          : column),
+      }],
+    }],
+  }));
+  assert.equal(duplicateDefaultCatalog.success, false);
+  assert.equal(duplicateDefaultCatalog.diagnostics.some(
+    (diagnostic) => diagnostic.code === "tableCatalog.duplicateDictionaryKey",
+  ), true);
+});
+
 test("partition validation applies the exported duplicate policy across worksheets", async () => {
   const { tableType, layout } = await loadFixture();
   const workbook = createWorkbook(true);

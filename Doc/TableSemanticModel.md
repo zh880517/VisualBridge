@@ -4,13 +4,13 @@
 
 Table V1 编辑由 UTF-8 CSV 兼容文本文件或 `.xlsx` 工作簿承载的受约束游戏数据表。编辑器、校验与当前 MCP V2 适配器共享同一套语义模型和同一个 Table Operation API；Unity 侧的离线 Table Compiler 也必须消费同一套有效逻辑行与编码规则。它们不为 CSV 和 Excel 实现各自独立的业务规则。
 
-当前实现包含 Table Catalog V1、CSV 与 XLSX 编解码器、原子 Table Operation 批处理、面向记录的 VS Code 表格编辑器、项目级文件关联、分区逻辑表、固定语义 fixtures，以及用于语义查询/搜索/校验/编辑的 stdio MCP 适配器。Unity Package 是 Table Catalog 的**纯消费方**：它严格校验 `.vbtablecatalog`，并把 CSV family 离线编译到 `Library/VisualBridge/Compiled`（菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**）；XLSX 载体编译不在 V1 范围，编译器以 `table.xlsxUnsupported` 拒绝。`.vbtablecatalog` 由 VS Code 侧创作并提交，Unity 侧没有 Table Catalog Exporter，也没有 Authoring 导入器；接入与门槛见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
+当前实现包含 Table Catalog V1、C# metadata 到 Catalog 的确定性 Export、CSV 与 XLSX 编解码器、原子 Table Operation 批处理、面向记录的 VS Code 表格编辑器、项目级文件关联、分区逻辑表、固定语义 fixtures，以及用于语义查询/搜索/校验/编辑的 stdio MCP 适配器。Unity Editor 通过 **Tools / VisualBridge / Generate Table Catalogs** 或 `VisualBridgeTableCatalogBatch.Generate` 解析注册的 C# 类型并生成 `.vbtablecatalog`，VS Code、MCP 和 Table Compiler 只读取该产物。Unity Package 严格校验生成的 Catalog，并把 CSV family 离线编译到 `Library/VisualBridge/Compiled`（菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**）；XLSX 载体编译不在 V1 范围，编译器以 `table.xlsxUnsupported` 拒绝。接入与门槛见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
 
 每个 Table Catalog 都使用共享的顶层 `source` 契约来声明未知、最新或过期的外部定义。Host 计算其只读内容 Hash；见 [`ProjectCatalogManagement.md`](ProjectCatalogManagement.md)。
 
 ## 2. C# 拥有数据定义
 
-游戏运行时使用的普通 C# 结构是以下内容的权威来源。V1 不提供 Table Catalog Exporter：`.vbtablecatalog` 由 VS Code 侧据此创作并提交，Unity 侧只做严格校验与编译。Catalog 必须声明：
+游戏运行时使用的普通 C# 结构是以下内容的权威来源。Unity Editor 使用 `VisualBridgeTableCatalog`、`VisualBridgeTableType`、`VisualBridgeTableColumn` 和共享 `VisualBridgeField` metadata 生成 `.vbtablecatalog`。VS Code、MCP 和 Unity Compiler 不解析业务源程序集，只读取生成后的 Catalog。Catalog 必须声明：
 
 - 稳定的 Table Type、Sheet 和 Column ID 及别名；
 - 普通运行时 `class` / `struct` 源类型名；
@@ -20,7 +20,7 @@ Table V1 编辑由 UTF-8 CSV 兼容文本文件或 `.xlsx` 工作簿承载的受
 - 标量、JSON 与基于分隔符的单元格编码；
 - 逻辑 Sheet 与分区规则。
 
-Catalog 载体是一个 `.vbtablecatalog` JSON 文件。Authoring 数据不依赖 `ScriptableObject`、Unity 子资产或仅编辑器可用的包装类型。若后续为 Table 增加 C# 导出器，它只能检视游戏使用的普通 C# 类型，且不得执行玩法初始化方法来获取默认值——这与 Structured、Entity、Graph 三域 Exporter 已落地的约束一致。
+Catalog 载体是一个生成的 `.vbtablecatalog` JSON 文件。Authoring 数据不依赖 `ScriptableObject`、Unity 子资产或仅编辑器可用的包装类型。Table Exporter 只检视注册的普通 C# 类型，不执行构造函数、静态初始化或玩法业务代码来获取默认值，这与 Structured、Entity、Graph 三域 Exporter 的约束一致。
 
 表格列复用全项目共享的 Core Field 模型和共享 Form Editor。因此数值、布尔、文本、颜色、下拉选择、List 和递归嵌套的普通结构在 Entity、Structured、Table 和 Graph 编辑器中行为一致。
 
@@ -120,6 +120,8 @@ Catalog ID、Table Type ID、Sheet ID 和 Column ID 是持久身份。显示标�
 - `delimited`：带显式分隔符和可选嵌套项编码的数组或 struct。
 
 例如，C# `RewardItem[]` 可以定义数组项之间用 `;`、每个项的字段之间用 `|`。这样单元格 `1001|2;1002|1` 就映射为两个带类型的对象。分隔符从不由当前数据推断。缺少显式编码的结构化字段会被拒绝。
+
+EasyConfig 的 `Dictionary<TKey, TValue>` 使用同一套单元格编码落地为 entry 数组。Catalog 中的列是 `array`，数组项是包含 `key` 和 `value` 的 `object`，外层 `separator` 表示字典元素分隔符，`item.separator` 表示键值分隔符。动态列表保持一列对应一个字段，不展开为重复物理列。
 
 编解码器保留未知的物理列。简单的 XLSX 单元格编辑会原地修补已知单元格。CSV 序列化保留已配置的表头行、原始换行风格和未改动的原始单元格值。
 
@@ -242,7 +244,7 @@ Lifecycle 预览/应用要求每个相关的 Table Custom Editor 都处于干净
 
 ## 11. MCP 与 Unity 侧边界
 
-Unity 侧已落地的是 Table Catalog 严格校验与 CSV family 的离线编译，二者都必须继续消费与本文档相同的有效逻辑行与编码规则。Unity 侧没有 Table Catalog Exporter、Authoring 导入器、`ScriptableObject` 层，也没有 Table 专属的运行时或调试功能；XLSX 载体编译不在 V1 范围。若后续增加 C# 导出器，其输出必须是与手工创作等价的 `.vbtablecatalog` JSON，不得成为第二套语义来源。
+Unity 侧已落地的是 Table Catalog Export、严格校验与 CSV family 的离线编译。Exporter 生成 `.vbtablecatalog`，VS Code、MCP 和 Compiler 继续消费与本文档相同的有效逻辑行与编码规则。Unity 侧没有 Table Authoring 导入器、`ScriptableObject` 层，也没有 Table 专属的运行时或调试功能；XLSX 载体编译不在 V1 范围。生成的 Catalog 是跨宿主稳定契约，不建立第二套 Table 语义来源。
 
 stdio MCP V2 适配器使用与其他文档类型相同的统一工具：`visualbridge_catalog` 读取/搜索 Table Type、Sheet 和 Column 定义；`visualbridge_document` 读取/搜索/校验语义表格；`visualbridge_apply_operations` 使用读取返回的 `baseHash` 应用一个非空的 TableOperation 批处理。表格读取使用 `selector.sheetId`；搜索使用 `selector.sheetDefinitionId` 和 `selector.effectiveOnly`。它返回带类型的单元格，而不是原始 CSV 行或工作簿对象。Search Cursor 绑定规范查询、selector、物理来源 Manifest Hash 和相关 Catalog Hash；任一来源或 Catalog 在页间变化都返回 `cursor.snapshotChanged`，不能在新表上继续旧分页位置。
 

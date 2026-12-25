@@ -3,13 +3,19 @@
   "catalogId": "sample.unity.table",
   "title": "Unity Gameplay Tables",
   "source": {
-    "status": "unknown"
+    "status": "current",
+    "providerId": "unity.csharp",
+    "sourceHash": "1209015bc4fa8ebf30c1cde24559187e19b36541594e0bd4ae9d0237c3755e44"
   },
   "tableTypes": [
     {
       "id": "sample.unity.skills",
       "title": "Skills",
       "aliases": [],
+      "source": {
+        "providerId": "unity.csharp",
+        "typeName": "VisualBridge.Sample.SkillTableRow"
+      },
       "csv": {
         "delimiter": "\t"
       },
@@ -19,29 +25,25 @@
           "aliases": [],
           "title": "Skills",
           "name": "Skills",
-          "nameAliases": [],
           "rowDisplayNamePattern": "{id}_{name}",
-          "keyColumnId": "id",
-          "partition": {
-            "namePattern": "Skills_{part}",
-            "deduplicateByColumnId": "id",
-            "duplicatePolicy": "error"
-          },
+          "nameAliases": [],
           "columns": [
             {
               "id": "id",
               "title": "ID",
               "aliases": [],
-              "nameKey": "Id",
-              "nameKeyAliases": [],
               "valueType": "number",
               "dataTypeId": "int",
               "defaultValue": 1,
               "editor": {
                 "kind": "number",
+                "readOnly": false,
                 "integer": true,
-                "min": 1
+                "min": 1,
+                "max": 2147483647
               },
+              "nameKey": "Id",
+              "nameKeyAliases": [],
               "cellEncoding": {
                 "kind": "scalar"
               }
@@ -50,14 +52,16 @@
               "id": "name",
               "title": "Name",
               "aliases": [],
-              "nameKey": "Name",
-              "nameKeyAliases": [],
               "valueType": "string",
               "dataTypeId": "string",
-              "defaultValue": "",
+              "defaultValue": "Skill",
               "editor": {
-                "kind": "text"
+                "kind": "text",
+                "readOnly": false,
+                "integer": false
               },
+              "nameKey": "Name",
+              "nameKeyAliases": [],
               "cellEncoding": {
                 "kind": "scalar"
               }
@@ -66,21 +70,91 @@
               "id": "power",
               "title": "Power",
               "aliases": [],
-              "nameKey": "Power",
-              "nameKeyAliases": [],
               "valueType": "number",
               "dataTypeId": "int",
               "defaultValue": 0,
               "editor": {
                 "kind": "number",
+                "readOnly": false,
                 "integer": true,
-                "min": 0
+                "min": 0,
+                "max": 2147483647
               },
+              "nameKey": "Power",
+              "nameKeyAliases": [],
               "cellEncoding": {
                 "kind": "scalar"
               }
+            },
+            {
+              "id": "costs",
+              "title": "Costs",
+              "aliases": [],
+              "valueType": "array",
+              "dataTypeId": "dictionary.int.int",
+              "defaultValue": [],
+              "item": {
+                "valueType": "object",
+                "dataTypeId": "dictionary.entry",
+                "defaultValue": {
+                  "key": 0,
+                  "value": 0
+                },
+                "fields": [
+                  {
+                    "valueType": "number",
+                    "dataTypeId": "int",
+                    "defaultValue": 0,
+                    "editor": {
+                      "kind": "number",
+                      "readOnly": false,
+                      "integer": true,
+                      "min": -2147483648,
+                      "max": 2147483647
+                    },
+                    "id": "key",
+                    "title": "Key",
+                    "aliases": []
+                  },
+                  {
+                    "valueType": "number",
+                    "dataTypeId": "int",
+                    "defaultValue": 0,
+                    "editor": {
+                      "kind": "number",
+                      "readOnly": false,
+                      "integer": true,
+                      "min": -2147483648,
+                      "max": 2147483647
+                    },
+                    "id": "value",
+                    "title": "Value",
+                    "aliases": []
+                  }
+                ]
+              },
+              "nameKey": "Costs",
+              "nameKeyAliases": [],
+              "cellEncoding": {
+                "kind": "delimited",
+                "separator": ";",
+                "item": {
+                  "kind": "delimited",
+                  "separator": "|"
+                }
+              },
+              "dictionary": {
+                "keyFieldId": "key",
+                "valueFieldId": "value"
+              }
             }
-          ]
+          ],
+          "keyColumnId": "id",
+          "partition": {
+            "namePattern": "Skills_{part}",
+            "deduplicateByColumnId": "id",
+            "duplicatePolicy": "error"
+          }
         }
       ]
     }

@@ -35,8 +35,8 @@ namespace VisualBridge.Protocol.Generated
         public const string VisualBridgeRuntimeBridgeSha256 = "04595942bd05833a370318bd216d5932f6b9600ac5b6b4e3a4b93123e1c97c44";
         public const string VisualBridgeStructuredCatalogSha256 = "0cae8ab7b7a9aa1159669f0939f7178e5e310056366fe0713165cd87687942fe";
         public const string VisualBridgeStructuredSha256 = "24af3e3ecd5f5481c76ad4e1377d5441d09a238faa37b220dfbc1f6fffc0baf8";
-        public const string VisualBridgeTableCatalogSha256 = "05e0fea3c73f1290cab52ef4ecbacd79d96ad074232794453fa3ac3f90680f7c";
-        public const string VisualBridgeUnityIntegrationProfileSha256 = "53b4f6ca22c63bd97e155b99b9340a68c5c46a4afdae740ac8387bb69872e2ca";
+        public const string VisualBridgeTableCatalogSha256 = "3975e39bee3ecce0c7538277713ed3e7f6e5650e5fbd12d08b9219b70a9d7be3";
+        public const string VisualBridgeUnityIntegrationProfileSha256 = "864075aecb97eff3d3532d6b5e0fee2b72b496ce7f88472ac071892f056256be";
 
         public static readonly IReadOnlyList<VisualBridgeSchemaContract> Contracts =
             new VisualBridgeSchemaContract[]
@@ -1736,31 +1736,34 @@ namespace VisualBridge.Protocol.Generated.VisualBridgeTableCatalog
         [DataMember(Name = "description", IsRequired = false, EmitDefaultValue = false, Order = 4)]
         public string? Description { get; set; }
 
-        [DataMember(Name = "editor", IsRequired = false, EmitDefaultValue = false, Order = 5)]
+        [DataMember(Name = "dictionary", IsRequired = false, EmitDefaultValue = false, Order = 5)]
+        public VisualBridge.Protocol.Generated.VisualBridgeTableCatalog.Dictionary? Dictionary { get; set; }
+
+        [DataMember(Name = "editor", IsRequired = false, EmitDefaultValue = false, Order = 6)]
         public VisualBridge.Protocol.Generated.VisualBridgeTableCatalog.Editor? Editor { get; set; }
 
-        [DataMember(Name = "fields", IsRequired = false, EmitDefaultValue = false, Order = 6)]
+        [DataMember(Name = "fields", IsRequired = false, EmitDefaultValue = false, Order = 7)]
         public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeTableCatalog.Field>? Fields { get; set; }
 
-        [DataMember(Name = "id", IsRequired = true, EmitDefaultValue = true, Order = 7)]
+        [DataMember(Name = "id", IsRequired = true, EmitDefaultValue = true, Order = 8)]
         public string Id { get; set; } = null!;
 
-        [DataMember(Name = "item", IsRequired = false, EmitDefaultValue = false, Order = 8)]
+        [DataMember(Name = "item", IsRequired = false, EmitDefaultValue = false, Order = 9)]
         public VisualBridge.Protocol.Generated.VisualBridgeTableCatalog.ValueDefinition? Item { get; set; }
 
-        [DataMember(Name = "nameKey", IsRequired = true, EmitDefaultValue = true, Order = 9)]
+        [DataMember(Name = "nameKey", IsRequired = true, EmitDefaultValue = true, Order = 10)]
         public string NameKey { get; set; } = null!;
 
-        [DataMember(Name = "nameKeyAliases", IsRequired = false, EmitDefaultValue = false, Order = 10)]
+        [DataMember(Name = "nameKeyAliases", IsRequired = false, EmitDefaultValue = false, Order = 11)]
         public IReadOnlyList<string>? NameKeyAliases { get; set; }
 
-        [DataMember(Name = "reference", IsRequired = false, EmitDefaultValue = false, Order = 11)]
+        [DataMember(Name = "reference", IsRequired = false, EmitDefaultValue = false, Order = 12)]
         public VisualBridge.Protocol.Generated.VisualBridgeTableCatalog.Reference? Reference { get; set; }
 
-        [DataMember(Name = "title", IsRequired = true, EmitDefaultValue = true, Order = 12)]
+        [DataMember(Name = "title", IsRequired = true, EmitDefaultValue = true, Order = 13)]
         public string Title { get; set; } = null!;
 
-        [DataMember(Name = "valueType", IsRequired = true, EmitDefaultValue = true, Order = 13)]
+        [DataMember(Name = "valueType", IsRequired = true, EmitDefaultValue = true, Order = 14)]
         public string ValueType { get; set; } = null!;
     }
 
@@ -1769,6 +1772,16 @@ namespace VisualBridge.Protocol.Generated.VisualBridgeTableCatalog
     {
         [DataMember(Name = "delimiter", IsRequired = true, EmitDefaultValue = true, Order = 0)]
         public string Delimiter { get; set; } = null!;
+    }
+
+    [DataContract]
+    public sealed class Dictionary
+    {
+        [DataMember(Name = "keyFieldId", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string KeyFieldId { get; set; } = null!;
+
+        [DataMember(Name = "valueFieldId", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public string ValueFieldId { get; set; } = null!;
     }
 
     [DataContract]
