@@ -1,13 +1,9 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
-import {
-  loadTypeMetadataRegistry,
-  parseTypeMetadata,
-  type ProjectTypeMetadataReference,
-  type TypeMetadataDocument,
-  type TypeMetadataRegistry,
-} from "@visualbridge/core";
+import type { TypeMetadataDocument, TypeMetadataRegistry } from "@visualbridge/core/dist/Metadata/typeMetadata";
+import type { ProjectTypeMetadataReference } from "@visualbridge/core";
+import { loadTypeMetadataRegistry, parseTypeMetadata } from "@visualbridge/core/dist/Metadata/typeMetadata";
 
 export interface ModuleMetadataExpectation {
   readonly formatVersion: number;

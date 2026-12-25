@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.webview.json --noEmit",
-    "test": "npm run build && node --test dist/test/tableSemantics.test.js dist/test/tableReferences.test.js dist/test/tableSourceFactory.test.js dist/test/tableSession.test.js dist/test/tableRenderPreservation.test.js dist/test/tableRecordVirtualization.test.js dist/test/tableReveal.test.js && tsc -p tsconfig.test.json && node --test .test-dist/test/virtualizedTableRecordViewport.test.js"
+    "test": "npm run build && node --test dist/test/tableSemantics.test.js dist/test/tableReferences.test.js dist/test/tableSourceFactory.test.js dist/test/tableSession.test.js dist/test/tableRenderPreservation.test.js dist/test/tableRecordVirtualization.test.js dist/test/tableReveal.test.js dist/test/tableExportFacet.test.js && tsc -p tsconfig.test.json && node --test .test-dist/test/virtualizedTableRecordViewport.test.js"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

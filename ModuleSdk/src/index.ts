@@ -131,9 +131,6 @@ export {
   serializeFieldValueDefinition,
   validateFieldProperties,
   validateFieldValue,
-  computeTypeMetadataSourceHash,
-  loadTypeMetadataRegistry,
-  parseTypeMetadata,
 } from "@visualbridge/core";
 
 /** 模块与宿主之间的契约版本；宿主只接受 `manifest.apiVersion` 等于该值的 bundle。 */

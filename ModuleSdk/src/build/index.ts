@@ -114,6 +114,7 @@ export async function buildModule(options: ModuleBuildOptions): Promise<ModuleBu
     },
     outfile: outfilePath,
     bundle: true,
+    external: ["node:*", "node:crypto", "node:fs/promises", "node:url", "node:path"],
     platform: "node",
     format: "cjs",
     target: "node22",

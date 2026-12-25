@@ -70,11 +70,15 @@ test("Project File v2 reads the Table layout from the visualbridge.table module 
   const project = (layout: unknown): string => JSON.stringify({
     formatVersion: 2,
     projectId: "sample.table",
+    externRoot: "../VBExtern",
+    typeMetadata: [],
     documentTypes: [],
     documentRoots: ["Tables"],
     modules: [{
       id: "visualbridge.table",
       entry: "Modules/table.vbmodule.js",
+      typeMetadata: [],
+      export: { formatId: "visualbridge.table.runtime.bytes", outputRoot: "Compiled/Table", extension: ".bytes" },
       options: { tableLayout: layout },
     }],
   });

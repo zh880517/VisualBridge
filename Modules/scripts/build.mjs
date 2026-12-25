@@ -143,6 +143,7 @@ async function assertNoResolutionEscape() {
         absWorkingDir: modulesRoot,
         bundle: true,
         write: false,
+        external: ["node:*", "node:crypto", "node:fs/promises", "node:url", "node:path"],
         metafile: true,
         minify: false,
         logLevel: "silent",

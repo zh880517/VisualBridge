@@ -5,7 +5,7 @@ import {
   loadTypeMetadataRegistry,
   parseTypeMetadata,
   type TypeMetadataDocument,
-} from "../index";
+} from "../Metadata/typeMetadata";
 
 function document(namespace = "game.shared"): Record<string, unknown> {
   const value: Record<string, unknown> = {

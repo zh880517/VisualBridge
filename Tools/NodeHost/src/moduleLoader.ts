@@ -18,14 +18,14 @@ import { compileFunction } from "node:vm";
 import {
   PROJECT_MODULE_ENTRY_SUFFIX,
   PROJECT_MODULE_HASH_PATTERN,
-  loadTypeMetadataRegistry,
   isJsonValue,
   type JsonValue,
   type DocumentTypeDefinition,
   type ProjectModuleDefinition,
-  type TypeMetadataRegistry,
   type ProjectTypeMetadataReference,
 } from "@visualbridge/core";
+import { loadTypeMetadataRegistry } from "@visualbridge/core/dist/Metadata/typeMetadata";
+import type { TypeMetadataRegistry } from "@visualbridge/core/dist/Metadata/typeMetadata";
 import { loadModuleMetadata, ModuleMetadataError, type ModuleMetadataExpectation } from "./moduleMetadata";
 
 /** 模块契约版本；宿主只接受 `manifest.apiVersion` 等于该值的 bundle。 */

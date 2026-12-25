@@ -7,8 +7,14 @@
  */
 import {
   MODULE_API_VERSION,
+  type ArtifactSink,
+  type ExportContext,
+  type ExportPlan,
+  type ExportPlanRequest,
+  type ExportResult,
   type EditorRegistration,
   type JsonValue,
+  type ModuleExportFacet,
   type ModuleHost,
   type ModuleRegistration,
 } from "@visualbridge/module-sdk";
@@ -20,6 +26,11 @@ import {
   tableMcpFacet,
   tableOperationSchema,
 } from "../index";
+import { parseCsvTable } from "./csvCodec";
+import { parseXlsxTable } from "./xlsxCodec";
+import { resolveTableLayoutFromOptions } from "./projectTableLayout";
+import { validateTableDocument, resolveEffectiveTableRows, type TableDocument } from "./tableDocument";
+import type { TableTypeDefinition } from "./tableCatalog";
 import {
   TABLE_REVEAL_MESSAGE_TYPE,
   TABLE_REVEAL_RESULT_MESSAGE_TYPE,
@@ -30,8 +41,47 @@ export const manifest = {
   id: "visualbridge.table",
   version: "0.1.0",
   apiVersion: MODULE_API_VERSION,
+  metadata: { formatVersion: 1, namespace: "game.table" },
   editors: ["table"],
 } as const;
+
+const exportFacet: ModuleExportFacet = {
+  formats: [
+    { formatId: "game.runtime.bytes", extension: ".bytes" },
+    { formatId: "game.table.runtime.bytes", extension: ".bytes" },
+    { formatId: "table.runtime.bytes", extension: ".bytes" },
+    { formatId: "visualbridge.table.runtime.bytes", extension: ".bytes" },
+  ],
+  async plan(request: ExportPlanRequest): Promise<ExportPlan> {
+    const files = [...request.files ?? []].sort();
+    if (files.length === 0) throw new Error("Table export requires at least one source file.");
+    return { formatId: request.formatId ?? "table.runtime.bytes", files };
+  },
+  async export(plan: ExportPlan, context: ExportContext, sink: ArtifactSink): Promise<ExportResult> {
+    const tableType = readTableType(context.selection ?? context.options);
+    const layout = resolveTableLayoutFromOptions(context.options);
+    if (tableType === undefined) throw new Error("Table export requires selection.tableType metadata.");
+    if (layout === undefined) throw new Error("Table export requires options.tableLayout.");
+    const sources = [...context.sources].sort((left, right) => left.path.localeCompare(right.path));
+    const parsed = await parseSources(sources, tableType, layout);
+    const diagnostics = validateTableDocument(parsed, tableType);
+    if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+      throw new Error(diagnostics.map((diagnostic) => diagnostic.message).join(" "));
+    }
+    const effective = tableType.sheets.map((sheet) => resolveEffectiveTableRows(parsed, tableType, sheet.id));
+    const effectiveDiagnostics = effective.flatMap((result) => result.diagnostics);
+    if (effectiveDiagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+      throw new Error(effectiveDiagnostics.map((diagnostic) => diagnostic.message).join(" "));
+    }
+    const payload = JSON.stringify({
+      format: parsed.format,
+      sheets: parsed.sheets,
+      effectiveRows: effective.flatMap((result) => result.rows),
+    });
+    const artifact = await sink.write(`${tableType.id}.bytes`, payload);
+    return { artifacts: [artifact], diagnostics: [...diagnostics, ...effectiveDiagnostics] };
+  },
+};
 
 const editor: EditorRegistration = {
   editor: "table",
@@ -65,5 +115,38 @@ function isRevealId(value: unknown): value is string {
 }
 
 export function activate(_host: ModuleHost): ModuleRegistration {
-  return { editors: [editor] };
+  return { editors: [editor], exportFacet };
+}
+
+function readTableType(value: unknown): TableTypeDefinition | undefined {
+  if (!isRecord(value)) return undefined;
+  const candidate = value.tableType ?? value;
+  if (!isRecord(candidate) || typeof candidate.id !== "string" || !Array.isArray(candidate.sheets)) return undefined;
+  return candidate as unknown as TableTypeDefinition;
+}
+
+async function parseSources(
+  sources: readonly { readonly path: string; readonly bytes: Uint8Array }[],
+  tableType: TableTypeDefinition,
+  layout: { readonly nameKeyRow: number; readonly dataStartRow: number },
+): Promise<TableDocument> {
+  const sheets = [];
+  for (const source of sources) {
+    if (/\.xlsx$/iu.test(source.path)) {
+      const parsed = await parseXlsxTable(source.bytes, tableType, layout);
+      if (!parsed.success) throw new Error(parsed.diagnostics.map((diagnostic) => diagnostic.message).join(" "));
+      sheets.push(...parsed.document.sheets);
+    } else {
+      const physicalName = source.path.split("/").pop()!.replace(/\.[^.]*$/u, "");
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(source.bytes);
+      const parsed = parseCsvTable(text, tableType, layout, physicalName);
+      if (!parsed.success) throw new Error(parsed.diagnostics.map((diagnostic) => diagnostic.message).join(" "));
+      sheets.push(...parsed.document.sheets);
+    }
+  }
+  return { format: sources.some((source) => /\.xlsx$/iu.test(source.path)) ? "xlsx" : "csv", sheets };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

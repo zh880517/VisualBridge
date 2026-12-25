@@ -1,11 +1,7 @@
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
-import {
-  loadTypeMetadataRegistry as loadCoreTypeMetadataRegistry,
-  parseTypeMetadata,
-  type TypeMetadataIssue,
-  type TypeMetadataRegistry,
-} from "@visualbridge/core";
+import type { TypeMetadataIssue, TypeMetadataRegistry } from "@visualbridge/core/dist/Metadata/typeMetadata";
+import { loadTypeMetadataRegistry as loadCoreTypeMetadataRegistry, parseTypeMetadata } from "@visualbridge/core/dist/Metadata/typeMetadata";
 
 export class TypeMetadataLoadError extends Error {
   public constructor(

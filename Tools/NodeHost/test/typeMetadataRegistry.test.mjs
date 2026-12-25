@@ -3,11 +3,13 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { computeTypeMetadataSourceHash } from "@visualbridge/core";
+import metadataCore from "@visualbridge/core/dist/Metadata/typeMetadata.js";
 import {
   loadSharedTypeMetadataRegistry,
   TypeMetadataLoadError,
 } from "../dist/index.js";
+
+const { computeTypeMetadataSourceHash } = metadataCore;
 
 function metadata() {
   const value = {
