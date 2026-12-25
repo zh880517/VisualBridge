@@ -23,6 +23,12 @@ import type {
   ReferenceProvider,
   ReferenceResolveRequest,
   ReferenceSearchRequest,
+  TypeMetadataDocument,
+  TypeMetadataField,
+  TypeMetadataIssue,
+  TypeMetadataRegistry,
+  TypeMetadataType,
+  TypeMetadataTypeReference,
 } from "@visualbridge/core";
 
 // 领域与共享层使用的稳定类型。API 1 同时保留其余类型的通配再导出，避免破坏既有模块。
@@ -72,6 +78,12 @@ export type {
   SemanticDocumentAdapter,
   StableIdentityRemap,
   VisualBridgeProjectDefinition,
+  TypeMetadataDocument,
+  TypeMetadataField,
+  TypeMetadataIssue,
+  TypeMetadataRegistry,
+  TypeMetadataType,
+  TypeMetadataTypeReference,
 } from "@visualbridge/core";
 export type * from "@visualbridge/core";
 export type * from "../../Protocol/Generated/contracts";
@@ -118,6 +130,9 @@ export {
   serializeFieldValueDefinition,
   validateFieldProperties,
   validateFieldValue,
+  computeTypeMetadataSourceHash,
+  loadTypeMetadataRegistry,
+  parseTypeMetadata,
 } from "@visualbridge/core";
 
 /** 模块与宿主之间的契约版本；宿主只接受 `manifest.apiVersion` 等于该值的 bundle。 */

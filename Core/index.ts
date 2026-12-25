@@ -15,6 +15,7 @@ export * from "./Ordering/ordinal";
 export * from "./Project/projectFile";
 export * from "./Project/projectMatcher";
 export * from "./Project/projectOperation";
+export * from "./Metadata/typeMetadata";
 export * from "./Provider/projectProviderProtocol";
 export * from "./Reference/reference";
 export * from "./Reference/documentReferences";

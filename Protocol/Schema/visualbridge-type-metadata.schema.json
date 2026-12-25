@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://visualbridge.dev/schema/visualbridge-type-metadata.schema.json",
+  "title": "VisualBridge Type Metadata",
+  "type": "object",
+  "required": ["formatVersion", "namespace", "sourceHash", "types"],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "namespace": { "$ref": "#/$defs/identifier" },
+    "sourceHash": {
+      "type": "string",
+      "pattern": "^(?:sha256:)?[0-9a-f]{64}$"
+    },
+    "types": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/type" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "type": {
+      "type": "object",
+      "required": ["typeId", "csharpType", "kind", "isValueType", "supportsDerivedTypes", "fields"],
+      "properties": {
+        "typeId": { "$ref": "#/$defs/identifier" },
+        "csharpType": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/identifier" },
+        "isValueType": { "type": "boolean" },
+        "supportsDerivedTypes": { "type": "boolean" },
+        "allowedDerivedTypeIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        },
+        "reservedTags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/field" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "field": {
+      "type": "object",
+      "required": ["id", "name", "tag", "type", "editor", "defaultValue"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "name": { "type": "string", "minLength": 1 },
+        "tag": { "type": "integer", "minimum": 0 },
+        "type": { "$ref": "#/$defs/typeReference" },
+        "editor": {},
+        "defaultValue": {}
+      },
+      "additionalProperties": false
+    },
+    "typeReference": {
+      "oneOf": [
+        { "type": "string", "$ref": "#/$defs/identifier" },
+        { "$ref": "#/$defs/namedReference" },
+        { "$ref": "#/$defs/arrayReference" },
+        { "$ref": "#/$defs/listReference" },
+        { "$ref": "#/$defs/setReference" },
+        { "$ref": "#/$defs/dictionaryReference" }
+      ]
+    },
+    "namedReference": {
+      "type": "object",
+      "required": ["kind", "typeId"],
+      "properties": {
+        "kind": { "enum": ["named", "type", "primitive"] },
+        "typeId": { "$ref": "#/$defs/identifier" }
+      },
+      "additionalProperties": false
+    },
+    "arrayReference": {
+      "type": "object",
+      "required": ["kind", "element"],
+      "properties": { "kind": { "const": "array" }, "element": { "$ref": "#/$defs/typeReference" } },
+      "additionalProperties": false
+    },
+    "listReference": {
+      "type": "object",
+      "required": ["kind", "element"],
+      "properties": { "kind": { "const": "list" }, "element": { "$ref": "#/$defs/typeReference" } },
+      "additionalProperties": false
+    },
+    "setReference": {
+      "type": "object",
+      "required": ["kind", "element"],
+      "properties": { "kind": { "const": "set" }, "element": { "$ref": "#/$defs/typeReference" } },
+      "additionalProperties": false
+    },
+    "dictionaryReference": {
+      "type": "object",
+      "required": ["kind", "key", "value"],
+      "properties": {
+        "kind": { "const": "dictionary" },
+        "key": { "$ref": "#/$defs/typeReference" },
+        "value": { "$ref": "#/$defs/typeReference" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

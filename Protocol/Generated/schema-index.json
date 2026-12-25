@@ -397,6 +397,22 @@
       ]
     },
     {
+      "file": "Schema/visualbridge-type-metadata.schema.json",
+      "id": "https://visualbridge.dev/schema/visualbridge-type-metadata.schema.json",
+      "sha256": "1d4d79a70642cc3622c63eb6eacd73633b278aad7682f9339734477fb47b48c0",
+      "definitions": [
+        "arrayReference",
+        "dictionaryReference",
+        "field",
+        "identifier",
+        "listReference",
+        "namedReference",
+        "setReference",
+        "type",
+        "typeReference"
+      ]
+    },
+    {
       "file": "Schema/visualbridge-unity-integration-profile.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-unity-integration-profile.schema.json",
       "sha256": "864075aecb97eff3d3532d6b5e0fee2b72b496ce7f88472ac071892f056256be",

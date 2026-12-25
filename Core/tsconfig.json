@@ -13,6 +13,8 @@
     "Catalog/**/*.ts",
     "Document/**/*.ts",
     "Form/**/*.ts",
+    "Metadata/**/*.ts",
+    "Metadata/**/*.ts",
     "Ordering/**/*.ts",
     "Project/**/*.ts",
     "Provider/**/*.ts",

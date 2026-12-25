@@ -379,6 +379,21 @@ export namespace VisualBridgeTableCatalog {
   export type ValueType = "string" | "number" | "boolean" | "object" | "array" | "json";
 }
 
+// 来源：Protocol/Schema/visualbridge-type-metadata.schema.json
+// $id: https://visualbridge.dev/schema/visualbridge-type-metadata.schema.json
+export namespace VisualBridgeTypeMetadata {
+  export type Root = { readonly "formatVersion": 1; readonly "namespace": Identifier; readonly "sourceHash": string; readonly "types": readonly Type[] };
+  export type ArrayReference = { readonly "element": TypeReference; readonly "kind": "array" };
+  export type DictionaryReference = { readonly "key": TypeReference; readonly "kind": "dictionary"; readonly "value": TypeReference };
+  export type Field = { readonly "defaultValue": unknown; readonly "editor": unknown; readonly "id": Identifier; readonly "name": string; readonly "tag": number; readonly "type": TypeReference };
+  export type Identifier = string;
+  export type ListReference = { readonly "element": TypeReference; readonly "kind": "list" };
+  export type NamedReference = { readonly "kind": "named" | "type" | "primitive"; readonly "typeId": Identifier };
+  export type SetReference = { readonly "element": TypeReference; readonly "kind": "set" };
+  export type Type = { readonly "allowedDerivedTypeIds"?: readonly Identifier[]; readonly "csharpType": string; readonly "fields": readonly Field[]; readonly "isValueType": boolean; readonly "kind": Identifier; readonly "reservedTags"?: readonly number[]; readonly "supportsDerivedTypes": boolean; readonly "typeId": Identifier };
+  export type TypeReference = ((Identifier) & (string)) | (NamedReference) | (ArrayReference) | (ListReference) | (SetReference) | (DictionaryReference);
+}
+
 // 来源：Protocol/Schema/visualbridge-unity-integration-profile.schema.json
 // $id: https://visualbridge.dev/schema/visualbridge-unity-integration-profile.schema.json
 export namespace VisualBridgeUnityIntegrationProfile {
