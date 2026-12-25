@@ -69,7 +69,7 @@ VS Code 在工作区发现名为 `VisualBridge.project.vbjson` 的文件时自�
 - [Unity 接入手册](Doc/UnityIntegrationManual.md)：兼容矩阵、Integration Profile、Catalog Export 与四领域 Compile 的菜单/batch 入口、Runtime Bridge、Editor Bridge 与验证门槛命令。
 - [正式文档目录](Doc/README.md)：架构、协议、MCP、Provider、事务、性能和发布设计。
 - [外部工程目录布局](Doc/ExternalProjectLayout.md)：工具目录、配置工程、GitHub Release VSIX 和 `moduleRoot` 配置。
-- [Backlog](Doc/Backlog.md)：六项未完成或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。
+- [Backlog](Doc/Backlog.md)：八项未完成、待方案冻结或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。
 - [VS Code Extension](Tools/VSCodeExtension/README.md)：扩展清单、公开命令、View ID、Custom Editor viewType 和开发验证。
 - [Pre-Unity Authoring Sample](Samples/PreUnityAuthoring/README.md)：覆盖四类文档和可选 Project Provider V2 的维护样例。
 

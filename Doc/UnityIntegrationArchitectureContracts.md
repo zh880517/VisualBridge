@@ -251,7 +251,7 @@ Compile 在产生输出前必须拒绝：
 
 ### 10.2 派生产物
 
-当前派生产物固定写入 `Library/VisualBridge/Compiled`，这是 Unity Project 内可删除的 Editor cache，不是 Authoring root 或手写 `Assets`。输出包括每个文档的确定性 compiled artifact、source mapping 和顶层 `manifest.json`；它们不是公开 Protocol Schema，也不承诺可由 Player 加载。若未来需要写入 `Assets`、参与 Build 或成为运行时二进制，必须另行设计 Runtime ownership、Asset import、版本与迁移。
+当前派生产物固定写入 `Library/VisualBridge/Compiled`，这是 Unity Project 内可删除的 Editor cache，不是 Authoring root 或手写 `Assets`。现有输出包括每个文档的确定性 JSON compiled artifact、source mapping 和顶层 `manifest.json`；JSON 继续服务编辑器检查、Runtime Bridge 快照和调试诊断。2026-12-25 已冻结新增面向游戏运行时的配置导出接口，但 VisualBridge 不提供固定二进制编码。导出接口只提供经过验证的语义访问、稳定类型/字段 Tag 和兼容约束，具体 JSON、DataVisit SevenBit 或其它格式由导出器负责。任何导出格式都不得建立第二套领域语义。若未来需要写入 `Assets`、参与 Build 或由非 Unity 进程消费，必须另行设计 Runtime ownership、Asset import、公开契约、版本与迁移。
 
 每个派生产物带独立 mapping manifest，至少记录：
 
@@ -271,6 +271,16 @@ Compiler 先在内存中构建完整 artifact plan 和 diagnostics，再写临�
 首期 Unity Compiler 是只读 Authoring consumer。只有 Catalog Exporter 可以写 Profile 明确声明的 Catalog 目标；Compiler、Bridge、Editor tests 和 batchmode 验证都不得修改 Project File 或 Authoring Document。
 
 **产物公开化决策（2026-08-31）**：离线编译产物保持内部格式（`formatVersion`/`kind`），不构成公开跨语言契约；外部消费若需稳定接口，升级为正式 Protocol Schema 并走生成/校验流程。VB-UX-09 已关闭，公开化未采用。
+
+**运行时配置导出定位决策（2026-12-25）**：保留 JSON 作为编辑器和调试格式，新增面向游戏运行时的配置导出接口。消费边界限定为 Unity/C# 游戏运行时，具体序列化格式由使用方负责，VisualBridge 不提供固定二进制编码。导出接口采用接近 DataVisit `IVisitier` 的 Visitor 形态，类型访问采用显式 `BeginType` / `EndType` 回调，字段访问作为类型回调范围内的事件；`BeginType` 显式提供 `static` 或 `dynamic` 类型模式，静态模式提供实际类型身份，动态模式同时提供声明类型身份和实际类型身份；容器访问采用显式 `BeginContainer` / `EndContainer` 回调，数组和 List 的元素按索引事件访问，Dictionary 的键和值按成对事件访问，HashSet 的元素按事件访问；Dictionary 必须按稳定键顺序访问，HashSet 必须按稳定元素顺序访问，不得依赖运行时哈希表或对象枚举顺序；Dictionary 的键和 HashSet 的元素首期只允许使用方可直接比较的基础类型，复杂对象、动态对象和容器不能作为无序容器的排序依据；可直接比较的基础类型包括 `bool`、所有整数类型、`float`/`double`、`string` 和 `enum`，排序完全采用目标 Unity/C# 运行时的默认比较器，顺序依赖运行时和目标框架版本，不承诺跨运行时版本的排序结果或字节一致性；首期完整覆盖 DataVisit 访问面，包括动态对象、动态数组/List、Dictionary 和 HashSet。与 DataVisit 采用语义兼容，不要求 SevenBit 或 RawBit 字节兼容。Visitor 在类型边界分别提供由 Catalog 或使用方显式声明的 Catalog ID 和稳定逻辑类型名，类型名不自动取 C# 完整类型名；类型名在 Catalog 内唯一，使用方通过 `(Catalog ID, 类型名)` 组合定位，并负责类型名到 TypeID 的映射、类型注册和动态类型解析，未知类型或不兼容数据由使用方自行抛出异常；字段事件保留 DataVisit 风格的 `Tag`、`name`、`flag` 和类型化 `value` 参数，并按值类型分派，`name` 只用于诊断和调试，不承担持久身份；Visitor 提供 `flag` 参数，非 Required 字段在约定默认值时可以发出 `Omitted`，Required 字段即使是默认值也必须发出对应事件；读取方如何处理缺失字段留待游戏内加载议题讨论；同一类型内 Visitor 调用必须按 Tag 严格升序，生成器按升序发起访问，校验器拒绝重复、倒序或越界 Tag；类型处理发生在序列化器侧，VisualBridge 不规定异常类型、文档级拒绝策略、LoadReport 或跨文档聚合行为；字段类型变更和 Tag 复用均视为不兼容；“索引文件 + 按文档拆分的数据块”只能作为一种导出器组织方式。上述议题分别登记在 [`Backlog.md`](Backlog.md) 的运行时配置导出和游戏内加载条目中。
+
+容器 `null` 与空集合的区分由 Visitor 显式传递，使用方序列化器不得归一化这两种状态。
+
+对象引用的缺省、显式 `null` 和非空对象也由 Visitor 显式区分，使用方序列化器不得把显式 `null` 当成字段缺省或空对象。
+
+字段事件显式区分 `Omitted`、`Null` 和 `Value` 三种存在状态。`Omitted` 不携带值，`Null` 携带显式空状态，`Value` 携带类型化值；Required 字段不得产生 `Omitted`。
+
+
 
 ## 11. 信任与安全边界
 

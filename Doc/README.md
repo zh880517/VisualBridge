@@ -71,8 +71,9 @@
 - [Release Quality](ReleaseQuality.md)：Node/npm/依赖锁定、GitHub Release 工作流、真实 VSIX 激活、空缓存复现、依赖本机 Unity Editor 的两个端到端门槛、私有分发边界和正式样例。
 - [大工程确定性验证与性能报告](LargeProjectValidation.md)：确定性语料生成、correctness/benchmark profile 和报告解释。
 - [Unity 接入前文档完整性矩阵](DocumentationCompleteness.md)：功能、设计、流程图、使用手册、Schema/Manifest 和自动验证的最终审计入口。
-- [Backlog](Backlog.md)：六项未完成或延期能力的当前状态、范围边界、验收标准、未实施原因与决策日期。
+- [Backlog](Backlog.md)：八项未完成、待方案冻结或延期能力的当前状态、范围边界、验收标准、未实施原因与决策日期。
 - [Unity Graph 执行过程调试接入指南](UnityGraphExecutionDebug.md)：游戏侧引擎事件转发、稳定 ID 映射规则、采集门面 API 与适配器示例。
+- [运行时配置写出开发任务](RuntimeConfigExportDevelopmentTasks.md)：模块、配置、依赖查询和调用方 Visitor 写出链路的最小开发任务与验收边界。
 
 ## 历史归档
 

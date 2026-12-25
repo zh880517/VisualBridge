@@ -73,6 +73,14 @@ namespace VisualBridge.Editor.ConfigExport
                 diagnostics.AddRange(available.Diagnostics);
                 var byId = available.Configs.ToDictionary(value => value.ConfigId, StringComparer.Ordinal);
                 var selected = SelectConfigs(request.ConfigIds, available.Configs, byId, diagnostics);
+                if (request.ConfigIds != null)
+                {
+                    foreach (var configId in request.ConfigIds.Where(value => value == null || !byId.ContainsKey(value)))
+                    {
+                        var diagnostic = diagnostics.Last(value => value.Code == "config.unknownId" && string.Equals(value.Path, configId, StringComparison.Ordinal));
+                        request.Callbacks.OnConfigSkipped(new ConfigInfo(module.Id, configId, string.Empty), diagnostic);
+                    }
+                }
                 if (selected.Count == 0)
                     return FinishExport(request, moduleInfo, exported, diagnostics);
                 var plans = LoadModuleTypes(module, selected, diagnostics);
@@ -186,10 +194,10 @@ namespace VisualBridge.Editor.ConfigExport
                     continue;
                 foreach (var catalogRelative in documentType.Catalogs)
                 {
-                    var catalogPath = VisualBridgeAuthoringProjectParser.ResolveInsideProject(project, catalogRelative, catalogRelative);
                     JObject catalog;
                     try
                     {
+                        var catalogPath = VisualBridgeAuthoringProjectParser.ResolveInsideProject(project, catalogRelative, catalogRelative);
                         catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "config.moduleDefinitionInvalidJson");
                     }
                     catch (VisualBridgeIntegrationException exception)
@@ -327,7 +335,7 @@ namespace VisualBridge.Editor.ConfigExport
                 actualTypeName ?? plan.TypeName));
             var values = json["properties"] as JObject ?? json["data"] as JObject ?? json;
             var fields = plan.Definition["properties"] as JArray ?? plan.Definition["fields"] as JArray;
-            var descriptors = BuildFieldDescriptors(fields, values);
+            var descriptors = BuildFieldDescriptors(fields, values, plan.CatalogId);
             foreach (var descriptor in descriptors)
                 EmitField(writer, descriptor, values[descriptor.Name]);
             writer.EndType();
@@ -342,9 +350,10 @@ namespace VisualBridge.Editor.ConfigExport
             public string DataTypeId;
             public bool Required;
             public JObject Definition;
+            public string CatalogId;
         }
 
-        private static IReadOnlyList<FieldDescriptor> BuildFieldDescriptors(JArray fields, JObject values)
+        private static IReadOnlyList<FieldDescriptor> BuildFieldDescriptors(JArray fields, JObject values, string catalogId)
         {
             var result = new List<FieldDescriptor>();
             if (fields != null)
@@ -363,6 +372,7 @@ namespace VisualBridge.Editor.ConfigExport
                         DataTypeId = token.Value<string>("dataTypeId"),
                         Required = token.Value<bool?>("required") ?? false,
                         Definition = token,
+                        CatalogId = catalogId,
                     });
                     fallback++;
                 }
@@ -371,7 +381,7 @@ namespace VisualBridge.Editor.ConfigExport
             {
                 uint tag = 1;
                 foreach (var value in values.Properties())
-                    result.Add(new FieldDescriptor { Name = value.Name, Tag = tag++, ValueType = InferValueType(value.Value) });
+                    result.Add(new FieldDescriptor { Name = value.Name, Tag = tag++, ValueType = InferValueType(value.Value), CatalogId = catalogId });
             }
             return result.OrderBy(value => value.Tag).ToArray();
         }
@@ -409,7 +419,7 @@ namespace VisualBridge.Editor.ConfigExport
                 case "object":
                 case "struct":
                 case "dynamic":
-                    EmitType(writer, new TypePlan(string.Empty, field.DataTypeId ?? field.Name, field.Definition ?? new JObject { ["properties"] = InferProperties(value as JObject ?? new JObject()) }), value as JObject ?? new JObject(), field.ValueType == "dynamic" ? VisualBridgeTypeMode.Dynamic : VisualBridgeTypeMode.Static, (value as JObject)?.Value<string>("typeName"));
+                    EmitType(writer, new TypePlan(field.CatalogId, field.DataTypeId ?? field.Name, field.Definition ?? new JObject { ["properties"] = InferProperties(value as JObject ?? new JObject()) }), value as JObject ?? new JObject(), field.ValueType == "dynamic" ? VisualBridgeTypeMode.Dynamic : VisualBridgeTypeMode.Static, (value as JObject)?.Value<string>("typeName"));
                     return;
                 case "array":
                 case "list":
@@ -472,6 +482,7 @@ namespace VisualBridge.Editor.ConfigExport
                     DataTypeId = definition.Value<string>("dataTypeId"),
                     Required = definition.Value<bool?>("required") ?? false,
                     Definition = definition,
+                    CatalogId = field.CatalogId,
                 };
         }
 
@@ -495,7 +506,7 @@ namespace VisualBridge.Editor.ConfigExport
         {
             if (value.Type == JTokenType.Object)
             {
-                EmitType(writer, new TypePlan(string.Empty, field.DataTypeId ?? field.Name, field.Definition ?? new JObject()), (JObject)value, VisualBridgeTypeMode.Static, null);
+                EmitType(writer, new TypePlan(field.CatalogId, field.DataTypeId ?? field.Name, field.Definition ?? new JObject()), (JObject)value, VisualBridgeTypeMode.Static, null);
                 return;
             }
             EmitScalar(writer, field, context, value);
