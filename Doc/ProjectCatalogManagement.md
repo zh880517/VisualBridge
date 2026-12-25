@@ -24,12 +24,16 @@ Project 根目录用固定文件名 `VisualBridge.project.vbjson` 标识。格�
 {
   "formatVersion": 2,
   "projectId": "sample.game",
+  "externRoot": ".",
+  "typeMetadata": [],
   "documentRoots": ["Config", "Tables"],
   "modules": [
-    { "id": "visualbridge.entity", "entry": "Modules/entity.vbmodule.js" },
+    { "id": "visualbridge.entity", "entry": "Modules/entity.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.entity.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } },
     {
       "id": "visualbridge.table",
       "entry": "Modules/table.vbmodule.js",
+      "typeMetadata": [],
+      "export": { "formatId": "visualbridge.table.runtime.bytes", "outputRoot": "Compiled/Table", "extension": ".bytes" },
       "options": {
         "tableLayout": {
           "nameKeyRow": 2,

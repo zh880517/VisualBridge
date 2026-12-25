@@ -8,7 +8,7 @@ VisualBridge 是一个基于 VS Code 的游戏语义内容创作平台。当前�
 
 ## 当前能力
 
-- 通过固定的 `VisualBridge.project.vbjson` 发现 Authoring Project，并按 Project 中的 `include` / `exclude` 和 `editor` 路由任意扩展名。
+- 通过固定的 `Config/VisualBridge.vbproject` 发现 Authoring Project，并按 Project 中的 `include` / `exclude` 和 `editor` 路由任意扩展名。
 - 编辑 Graph V3、Entity V1、Structured Config V1，以及 UTF-8 CSV-compatible / XLSX Table V1。
 - 使用共享 Authoring UI、Form Field、Reference Picker、Document Browser、Project Settings 和只读 Catalog Browser；Webview 跟随 VS Code 亮色、暗色和高对比度主题运行时更新。
 - 预览并执行 Document Copy、Path Rename、Move、Safe Delete，以及项目级稳定引用重构。
@@ -60,13 +60,13 @@ npm run install:vscode
 code .\Samples\PreUnityAuthoring
 ```
 
-VS Code 在工作区发现名为 `VisualBridge.project.vbjson` 的文件时自动激活扩展；只有样例 Project File 成功解析和校验后才建立 Project 功能。使用 Activity Bar 的 **VisualBridge / Documents** 打开四类文档；项目自定义后缀也可以通过 Explorer 的 **VisualBridge: Open Document** 进入相同路由。首次使用的完整步骤见 [安装与快速开始](Doc/GettingStarted.md)。
+VS Code 在工作区发现名为 `Config/VisualBridge.vbproject` 的文件时自动激活扩展；只有样例 Project File 成功解析和校验后才建立 Project 功能。使用 Activity Bar 的 **VisualBridge / Documents** 打开四类文档；项目自定义后缀也可以通过 Explorer 的 **VisualBridge: Open Document** 进入相同路由。首次使用的完整步骤见 [安装与快速开始](Doc/GettingStarted.md)。
 
 ## 文档入口
 
 - [安装与快速开始](Doc/GettingStarted.md)：构建、VSIX 安装、隔离验证、样例、Project 发现和任意扩展名路由。
 - [Authoring 使用手册](Doc/AuthoringUserGuide.md)：四类编辑器、Document Browser、Lifecycle、Reference/Refactor、Project Settings、Catalog Browser 和冲突恢复。
-- [Unity 接入手册](Doc/UnityIntegrationManual.md)：兼容矩阵、Integration Profile、Catalog Export 与四领域 Compile 的菜单/batch 入口、Runtime Bridge、Editor Bridge 与验证门槛命令。
+- [Unity 接入手册](Doc/UnityIntegrationManual.md)：兼容矩阵、Integration Profile、外置 metadata、CLI Export Facet 与四领域 Compile 的菜单/batch 入口、Runtime Bridge、Editor Bridge 与验证门槛命令。
 - [正式文档目录](Doc/README.md)：架构、协议、MCP、Provider、事务、性能和发布设计。
 - [外部工程目录布局](Doc/ExternalProjectLayout.md)：工具目录、配置工程、GitHub Release VSIX 和 `moduleRoot` 配置。
 - [Backlog](Doc/Backlog.md)：八项未完成、待方案冻结或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。

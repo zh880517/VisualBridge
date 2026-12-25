@@ -39,9 +39,11 @@ VisualBridge 插件按少量稳定的编辑器大类注册能力。当前已落�
 {
   "formatVersion": 2,
   "projectId": "game.authoring",
+  "externRoot": ".",
+  "typeMetadata": [],
   "documentRoots": ["Config"],
   "modules": [
-    { "id": "visualbridge.entity", "entry": "Modules/entity.vbmodule.js" }
+    { "id": "visualbridge.entity", "entry": "Modules/entity.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.entity.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } }
   ],
   "documentTypes": [
     {

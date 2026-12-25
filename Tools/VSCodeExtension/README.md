@@ -1,6 +1,6 @@
 # VisualBridge VS Code Extension
 
-本包是 VisualBridge 的 VS Code Host Adapter。扩展只在本地工作区发现并验证 `VisualBridge.project.vbjson` 后建立 Project 功能；Graph、Entity、Structured 和 Table 的 Parser、Catalog、Operation、Validator、Reference 与 Serializer 来自共享 Core 与各领域模块（`Modules/*.vbmodule.js`），不在 Extension Host 中复制领域规则。
+本包是 VisualBridge 的 VS Code Host Adapter。扩展只在本地工作区发现并验证 `Config/VisualBridge.vbproject` 后建立 Project 功能；Graph、Entity、Structured 和 Table 的 Parser、Catalog、Operation、Validator、Reference 与 Serializer 来自共享 Core 与各领域模块（`Modules/*.vbmodule.js`），不在 Extension Host 中复制领域规则。
 
 当前 VSIX 是私有 `UNLICENSED` 产物，不通过 Marketplace 分发。Unity 侧的离线领域链（Structured/Entity/Graph Catalog 生成，Structured/Entity/Graph/Table 编译产物生成与检查）、最小 Editor Bridge 与 Runtime Bridge 服务器已在 Unity Package 中实现；本扩展宿主承载 Editor Bridge 服务器（本机 NDJSON，open/reveal），并通过 Runtime Bridge 协议枚举/连接 Runtime 实例（快照、租约、Source 映射），Graph 执行观察经同一条连接的统一调试通道（ch1）。Debug 面为 `visualbridge-runtime` DAP 只检查适配器（attach 型：单伪线程、文档快照变量树与漂移信息），能力声明如实为空：不支持断点/单步/求值——这是 VB-UX-11 冻结的设计边界，项目方已明确不做断点，Graph 执行过程只观察不中断；执行实例的实时跟踪与时间轴回放在 Graph 编辑器页内完成，不经 DAP。
 
@@ -10,7 +10,7 @@
 https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json
 ```
 
-下载 `assets` 中 `kind` 为 `vsix` 的 `url`，再执行 `code --install-extension <下载的VSIX> --force`。VSIX 安装在用户级 VS Code 扩展目录，项目只引用 `VisualBridge.project.vbjson` 和 `moduleRoot` 指向的模块 bundle。CLI/MCP 需要 Node.js `26.13.1`。
+下载 `assets` 中 `kind` 为 `vsix` 的 `url`，再执行 `code --install-extension <下载的VSIX> --force`。VSIX 安装在用户级 VS Code 扩展目录，项目只引用 `Config/VisualBridge.vbproject` 和 `externRoot` 指向的模块 bundle。CLI/MCP 需要 Node.js `26.13.1`。
 
 ## 安装与首次使用
 
@@ -29,7 +29,7 @@ npm run test:vscode:cli
 code --install-extension .\Tools\VSCodeExtension\artifacts\visualbridge.vsix --force
 ```
 
-安装后打开 [`Samples/PreUnityAuthoring`](../../Samples/PreUnityAuthoring/README.md)。`workspaceContains:**/VisualBridge.project.vbjson` 在工作区出现固定文件名时触发扩展激活；只有 Project File 严格解析和工作区校验成功后，才创建可用 ProjectContext 并在 **VisualBridge / Documents** 与 **VisualBridge / Catalogs** 中显示内容。
+安装后打开 [`Samples/PreUnityAuthoring`](../../Samples/PreUnityAuthoring/README.md)。`workspaceContains:**/VisualBridge.vbproject` 在工作区出现固定文件名时触发扩展激活；只有 Project File 严格解析和工作区校验成功后，才创建可用 ProjectContext 并在 **VisualBridge / Documents** 与 **VisualBridge / Catalogs** 中显示内容。
 
 ## Project 与文件路由
 
@@ -52,8 +52,6 @@ Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.
 | `visualbridge.createStructuredDocument` | VisualBridge: Create Structured Config | 创建 Structured Config。 |
 | `visualbridge.createTableDocument` | VisualBridge: Create Table Document | 创建 CSV-compatible 或 XLSX Table。 |
 | `visualbridge.createDocument` | VisualBridge: Create Document | 按工程列出具有创建能力的 Document Type，选择后通过 Lifecycle 新建。 |
-| `visualbridge.exportConfigModule` | VisualBridge: Export Config Module | 选择 Project 和模块，通过 Unity CLI 导出模块全部配置并以事务方式写入目标目录。 |
-| `visualbridge.exportConfigFiles` | VisualBridge: Export Config Files | 选择 Project、模块和配置文件列表，通过 Unity CLI 导出指定配置并以事务方式写入目标目录。 |
 | `visualbridge.safeDeleteElement` | VisualBridge: Safe Delete Element | 由领域编辑器携带结构化目标发起元素 Safe Delete；不接受无目标的手工删除。 |
 | `visualbridge.manageUnsavedDocuments` | VisualBridge: Show Unsaved Documents | 聚焦 Unsaved Documents 视图；Lifecycle 的 workspaceDirty 报错也可直接打开。 |
 | `visualbridge.unsavedDocuments.refresh` | Refresh Unsaved Documents | 刷新未保存文档视图。 |
@@ -95,7 +93,7 @@ Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.
 
 | viewType | Manifest priority | selector / 用途 |
 | --- | --- | --- |
-| `visualbridge.projectSettingsEditor` | `default` | `VisualBridge.project.vbjson` 的 Project Settings。 |
+| `visualbridge.projectSettingsEditor` | `default` | `Config/VisualBridge.vbproject` 的 Project Settings。 |
 | `visualbridge.documentEditor` | `default` | `.vbgraph`、`.vbentity`、`.vbconfig` 的便利入口；已注册文本 Adapter 进入领域会话，未注册稳定 ID 进入通用只读 Shell。 |
 | `visualbridge.documentEditor.option` | `option` | 任意扩展名的可选文本 Document 入口，沿用同一 Adapter/Shell 路由。 |
 | `visualbridge.tableEditor` | `option` | 多源文档的兼容入口，根据已授权 editor 声明的 `semantic.storage: "sources"` 路由。 |
@@ -150,3 +148,13 @@ npm run test:vscode:cli
 ```
 
 该命令检查精确 `kyl.visualbridge` 身份/版本、Extension entry、全部 manifest JSON Schema、icon、Project Settings 的 Webview JS/CSS 和宿主 bundle 的依赖边界（四域 Webview 资源由工程模块分发），拒绝测试文件、打包脚本和 source map 泄漏，然后通过固定 VS Code runtime 证明安装包能够从 `workspaceContains` 激活、调用注册命令并打开 Graph Custom Editor。CLI 安装成功不等同于所有交互通过；领域 Operation 和页面行为仍由 Core/Editor/Host 自动化分别验证。
+
+## Runtime Config CLI 迁移状态
+
+当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用三层布局 `Config`、`VBExtern`、`VBSource`。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+
+共享类型 metadata 位于 `VBExtern/Meta/types`，模块 metadata 位于 `VBExtern/Meta/modules`，bundle 位于 `VBExtern/Modules`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
+
+VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
+
+Unity ConfigExport、Catalog Exporter、Unity 配置导出 CLI 和 NDJSON 导出协议已移除。Unity 保留 Compiler 对外置 metadata 和 CLI 产物的消费能力。

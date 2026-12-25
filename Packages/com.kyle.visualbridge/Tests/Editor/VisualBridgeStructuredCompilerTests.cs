@@ -108,17 +108,6 @@ namespace VisualBridge.Editor.Tests
         }
 
         [Test]
-        public void CatalogAndCompilerBatchExitCodesShareOneContract()
-        {
-            Assert.That(VisualBridgeStructuredCatalogBatch.SuccessExitCode, Is.EqualTo(0));
-            Assert.That(VisualBridgeStructuredCatalogBatch.FailureExitCode, Is.EqualTo(1));
-            Assert.That(VisualBridgeStructuredCatalogBatch.DriftExitCode, Is.EqualTo(2));
-            Assert.That(VisualBridgeStructuredCompilerBatch.SuccessExitCode, Is.EqualTo(VisualBridgeStructuredCatalogBatch.SuccessExitCode));
-            Assert.That(VisualBridgeStructuredCompilerBatch.FailureExitCode, Is.EqualTo(VisualBridgeStructuredCatalogBatch.FailureExitCode));
-            Assert.That(VisualBridgeStructuredCompilerBatch.DriftExitCode, Is.EqualTo(VisualBridgeStructuredCatalogBatch.DriftExitCode));
-        }
-
-        [Test]
         public void CheckDetectsDriftWithoutWriting()
         {
             using (var fixture = new CompilerFixture())

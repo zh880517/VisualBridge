@@ -73,3 +73,13 @@ Backlog 中的能力都不是当前协议或产品契约的一部分。任何一
 - **验收标准**：真实游戏运行时能从构建产物加载四域配置；使用方序列化器能根据 Visitor 提供的类型名完成类型处理并在失败时抛出明确异常；加载结果与 JSON 参考实现 parity；独立 Player 构建不依赖 `Library`；加载性能和内存边界有可复现测试；不影响 Editor Play、Runtime Bridge 和现有离线 Compile 门槛。
 - **未实施原因/决策日期**：当前 `VisualBridge.Runtime` 只提供 compiled artifact 读取和 Runtime Bridge 所需快照，不提供游戏业务配置 API。待导出接口、使用方格式、类型注册、产物根和运行时生命周期逐项冻结后再形成开发任务。
 - **相关文档**：[运行时配置导出定位冻结决策](UnityIntegrationArchitectureRuntime.md#138-运行时配置导出定位冻结决策2026-12-25)、[Unity 集成边界](VisualBridgeArchitectureIntegration.md#unity-集成与-bridge-边界)。
+
+## Runtime Config CLI 迁移状态
+
+当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用三层布局 `Config`、`VBExtern`、`VBSource`。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+
+共享类型 metadata 位于 `VBExtern/Meta/types`，模块 metadata 位于 `VBExtern/Meta/modules`，bundle 位于 `VBExtern/Modules`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
+
+VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
+
+Unity ConfigExport、Catalog Exporter、Unity 配置导出 CLI 和 NDJSON 导出协议已移除。Unity 保留 Compiler 对外置 metadata 和 CLI 产物的消费能力。

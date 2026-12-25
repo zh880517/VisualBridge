@@ -429,3 +429,13 @@ DAP 适配器以**只检查会话**形态落地（范围裁定与 18.3 一致—
 - **回放态**：扩展宿主留存本会话渲染增量（内存，每分类最多 5000 条，不落盘）；拖动时间轴或步进（事件级/帧级）暂停实时进入回放，可「回到实时」；实例停止时自动停在记录末尾，可从实例列表切换新实例。会话录制与 `.vbdrec` 回看见 [`DebugArchitecture.md`](DebugArchitecture.md) §6。
 - **断开语义**：面板关闭不断开连接（只收 UI、保留模型与缓存）；连接收尾归扩展停用与 DAP。
 - 单一事实源不变：执行流与 DAP 检查、MCP 工具同源（同一调试会话/实例表），可并行使用。
+
+## Runtime Config CLI 迁移状态
+
+当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用三层布局 `Config`、`VBExtern`、`VBSource`。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+
+共享类型 metadata 位于 `VBExtern/Meta/types`，模块 metadata 位于 `VBExtern/Meta/modules`，bundle 位于 `VBExtern/Modules`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
+
+VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
+
+Unity ConfigExport、Catalog Exporter、Unity 配置导出 CLI 和 NDJSON 导出协议已移除。Unity 保留 Compiler 对外置 metadata 和 CLI 产物的消费能力。

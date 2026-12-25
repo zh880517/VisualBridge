@@ -41,6 +41,8 @@ Catalog 载体是一个生成的 `.vbtablecatalog` JSON 文件。Authoring 数�
 {
   "id": "visualbridge.table",
   "entry": "Modules/table.vbmodule.js",
+  "typeMetadata": [],
+  "export": { "formatId": "visualbridge.table.runtime.bytes", "outputRoot": "Compiled/Table", "extension": ".bytes" },
   "options": {
     "tableLayout": { "nameKeyRow": 2, "dataStartRow": 3 }
   }

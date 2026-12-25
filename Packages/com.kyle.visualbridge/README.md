@@ -11,8 +11,8 @@
 | 程序集 | 平台 | 职责 |
 | --- | --- | --- |
 | `VisualBridge.Runtime` | 全平台、noEngineReferences | 两类职责。Metadata 面（`Runtime/Metadata/`）：Structured 的 `VisualBridgeStructuredCatalog` / `VisualBridgeStructuredConfig` / `VisualBridgeField`，Entity 的 `VisualBridgeEntityCatalog` / `VisualBridgeEntityComponentGroup` / `VisualBridgeEntityType` / `VisualBridgeEntityComponent`，Graph 的 `VisualBridgeGraphCatalog` / `VisualBridgeGraphType` / `VisualBridgeNodeType` / `VisualBridgePort` / `VisualBridgeDynamicPortGroup` / `VisualBridgeGraphDataType` / `VisualBridgeGraphInitialNode` / `VisualBridgeGraphNodeConstraint` attribute，以及 `VisualBridgeEditorKind`、`VisualBridgePortDirection` / `VisualBridgePortKind` / `VisualBridgePortConnectionMode`、`VisualBridgeListPortMode`、`VisualBridgeGraphUsage` 枚举。Runtime Bridge 面（`Runtime/Bridge/`）：`VisualBridgeRuntimeBridgeServer`（统一 6 字节帧协议服务端：token 握手、快照、单控制者租约、Source 映射、产物目录轮询推送）、`VisualBridgeRuntimeBridgeDiscovery`（发现记录枚举与心跳/pid 陈旧判定）、`VisualBridgeRuntimeBridgeValidator`（严格 wire 校验与消息模型）、`VisualBridgeRuntimeArtifactStore`（编译产物与 Source 映射加载）、`VisualBridgeGraphExecutionCapture`（游戏侧 Graph 执行采集门面）。不引用任何 Unity API（只预编译引用 `Newtonsoft.Json.dll`），可进 Player 构建；Player 的运行时引导和产物根解析已存在，构建期产物拷贝仍属后续工作（见「边界」）。 |
-| `VisualBridge.Editor` | Editor only | Integration Profile 加载、Structured / Entity / Graph Catalog Exporter、Structured / Entity / Table / Graph Compiler 与各域 Validator、生成的 Schema 契约哈希注册表与消息模型（`Generated/VisualBridgeProtocolContracts.g.cs`）、Editor Bridge 客户端/服务/窗口、Runtime Bridge 的 Play 模式宿主与 E2E batch 入口，以及全部菜单。 |
-| `VisualBridge.Editor.Tests` | Editor only | EditMode 测试（`Tests/Editor/`）：三域 Catalog Exporter、四域 Compiler、Editor Bridge 客户端/服务/发现、Runtime Bridge 服务端（握手、并发客户端、租约、产物加载、`artifactsChanged` 推送、发现陈旧判定）与 Graph 执行采集；两条 Bridge 各有与 AJV 生成器共享的 parity fixture（`Tests/Fixtures/`）。引用 `Newtonsoft.Json.dll`。 |
+| `VisualBridge.Editor` | Editor only | Integration Profile 加载、Structured / Entity / Graph 外置 metadata 与 CLI 导出er、Structured / Entity / Table / Graph Compiler 与各域 Validator、生成的 Schema 契约哈希注册表与消息模型（`Generated/VisualBridgeProtocolContracts.g.cs`）、Editor Bridge 客户端/服务/窗口、Runtime Bridge 的 Play 模式宿主与 E2E batch 入口，以及全部菜单。 |
+| `VisualBridge.Editor.Tests` | Editor only | EditMode 测试（`Tests/Editor/`）：三域 外置 metadata 与 CLI 导出er、四域 Compiler、Editor Bridge 客户端/服务/发现、Runtime Bridge 服务端（握手、并发客户端、租约、产物加载、`artifactsChanged` 推送、发现陈旧判定）与 Graph 执行采集；两条 Bridge 各有与 AJV 生成器共享的 parity fixture（`Tests/Fixtures/`）。引用 `Newtonsoft.Json.dll`。 |
 
 ## 使用
 
@@ -52,18 +52,6 @@ Catalog 来源是显式 metadata 的普通 `class` / `struct`；C# 全名只作 
 - **Tools / VisualBridge / Generate Graph Compiled Data**
 - **Tools / VisualBridge / Check Graph Compiled Data**
 
-batchmode 入口（退出码统一 `0` 成功、`1` 失败、`2` Check 发现 drift）：
-
-- `VisualBridge.Editor.VisualBridgeStructuredCatalogBatch.Generate` / `.Check`
-- `VisualBridge.Editor.VisualBridgeEntityCatalogBatch.Generate` / `.Check`
-- `VisualBridge.Editor.VisualBridgeGraphCatalogBatch.Generate` / `.Check`
-- `VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Generate` / `.Check`
-- `VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Generate` / `.Check`
-- `VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate` / `.Check`
-- `VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Generate` / `.Check`
-
-Profile 的 `catalogExports[].output` 扩展名决定路由：`.vbstructuredcatalog` 走 Structured Exporter，`.vbentitycatalog` 走 Entity Exporter，`.vbgraphcatalog` 走 Graph Exporter，`.vbtablecatalog` 走 Table Exporter（Graph Catalog V4：Graph/Node Type、端口、连接规则、typed subgraph 与实例约束由 `VisualBridgeGraphType`/`NodeType`/`Port`/`DynamicPortGroup` 等 attribute 声明）。Entity 侧 metadata 为 assembly 级 `VisualBridgeEntityCatalog` / `VisualBridgeEntityComponentGroup` 与类型级 `VisualBridgeEntityType` / `VisualBridgeEntityComponent`（字段沿用 `VisualBridgeField`），导出 Component Group、Entity Type 与 Component Type；Table 侧使用 `VisualBridgeTableCatalog`、`VisualBridgeTableType`、`VisualBridgeTableColumn` 与 `VisualBridgeField` 生成 `.vbtablecatalog`。`.vbentity` 文档由 Entity Compiler 编译为同布局产物（独立 `manifest.entity.json`），Table CSV family 文档由 Table Compiler 按权威语义（nameKey 映射、cell encoding、分区有效行）编译（独立 `manifest.table.json`；XLSX 不在 Unity V1 编译范围）。Graph 实例文档由 Graph Compiler 编译（fail-closed 复刻全部 error 级文档校验、别名 canonical 化、默认值物化；独立 `manifest.graph.json`）。
-
 编译产物布局在 `Library/VisualBridge/Compiled` 下：四域 manifest（`manifest.json` Structured / `manifest.entity.json` Entity / `manifest.table.json` Table / `manifest.graph.json` Graph）、`documents/<projectId>/<documentTypeId>/<documentId>.vbcompiled.json`、`mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json`（Table 域以 `tableTypeId` 充当文档身份）。失败不会破坏上次有效产物。
 
 ### 4. Editor Bridge（open/reveal）
@@ -95,3 +83,13 @@ EditMode 测试位于 `Tests/Editor/`，用 Unity Test Framework 的 EditMode �
 - 仍未完成的工作：独立 Player 构建期产物拷贝与构建隔离（运行时引导和 `StreamingAssets/VisualBridge/Compiled` 路径解析已存在）、阶段 C 远程与设备连接（项目方 2026-08-31 决策推迟）、WebSocket 传输、独立产品 CLI、Table 的 XLSX 载体编译，以及断点/调用栈式 Debug（协议里没有以占位 Schema 伪装的断点消息）。逐项状态、范围边界与验收标准见 [`Doc/Backlog.md`](../../Doc/Backlog.md)；历史进度与冻结决策见[已归档的 Unity 领域与 Runtime 任务清单](../../Doc/Archive/UnityDomainAndRuntimeRoadmap.md)。
 
 架构与冻结决策见 [Unity Editor 接入架构（索引）](../../Doc/UnityIntegrationArchitecture.md) 及其 [C# 契约](../../Doc/UnityIntegrationArchitectureContracts.md)、[Editor Bridge](../../Doc/UnityIntegrationArchitectureEditorBridge.md)、[Runtime Bridge](../../Doc/UnityIntegrationArchitectureRuntime.md) 子文档。
+
+## Runtime Config CLI 迁移状态
+
+当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用三层布局 `Config`、`VBExtern`、`VBSource`。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+
+共享类型 metadata 位于 `VBExtern/Meta/types`，模块 metadata 位于 `VBExtern/Meta/modules`，bundle 位于 `VBExtern/Modules`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
+
+VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
+
+Unity ConfigExport、外置 metadata 与 CLI 导出er、Unity 配置导出 CLI 和 NDJSON 导出协议已移除。Unity 保留 Compiler 对外置 metadata 和 CLI 产物的消费能力。

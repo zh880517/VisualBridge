@@ -8,7 +8,7 @@
 
 ## 激活与公开入口
 
-扩展在工作区包含 `VisualBridge.project.vbjson` 时激活。激活过程创建 Project Registry、Project Provider Service、Workspace Document Index、Reference Service、Reference Refactor、Document Lifecycle、通用文本编辑器、多源 CustomDocument Provider、Project Settings Provider，以及 Documents、Catalogs、Problems / References、Unsaved Documents 四棵 Tree View；随后启动供 Unity Editor 连接的本地 Editor Bridge Server（Windows 命名管道与 loopback TCP，按窗口发布带 token 的发现记录并心跳，用 Project Registry 与文档索引应答 open/reveal 请求），创建连接 Runtime 实例的 Runtime Bridge 客户端服务，并为 manifest 的 `visualbridge-runtime` attach 型调试注册 configuration provider 与 inline 适配器工厂（只检查会话：单伪线程、文档快照变量树与漂移信息，不支持断点/单步/求值）。Runtime 实例发现、Runtime Bridge 协议与 Graph 执行过程可视化的冻结设计见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)，Editor Bridge / Runtime Bridge 的接入与验证步骤见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)；本文只记录它们在宿主激活期的接线。服务、provider、watcher、diagnostic collection、Bridge 服务端、调试注册和命令都进入扩展订阅统一释放。
+扩展在工作区包含 `Config/VisualBridge.vbproject` 时激活。激活过程创建 Project Registry、Project Provider Service、Workspace Document Index、Reference Service、Reference Refactor、Document Lifecycle、通用文本编辑器、多源 CustomDocument Provider、Project Settings Provider，以及 Documents、Catalogs、Problems / References、Unsaved Documents 四棵 Tree View；随后启动供 Unity Editor 连接的本地 Editor Bridge Server（Windows 命名管道与 loopback TCP，按窗口发布带 token 的发现记录并心跳，用 Project Registry 与文档索引应答 open/reveal 请求），创建连接 Runtime 实例的 Runtime Bridge 客户端服务，并为 manifest 的 `visualbridge-runtime` attach 型调试注册 configuration provider 与 inline 适配器工厂（只检查会话：单伪线程、文档快照变量树与漂移信息，不支持断点/单步/求值）。Runtime 实例发现、Runtime Bridge 协议与 Graph 执行过程可视化的冻结设计见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)，Editor Bridge / Runtime Bridge 的接入与验证步骤见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)；本文只记录它们在宿主激活期的接线。服务、provider、watcher、diagnostic collection、Bridge 服务端、调试注册和命令都进入扩展订阅统一释放。
 
 manifest 当前公开 4 个 Custom Editor view type：
 
@@ -27,7 +27,7 @@ manifest 当前公开 4 个 Custom Editor view type：
 
 ```mermaid
 flowchart TD
-    Activate["workspaceContains project file"] --> Discover["find VisualBridge.project.vbjson"]
+    Activate["workspaceContains Config/VisualBridge.vbproject"] --> Discover["find Config/VisualBridge.vbproject"]
     Discover --> Parse["UTF-8 decode and parse"]
     Parse --> Validate["validate root, ids, globs, catalogs, providers and paths"]
     Validate --> Registry["ordered Project Registry"]
@@ -126,3 +126,13 @@ Restricted Mode 允许发现和检查 Project File。领域模块仅在 Workspac
 Host 自动化使用固定 VS Code `1.105.1` 的隔离 Extension Development Host，工作区由 `TestData` 复制，不能修改仓库样例或用户配置。VSIX 验收还需在隔离的 User Data 与 Extensions 目录安装并确认实际激活；仅打包成功或 CLI 报告安装成功，不证明 Webview、资源或命令路由有效。
 
 当前仓库固定 Node.js `26.13.1` 和 npm `11.20.0`。开发、Host 测试和 provider/MCP 运行应使用该基线，不能把更宽松的本机 Node 范围当成发布契约。
+
+## Runtime Config CLI 迁移状态
+
+当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用三层布局 `Config`、`VBExtern`、`VBSource`。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+
+共享类型 metadata 位于 `VBExtern/Meta/types`，模块 metadata 位于 `VBExtern/Meta/modules`，bundle 位于 `VBExtern/Modules`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
+
+VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
+
+Unity ConfigExport、Catalog Exporter、Unity 配置导出 CLI 和 NDJSON 导出协议已移除。Unity 保留 Compiler 对外置 metadata 和 CLI 产物的消费能力。
