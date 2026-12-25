@@ -1,10 +1,12 @@
-// 测试与工具共用的 Project File v2 构造器类型声明（实现见同目录 projectFixture.js）。
+// 测试与工具共用的 Config/VisualBridge.vbproject 构造器类型声明（实现见同目录 projectFixture.js）。
 // 返回值默认为宽类型；需要强类型时显式传入泛型，例如
 // createTestProject<VisualBridgeProjectDefinition>({ documentRoots: ["Config"] })。
 
 export interface TestProjectOptions {
   readonly formatVersion?: number;
   readonly projectId?: string;
+  readonly externRoot?: string;
+  readonly typeMetadata?: readonly unknown[];
   readonly documentRoots?: readonly string[];
   readonly moduleRoot?: string;
   readonly modules?: readonly unknown[];

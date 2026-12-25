@@ -31,7 +31,7 @@ namespace VisualBridge.Protocol.Generated
         public const string VisualBridgeEntityCatalogSha256 = "9d9501dca2b2e62946a42368b3406f8ae8b9f8154b94f5311b429d3160bec593";
         public const string VisualBridgeGraphCatalogSha256 = "b7fb04d60a986b1ba4c1cf95ec3d9655341af0ff24d8ab215052ae172709d0d2";
         public const string VisualBridgePrimitivesSha256 = "23c83a69a9d557916a9e2a0a120c0664fb09fbc86dc96703aa7bc036030dc639";
-        public const string VisualBridgeProjectSha256 = "7f1977ff884a677dc08de4c291f75d897bcb705080c9744b3758db363c2a05c5";
+        public const string VisualBridgeProjectSha256 = "9d4fc15274c8134528b4b488d3a1ef25428df422d117006359a668be019d26d6";
         public const string VisualBridgeRuntimeBridgeSha256 = "04595942bd05833a370318bd216d5932f6b9600ac5b6b4e3a4b93123e1c97c44";
         public const string VisualBridgeStructuredCatalogSha256 = "0cae8ab7b7a9aa1159669f0939f7178e5e310056366fe0713165cd87687942fe";
         public const string VisualBridgeStructuredSha256 = "24af3e3ecd5f5481c76ad4e1377d5441d09a238faa37b220dfbc1f6fffc0baf8";
@@ -1082,20 +1082,26 @@ namespace VisualBridge.Protocol.Generated.VisualBridgeProject
         [DataMember(Name = "documentTypes", IsRequired = true, EmitDefaultValue = true, Order = 1)]
         public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeProject.RootDocumentTypesItem> DocumentTypes { get; set; } = Array.Empty<VisualBridge.Protocol.Generated.VisualBridgeProject.RootDocumentTypesItem>();
 
-        [DataMember(Name = "formatVersion", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        [DataMember(Name = "externRoot", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public string ExternRoot { get; set; } = null!;
+
+        [DataMember(Name = "formatVersion", IsRequired = true, EmitDefaultValue = true, Order = 3)]
         public int FormatVersion { get; set; }
 
-        [DataMember(Name = "moduleRoot", IsRequired = false, EmitDefaultValue = false, Order = 3)]
+        [DataMember(Name = "moduleRoot", IsRequired = false, EmitDefaultValue = false, Order = 4)]
         public string? ModuleRoot { get; set; }
 
-        [DataMember(Name = "modules", IsRequired = true, EmitDefaultValue = true, Order = 4)]
+        [DataMember(Name = "modules", IsRequired = true, EmitDefaultValue = true, Order = 5)]
         public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeProject.Module> Modules { get; set; } = Array.Empty<VisualBridge.Protocol.Generated.VisualBridgeProject.Module>();
 
-        [DataMember(Name = "projectId", IsRequired = true, EmitDefaultValue = true, Order = 5)]
+        [DataMember(Name = "projectId", IsRequired = true, EmitDefaultValue = true, Order = 6)]
         public string ProjectId { get; set; } = null!;
 
-        [DataMember(Name = "providers", IsRequired = false, EmitDefaultValue = false, Order = 6)]
+        [DataMember(Name = "providers", IsRequired = false, EmitDefaultValue = false, Order = 7)]
         public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeProject.Provider>? Providers { get; set; }
+
+        [DataMember(Name = "typeMetadata", IsRequired = false, EmitDefaultValue = false, Order = 8)]
+        public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeProject.TypeMetadata>? TypeMetadata { get; set; }
     }
 
     [DataContract]
@@ -1104,14 +1110,33 @@ namespace VisualBridge.Protocol.Generated.VisualBridgeProject
         [DataMember(Name = "entry", IsRequired = true, EmitDefaultValue = true, Order = 0)]
         public string Entry { get; set; } = null!;
 
-        [DataMember(Name = "hash", IsRequired = false, EmitDefaultValue = false, Order = 1)]
+        [DataMember(Name = "export", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public VisualBridge.Protocol.Generated.VisualBridgeProject.ModuleExport Export { get; set; } = null!;
+
+        [DataMember(Name = "hash", IsRequired = false, EmitDefaultValue = false, Order = 2)]
         public string? Hash { get; set; }
 
-        [DataMember(Name = "id", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        [DataMember(Name = "id", IsRequired = true, EmitDefaultValue = true, Order = 3)]
         public string Id { get; set; } = null!;
 
-        [DataMember(Name = "options", IsRequired = false, EmitDefaultValue = false, Order = 3)]
+        [DataMember(Name = "options", IsRequired = false, EmitDefaultValue = false, Order = 4)]
         public VisualBridge.Protocol.Generated.VisualBridgeProject.ModuleOptions? Options { get; set; }
+
+        [DataMember(Name = "typeMetadata", IsRequired = true, EmitDefaultValue = true, Order = 5)]
+        public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeProject.TypeMetadata> TypeMetadata { get; set; } = Array.Empty<VisualBridge.Protocol.Generated.VisualBridgeProject.TypeMetadata>();
+    }
+
+    [DataContract]
+    public sealed class ModuleExport
+    {
+        [DataMember(Name = "extension", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string Extension { get; set; } = null!;
+
+        [DataMember(Name = "formatId", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public string FormatId { get; set; } = null!;
+
+        [DataMember(Name = "outputRoot", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public string OutputRoot { get; set; } = null!;
     }
 
     [DataContract]
@@ -1186,6 +1211,16 @@ namespace VisualBridge.Protocol.Generated.VisualBridgeProject
 
         [DataMember(Name = "nameKeyRow", IsRequired = true, EmitDefaultValue = true, Order = 1)]
         public int NameKeyRow { get; set; }
+    }
+
+    [DataContract]
+    public sealed class TypeMetadata
+    {
+        [DataMember(Name = "namespace", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string Namespace { get; set; } = null!;
+
+        [DataMember(Name = "path", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public string Path { get; set; } = null!;
     }
 }
 

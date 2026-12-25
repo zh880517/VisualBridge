@@ -235,6 +235,8 @@ export function applyProjectOperations(
   const candidate: VisualBridgeProjectDefinition = {
     formatVersion: document.formatVersion,
     projectId,
+    externRoot: document.externRoot,
+    typeMetadata: document.typeMetadata.map((metadata) => ({ ...metadata })),
     documentRoots,
     moduleRoot,
     modules,
@@ -386,6 +388,8 @@ function cloneModule(value: ProjectModuleDefinition): ProjectModuleDefinition {
   return {
     id: value.id,
     entry: value.entry,
+    typeMetadata: value.typeMetadata.map((metadata) => ({ ...metadata })),
+    export: { ...value.export },
     ...(value.options === undefined ? {} : { options: cloneJsonValue(value.options) }),
     ...(value.hash === undefined ? {} : { hash: value.hash }),
   };
@@ -423,9 +427,14 @@ function isModule(
   issues: ProjectFileIssue[],
 ): value is ProjectModuleDefinition {
   if (!isRecord(value)) return false;
-  checkKeys(value, ["id", "entry", "options", "hash"], path, issues);
+  checkKeys(value, ["id", "entry", "typeMetadata", "export", "options", "hash"], path, issues);
   return typeof value.id === "string"
     && typeof value.entry === "string"
+    && Array.isArray(value.typeMetadata)
+    && isRecord(value.export)
+    && typeof value.export.formatId === "string"
+    && typeof value.export.outputRoot === "string"
+    && typeof value.export.extension === "string"
     && (value.options === undefined || isModuleOptions(value.options))
     && (value.hash === undefined || typeof value.hash === "string");
 }

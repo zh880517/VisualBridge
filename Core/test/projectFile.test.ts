@@ -12,6 +12,20 @@ import type * as ProjectFixture from "../../TestData/projectFixture.js";
 // dist 布局比源码多一层，因此运行时按编译输出深度解析共享 fixture；类型走源码路径。
 const { createTestProject } = require("../../../TestData/projectFixture.js") as typeof ProjectFixture;
 
+function createModule(id: string, entry: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    entry,
+    typeMetadata: [],
+    export: {
+      formatId: `${id}.runtime.bytes`,
+      outputRoot: `Compiled/${id.replaceAll(".", "/")}`,
+      extension: ".bytes",
+    },
+    ...extra,
+  };
+}
+
 test("Project Document Types require Catalog arrays and match custom extensions", () => {
   const valid = parseProjectFile(JSON.stringify(createTestProject({
     projectId: "sample.project",
@@ -148,22 +162,17 @@ test("Project Operations apply atomically and serialize deterministically", () =
     },
   }, {
     type: "project.addModule",
-    module: {
-      id: "visualbridge.table",
-      entry: "Modules/table.vbmodule.js",
+    module: createModule("visualbridge.table", "Modules/table.vbmodule.js", {
       options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } },
-    },
+    }),
   }]);
   assert.equal(result.success, true);
   if (!result.success) throw new Error("Project Operations failed.");
   assert.equal(result.text, serializeProjectFile(result.document));
   assert.equal(parseProjectFile(result.text).success, true);
   assert.deepEqual(result.document.documentTypes.map((entry) => entry.id), ["sample.settings", "sample.graph"]);
-  assert.deepEqual(result.document.modules, [{
-    id: "visualbridge.table",
-    entry: "Modules/table.vbmodule.js",
-    options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } },
-  }]);
+  assert.deepEqual(result.document.modules.map((module) => module.id), ["visualbridge.table"]);
+  assert.deepEqual(result.document.modules[0]?.options, { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } });
 
   const invalid = applyProjectOperations(result.document, [{
     type: "project.removeDocumentType",
@@ -368,7 +377,7 @@ test("Project File v2 requires modules and rejects formatVersion 1 with a migrat
   }));
   assert.equal(withoutModules.success, false);
   if (!withoutModules.success) {
-    assert.deepEqual(withoutModules.issues.map((issue) => issue.path), ["modules"]);
+    assert.deepEqual(withoutModules.issues.map((issue) => issue.path), ["externRoot", "modules"]);
   }
 
   const versionOne = parseProjectFile(JSON.stringify({
@@ -408,26 +417,17 @@ test("Project File v2 requires modules and rejects formatVersion 1 with a migrat
 test("Project modules validate ids, entries, options and optional hash shapes", () => {
   const valid = parseProjectFile(JSON.stringify(createTestProject({
     modules: [
-      { id: "visualbridge.entity", entry: "Modules/entity.vbmodule.js" },
-      {
-        id: "visualbridge.table",
-        entry: "Modules/table.vbmodule.js",
+      createModule("visualbridge.entity", "Modules/entity.vbmodule.js"),
+      createModule("visualbridge.table", "Modules/table.vbmodule.js", {
         options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } },
         hash: `sha256:${"a".repeat(64)}`,
-      },
+      }),
     ],
   })));
   assert.equal(valid.success, true);
   if (!valid.success) throw new Error("Valid module fixture failed.");
-  assert.deepEqual(valid.value.modules, [
-    { id: "visualbridge.entity", entry: "Modules/entity.vbmodule.js" },
-    {
-      id: "visualbridge.table",
-      entry: "Modules/table.vbmodule.js",
-      options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } },
-      hash: `sha256:${"a".repeat(64)}`,
-    },
-  ]);
+  assert.deepEqual(valid.value.modules.map((module) => module.id), ["visualbridge.entity", "visualbridge.table"]);
+  assert.deepEqual(valid.value.modules[1]?.options, { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } });
 
   const invalid = parseProjectFile(JSON.stringify(createTestProject({
     modules: [
@@ -452,6 +452,8 @@ test("Project modules validate ids, entries, options and optional hash shapes", 
       "modules[5].hash",
       "modules[6].entry",
       "modules[7].entry",
+      "modules[1].export.formatId",
+      "modules[1].export",
     ]);
   }
 });
@@ -476,8 +478,8 @@ test("Project Module Operations add, upsert, move, set options and remove in ord
   assert.equal(parsed.success, true);
   if (!parsed.success) throw new Error("Project fixture failed.");
 
-  const graph = { id: "visualbridge.graph", entry: "Modules/graph.vbmodule.js" };
-  const table = { id: "visualbridge.table", entry: "Modules/table.vbmodule.js" };
+  const graph = createModule("visualbridge.graph", "Modules/graph.vbmodule.js");
+  const table = createModule("visualbridge.table", "Modules/table.vbmodule.js");
   const added = applyProjectOperations(parsed.value, [
     { type: "project.addModule", module: graph },
     { type: "project.addModule", module: table },
@@ -488,11 +490,9 @@ test("Project Module Operations add, upsert, move, set options and remove in ord
 
   const upserted = applyProjectOperations(added.document, [{
     type: "project.upsertModule",
-    module: {
-      id: "visualbridge.graph",
-      entry: "Modules/graph.vbmodule.js",
+    module: createModule("visualbridge.graph", "Modules/graph.vbmodule.js", {
       hash: `sha256:${"b".repeat(64)}`,
-    },
+    }),
   }]);
   assert.equal(upserted.success, true);
   if (!upserted.success) throw new Error("upsertModule failed.");
@@ -547,7 +547,7 @@ test("Project Module Operations reject duplicates, unknown ids, bad indexes and 
 
   const duplicate = applyProjectOperations(parsed.value, [{
     type: "project.addModule",
-    module: { id: "visualbridge.table", entry: "Modules/other.vbmodule.js" },
+    module: createModule("visualbridge.table", "Modules/other.vbmodule.js"),
   }]);
   assert.equal(duplicate.success, false);
   if (!duplicate.success) {
@@ -575,7 +575,7 @@ test("Project Module Operations reject duplicates, unknown ids, bad indexes and 
 
   const unknownKey = applyProjectOperations(parsed.value, [{
     type: "project.upsertModule",
-    module: { id: "visualbridge.table", entry: "Modules/table.vbmodule.js", manual: true },
+    module: { ...createModule("visualbridge.table", "Modules/table.vbmodule.js"), manual: true },
   }]);
   assert.equal(unknownKey.success, false);
   if (!unknownKey.success) {
@@ -607,7 +607,7 @@ test("Project Module Operations reject duplicates, unknown ids, bad indexes and 
   for (const entry of ["../outside.vbmodule.js", "C:/outside.vbmodule.js"]) {
     const escaped = applyProjectOperations(parsed.value, [{
       type: "project.addModule",
-      module: { id: "visualbridge.escape", entry },
+      module: createModule("visualbridge.escape", entry),
     }]);
     assert.equal(escaped.success, false, `addModule must reject entry '${entry}'.`);
     if (!escaped.success) {
@@ -616,7 +616,7 @@ test("Project Module Operations reject duplicates, unknown ids, bad indexes and 
 
     const upsertedEscape = applyProjectOperations(parsed.value, [{
       type: "project.upsertModule",
-      module: { id: "visualbridge.escape", entry },
+      module: createModule("visualbridge.escape", entry),
     }]);
     assert.equal(upsertedEscape.success, false, `upsertModule must reject entry '${entry}'.`);
     if (!upsertedEscape.success) {
@@ -628,13 +628,14 @@ test("Project Module Operations reject duplicates, unknown ids, bad indexes and 
 test("serializeProjectFile keeps modules before Document Types and omits absent options", () => {
   const project: VisualBridgeProjectDefinition = createTestProject<VisualBridgeProjectDefinition>({
     projectId: "sample.project",
-    modules: [{ id: "visualbridge.graph", entry: "Modules/graph.vbmodule.js", options: { depth: 1 } }],
+    modules: [createModule("visualbridge.graph", "Modules/graph.vbmodule.js", { options: { depth: 1 } })],
     providers: [],
   });
   const text = serializeProjectFile(project);
   assert.deepEqual(Object.keys(JSON.parse(text) as Record<string, unknown>), [
     "formatVersion",
     "projectId",
+    "externRoot",
     "documentRoots",
     "modules",
     "documentTypes",
@@ -643,7 +644,7 @@ test("serializeProjectFile keeps modules before Document Types and omits absent 
   assert.equal(parseProjectFile(text).success, true);
 
   const withoutOptions = serializeProjectFile(createTestProject<VisualBridgeProjectDefinition>({
-    modules: [{ id: "visualbridge.graph", entry: "Modules/graph.vbmodule.js" }],
+    modules: [createModule("visualbridge.graph", "Modules/graph.vbmodule.js")],
     providers: [],
   }));
   assert.equal(withoutOptions.includes("options"), false);

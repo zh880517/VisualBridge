@@ -6,6 +6,7 @@
   "required": [
     "formatVersion",
     "projectId",
+    "externRoot",
     "documentRoots",
     "modules",
     "documentTypes"
@@ -17,6 +18,18 @@
     "projectId": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "externRoot": {
+      "type": "string",
+      "description": "Config 目录相对于工程根目录的 externRoot，可使用 .. 但解析后必须位于工程根内。",
+      "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*[\\\\])(?!.*//)(?!.*[\\u0000-\\u001f\\u007f-\\u009f]).+$"
+    },
+    "typeMetadata": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/typeMetadata"
+      }
     },
     "documentRoots": {
       "type": "array",
@@ -104,7 +117,7 @@
     "module": {
       "type": "object",
       "description": "A single Authoring module declared by the Project. The optional 'options' object belongs to that module.",
-      "required": ["id", "entry"],
+      "required": ["id", "entry", "typeMetadata", "export"],
       "properties": {
         "id": {
           "$ref": "#/$defs/identifier"
@@ -113,6 +126,15 @@
           "type": "string",
           "description": "Normalized project-relative built module bundle using '/' separators; the suffix must be '.vbmodule.js'. Drive prefixes and control characters are rejected.",
           "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*[\\u0000-\\u001f\\u007f-\\u009f])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+\\.vbmodule\\.js$"
+        },
+        "typeMetadata": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/typeMetadata"
+          }
+        },
+        "export": {
+          "$ref": "#/$defs/moduleExport"
         },
         "options": {
           "type": "object",
@@ -145,6 +167,38 @@
     "identifier": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "typeMetadata": {
+      "type": "object",
+      "required": ["namespace", "path"],
+      "properties": {
+        "namespace": {
+          "$ref": "#/$defs/identifier"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "moduleExport": {
+      "type": "object",
+      "required": ["formatId", "outputRoot", "extension"],
+      "properties": {
+        "formatId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "outputRoot": {
+          "type": "string",
+          "pattern": "^(?:\\.|(?!/)(?![A-Za-z]:/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+)$"
+        },
+        "extension": {
+          "type": "string",
+          "pattern": "^\\.[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "additionalProperties": false
     },
     "safeGlob": {
       "type": "string",

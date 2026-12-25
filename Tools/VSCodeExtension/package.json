@@ -37,7 +37,7 @@
   "icon": "assets/icon.png",
   "main": "./dist/extension.js",
   "activationEvents": [
-    "workspaceContains:**/VisualBridge.project.vbjson"
+    "workspaceContains:**/VisualBridge.vbproject"
   ],
   "contributes": {
     "commands": [
@@ -390,7 +390,7 @@
         "displayName": "VisualBridge Project Settings",
         "selector": [
           {
-            "filenamePattern": "VisualBridge.project.vbjson"
+            "filenamePattern": "VisualBridge.vbproject"
           }
         ],
         "priority": "default"
@@ -434,7 +434,7 @@
     ],
     "jsonValidation": [
       {
-        "fileMatch": "**/VisualBridge.project.vbjson",
+        "fileMatch": "**/VisualBridge.vbproject",
         "url": "./dist/schemas/visualbridge-project.schema.json"
       },
       {

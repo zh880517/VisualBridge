@@ -295,14 +295,16 @@
     {
       "file": "Schema/visualbridge-project.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-project.schema.json",
-      "sha256": "7f1977ff884a677dc08de4c291f75d897bcb705080c9744b3758db363c2a05c5",
+      "sha256": "9d4fc15274c8134528b4b488d3a1ef25428df422d117006359a668be019d26d6",
       "definitions": [
         "identifier",
         "module",
+        "moduleExport",
         "provider",
         "providerCapabilities",
         "safeGlob",
-        "tableLayout"
+        "tableLayout",
+        "typeMetadata"
       ]
     },
     {

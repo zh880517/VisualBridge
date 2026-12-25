@@ -1,8 +1,11 @@
 import { BUILT_IN_REFERENCE_KINDS } from "../Reference/reference";
 import { compareUtf16CodeUnits } from "../Ordering/ordinal";
 import { cloneJsonValue, isJsonValue, type JsonValue } from "../Form/field";
+import { realpath, lstat } from "node:fs/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
 
-export const PROJECT_FILE_NAME = "VisualBridge.project.vbjson";
+export const PROJECT_FILE_NAME = "VisualBridge.vbproject";
 export const PROJECT_FILE_GLOB = `**/${PROJECT_FILE_NAME}`;
 export const PROJECT_FORMAT_VERSION = 2;
 /** 模块条目 entry 的固定后缀；entry 相对于 moduleRoot 使用规范化路径。 */
@@ -17,9 +20,22 @@ export const PROJECT_FORMAT_VERSION_UNSUPPORTED = "project.formatVersionUnsuppor
 /** 模块自有 options 的共享形状；Core 只保证它是 JSON 对象，内容由模块 validateOptions 校验。 */
 export type ProjectModuleOptions = Readonly<Record<string, JsonValue>>;
 
+export interface ProjectTypeMetadataReference {
+  readonly namespace: string;
+  readonly path: string;
+}
+
+export interface ProjectModuleExportDefinition {
+  readonly formatId: string;
+  readonly outputRoot: string;
+  readonly extension: string;
+}
+
 export interface ProjectModuleDefinition {
   readonly id: string;
   readonly entry: string;
+  readonly typeMetadata: readonly ProjectTypeMetadataReference[];
+  readonly export: ProjectModuleExportDefinition;
   readonly options?: ProjectModuleOptions;
   readonly hash?: string;
 }
@@ -55,9 +71,13 @@ export interface ProjectProviderDefinition {
 export interface VisualBridgeProjectDefinition {
   readonly formatVersion: typeof PROJECT_FORMAT_VERSION;
   readonly projectId: string;
+  /** Config 目录相对于工程根目录的外部运行产物根目录。 */
+  readonly externRoot: string;
   readonly documentRoots: readonly string[];
   /** 模块 bundle 的根目录，相对于 Project File；默认是 Project File 所在目录。 */
   readonly moduleRoot?: string;
+  /** 工程共享类型 metadata，路径相对于 externRoot。 */
+  readonly typeMetadata: readonly ProjectTypeMetadataReference[];
   /**
    * 模块声明只做结构校验；documentTypes[].editor 与已加载模块提供者的一致性校验延后到模块装载，
    * 本层不加载模块。
@@ -66,6 +86,37 @@ export interface VisualBridgeProjectDefinition {
   readonly documentTypes: readonly DocumentTypeDefinition[];
   readonly providers: readonly ProjectProviderDefinition[];
 }
+
+export interface ResolvedProjectModulePaths {
+  readonly id: string;
+  readonly entryPath: string;
+  readonly typeMetadataPaths: readonly string[];
+  readonly outputRootPath: string;
+  readonly formatId: string;
+  readonly extension: string;
+}
+
+export interface ResolvedProjectFilePaths {
+  readonly projectFilePath: string;
+  readonly projectRootPath: string;
+  readonly configRootPath: string;
+  readonly externRootPath: string;
+  readonly projectRootUri: string;
+  readonly configRootUri: string;
+  readonly externRootUri: string;
+  readonly documentRootPaths: readonly string[];
+  readonly typeMetadataPaths: readonly string[];
+  readonly modules: readonly ResolvedProjectModulePaths[];
+}
+
+export interface ProjectPathResolutionIssue {
+  readonly path: string;
+  readonly message: string;
+}
+
+export type ProjectPathResolutionResult =
+  | { readonly success: true; readonly value: ResolvedProjectFilePaths }
+  | { readonly success: false; readonly issues: readonly ProjectPathResolutionIssue[] };
 
 export interface ProjectFileIssue {
   /** 可选诊断码；只有需要跨宿主对齐的稳定失败（如 formatVersion 不受支持）才带码。 */
@@ -106,16 +157,19 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
 
   rejectUnknownKeys(
     value,
-    ["formatVersion", "projectId", "documentRoots", "moduleRoot", "modules", "documentTypes", "providers"],
+    ["formatVersion", "projectId", "externRoot", "typeMetadata", "documentRoots", "moduleRoot", "modules", "documentTypes", "providers"],
     "$",
     issues,
   );
 
   const projectId = readIdentifier(value.projectId, "projectId", issues);
+  const externRoot = readExternRoot(value.externRoot, "externRoot", issues);
+  const typeMetadata = readTypeMetadata(value.typeMetadata, "typeMetadata", issues, true);
   const documentRoots = readRelativePaths(value.documentRoots, "documentRoots", issues);
   const moduleRoot = readModuleRoot(value.moduleRoot, "moduleRoot", issues);
   const modules = readModules(value.modules, issues);
   const documentTypes = readDocumentTypes(value.documentTypes, issues);
+  validateExportRoutes(modules, issues);
   if (value.provider !== undefined) {
     issues.push({
       path: "provider",
@@ -126,7 +180,7 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
     ? []
     : readProviders(value.providers, documentTypes, issues);
 
-  if (issues.length > 0 || projectId === undefined) {
+  if (issues.length > 0 || projectId === undefined || externRoot === undefined || typeMetadata === undefined) {
     return { success: false, issues };
   }
 
@@ -135,6 +189,8 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
     value: {
       formatVersion: PROJECT_FORMAT_VERSION,
       projectId,
+      externRoot,
+      typeMetadata,
       documentRoots,
       moduleRoot: moduleRoot ?? PROJECT_MODULE_ROOT_DEFAULT,
       modules,
@@ -148,6 +204,11 @@ export function serializeProjectFile(project: VisualBridgeProjectDefinition): st
   return `${JSON.stringify({
     formatVersion: PROJECT_FORMAT_VERSION,
     projectId: project.projectId,
+    externRoot: project.externRoot,
+    ...(project.typeMetadata.length === 0 ? {} : { typeMetadata: project.typeMetadata.map((metadata) => ({
+      namespace: metadata.namespace,
+      path: metadata.path,
+    })) }),
     documentRoots: [...project.documentRoots],
     ...(project.moduleRoot === undefined || project.moduleRoot === PROJECT_MODULE_ROOT_DEFAULT
       ? {}
@@ -155,6 +216,15 @@ export function serializeProjectFile(project: VisualBridgeProjectDefinition): st
     modules: project.modules.map((module) => ({
       id: module.id,
       entry: module.entry,
+      typeMetadata: module.typeMetadata.map((metadata) => ({
+        namespace: metadata.namespace,
+        path: metadata.path,
+      })),
+      export: {
+        formatId: module.export.formatId,
+        outputRoot: module.export.outputRoot,
+        extension: module.export.extension,
+      },
       ...(module.options === undefined ? {} : { options: cloneJsonValue(module.options) }),
       ...(module.hash === undefined ? {} : { hash: module.hash }),
     })),
@@ -208,6 +278,127 @@ function readModuleRoot(
   return value;
 }
 
+function readExternRoot(
+  value: unknown,
+  path: string,
+  issues: ProjectFileIssue[],
+): string | undefined {
+  if (typeof value !== "string" || !isSafeExternRootPath(value)) {
+    issues.push({ path, message: "Expected a normalized relative externRoot that stays inside the project root." });
+    return undefined;
+  }
+  return normalizeRelativePath(value);
+}
+
+function readTypeMetadata(
+  value: unknown,
+  path: string,
+  issues: ProjectFileIssue[],
+  allowUndefined: boolean,
+): readonly ProjectTypeMetadataReference[] | undefined {
+  if (value === undefined && allowUndefined) return [];
+  if (!Array.isArray(value)) {
+    issues.push({ path, message: "Expected an array of metadata references." });
+    return undefined;
+  }
+  const result: ProjectTypeMetadataReference[] = [];
+  const seenNamespaces = new Set<string>();
+  const seenPaths = new Set<string>();
+  value.forEach((entry, index) => {
+    const basePath = `${path}[${index}]`;
+    if (!isRecord(entry)) {
+      issues.push({ path: basePath, message: "Expected an object." });
+      return;
+    }
+    rejectUnknownKeys(entry, ["namespace", "path"], basePath, issues);
+    const namespace = readIdentifier(entry.namespace, `${basePath}.namespace`, issues);
+    const metadataPath = readExternRelativePath(entry.path, `${basePath}.path`, issues);
+    if (namespace !== undefined && seenNamespaces.has(namespace)) {
+      issues.push({ path: `${basePath}.namespace`, message: `Duplicate metadata namespace '${namespace}'.` });
+    }
+    if (metadataPath !== undefined && seenPaths.has(metadataPath)) {
+      issues.push({ path: `${basePath}.path`, message: `Duplicate metadata path '${metadataPath}'.` });
+    }
+    if (namespace !== undefined) seenNamespaces.add(namespace);
+    if (metadataPath !== undefined) seenPaths.add(metadataPath);
+    if (namespace !== undefined && metadataPath !== undefined) {
+      result.push({ namespace, path: metadataPath });
+    }
+  });
+  return result;
+}
+
+function readModuleExport(
+  value: unknown,
+  path: string,
+  issues: ProjectFileIssue[],
+): ProjectModuleExportDefinition | undefined {
+  if (!isRecord(value)) {
+    issues.push({ path, message: "Expected an export object." });
+    return undefined;
+  }
+  rejectUnknownKeys(value, ["formatId", "outputRoot", "extension"], path, issues);
+  const formatId = readIdentifier(value.formatId, `${path}.formatId`, issues);
+  const outputRoot = readConfigRelativePath(value.outputRoot, `${path}.outputRoot`, issues);
+  const extension = readExtension(value.extension, `${path}.extension`, issues);
+  if (formatId === undefined || outputRoot === undefined || extension === undefined) return undefined;
+  return { formatId, outputRoot, extension };
+}
+
+function readExternRelativePath(value: unknown, path: string, issues: ProjectFileIssue[]): string | undefined {
+  if (typeof value !== "string" || !isSafeExternRelativePath(value)) {
+    issues.push({ path, message: "Expected a normalized relative path inside externRoot." });
+    return undefined;
+  }
+  return value;
+}
+
+function readConfigRelativePath(value: unknown, path: string, issues: ProjectFileIssue[]): string | undefined {
+  if (typeof value !== "string" || !isSafeProjectRelativePath(value)) {
+    issues.push({ path, message: "Expected a normalized relative path inside Config." });
+    return undefined;
+  }
+  return normalizeRelativePath(value);
+}
+
+function readExtension(value: unknown, path: string, issues: ProjectFileIssue[]): string | undefined {
+  if (typeof value !== "string" || !/^\.[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(value) || value.includes("/")) {
+    issues.push({ path, message: "Expected an extension beginning with '.' and containing no path separators." });
+    return undefined;
+  }
+  return value;
+}
+
+function isSafeProjectRelativePath(value: string): boolean {
+  return value === "." || (value.length > 0
+    && !value.startsWith("/")
+    && !/^[A-Za-z]:[\\/]/u.test(value)
+    && !value.includes("\\")
+    && !value.includes("//")
+    && !/[\u0000-\u001f\u007f-\u009f]/u.test(value)
+    && value.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== ".."));
+}
+
+function isSafeExternRelativePath(value: string): boolean {
+  return value.length > 0
+    && !value.startsWith("/")
+    && !/^[A-Za-z]:[\\/]/u.test(value)
+    && !value.includes("\\")
+    && !value.includes("//")
+    && !/[\u0000-\u001f\u007f-\u009f]/u.test(value)
+    && value.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
+}
+
+function isSafeExternRootPath(value: string): boolean {
+  return value.length > 0
+    && !value.startsWith("/")
+    && !/^[A-Za-z]:[\\/]/u.test(value)
+    && !value.includes("\\")
+    && !value.includes("//")
+    && !/[\u0000-\u001f\u007f-\u009f]/u.test(value)
+    && value.split("/").every((segment) => segment.length > 0 && segment !== "." || segment === ".");
+}
+
 function readModules(
   value: unknown,
   issues: ProjectFileIssue[],
@@ -226,10 +417,12 @@ function readModules(
       return;
     }
 
-    rejectUnknownKeys(entry, ["id", "entry", "options", "hash"], basePath, issues);
+    rejectUnknownKeys(entry, ["id", "entry", "typeMetadata", "export", "options", "hash"], basePath, issues);
 
     const id = readIdentifier(entry.id, `${basePath}.id`, issues);
     const moduleEntry = readModuleEntry(entry.entry, `${basePath}.entry`, issues);
+    const typeMetadata = readTypeMetadata(entry.typeMetadata, `${basePath}.typeMetadata`, issues, false);
+    const exportDefinition = readModuleExport(entry.export, `${basePath}.export`, issues);
     const options = entry.options === undefined
       ? undefined
       : readModuleOptions(entry.options, `${basePath}.options`, issues);
@@ -246,16 +439,39 @@ function readModules(
 
     const optionsValid = entry.options === undefined || options !== undefined;
     const hashValid = entry.hash === undefined || hash !== undefined;
-    if (id !== undefined && moduleEntry !== undefined && optionsValid && hashValid) {
+    const metadataValid = typeMetadata !== undefined;
+    if (id !== undefined && moduleEntry !== undefined && typeMetadata !== undefined && exportDefinition !== undefined && optionsValid && hashValid && metadataValid) {
       result.push({
         id,
         entry: moduleEntry,
+        typeMetadata,
+        export: exportDefinition,
         ...(options === undefined ? {} : { options }),
         ...(hash === undefined ? {} : { hash }),
       });
     }
   });
   return result;
+}
+
+function validateExportRoutes(modules: readonly ProjectModuleDefinition[], issues: ProjectFileIssue[]): void {
+  const formats = new Map<string, number>();
+  const destinations = new Map<string, number>();
+  modules.forEach((module, index) => {
+    const formatOwner = formats.get(module.export.formatId);
+    if (formatOwner !== undefined) {
+      issues.push({ path: `modules[${index}].export.formatId`, message: `formatId '${module.export.formatId}' is already declared by modules[${formatOwner}].` });
+    } else {
+      formats.set(module.export.formatId, index);
+    }
+    const destination = `${module.export.outputRoot}\0${module.export.extension}`;
+    const destinationOwner = destinations.get(destination);
+    if (destinationOwner !== undefined) {
+      issues.push({ path: `modules[${index}].export`, message: `outputRoot and extension duplicate modules[${destinationOwner}].` });
+    } else {
+      destinations.set(destination, index);
+    }
+  });
 }
 
 function readModuleEntry(
@@ -679,6 +895,161 @@ function normalizeRelativePath(value: string): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 解析新工程布局并执行宿主边界检查。解析基准是 Config 目录，externRoot
+ * 必须落在其父级工程目录内，所有已存在的路径段都不能是符号链接。
+ */
+export async function resolveProjectFilePaths(
+  projectFilePath: string | URL,
+  project: VisualBridgeProjectDefinition,
+): Promise<ProjectPathResolutionResult> {
+  const issues: ProjectPathResolutionIssue[] = [];
+  let projectPath: string;
+  try {
+    projectPath = fileURLToPath(projectFilePath instanceof URL ? projectFilePath : pathToFileURL(projectFilePath));
+  } catch (errorValue) {
+    return { success: false, issues: [{ path: "$", message: `Invalid project file path: ${describePathError(errorValue)}.` }] };
+  }
+  projectPath = path.resolve(projectPath);
+  if (path.basename(projectPath) !== PROJECT_FILE_NAME || path.basename(path.dirname(projectPath)) !== "Config") {
+    issues.push({ path: "$", message: `Project file must be named Config/${PROJECT_FILE_NAME}.` });
+  }
+  const configRootPath = path.dirname(projectPath);
+  const projectRootPath = path.dirname(configRootPath);
+  const projectRootBoundary = await existingRealPath(projectRootPath, "$", issues);
+  const externRootPath = path.resolve(configRootPath, ...project.externRoot.split("/"));
+  if (projectRootBoundary !== undefined && !isInside(projectRootBoundary, externRootPath)) {
+    issues.push({ path: "externRoot", message: "externRoot must stay inside the project root." });
+  }
+  const externResolved = await existingRealPath(externRootPath, "externRoot", issues);
+  const documentRootPaths = project.documentRoots.map((root, index) => {
+    const candidate = path.resolve(configRootPath, ...root.split("/"));
+    if (!isInside(configRootPath, candidate)) {
+      issues.push({ path: `documentRoots[${index}]`, message: "Document root must stay inside Config." });
+    }
+    return candidate;
+  });
+  const metadataPaths: string[] = [];
+  for (const [index, metadata] of project.typeMetadata.entries()) {
+    metadataPaths.push(externResolved === undefined
+      ? path.resolve(externRootPath, ...metadata.path.split("/"))
+      : await checkedChildPath(externResolved, metadata.path, `typeMetadata[${index}].path`, issues));
+  }
+  const modules: ResolvedProjectModulePaths[] = [];
+  if (externResolved !== undefined) {
+    for (const [index, module] of project.modules.entries()) {
+      const entryPath = await checkedChildPath(externResolved, module.entry, `modules[${index}].entry`, issues);
+      const typeMetadataPaths: string[] = [];
+      for (const [metadataIndex, metadata] of module.typeMetadata.entries()) {
+        typeMetadataPaths.push(await checkedChildPath(
+          externResolved,
+          metadata.path,
+          `modules[${index}].typeMetadata[${metadataIndex}].path`,
+          issues,
+        ));
+      }
+      const outputRootPath = path.resolve(configRootPath, ...module.export.outputRoot.split("/"));
+      if (!isInside(configRootPath, outputRootPath)) {
+        issues.push({ path: `modules[${index}].export.outputRoot`, message: "outputRoot must stay inside Config." });
+      }
+      modules.push({
+        id: module.id,
+        entryPath,
+        typeMetadataPaths,
+        outputRootPath,
+        formatId: module.export.formatId,
+        extension: module.export.extension,
+      });
+    }
+  }
+  for (const [index, outputRootPath] of documentRootPaths.entries()) {
+    await rejectSymlinkSegments(configRootPath, outputRootPath, `documentRoots[${index}]`, issues);
+  }
+  for (const [index, module] of modules.entries()) {
+    await rejectSymlinkSegments(configRootPath, module.outputRootPath, `modules[${index}].export.outputRoot`, issues);
+  }
+  if (issues.length > 0 || projectRootBoundary === undefined || externResolved === undefined) {
+    return { success: false, issues };
+  }
+  return {
+    success: true,
+    value: {
+      projectFilePath: projectPath,
+      projectRootPath: projectRootBoundary,
+      configRootPath,
+      externRootPath: externResolved,
+      projectRootUri: pathToFileURL(projectRootBoundary).href,
+      configRootUri: pathToFileURL(configRootPath).href,
+      externRootUri: pathToFileURL(externResolved).href,
+      documentRootPaths,
+      typeMetadataPaths: metadataPaths,
+      modules,
+    },
+  };
+}
+
+async function existingRealPath(
+  candidate: string,
+  issuePath: string,
+  issues: ProjectPathResolutionIssue[],
+): Promise<string | undefined> {
+  try {
+    await rejectSymlinkSegments(path.dirname(candidate), candidate, issuePath, issues);
+    return await realpath(candidate);
+  } catch (errorValue) {
+    issues.push({ path: issuePath, message: `Path '${candidate}' is unavailable: ${describePathError(errorValue)}.` });
+    return undefined;
+  }
+}
+
+async function checkedChildPath(
+  root: string,
+  relative: string,
+  issuePath: string,
+  issues: ProjectPathResolutionIssue[],
+): Promise<string> {
+  const candidate = path.resolve(root, ...relative.split("/"));
+  if (!isInside(root, candidate)) {
+    issues.push({ path: issuePath, message: "Path must stay inside externRoot." });
+  }
+  await rejectSymlinkSegments(root, candidate, issuePath, issues);
+  return candidate;
+}
+
+async function rejectSymlinkSegments(
+  root: string,
+  candidate: string,
+  issuePath: string,
+  issues: ProjectPathResolutionIssue[],
+): Promise<void> {
+  if (!isInside(root, candidate)) return;
+  const relative = path.relative(root, candidate);
+  let current = root;
+  for (const segment of relative === "" ? [] : relative.split(path.sep)) {
+    current = path.join(current, segment);
+    try {
+      const stat = await lstat(current);
+      if (stat.isSymbolicLink()) {
+        issues.push({ path: issuePath, message: `Path '${current}' uses a symbolic link.` });
+        return;
+      }
+    } catch (errorValue) {
+      if ((errorValue as NodeJS.ErrnoException).code === "ENOENT") return;
+      issues.push({ path: issuePath, message: `Unable to inspect '${current}': ${describePathError(errorValue)}.` });
+      return;
+    }
+  }
+}
+
+function isInside(root: string, candidate: string): boolean {
+  const relative = path.relative(path.resolve(root), path.resolve(candidate));
+  return relative === "" || (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
+function describePathError(errorValue: unknown): string {
+  return errorValue instanceof Error ? errorValue.message : String(errorValue);
 }
 
 function failure(path: string, message: string): ProjectFileParseResult {

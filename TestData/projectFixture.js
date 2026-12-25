@@ -6,7 +6,7 @@
 const { mkdir, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 
-const PROJECT_FILE_NAME = "VisualBridge.project.vbjson";
+const PROJECT_FILE_NAME = "VisualBridge.vbproject";
 const PROJECT_FORMAT_VERSION = 2;
 
 /**
@@ -17,9 +17,11 @@ function createTestProject(options = {}) {
   const {
     formatVersion = PROJECT_FORMAT_VERSION,
     projectId = "test.project",
-    documentRoots = ["Config"],
+    externRoot = "../VBExtern",
+    documentRoots = ["."],
     moduleRoot,
     modules = [],
+    typeMetadata = [],
     documentTypes = [],
     providers,
     extra,
@@ -27,9 +29,21 @@ function createTestProject(options = {}) {
   return {
     formatVersion,
     projectId,
+    externRoot,
+    typeMetadata,
     documentRoots,
     ...(moduleRoot === undefined ? {} : { moduleRoot }),
-    modules,
+    modules: modules.map((module) => module && typeof module === "object" && !Array.isArray(module)
+      ? {
+        typeMetadata: [],
+        export: {
+          formatId: `${typeof module.id === "string" ? module.id : "module"}.runtime.bytes`,
+          outputRoot: `Compiled/${typeof module.id === "string" ? module.id.replaceAll(".", "/") : "Runtime"}`,
+          extension: ".bytes",
+        },
+        ...module,
+      }
+      : module),
     documentTypes,
     ...(providers === undefined ? {} : { providers }),
     ...(extra === undefined ? {} : extra),
