@@ -90,7 +90,7 @@ test("module metadata may reference shared types while shared metadata cannot re
   const shared = metadata("game.shared");
   await writeFile(sharedPath, JSON.stringify(shared), "utf8");
   const moduleValue = metadata();
-  moduleValue.types[0].fields = [{ id: "base", name: "Base", tag: 1, type: "game.shared.Base", editor: {}, defaultValue: null }];
+  moduleValue.types[0].fields = [{ id: "base", name: "Base", tag: 1, type: "game.shared.Config", editor: {}, defaultValue: null }];
   moduleValue.sourceHash = computeTypeMetadataSourceHash({ ...moduleValue, sourceHash: undefined });
   await writeFile(paths.metadataPath, JSON.stringify(moduleValue), "utf8");
   const loader = await ModuleLoader.create({
