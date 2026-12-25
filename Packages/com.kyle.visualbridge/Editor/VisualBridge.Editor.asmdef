@@ -5,7 +5,8 @@
     "VisualBridge.Runtime",
     "VisualBridge.Debug",
     "VisualBridge.Debug.Bridge",
-    "Unity.Pipeline"
+    "Unity.Pipeline",
+    "Unity.Pipeline.Attributes"
   ],
   "includePlatforms": [
     "Editor"

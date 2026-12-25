@@ -98,6 +98,18 @@
         "icon": "$(new-file)"
       },
       {
+        "command": "visualbridge.exportConfigModule",
+        "title": "VisualBridge: Export Config Module",
+        "enablement": "visualbridge.hasProjects",
+        "icon": "$(export)"
+      },
+      {
+        "command": "visualbridge.exportConfigFiles",
+        "title": "VisualBridge: Export Config Files",
+        "enablement": "visualbridge.hasProjects",
+        "icon": "$(export)"
+      },
+      {
         "command": "visualbridge.safeDeleteElement",
         "title": "VisualBridge: Safe Delete Element",
         "enablement": "visualbridge.hasProjects",

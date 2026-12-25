@@ -36,7 +36,16 @@ namespace VisualBridge.Editor.ConfigExport
             using (var callbacks = new VisualBridgeConfigExportNdjsonCallbacks(fullEventsPath, request))
             {
                 var configIds = ResolveConfigSelection(service, request);
-                var result = service.Export(request.ModuleId, callbacks, configIds);
+                ExportResult result;
+                try
+                {
+                    result = service.Export(request.ModuleId, callbacks, configIds);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                    throw;
+                }
                 return JsonConvert.SerializeObject(new
                 {
                     version = ProtocolVersion,
@@ -124,6 +133,7 @@ namespace VisualBridge.Editor.ConfigExport
                 var normalized = NormalizePath(path);
                 var match = configs.FirstOrDefault(config =>
                     string.Equals(NormalizePath(config.RelativePath), normalized, StringComparison.Ordinal)
+                    || normalized.EndsWith("/" + NormalizePath(config.RelativePath), StringComparison.Ordinal)
                     || (module != null && string.Equals(
                         NormalizePath(Path.Combine(module.ConfigRootPath, path)),
                         NormalizePath(config.RelativePath),

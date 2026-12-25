@@ -52,6 +52,8 @@ Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.
 | `visualbridge.createStructuredDocument` | VisualBridge: Create Structured Config | 创建 Structured Config。 |
 | `visualbridge.createTableDocument` | VisualBridge: Create Table Document | 创建 CSV-compatible 或 XLSX Table。 |
 | `visualbridge.createDocument` | VisualBridge: Create Document | 按工程列出具有创建能力的 Document Type，选择后通过 Lifecycle 新建。 |
+| `visualbridge.exportConfigModule` | VisualBridge: Export Config Module | 选择 Project 和模块，通过 Unity CLI 导出模块全部配置并以事务方式写入目标目录。 |
+| `visualbridge.exportConfigFiles` | VisualBridge: Export Config Files | 选择 Project、模块和配置文件列表，通过 Unity CLI 导出指定配置并以事务方式写入目标目录。 |
 | `visualbridge.safeDeleteElement` | VisualBridge: Safe Delete Element | 由领域编辑器携带结构化目标发起元素 Safe Delete；不接受无目标的手工删除。 |
 | `visualbridge.manageUnsavedDocuments` | VisualBridge: Show Unsaved Documents | 聚焦 Unsaved Documents 视图；Lifecycle 的 workspaceDirty 报错也可直接打开。 |
 | `visualbridge.unsavedDocuments.refresh` | Refresh Unsaved Documents | 刷新未保存文档视图。 |

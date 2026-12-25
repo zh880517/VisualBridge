@@ -1,0 +1,26 @@
+{
+  "name": "@visualbridge/cli",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": {
+    "visualbridge": "dist/cli.js"
+  },
+  "engines": {
+    "node": "26.13.1"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/cli.test.mjs",
+    "test:e2e": "npm run build && node test/runUnityConfigExportE2E.mjs"
+  },
+  "dependencies": {
+    "@visualbridge/node-host": "*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "7.0.2"
+  }
+}

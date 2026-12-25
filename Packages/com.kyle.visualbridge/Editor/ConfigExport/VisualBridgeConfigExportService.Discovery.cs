@@ -139,6 +139,8 @@ namespace VisualBridge.Editor.ConfigExport
 
         private static string FirstString(JObject value, params string[] names)
         {
+            if (value == null)
+                return null;
             foreach (var name in names)
             {
                 var token = value[name];

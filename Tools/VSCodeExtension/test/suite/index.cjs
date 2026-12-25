@@ -18,6 +18,8 @@ const EXPECTED_COMMANDS = [
   "visualbridge.createGraphDocument",
   "visualbridge.createStructuredDocument",
   "visualbridge.createTableDocument",
+  "visualbridge.exportConfigFiles",
+  "visualbridge.exportConfigModule",
   "visualbridge.documentBrowser.create",
   "visualbridge.documentBrowser.copy",
   "visualbridge.documentBrowser.copyProblem",
