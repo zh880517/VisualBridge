@@ -70,6 +70,24 @@ namespace VisualBridge.Editor.ConfigExport
         string ConfigId,
         string RelativePath);
 
+    /// <summary>把模块 ID 映射到配置 writer 的 Editor 侧集成接口。</summary>
+    public interface IVisualBridgeConfigModuleIntegration
+    {
+        IVisualBridgeConfigWriter CreateWriter();
+    }
+
+    /// <summary>标记一个模块配置集成类型。模块 ID 由 attribute 提供，避免运行时注册表。</summary>
+    [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
+    public sealed class VisualBridgeConfigModuleAttribute : Attribute
+    {
+        public VisualBridgeConfigModuleAttribute(string moduleId)
+        {
+            ModuleId = moduleId;
+        }
+
+        public string ModuleId { get; }
+    }
+
     public enum VisualBridgeFieldState
     {
         Omitted,

@@ -4,7 +4,8 @@
   "references": [
     "VisualBridge.Runtime",
     "VisualBridge.Debug",
-    "VisualBridge.Debug.Bridge"
+    "VisualBridge.Debug.Bridge",
+    "Unity.Pipeline"
   ],
   "includePlatforms": [
     "Editor"

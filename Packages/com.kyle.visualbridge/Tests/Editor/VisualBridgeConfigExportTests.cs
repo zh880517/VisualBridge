@@ -50,6 +50,13 @@ namespace VisualBridge.Editor.Tests
             }
         }
 
+        [Test]
+        public void FindsModuleIntegrationByAttributeWithoutRegistration()
+        {
+            var writer = VisualBridgeConfigModuleIntegrationDiscovery.CreateWriter("test.discovery");
+            Assert.That(writer, Is.TypeOf<RecordingWriter>());
+        }
+
         private sealed class RecordingWriter : IVisualBridgeConfigWriter
         {
             public readonly List<string> ConfigIds = new List<string>();
@@ -75,6 +82,12 @@ namespace VisualBridge.Editor.Tests
             public void EndType() { }
             public void EndConfig() { }
             public byte[] ToBytes() { return new byte[] { 1 }; }
+        }
+
+        [VisualBridgeConfigModule("test.discovery")]
+        private sealed class TestModuleIntegration : IVisualBridgeConfigModuleIntegration
+        {
+            public IVisualBridgeConfigWriter CreateWriter() => new RecordingWriter();
         }
 
         private sealed class RecordingCallbacks : IVisualBridgeConfigExportCallbacks

@@ -70,59 +70,70 @@ namespace VisualBridge.Editor.ConfigExport
 
             request.Callbacks.OnModuleBegin(moduleInfo);
             var available = QueryConfigs(module.Id);
-                diagnostics.AddRange(available.Diagnostics);
-                var byId = available.Configs.ToDictionary(value => value.ConfigId, StringComparer.Ordinal);
-                var selected = SelectConfigs(request.ConfigIds, available.Configs, byId, diagnostics);
-                if (request.ConfigIds != null)
+            diagnostics.AddRange(available.Diagnostics);
+            var byId = available.Configs.ToDictionary(value => value.ConfigId, StringComparer.Ordinal);
+            var selected = SelectConfigs(request.ConfigIds, available.Configs, byId, diagnostics);
+            if (request.ConfigIds != null)
+            {
+                foreach (var configId in request.ConfigIds.Where(value => value == null || !byId.ContainsKey(value)))
                 {
-                    foreach (var configId in request.ConfigIds.Where(value => value == null || !byId.ContainsKey(value)))
-                    {
-                        var diagnostic = diagnostics.Last(value => value.Code == "config.unknownId" && string.Equals(value.Path, configId, StringComparison.Ordinal));
-                        request.Callbacks.OnConfigSkipped(new ConfigInfo(module.Id, configId, string.Empty), diagnostic);
-                    }
+                    var diagnostic = diagnostics.Last(value => value.Code == "config.unknownId" && string.Equals(value.Path, configId, StringComparison.Ordinal));
+                    request.Callbacks.OnConfigSkipped(new ConfigInfo(module.Id, configId, string.Empty), diagnostic);
                 }
-                if (selected.Count == 0)
-                    return FinishExport(request, moduleInfo, exported, diagnostics);
-                var plans = LoadModuleTypes(module, selected, diagnostics);
-                if (plans == null)
-                    return FinishExport(request, moduleInfo, exported, diagnostics);
+            }
+            if (selected.Count == 0)
+                return FinishExport(request, moduleInfo, exported, diagnostics);
+            var plans = LoadModuleTypes(module, selected, diagnostics);
+            if (plans == null)
+                return FinishExport(request, moduleInfo, exported, diagnostics);
 
-                var parsed = new List<ParsedConfig>(selected.Count);
-                foreach (var config in selected)
+            var parsed = new List<ParsedConfig>(selected.Count);
+            foreach (var config in selected)
+            {
+                try
                 {
-                    try
-                    {
-                        var path = VisualBridgeAuthoringProjectParser.ResolveInsideProject(project, config.RelativePath, config.RelativePath);
-                        var json = VisualBridgeIntegrationProfileLoader.ReadStrictObject(path, "config.invalidJson");
-                        var type = ResolveTypePlan(config, json, plans);
-                        parsed.Add(new ParsedConfig(config, json, type));
-                    }
-                    catch (VisualBridgeIntegrationException exception)
-                    {
-                        var diagnostic = ToDiagnostic(exception, config.RelativePath);
-                        diagnostics.Add(diagnostic);
-                        request.Callbacks.OnConfigSkipped(config, diagnostic);
-                        request.Callbacks.OnConfigEnd(config);
-                    }
+                    var path = VisualBridgeAuthoringProjectParser.ResolveInsideProject(project, config.RelativePath, config.RelativePath);
+                    var json = VisualBridgeIntegrationProfileLoader.ReadStrictObject(path, "config.invalidJson");
+                    var type = ResolveTypePlan(config, json, plans);
+                    parsed.Add(new ParsedConfig(config, json, type));
                 }
+                catch (VisualBridgeIntegrationException exception)
+                {
+                    var diagnostic = ToDiagnostic(exception, config.RelativePath);
+                    diagnostics.Add(diagnostic);
+                    request.Callbacks.OnConfigSkipped(config, diagnostic);
+                    request.Callbacks.OnConfigEnd(config);
+                }
+            }
 
-                // 先完成全部配置解析，再开始任何 Writer/Callbacks Visitor 事件。
-                foreach (var config in parsed)
-                {
-                    request.Callbacks.OnConfigBegin(config.Info);
-                    request.Writer.BeginConfig(new VisualBridgeExportContext(
-                        config.Info.ModuleId,
-                        config.Info.ConfigId,
-                        config.Info.RelativePath));
-                    EmitType(request.Writer, config.Type, config.Json, VisualBridgeTypeMode.Static, null);
-                    request.Writer.EndConfig();
-                    var bytes = request.Writer.ToBytes();
-                    request.Callbacks.OnConfigWritten(config.Info, bytes);
-                    request.Callbacks.OnConfigEnd(config.Info);
-                    exported.Add(config.Info);
-                }
+            // 先完成全部配置解析，再开始任何 Writer/Callbacks Visitor 事件。
+            foreach (var config in parsed)
+            {
+                request.Callbacks.OnConfigBegin(config.Info);
+                request.Writer.BeginConfig(new VisualBridgeExportContext(
+                    config.Info.ModuleId,
+                    config.Info.ConfigId,
+                    config.Info.RelativePath));
+                EmitType(request.Writer, config.Type, config.Json, VisualBridgeTypeMode.Static, null);
+                request.Writer.EndConfig();
+                var bytes = request.Writer.ToBytes();
+                request.Callbacks.OnConfigWritten(config.Info, bytes);
+                request.Callbacks.OnConfigEnd(config.Info);
+                exported.Add(config.Info);
+            }
 
             return FinishExport(request, moduleInfo, exported, diagnostics);
+        }
+
+        public ExportResult Export(
+            string moduleId,
+            IVisualBridgeConfigExportCallbacks callbacks,
+            IReadOnlyList<string> configIds = null)
+        {
+            if (callbacks == null)
+                throw new ArgumentNullException(nameof(callbacks));
+            var writer = VisualBridgeConfigModuleIntegrationDiscovery.CreateWriter(moduleId);
+            return Export(new ExportRequest(writer, callbacks, moduleId, configIds));
         }
 
         public ExportResult Export(VisualBridgeExportRequest request)

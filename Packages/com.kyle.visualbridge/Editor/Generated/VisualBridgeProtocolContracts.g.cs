@@ -26,6 +26,7 @@ namespace VisualBridge.Protocol.Generated
     public static class VisualBridgeSchemaRegistry
     {
         public const string VisualBridgeCatalogSourceSha256 = "56f5fb5cdbbc911c178eb8500e8f2279bdf8ded0c652f2db5da23d1d37a179c4";
+        public const string VisualBridgeConfigExportSha256 = "341b0c128eedc33346f4aa54f4f271cce6f1bc36ec274961839847a61f819438";
         public const string VisualBridgeEditorBridgeSha256 = "6961c6fef1e2e45a09374b8e9c25c5de1817d85d940af233f640903ba6c42e2a";
         public const string VisualBridgeEntityCatalogSha256 = "9d9501dca2b2e62946a42368b3406f8ae8b9f8154b94f5311b429d3160bec593";
         public const string VisualBridgeGraphCatalogSha256 = "b7fb04d60a986b1ba4c1cf95ec3d9655341af0ff24d8ab215052ae172709d0d2";
@@ -41,6 +42,7 @@ namespace VisualBridge.Protocol.Generated
             new VisualBridgeSchemaContract[]
             {
                 new VisualBridgeSchemaContract("Schema/visualbridge-catalog-source.schema.json", "https://visualbridge.dev/schema/visualbridge-catalog-source.schema.json", VisualBridgeCatalogSourceSha256),
+                new VisualBridgeSchemaContract("Schema/visualbridge-config-export.schema.json", "https://visualbridge.dev/schema/visualbridge-config-export.schema.json", VisualBridgeConfigExportSha256),
                 new VisualBridgeSchemaContract("Schema/visualbridge-editor-bridge.schema.json", "https://visualbridge.dev/schema/visualbridge-editor-bridge.schema.json", VisualBridgeEditorBridgeSha256),
                 new VisualBridgeSchemaContract("Schema/visualbridge-entity-catalog.schema.json", "https://visualbridge.dev/schema/visualbridge-entity-catalog.schema.json", VisualBridgeEntityCatalogSha256),
                 new VisualBridgeSchemaContract("Schema/visualbridge-graph-catalog.schema.json", "https://visualbridge.dev/schema/visualbridge-graph-catalog.schema.json", VisualBridgeGraphCatalogSha256),
@@ -72,6 +74,55 @@ namespace VisualBridge.Protocol.Generated.VisualBridgeCatalogSource
 
         [DataMember(Name = "status", IsRequired = true, EmitDefaultValue = true, Order = 3)]
         public string Status { get; set; } = null!;
+    }
+}
+
+namespace VisualBridge.Protocol.Generated.VisualBridgeConfigExport
+{
+    // JSON Schema：https://visualbridge.dev/schema/visualbridge-config-export.schema.json
+    [DataContract]
+    public sealed class Diagnostic
+    {
+        [DataMember(Name = "code", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string Code { get; set; } = null!;
+
+        [DataMember(Name = "message", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public string Message { get; set; } = null!;
+
+        [DataMember(Name = "path", IsRequired = false, EmitDefaultValue = false, Order = 2)]
+        public object? Path { get; set; }
+    }
+
+    [DataContract]
+    public sealed class EventBase
+    {
+        [DataMember(Name = "type", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string Type { get; set; } = null!;
+
+        [DataMember(Name = "version", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public int Version { get; set; }
+    }
+
+    [DataContract]
+    public sealed class RequestBase
+    {
+        [DataMember(Name = "configIds", IsRequired = false, EmitDefaultValue = false, Order = 0)]
+        public IReadOnlyList<string>? ConfigIds { get; set; }
+
+        [DataMember(Name = "configPaths", IsRequired = false, EmitDefaultValue = false, Order = 1)]
+        public IReadOnlyList<string>? ConfigPaths { get; set; }
+
+        [DataMember(Name = "moduleId", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public string ModuleId { get; set; } = null!;
+
+        [DataMember(Name = "requestId", IsRequired = false, EmitDefaultValue = false, Order = 3)]
+        public string? RequestId { get; set; }
+
+        [DataMember(Name = "type", IsRequired = true, EmitDefaultValue = true, Order = 4)]
+        public string Type { get; set; } = null!;
+
+        [DataMember(Name = "version", IsRequired = true, EmitDefaultValue = true, Order = 5)]
+        public int Version { get; set; }
     }
 }
 

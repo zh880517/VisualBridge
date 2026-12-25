@@ -69,7 +69,7 @@
 
 本服务只负责从 Authoring 配置产生调用方要求的写出事件，目标工程负责读取和解释最终文件。该服务、Writer/Callbacks 接口和结果结构全部位于 `VisualBridge.Editor`，不进入 `VisualBridge.Runtime`。
 
-RCE-01 至 RCE-05 已在 `VisualBridge.Editor.ConfigExport` 落地。实现复用 Authoring Project 与 Integration Profile 的路径校验，使用 Document Type Catalog JSON 作为默认类型定义，并允许模块 options 指定模块定义或 preset JSON。Writer 和 Callbacks 仍由调用方实现，输出文件事务、回滚、固定二进制编码和游戏内读取均不属于 VisualBridge。
+RCE-01 至 RCE-05 已在 `VisualBridge.Editor.ConfigExport` 落地。实现复用 Authoring Project 与 Integration Profile 的路径校验，使用 Document Type Catalog JSON 作为默认类型定义，并允许模块 options 指定模块定义或 preset JSON。Writer 和 Callbacks 仍由调用方实现。对于模块侧集成，可以让实现 `IVisualBridgeConfigModuleIntegration` 的 Editor 类型标记 `[VisualBridgeConfigModule("module.id")]`，服务通过 Unity `TypeCache` 自动发现 writer，不需要额外注册表。输出文件事务、回滚、固定二进制编码和游戏内读取均不属于 VisualBridge。
 
 - 工具提供模块枚举接口、按模块获取配置列表的接口，以及获取配置依赖关系的接口。
 - 模块枚举接口按 Project 中的模块声明顺序返回模块，不按模块 ID 或物理路径重新排序。

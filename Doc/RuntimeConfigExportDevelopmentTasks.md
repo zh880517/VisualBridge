@@ -286,6 +286,12 @@ flowchart TD
 
 同步更新正式架构文档、Backlog 和文档目录。测试不要求引入固定二进制样例，也不要求实现游戏侧读取。
 
+### Unity CLI 调用约定
+
+Unity CLI 调用使用 `visualbridge.config_export` Pipeline 命令。调用方把统一请求写入 JSON 文件，并通过 `--request-path` 传入；命令把 Writer/Callbacks 事件写入 `--events-path` 指定的 NDJSON 文件。请求支持整个模块、配置 ID 列表和配置相对路径列表。
+
+模块侧 writer 不使用注册表。实现 `IVisualBridgeConfigModuleIntegration` 的 Editor 类型在类型上标记 `[VisualBridgeConfigModule("module.id")]`，导出服务通过 Unity `TypeCache` 按模块 ID 查找并实例化该类型。没有精确模块集成时，CLI 使用内部传输 writer 产生事件载荷，该载荷不是游戏运行时固定二进制格式。
+
 ## 完成标准
 
 - 调用方可以通过模块、配置和依赖接口选择导出范围；

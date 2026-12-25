@@ -1,0 +1,462 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://visualbridge.dev/schema/visualbridge-config-export.schema.json",
+  "title": "VisualBridge Config Export Protocol V1",
+  "description": "VisualBridge.Editor 配置导出的请求与 NDJSON 事件协议。",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/event"
+    }
+  ],
+  "$defs": {
+    "version": {
+      "const": 1
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "requestBase": {
+      "type": "object",
+      "required": [
+        "type",
+        "version",
+        "moduleId"
+      ],
+      "properties": {
+        "type": {
+          "const": "configExportRequest"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "configPaths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/requestBase"
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "configIds"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "configPaths"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/requestBase"
+            },
+            {
+              "required": [
+                "configIds"
+              ]
+            },
+            {
+              "not": {
+                "type": "object",
+                "required": [
+                  "configPaths"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/requestBase"
+            },
+            {
+              "required": [
+                "configPaths"
+              ]
+            },
+            {
+              "not": {
+                "type": "object",
+                "required": [
+                  "configIds"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "eventBase": {
+      "type": "object",
+      "required": [
+        "type",
+        "version"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        }
+      }
+    },
+    "exportBegin": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/eventBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "moduleId"
+          ],
+          "properties": {
+            "type": {
+              "const": "exportBegin"
+            },
+            "moduleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "requestId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "moduleBegin": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/eventBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "moduleId",
+            "configRootPath"
+          ],
+          "properties": {
+            "type": {
+              "const": "moduleBegin"
+            },
+            "moduleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "configRootPath": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "configBegin": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/eventBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "moduleId",
+            "configId",
+            "relativePath"
+          ],
+          "properties": {
+            "type": {
+              "const": "configBegin"
+            },
+            "moduleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "configId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "relativePath": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "configWritten": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/eventBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "moduleId",
+            "configId",
+            "relativePath",
+            "payloadBase64",
+            "byteLength",
+            "sha256"
+          ],
+          "properties": {
+            "type": {
+              "const": "configWritten"
+            },
+            "moduleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "configId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "relativePath": {
+              "type": "string",
+              "minLength": 1
+            },
+            "payloadBase64": {
+              "type": "string"
+            },
+            "byteLength": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "configSkipped": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/eventBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "moduleId",
+            "configId",
+            "diagnostic"
+          ],
+          "properties": {
+            "type": {
+              "const": "configSkipped"
+            },
+            "moduleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "configId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "relativePath": {
+              "type": "string"
+            },
+            "diagnostic": {
+              "$ref": "#/$defs/diagnostic"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "configEnd": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/eventBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "moduleId",
+            "configId"
+          ],
+          "properties": {
+            "type": {
+              "const": "configEnd"
+            },
+            "moduleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "configId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "moduleEnd": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/eventBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "moduleId"
+          ],
+          "properties": {
+            "type": {
+              "const": "moduleEnd"
+            },
+            "moduleId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "exportEnd": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/eventBase"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "success",
+            "exportedCount",
+            "diagnostics"
+          ],
+          "properties": {
+            "type": {
+              "const": "exportEnd"
+            },
+            "success": {
+              "type": "boolean"
+            },
+            "exportedCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/diagnostic"
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "event": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/exportBegin"
+        },
+        {
+          "$ref": "#/$defs/moduleBegin"
+        },
+        {
+          "$ref": "#/$defs/configBegin"
+        },
+        {
+          "$ref": "#/$defs/configWritten"
+        },
+        {
+          "$ref": "#/$defs/configSkipped"
+        },
+        {
+          "$ref": "#/$defs/configEnd"
+        },
+        {
+          "$ref": "#/$defs/moduleEnd"
+        },
+        {
+          "$ref": "#/$defs/exportEnd"
+        }
+      ]
+    }
+  }
+}

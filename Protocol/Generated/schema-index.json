@@ -65,6 +65,27 @@
       ]
     },
     {
+      "file": "Schema/visualbridge-config-export.schema.json",
+      "id": "https://visualbridge.dev/schema/visualbridge-config-export.schema.json",
+      "sha256": "341b0c128eedc33346f4aa54f4f271cce6f1bc36ec274961839847a61f819438",
+      "definitions": [
+        "configBegin",
+        "configEnd",
+        "configSkipped",
+        "configWritten",
+        "diagnostic",
+        "event",
+        "eventBase",
+        "exportBegin",
+        "exportEnd",
+        "moduleBegin",
+        "moduleEnd",
+        "request",
+        "requestBase",
+        "version"
+      ]
+    },
+    {
       "file": "Schema/visualbridge-editor-bridge.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-editor-bridge.schema.json",
       "sha256": "6961c6fef1e2e45a09374b8e9c25c5de1817d85d940af233f640903ba6c42e2a",
