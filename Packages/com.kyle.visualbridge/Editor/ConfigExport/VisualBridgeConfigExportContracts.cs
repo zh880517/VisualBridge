@@ -1,5 +1,16 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
+
+#if !NET5_0_OR_GREATER
+namespace System.Runtime.CompilerServices
+{
+    internal static class IsExternalInit
+    {
+    }
+}
+#endif
 
 namespace VisualBridge.Editor.ConfigExport
 {
@@ -38,6 +49,13 @@ namespace VisualBridge.Editor.ConfigExport
         IReadOnlyList<Diagnostic> Diagnostics);
 
     public sealed record ExportRequest(
+        IVisualBridgeConfigWriter Writer,
+        IVisualBridgeConfigExportCallbacks Callbacks,
+        string ModuleId,
+        IReadOnlyList<string>? ConfigIds);
+
+    // 保留文档示例中的名称，同时与 ExportRequest 使用同一数据契约。
+    public sealed record VisualBridgeExportRequest(
         IVisualBridgeConfigWriter Writer,
         IVisualBridgeConfigExportCallbacks Callbacks,
         string ModuleId,
