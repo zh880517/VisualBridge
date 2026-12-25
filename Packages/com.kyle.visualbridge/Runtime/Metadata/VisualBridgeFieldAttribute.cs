@@ -21,6 +21,15 @@ namespace VisualBridge.Runtime
 
         public int Order { get; set; }
 
+        /// <summary>运行时序列化使用的稳定字段 Tag，必须显式声明。</summary>
+        public int Tag { get; set; } = -1;
+
+        /// <summary>字段引用类型是否允许派生类型。</summary>
+        public bool AllowDerivedTypes { get; set; }
+
+        /// <summary>集合元素引用类型是否允许派生类型。</summary>
+        public bool AllowDerivedElementTypes { get; set; }
+
         public string DataTypeId { get; set; }
 
         public string DefaultJson { get; set; }

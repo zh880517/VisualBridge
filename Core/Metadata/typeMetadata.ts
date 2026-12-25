@@ -22,10 +22,15 @@ export interface TypeMetadataDocument {
   readonly types: readonly TypeMetadataType[];
 }
 
+export interface TypeMetadataReferenceFlags {
+  readonly allowDerivedTypes?: boolean;
+  readonly allowDerivedElementTypes?: boolean;
+}
+
 export type TypeMetadataTypeReference =
-  | { readonly kind: "named"; readonly typeId: string }
-  | { readonly kind: "array" | "list" | "set"; readonly element: TypeMetadataTypeReference }
-  | { readonly kind: "dictionary"; readonly key: TypeMetadataTypeReference; readonly value: TypeMetadataTypeReference };
+  | ({ readonly kind: "named"; readonly typeId: string } & TypeMetadataReferenceFlags)
+  | ({ readonly kind: "array" | "list" | "set"; readonly element: TypeMetadataTypeReference } & TypeMetadataReferenceFlags)
+  | ({ readonly kind: "dictionary"; readonly key: TypeMetadataTypeReference; readonly value: TypeMetadataTypeReference } & TypeMetadataReferenceFlags);
 
 export interface TypeMetadataField {
   readonly id: string;
@@ -223,23 +228,41 @@ function readTypeReference(value: unknown, path: string, issues: TypeMetadataIss
   if (!isRecord(value)) { issues.push(issue("metadata.invalidTypeReference", path, "Expected a type ID or recursive type object.")); return undefined; }
   const kind = readIdentifier(value.kind, `${path}.kind`, issues);
   if (kind === "array" || kind === "list" || kind === "set") {
-    rejectKeys(value, ["kind", "element"], path, issues);
+    rejectKeys(value, ["kind", "element", "allowDerivedTypes", "allowDerivedElementTypes"], path, issues);
     const element = readTypeReference(value.element, `${path}.element`, issues);
-    return element === undefined ? undefined : { kind, element };
+    const flags = readReferenceFlags(value, path, issues);
+    return element === undefined ? undefined : { kind, element, ...flags };
   }
   if (kind === "dictionary") {
-    rejectKeys(value, ["kind", "key", "value"], path, issues);
+    rejectKeys(value, ["kind", "key", "value", "allowDerivedTypes", "allowDerivedElementTypes"], path, issues);
     const key = readTypeReference(value.key, `${path}.key`, issues);
     const valueType = readTypeReference(value.value, `${path}.value`, issues);
-    return key === undefined || valueType === undefined ? undefined : { kind, key, value: valueType };
+    const flags = readReferenceFlags(value, path, issues);
+    return key === undefined || valueType === undefined ? undefined : { kind, key, value: valueType, ...flags };
   }
   if (kind === "named" || kind === "type" || kind === "primitive") {
-    rejectKeys(value, ["kind", "typeId"], path, issues);
+    rejectKeys(value, ["kind", "typeId", "allowDerivedTypes", "allowDerivedElementTypes"], path, issues);
     const typeId = readIdentifier(value.typeId, `${path}.typeId`, issues);
-    return typeId === undefined ? undefined : { kind: "named", typeId };
+    const flags = readReferenceFlags(value, path, issues);
+    return typeId === undefined ? undefined : { kind: "named", typeId, ...flags };
   }
   issues.push(issue("metadata.invalidTypeReference", `${path}.kind`, "Type reference kind must be named, primitive, array, list, dictionary or set."));
   return undefined;
+}
+
+function readReferenceFlags(
+  value: Record<string, unknown>,
+  path: string,
+  issues: TypeMetadataIssue[],
+): TypeMetadataReferenceFlags {
+  const flags: TypeMetadataReferenceFlags = {};
+  for (const key of ["allowDerivedTypes", "allowDerivedElementTypes"] as const) {
+    if (value[key] !== undefined) {
+      if (typeof value[key] !== "boolean") issues.push(issue("metadata.invalidBoolean", `${path}.${key}`, "Expected a boolean."));
+      else Object.assign(flags, { [key]: value[key] });
+    }
+  }
+  return flags;
 }
 
 function validateReference(value: TypeMetadataTypeReference, path: string, typeIds: ReadonlySet<string>, issues: TypeMetadataIssue[]): void {

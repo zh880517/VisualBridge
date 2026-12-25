@@ -383,13 +383,13 @@ export namespace VisualBridgeTableCatalog {
 // $id: https://visualbridge.dev/schema/visualbridge-type-metadata.schema.json
 export namespace VisualBridgeTypeMetadata {
   export type Root = { readonly "formatVersion": 1; readonly "namespace": Identifier; readonly "sourceHash": string; readonly "types": readonly Type[] };
-  export type ArrayReference = { readonly "element": TypeReference; readonly "kind": "array" };
-  export type DictionaryReference = { readonly "key": TypeReference; readonly "kind": "dictionary"; readonly "value": TypeReference };
+  export type ArrayReference = { readonly "allowDerivedElementTypes"?: boolean; readonly "allowDerivedTypes"?: boolean; readonly "element": TypeReference; readonly "kind": "array" };
+  export type DictionaryReference = { readonly "allowDerivedElementTypes"?: boolean; readonly "allowDerivedTypes"?: boolean; readonly "key": TypeReference; readonly "kind": "dictionary"; readonly "value": TypeReference };
   export type Field = { readonly "defaultValue": unknown; readonly "editor": unknown; readonly "id": Identifier; readonly "name": string; readonly "tag": number; readonly "type": TypeReference };
   export type Identifier = string;
-  export type ListReference = { readonly "element": TypeReference; readonly "kind": "list" };
-  export type NamedReference = { readonly "kind": "named" | "type" | "primitive"; readonly "typeId": Identifier };
-  export type SetReference = { readonly "element": TypeReference; readonly "kind": "set" };
+  export type ListReference = { readonly "allowDerivedElementTypes"?: boolean; readonly "allowDerivedTypes"?: boolean; readonly "element": TypeReference; readonly "kind": "list" };
+  export type NamedReference = { readonly "allowDerivedElementTypes"?: boolean; readonly "allowDerivedTypes"?: boolean; readonly "kind": "named" | "type" | "primitive"; readonly "typeId": Identifier };
+  export type SetReference = { readonly "allowDerivedElementTypes"?: boolean; readonly "allowDerivedTypes"?: boolean; readonly "element": TypeReference; readonly "kind": "set" };
   export type Type = { readonly "allowedDerivedTypeIds"?: readonly Identifier[]; readonly "csharpType": string; readonly "fields": readonly Field[]; readonly "isValueType": boolean; readonly "kind": Identifier; readonly "reservedTags"?: readonly number[]; readonly "supportsDerivedTypes": boolean; readonly "typeId": Identifier };
   export type TypeReference = ((Identifier) & (string)) | (NamedReference) | (ArrayReference) | (ListReference) | (SetReference) | (DictionaryReference);
 }

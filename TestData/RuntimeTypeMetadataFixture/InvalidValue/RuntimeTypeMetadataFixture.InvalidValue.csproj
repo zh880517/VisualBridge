@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\Packages\com.kyle.visualbridge\Runtime\Metadata\VisualBridgeFieldAttribute.cs" Link="VisualBridgeFieldAttribute.cs" />
+    <Compile Include="..\..\..\Packages\com.kyle.visualbridge\Runtime\Metadata\VisualBridgeEditorKind.cs" Link="VisualBridgeEditorKind.cs" />
+  </ItemGroup>
+</Project>

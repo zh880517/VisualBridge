@@ -77,26 +77,28 @@
       "required": ["kind", "typeId"],
       "properties": {
         "kind": { "enum": ["named", "type", "primitive"] },
-        "typeId": { "$ref": "#/$defs/identifier" }
+        "typeId": { "$ref": "#/$defs/identifier" },
+        "allowDerivedTypes": { "type": "boolean" },
+        "allowDerivedElementTypes": { "type": "boolean" }
       },
       "additionalProperties": false
     },
     "arrayReference": {
       "type": "object",
       "required": ["kind", "element"],
-      "properties": { "kind": { "const": "array" }, "element": { "$ref": "#/$defs/typeReference" } },
+      "properties": { "kind": { "const": "array" }, "element": { "$ref": "#/$defs/typeReference" }, "allowDerivedTypes": { "type": "boolean" }, "allowDerivedElementTypes": { "type": "boolean" } },
       "additionalProperties": false
     },
     "listReference": {
       "type": "object",
       "required": ["kind", "element"],
-      "properties": { "kind": { "const": "list" }, "element": { "$ref": "#/$defs/typeReference" } },
+      "properties": { "kind": { "const": "list" }, "element": { "$ref": "#/$defs/typeReference" }, "allowDerivedTypes": { "type": "boolean" }, "allowDerivedElementTypes": { "type": "boolean" } },
       "additionalProperties": false
     },
     "setReference": {
       "type": "object",
       "required": ["kind", "element"],
-      "properties": { "kind": { "const": "set" }, "element": { "$ref": "#/$defs/typeReference" } },
+      "properties": { "kind": { "const": "set" }, "element": { "$ref": "#/$defs/typeReference" }, "allowDerivedTypes": { "type": "boolean" }, "allowDerivedElementTypes": { "type": "boolean" } },
       "additionalProperties": false
     },
     "dictionaryReference": {
@@ -105,7 +107,9 @@
       "properties": {
         "kind": { "const": "dictionary" },
         "key": { "$ref": "#/$defs/typeReference" },
-        "value": { "$ref": "#/$defs/typeReference" }
+        "value": { "$ref": "#/$defs/typeReference" },
+        "allowDerivedTypes": { "type": "boolean" },
+        "allowDerivedElementTypes": { "type": "boolean" }
       },
       "additionalProperties": false
     }

@@ -1,0 +1,116 @@
+{
+  "formatVersion": 1,
+  "namespace": "RuntimeTypeMetadataFixture",
+  "sourceHash": "sha256:20456a6aeb749d4078d527835a55140227441a527f5682202ec7f1b62c927405",
+  "types": [
+    {
+      "allowedDerivedTypeIds": [],
+      "csharpType": "RuntimeTypeMetadataFixture.Item",
+      "fields": [
+        {
+          "defaultValue": "item",
+          "editor": {
+            "integer": false,
+            "kind": "auto",
+            "readOnly": false
+          },
+          "id": "name",
+          "name": "Name",
+          "tag": 1,
+          "type": {
+            "kind": "named",
+            "typeId": "string"
+          }
+        }
+      ],
+      "isValueType": false,
+      "kind": "class",
+      "reservedTags": [],
+      "supportsDerivedTypes": false,
+      "typeId": "RuntimeTypeMetadataFixture.Item"
+    },
+    {
+      "allowedDerivedTypeIds": [],
+      "csharpType": "RuntimeTypeMetadataFixture.Player",
+      "fields": [
+        {
+          "defaultValue": null,
+          "editor": {
+            "integer": false,
+            "kind": "text",
+            "readOnly": false
+          },
+          "id": "id",
+          "name": "Id",
+          "tag": 1,
+          "type": {
+            "kind": "named",
+            "typeId": "string"
+          }
+        },
+        {
+          "defaultValue": null,
+          "editor": {
+            "integer": false,
+            "kind": "auto",
+            "readOnly": false
+          },
+          "id": "item",
+          "name": "Item",
+          "tag": 2,
+          "type": {
+            "allowDerivedTypes": true,
+            "kind": "named",
+            "typeId": "RuntimeTypeMetadataFixture.Item"
+          }
+        },
+        {
+          "defaultValue": null,
+          "editor": {
+            "integer": false,
+            "kind": "auto",
+            "readOnly": false
+          },
+          "id": "items",
+          "name": "Items",
+          "tag": 3,
+          "type": {
+            "element": {
+              "allowDerivedElementTypes": true,
+              "kind": "named",
+              "typeId": "RuntimeTypeMetadataFixture.Item"
+            },
+            "kind": "list"
+          }
+        },
+        {
+          "defaultValue": null,
+          "editor": {
+            "integer": false,
+            "kind": "auto",
+            "readOnly": false
+          },
+          "id": "lookup",
+          "name": "Lookup",
+          "tag": 4,
+          "type": {
+            "key": {
+              "kind": "named",
+              "typeId": "string"
+            },
+            "kind": "dictionary",
+            "value": {
+              "kind": "named",
+              "typeId": "RuntimeTypeMetadataFixture.Item"
+            }
+          }
+        }
+      ],
+      "isValueType": false,
+      "kind": "class",
+      "reservedTags": [],
+      "supportsDerivedTypes": false,
+      "typeId": "RuntimeTypeMetadataFixture.Player"
+    }
+  ]
+}

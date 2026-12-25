@@ -399,7 +399,7 @@
     {
       "file": "Schema/visualbridge-type-metadata.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-type-metadata.schema.json",
-      "sha256": "1d4d79a70642cc3622c63eb6eacd73633b278aad7682f9339734477fb47b48c0",
+      "sha256": "94d479db892c2e46a2550228c80698a2d81f882dbc4743ecb00a9fe4370fabe7",
       "definitions": [
         "arrayReference",
         "dictionaryReference",
