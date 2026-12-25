@@ -509,7 +509,6 @@ namespace VisualBridge.Editor.Tests
                 Directory.CreateDirectory(Path.Combine(Root, "Authoring", "Graphs"));
                 WriteProfile();
                 WriteProject();
-                VisualBridgeGraphCatalogExporter.Export(Root, VisualBridgeCatalogExportMode.Generate);
             }
 
             public string Root { get; }

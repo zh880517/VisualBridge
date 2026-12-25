@@ -10,7 +10,6 @@ import { CatalogBrowser } from "./catalog/catalogBrowser";
 import { openMatchedDocument, revealReference } from "./editor/documentRouting";
 import { ModuleReloadGate } from "./editor/moduleReloadGate";
 import { createDocument, creationTargets } from "./commands/createDocument";
-import { exportConfigFiles, exportConfigModule } from "./commands/configExport";
 import { DocumentBrowser } from "./document/documentBrowser";
 import { WorkspaceDocumentIndex } from "./document/workspaceDocumentIndex";
 import { WorkspaceDocumentLifecycle, WorkspaceLifecycleError } from "./document/workspaceDocumentLifecycle";
@@ -1256,8 +1255,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         await debugPanel.open();
         return { openCount: debugPanel.openCountForTest, ready: debugPanel.isReady };
       }),
-      vscode.commands.registerCommand("visualbridge.exportConfigModule", () => exportConfigModule(projects)),
-      vscode.commands.registerCommand("visualbridge.exportConfigFiles", () => exportConfigFiles(projects)),
       vscode.commands.registerCommand("visualbridge.test.debugPanel.close", () => {
         debugPanel.close();
         return { openCount: debugPanel.openCountForTest };

@@ -594,7 +594,6 @@ namespace VisualBridge.Editor.Tests
                         DocumentType("tests.compiler.other", "Config/**/*.other"),
                     }
                     : new[] { DocumentType(documentTypeId, "Config/**/*.json") });
-                VisualBridgeStructuredCatalogExporter.Export(Root, VisualBridgeCatalogExportMode.Generate);
             }
 
             public string Root { get; }

@@ -354,10 +354,8 @@ namespace VisualBridge.Editor.Tests
                 }
 
                 WriteProject(types, structuredRegisteredType != null);
-                VisualBridgeEntityCatalogExporter.Export(Root, VisualBridgeCatalogExportMode.Generate);
                 if (structuredRegisteredType != null)
                 {
-                    VisualBridgeStructuredCatalogExporter.Export(Root, VisualBridgeCatalogExportMode.Generate);
                 }
             }
 
