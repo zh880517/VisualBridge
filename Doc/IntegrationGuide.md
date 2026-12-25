@@ -159,7 +159,7 @@ Provider 授权是 MCP Server 启动配置，Project 选择和 Tool action 不�
 
 ## 10. 接入验收
 
-使用 Node.js `22.22.1` 和 npm `10.9.4`，从仓库根目录运行：
+使用 Node.js `26.13.1` 和 npm `11.20.0`，从仓库根目录运行：
 
 ```powershell
 npm ci

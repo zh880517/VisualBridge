@@ -4,13 +4,13 @@
   "private": true,
   "license": "UNLICENSED",
   "engines": {
-    "node": "22.22.1"
+    "node": "26.13.1"
   },
-  "packageManager": "npm@10.9.4",
+  "packageManager": "npm@11.20.0",
   "config": {
     "visualbridgeVersions": {
-      "node": "22.22.1",
-      "npm": "10.9.4",
+      "node": "26.13.1",
+      "npm": "11.20.0",
       "vscodeTest": "1.105.1",
       "vscodeTypes": "1.105.0",
       "vscodeTestElectron": "3.1.0"
@@ -31,7 +31,7 @@
   ],
   "scripts": {
     "build": "npm run prepare:modules && npm run build --workspace @visualbridge/core && npm run build --workspace @visualbridge/module-sdk && npm run build --workspace @visualbridge/node-host && npm run build --workspace @visualbridge/editor-ui && npm run build --workspace @visualbridge/project-editor && npm run build --workspace @visualbridge/large-corpus && npm run build --workspace @visualbridge/sample-validation && npm run build --workspace visualbridge && npm run build --workspace @visualbridge/mcp && npm run build:bundles",
-    "check": "npm run prepare:modules && npm run check:dependencies && npm run check:sdk && npm run check:protocol && npm run check --workspace @visualbridge/core && npm run check --workspace @visualbridge/node-host && npm run check --prefix Modules && npm run check --workspace @visualbridge/editor-ui && npm run check --workspace @visualbridge/project-editor && npm run check --workspace @visualbridge/large-corpus && npm run check --workspace @visualbridge/sample-validation && npm run check --workspace visualbridge && npm run check --workspace @visualbridge/mcp && npm run check:targets",
+    "check": "npm run prepare:modules && npm run check:dependencies && npm run check:dependencies --prefix Modules && npm run check:sdk && npm run check:protocol && npm run check --workspace @visualbridge/core && npm run check --workspace @visualbridge/node-host && npm run check --prefix Modules && npm run check --workspace @visualbridge/editor-ui && npm run check --workspace @visualbridge/project-editor && npm run check --workspace @visualbridge/large-corpus && npm run check --workspace @visualbridge/sample-validation && npm run check --workspace visualbridge && npm run check --workspace @visualbridge/mcp && npm run check:targets",
     "test": "npm run prepare:modules && npm run test --workspace @visualbridge/core && npm run test --workspace @visualbridge/node-host && npm run test --workspace @visualbridge/module-sdk && npm run test --prefix Modules && npm run test --workspace @visualbridge/editor-ui && npm run test --workspace @visualbridge/project-editor && npm run test --workspace @visualbridge/mcp && npm run test:protocol && npm run test:unit --workspace visualbridge && npm run test:host --workspace visualbridge && npm run test --workspace @visualbridge/large-corpus && npm run test --workspace @visualbridge/sample-validation",
     "test:node": "npm run prepare:modules && npm run test --workspace @visualbridge/core && npm run test --workspace @visualbridge/node-host && npm run test --workspace @visualbridge/module-sdk && npm run test --prefix Modules && npm run test --workspace @visualbridge/editor-ui && npm run test --workspace @visualbridge/project-editor && npm run test --workspace @visualbridge/mcp && npm run test:protocol && npm run test:unit --workspace visualbridge && npm run test --workspace @visualbridge/large-corpus && npm run test --workspace @visualbridge/sample-validation",
     "test:coverage": "node Tools/Coverage/run-coverage.mjs",

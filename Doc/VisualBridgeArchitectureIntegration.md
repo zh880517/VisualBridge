@@ -95,12 +95,12 @@ MCP 提供少量稳定的项目级能力：
 
 ## Unity 连接与 Debug 边界
 
-本机回环的 Unity 连接与只读检查已落地并冻结：Editor Bridge（Unity 请求 VS Code 打开/定位文档）与 Runtime Bridge（实例发现、文档快照、Source 映射、调试租约、Graph 执行观察）。字段、错误码与状态机以 `Protocol/Schema/visualbridge-editor-bridge.schema.json`、`visualbridge-runtime-bridge.schema.json` 与 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 第 12、17、18、19 章为权威，本文不重复定义。
+本机回环的 Unity 连接与只读检查已落地并冻结：Editor Bridge（Unity 请求 VS Code 打开/定位文档）与 Runtime Bridge（实例发现、文档快照、Source 映射、调试租约），Graph 执行观察走统一调试通道。字段、错误码与状态机以 `Protocol/Schema/visualbridge-editor-bridge.schema.json`、`visualbridge-runtime-bridge.schema.json` 与 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 第 12、17、18、19 章为权威，本文不重复定义。
 
 ### 实例发现与通信：已冻结的答复
 
 - 发现记录不写入 Authoring Project，而是写入系统临时目录：Editor Bridge 为 `visualbridge-bridge/<windowId>.json`（VS Code 侧按窗口发布并心跳），Runtime Bridge 为 `visualbridge-runtime/*.json`（Unity 实例自写）。
-- 本机传输只监听 `127.0.0.1`，消息为 NDJSON 行分帧，首条消息完成 token 握手，并以 `formatVersion` / `coreVersion` 显式协商。
+- Editor Play 本机传输只监听 `127.0.0.1`，Runtime Player 端点按 Player 监听策略运行。Bridge 使用 6 字节帧头、CRC16 和首条消息 token 握手，Runtime 发现记录保留 `formatVersion` / `coreVersion`，统一连接层为 `protocolVersion 4`。
 - Domain Reload、进程重启与陈旧消息由磁盘持久 generation 加心跳/pid 双信号陈旧判定处理，陈旧记录绝不连接。
 - 不设全局“当前 Unity”：Editor Bridge 要求显式选择目标窗口（多窗口匹配报 `bridge.windowAmbiguous`），Runtime 实例由调用方显式指定 `instanceId`。
 - 两侧各使用封闭的错误码枚举（wire 层 `bridge.*` 与 `runtime.*`），写入受单控制者租约约束。
@@ -300,7 +300,7 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 - VS Code 和 MCP 共享 VisualBridgeCore。
 - MCP 是 AI 进行受校验语义查询与写入的正式 API；普通文本可作为只读上下文，但直接改写不属于受支持流程，Table 载体必须始终经 MCP。
 - stdio MCP Server 由 AI Host 按会话启动。
-- Project Provider V2 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider 和 MCP V2 固定使用 Node.js `22.22.1`，MCP 运行已构建的 `Tools/VisualBridgeMcp/dist/server.js`。
+- Project Provider V2 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider 和 MCP V2 固定使用 Node.js `26.13.1`，MCP 运行已构建的 `Tools/VisualBridgeMcp/dist/server.js`。
 - 项目 `.ts` 不直接加载到 VS Code Extension Host。
 - 自定义 Webview TypeScript/TSX 仍需要构建为 JavaScript/CSS。
 - 内置 Graph Canvas 使用 React 与 React Flow；React Flow 的节点和连线数据由 Graph Document 派生，用户交互必须转换为 Graph Operation 后才能写入源文档。
@@ -315,7 +315,7 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 
 ## 留待实施阶段确定
 
-Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File v2、Project Provider V2、MCP V2、Unity Integration Profile V1、最小 Editor Bridge V1 和 Runtime Bridge V1 已由各自正式文档与 Schema 定义。`Protocol/Schema` 当前冻结 16 份正式 JSON Schema，并确定性生成四个产物：`Protocol/Generated/contracts.d.ts`、`schema-index.json`、`contracts.g.cs`，以及 Package 内的 `VisualBridgeProtocolContracts.g.cs`。两份 C# 输出是 wire/data bags，不是语义 validator；Unity Profile/Project/Catalog/Document consumer 以 strict `JObject` validator 执行 unknown-field、版本、union/value shape、ID/path/hash 与 Registry 约束。以下条目是尚未落地的扩展，不表示现有格式与工具字段未定义：
+Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File v2、Project Provider V2、MCP V2、Unity Integration Profile V1、Editor Bridge 和 Runtime Bridge 统一连接层 v4 已由各自正式文档与 Schema 定义。`Protocol/Schema` 当前冻结 16 份正式 JSON Schema，并确定性生成四个产物：`Protocol/Generated/contracts.d.ts`、`schema-index.json`、`contracts.g.cs`，以及 Package 内的 `VisualBridgeProtocolContracts.g.cs`。两份 C# 输出是 wire/data bags，不是语义 validator；Unity Profile/Project/Catalog/Document consumer 以 strict `JObject` validator 执行 unknown-field、版本、union/value shape、ID/path/hash 与 Registry 约束。以下条目是尚未落地的扩展，不表示现有格式与工具字段未定义：
 
 - Protocol、C# 生成物、Unity Package 与 Compiler/Bridge 的完整发布兼容矩阵；当前生成闭包、Schema Hash 与 Package `0.1.0` 基线已由 Protocol gate 固定。
 - 新类型的稳定 ID 生成、alias 迁移与旧数据导入策略；当前内置类型的稳定 ID/alias 规则保持由各领域文档定义。

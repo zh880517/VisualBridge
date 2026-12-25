@@ -51,12 +51,19 @@ try {
   });
   console.log(`[vscode-restricted] VS Code ${TEST_VERSION}`);
   console.log(`[vscode-restricted] Isolated workspace: ${workspacePath}`);
-  await runRestrictedTests(executablePath, {
-    workspacePath,
-    providerStatePath,
-    userDataPath,
-    extensionsPath,
-  });
+  const electronRunAsNode = process.env.ELECTRON_RUN_AS_NODE;
+  delete process.env.ELECTRON_RUN_AS_NODE;
+  try {
+    await runRestrictedTests(executablePath, {
+      workspacePath,
+      providerStatePath,
+      userDataPath,
+      extensionsPath,
+    });
+  } finally {
+    if (electronRunAsNode === undefined) delete process.env.ELECTRON_RUN_AS_NODE;
+    else process.env.ELECTRON_RUN_AS_NODE = electronRunAsNode;
+  }
   completed = true;
 } finally {
   if (completed || process.env.VISUALBRIDGE_CLEAN_FAILED_TEST === "1") {

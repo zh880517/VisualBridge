@@ -42,7 +42,7 @@
 - 将 VS Code 生产 Command ID、Custom Editor、View、activation 和 JSON validation 与 extension manifest / runtime 对照；
 - 将八个 MCP Tool 与正式 Schema、contract manifest 和 live `tools/list` 对照。
 
-完整发布还必须执行 `npm run check`、`npm test`、`npm run build`、`npm run package:vscode`、`npm run test:vscode:host` 的隔离 Extension Host 自动化、打包 VSIX 的真实 CLI 激活、依赖审计和 `git diff --check`。两个依赖本机 Unity Editor 的端到端门槛（`npm run test:bridge-e2e`、`npm run test:runtime-e2e`）由 [`ReleaseQuality.md`](ReleaseQuality.md) 单独登记，既不进入干净复现序列也不进入 Windows CI。文档检查不能替代产品测试，产品测试也不能替代文档检查。
+完整发布还必须执行 `npm run check`、`npm test`、`npm run build`、`npm run package:vscode`、`npm run test:vscode:host` 的隔离 Extension Host 自动化、打包 VSIX 的真实 CLI 激活、依赖审计和 `git diff --check`。两个依赖本机 Unity Editor 的端到端门槛（`npm run test:bridge-e2e`、`npm run test:runtime-e2e`）由 [`ReleaseQuality.md`](ReleaseQuality.md) 单独登记，不进入 Node 发布序列。当前仓库没有单独跟踪的 Windows CI 工作流，Release workflow 只负责发布资产。文档检查不能替代产品测试，产品测试也不能替代文档检查。
 
 ## 4. 维护规则
 

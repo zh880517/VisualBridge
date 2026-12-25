@@ -10,14 +10,14 @@
 https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json
 ```
 
-下载 `assets` 中 `kind` 为 `vsix` 的 `url`，再执行 `code --install-extension <下载的VSIX> --force`。VSIX 安装在用户级 VS Code 扩展目录，项目只引用 `VisualBridge.project.vbjson` 和 `moduleRoot` 指向的模块 bundle。CLI/MCP 需要 Node.js `22.22.1`。
+下载 `assets` 中 `kind` 为 `vsix` 的 `url`，再执行 `code --install-extension <下载的VSIX> --force`。VSIX 安装在用户级 VS Code 扩展目录，项目只引用 `VisualBridge.project.vbjson` 和 `moduleRoot` 指向的模块 bundle。CLI/MCP 需要 Node.js `26.13.1`。
 
 ## 安装与首次使用
 
 完整流程见 [安装与快速开始](../../Doc/GettingStarted.md)。从仓库根目录构建并执行隔离包验证：
 
 ```powershell
-nvm use 22.22.1
+nvm use 26.13.1
 npm ci
 npm run package:vscode
 npm run test:vscode:cli
@@ -120,10 +120,10 @@ Manifest 的默认 `visualbridge.documentEditor` selector 包含 `.vbgraph`、`.
 
 ## 开发环境
 
-使用仓库固定的 Node.js `22.22.1` 和 npm `10.9.4`。从根目录执行：
+使用仓库固定的 Node.js `26.13.1` 和 npm `11.20.0`。从根目录执行：
 
 ```powershell
-nvm use 22.22.1
+nvm use 26.13.1
 npm ci
 npm run check
 npm run build

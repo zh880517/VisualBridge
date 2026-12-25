@@ -6,7 +6,7 @@
   "type": "commonjs",
   "description": "VisualBridge 领域模块工作区：只依赖 @visualbridge/module-sdk（tgz）与 npm 包，可整体拷出仓库使用。",
   "engines": {
-    "node": "22.22.1"
+    "node": "26.13.1"
   },
   "workspaces": [
     "Shared/Form",

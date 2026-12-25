@@ -1,6 +1,6 @@
 # Editor Bridge
 
-Editor Bridge 负责 Unity 与 VS Code 之间的 open/reveal 请求。它使用本机 NDJSON 通道和 token 握手，不能写 Authoring 文件，也不负责 Catalog 或 Compile。
+Editor Bridge 负责 Unity 与 VS Code 之间的 open/reveal 请求。它使用本机统一帧通道和 token 握手，不能写 Authoring 文件，也不负责 Catalog 或 Compile。
 
 前置条件是 VS Code 已安装 VisualBridge VSIX 并打开关联工作区。在 Unity 菜单选择 `Tools / VisualBridge / Editor Bridge / Open in VS Code…`，显式选择匹配的 VS Code 实例后再 Connect。多个实例匹配时必须手动选择，系统不会静默挑选。
 

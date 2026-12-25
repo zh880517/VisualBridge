@@ -47,30 +47,37 @@ try {
 
   console.log(`[vscode-host] VS Code ${TEST_VERSION}`);
   console.log(`[vscode-host] Isolated workspace: ${workspacePath}`);
-  await runTests({
-    version: TEST_VERSION,
-    cachePath,
-    extensionDevelopmentPath: extensionPath,
-    extensionTestsPath: path.join(testDirectory, "suite", "index.cjs"),
-    extensionTestsEnv: {
-      VISUALBRIDGE_TEST_EXTENSION_VERSION: extensionManifest.version,
-      VISUALBRIDGE_TEST_WORKSPACE: workspacePath,
-      VISUALBRIDGE_PROVIDER_TEST_STATE_DIR: providerStatePath,
-      VISUALBRIDGE_TEST_RUNTIME_DIR: runtimeDiscoveryPath,
-      // TEST-NET-1（RFC 5737 文档地址）：本机永远不可达，端口段探测每次都会吃满 300 ms 超时，
-      // 于是「open 不等待探测」可以靠因果断言（返回时仍是 connecting）而不是靠墙钟阈值来证明。
-      VISUALBRIDGE_TEST_RUNTIME_PROBE_HOST: "192.0.2.1",
-    },
-    launchArgs: [
-      workspacePath,
-      "--disable-extensions",
-      "--disable-workspace-trust",
-      "--skip-welcome",
-      "--skip-release-notes",
-      `--user-data-dir=${userDataPath}`,
-      `--extensions-dir=${extensionsPath}`,
-    ],
-  });
+  const electronRunAsNode = process.env.ELECTRON_RUN_AS_NODE;
+  delete process.env.ELECTRON_RUN_AS_NODE;
+  try {
+    await runTests({
+      version: TEST_VERSION,
+      cachePath,
+      extensionDevelopmentPath: extensionPath,
+      extensionTestsPath: path.join(testDirectory, "suite", "index.cjs"),
+      extensionTestsEnv: {
+        VISUALBRIDGE_TEST_EXTENSION_VERSION: extensionManifest.version,
+        VISUALBRIDGE_TEST_WORKSPACE: workspacePath,
+        VISUALBRIDGE_PROVIDER_TEST_STATE_DIR: providerStatePath,
+        VISUALBRIDGE_TEST_RUNTIME_DIR: runtimeDiscoveryPath,
+        // TEST-NET-1（RFC 5737 文档地址）：本机永远不可达，端口段探测每次都会吃满 300 ms 超时，
+        // 于是「open 不等待探测」可以靠因果断言（返回时仍是 connecting）而不是靠墙钟阈值来证明。
+        VISUALBRIDGE_TEST_RUNTIME_PROBE_HOST: "192.0.2.1",
+      },
+      launchArgs: [
+        workspacePath,
+        "--disable-extensions",
+        "--disable-workspace-trust",
+        "--skip-welcome",
+        "--skip-release-notes",
+        `--user-data-dir=${userDataPath}`,
+        `--extensions-dir=${extensionsPath}`,
+      ],
+    });
+  } finally {
+    if (electronRunAsNode === undefined) delete process.env.ELECTRON_RUN_AS_NODE;
+    else process.env.ELECTRON_RUN_AS_NODE = electronRunAsNode;
+  }
   completed = true;
 } finally {
   if (completed || process.env.VISUALBRIDGE_CLEAN_FAILED_TEST === "1") {

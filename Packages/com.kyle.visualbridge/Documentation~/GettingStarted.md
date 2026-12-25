@@ -20,7 +20,7 @@ Authoring Project 只保存 Project File、Catalog、文档源和项目开发配
 
 ## 4. 安装 VSIX 与选择工具链
 
-VSIX 不写入目标 Unity 工程。工具链默认从 `https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json` 读取 GitHub Release 清单，选择并校验 `kind` 为 `vsix` 的资产后安装到用户级 VS Code 环境。CLI/MCP 仍由 Node.js 22.22.1 运行。
+VSIX 不写入目标 Unity 工程。工具链默认从 `https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json` 读取 GitHub Release 清单，选择并校验 `kind` 为 `vsix` 的资产后安装到用户级 VS Code 环境。CLI/MCP 仍由 Node.js 26.13.1 运行。
 
 在 SDK 区域选择 SDK 版本并导入。在模块区域选择内置或项目模块，校验 API 版本和 SHA-256 后导入。模块导入会把 `moduleRoot` 与 `modules[].entry` 写回 Project File，目标工程无需保存 VSIX。
 

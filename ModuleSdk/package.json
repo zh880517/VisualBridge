@@ -34,7 +34,7 @@
     "docs"
   ],
   "engines": {
-    "node": "22.22.1"
+    "node": "26.13.1"
   },
   "scripts": {
     "build": "node scripts/clean.mjs && tsc -p tsconfig.json && node scripts/assemble.mjs",

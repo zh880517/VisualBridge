@@ -1,6 +1,6 @@
 # VisualBridge Backlog
 
-> 本文件登记仓库中**明确未实现**的能力，不构成实施承诺。整理日期：2026-10-22；各项决策日期以其记录文档为准。已完成的历史路线图见 [`Archive/`](Archive/)，当前正式架构见 [VisualBridge 架构设计](VisualBridgeArchitecture.md) 与 [Unity Editor 接入架构](UnityIntegrationArchitecture.md)。
+> 本文件登记仓库中**明确未完成或延期**的能力，不构成实施承诺。六项登记能力中，独立 Player 构建已落地运行时引导和产物根解析，仍缺构建期产物接线与真实 Player 验证；其余五项保持未实现。整理日期：2026-12-25；各项决策日期以其记录文档为准。已完成的历史路线图见 [`Archive/`](Archive/)，当前正式架构见 [VisualBridge 架构设计](VisualBridgeArchitecture.md) 与 [Unity Editor 接入架构](UnityIntegrationArchitecture.md)。
 
 Backlog 中的能力都不是当前协议或产品契约的一部分。任何一项开始实施前，都必须先完成对应的设计或 spike、威胁模型（涉及连接与安全时）与验收门槛，再进入 Protocol Schema 或公开产品面；不得用占位 Schema 或未接线的入口伪装成已完成能力。
 
@@ -14,15 +14,15 @@ Backlog 中的能力都不是当前协议或产品契约的一部分。任何一
 
 ## 2. 独立 Player 构建产物接线
 
-- **状态**：未实现。Runtime 产物格式已冻结，独立 Player 构建的产物进入构建与加载接线尚未落地。
+- **状态**：部分实现。`VisualBridge.Runtime` 已有 Player 侧自动监听、`StreamingAssets/VisualBridge/Compiled` 产物根解析和 Runtime Bridge 实例引导；独立 Player 构建阶段的产物拷贝、构建隔离与真实 Player E2E 尚未落地。
 - **范围边界**：独立 Player 构建不包含工程的 `Library` 目录；需要确定编译产物如何进入构建（如 `StreamingAssets` 拷贝或构建后处理）、Player 侧产物根如何解析与校验，以及构建步骤如何隔离或回滚 `BuildPipeline.BuildPlayer` 对受跟踪 ProjectSettings 的改写。不改变已冻结的产物格式，不包含远程传输或 Graph 执行引擎。
 - **验收标准**：干净 checkout 构建出的独立 Player 能在没有 `Library` 的条件下加载所需产物；Runtime 实例发现、连接、快照、租约、Source 映射与事件链路在 Player 构建上通过 E2E；构建后受跟踪 ProjectSettings 无产品 diff（或已隔离/回滚）；文档记录产物根与构建接线方式。
-- **未实施原因/决策日期**：VB-UX-07（2026-08-31）只冻结产物形态，明确把独立 Player 的构建接线留给后续 Runtime 任务；同时实测确认 `BuildPipeline.BuildPlayer` 会改写受跟踪 ProjectSettings，必须先解决构建隔离。
+- **未实施原因/决策日期**：VB-UX-07（2026-08-31）只冻结产物形态，明确把独立 Player 的构建接线留给后续 Runtime 任务；运行时引导已在后续阶段落地，但 `BuildPipeline.BuildPlayer` 会改写受跟踪 ProjectSettings，构建拷贝与隔离仍需单独解决。
 - **相关文档**：[Runtime 产物形态冻结决策](UnityIntegrationArchitectureRuntime.md#137-runtime-产物形态冻结决策vb-ux-072026-08-31)、[实现边界](UnityIntegrationArchitectureRuntime.md#184-实现边界)、[Unity 集成与 Bridge 边界](VisualBridgeArchitectureIntegration.md#unity-集成与-bridge-边界)。
 
 ## 3. WebSocket 传输
 
-- **状态**：未实现。当前 Editor Bridge 与 Runtime Bridge 的本机传输是 `127.0.0.1` TCP + NDJSON 行分帧 + 首条消息 token 握手；WebSocket 只是候选技术选项，不是已定协议。
+- **状态**：未实现。当前 Editor Play Runtime Bridge 使用本机 TCP、6 字节帧头、CRC16 与统一 v4 握手；WebSocket 只是候选技术选项，不是已定协议。Player 端点的监听策略见 Runtime 架构文档。
 - **范围边界**：定义 WebSocket 作为传输绑定时的握手、认证、配对、版本/能力协商、消息分帧、重连、错误信封与安全策略；不得改变各通道的语义 Schema，不得向 Editor Bridge 增加 Runtime/Debug/Player 字段。Project Discovery File 与 loopback/network WebSocket 都需要单独设计与威胁模型验证。
 - **验收标准**：独立设计与威胁模型先冻结进架构文档；Protocol 中形成可生成的传输绑定契约；认证、版本协商、断线与重连有自动化测试；本机 WebSocket E2E 与现有 TCP Bridge E2E 均通过；文档明确适用的网络边界与不支持项。
 - **未实施原因/决策日期**：架构基线刻意不预选 Discovery File 或 WebSocket；阶段 B 仅监听本机回环。2026-08-31 决策记录将 WebSocket 保留为候选，进入 Schema 前必须完成单独验证。

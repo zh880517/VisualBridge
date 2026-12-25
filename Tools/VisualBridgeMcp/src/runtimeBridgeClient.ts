@@ -3,18 +3,22 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import * as net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { StringDecoder } from "node:string_decoder";
+import {
+  RuntimeBridgeChannel,
+  RuntimeBridgeFrameDecoder,
+  RuntimeBridgePayloadKind,
+  encodeRuntimeBridgeFrame,
+} from "./runtimeBridgeFraming.js";
 
-// Runtime Bridge V1 协议常量（与 visualbridge-runtime-bridge.schema.json 一致）。
-export const RUNTIME_BRIDGE_PROTOCOL_VERSION = 1;
-export const RUNTIME_BRIDGE_CORE_VERSION = 1;
+// Runtime Bridge 连接层版本与 Editor Bridge 共用。发现记录仍保留 v1 coreVersion 字段。
+export const RUNTIME_BRIDGE_PROTOCOL_VERSION = 4;
+export const RUNTIME_BRIDGE_DISCOVERY_CORE_VERSION = 1;
 export const RUNTIME_BRIDGE_DISCOVERY_FORMAT_VERSION = 1;
 export const RUNTIME_BRIDGE_DISCOVERY_DIRECTORY = "visualbridge-runtime";
 
-// 全能力 hello：MCP 客户端声明支持全部能力，具体可用性由实例 welcome 返回。
-const CLIENT_CAPABILITIES = ["snapshot", "events", "lease", "sources"] as const;
 const KNOWN_CAPABILITIES = ["snapshot", "events", "lease", "sources"] as const;
 const ERROR_CODES = new Set([
+  "runtime.alreadyConnected",
   "runtime.capabilityMissing",
   "runtime.internalError",
   "runtime.invalidJson",
@@ -32,8 +36,12 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const STALE_HEARTBEAT_MS = 5000;
 
 const STABLE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-const TOKEN_PATTERN = /^[0-9a-f]{48,64}$/;
+const TOKEN_PATTERN = /^(?:[0-9a-f]{48,64})?$/;
 const INSTANCE_ID_PATTERN = /^(editor|player)-[0-9]+$/;
+const ENDPOINT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}#[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const BOOT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const CONTRACT_HASH_PATTERN = /^(?:[0-9a-f]{16})?$/;
 const STARTED_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DOCUMENT_KIND_PATTERN = /^visualbridge\.(structured|entity|table|graph)\.compiled$/;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
@@ -75,7 +83,17 @@ export interface RuntimeDocumentSource {
 
 interface WelcomeMessage {
   readonly type: "welcome";
-  readonly instanceId: string;
+  readonly protocolVersion: number;
+  readonly endpointId: string;
+  readonly sessionId: string;
+  readonly resumed: boolean;
+  readonly connectType: "editor-player" | "player";
+  readonly generation: number;
+  readonly bootId: string;
+  readonly contractHash: string;
+  readonly payloads: readonly ("json" | "binary")[];
+  readonly debugEnabled: boolean;
+  readonly startedAt: string;
 }
 
 type ResponseMessage =
@@ -152,43 +170,16 @@ interface SocketListeners {
   readonly onClose: () => void;
 }
 
-/**
- * NDJSON 行解码器：用 StringDecoder 保留跨 TCP chunk 的不完整多字节序列，
- * 只在遇到换行后才把整行交给 JSON 解析。
- */
-export class Utf8LineDecoder {
-  private decoder = new StringDecoder("utf8");
-  private buffer = "";
-
-  public push(chunk: Buffer): string[] {
-    this.buffer += this.decoder.write(chunk);
-    const lines: string[] = [];
-    let newlineIndex = this.buffer.indexOf("\n");
-    while (newlineIndex >= 0) {
-      lines.push(this.buffer.slice(0, newlineIndex));
-      this.buffer = this.buffer.slice(newlineIndex + 1);
-      newlineIndex = this.buffer.indexOf("\n");
-    }
-
-    return lines;
-  }
-
-  public reset(): void {
-    this.buffer = "";
-    // StringDecoder 没有 reset()，重新创建以丢弃跨连接残留的不完整序列。
-    this.decoder = new StringDecoder("utf8");
-  }
-}
-
-/** 单连接 Runtime Bridge 客户端：hello 握手后按 requestId 配对请求/响应。 */
+/** 单连接 Runtime Bridge 客户端：统一帧协议握手后按 requestId 配对请求/响应。 */
 export class RuntimeBridgeConnection {
   private socket: net.Socket | undefined;
-  private decoder = new Utf8LineDecoder();
+  private decoder = new RuntimeBridgeFrameDecoder();
   private pending = new Map<string, PendingRequest>();
   private handshake: Handshake | undefined;
   private listeners: SocketListeners | undefined;
   private welcomed = false;
   private connectionError: RuntimeBridgeClientError | undefined;
+  private readonly clientEndpointId = `vscode-${randomUUID()}`;
 
   public constructor(private readonly instance: RuntimeBridgeInstanceRecord) {}
 
@@ -196,6 +187,7 @@ export class RuntimeBridgeConnection {
     return new Promise<void>((resolve, reject) => {
       const socket = net.connect({ host: "127.0.0.1", port: this.instance.tcpPort });
       this.socket = socket;
+      socket.setNoDelay(true);
       this.decoder.reset();
       this.welcomed = false;
       this.connectionError = undefined;
@@ -207,7 +199,28 @@ export class RuntimeBridgeConnection {
       }, timeoutMs);
 
       const onData = (chunk: Buffer): void => {
-        for (const line of this.decoder.push(chunk)) this.handleLine(line);
+        let frames;
+        try {
+          frames = this.decoder.push(chunk);
+        } catch (errorValue) {
+          this.invalidate(new RuntimeBridgeClientError("runtime.internalError", `Runtime bridge framing failed: ${formatError(errorValue)}`));
+          return;
+        }
+
+        for (const frame of frames) {
+          if (frame.channel === RuntimeBridgeChannel.Debug) continue;
+          if (frame.payloadKind !== RuntimeBridgePayloadKind.Json) {
+            this.invalidate(new RuntimeBridgeClientError("runtime.invalidMessage", "Runtime bridge control payload must be JSON."));
+            return;
+          }
+          const keepAlive = classifyKeepAlive(frame.payload);
+          if (keepAlive === "ping") {
+            this.writeControlPayload(Buffer.from("{\"type\":\"pong\"}", "utf8"));
+            continue;
+          }
+          if (keepAlive === "pong") continue;
+          this.handleLine(frame.payload.toString("utf8"));
+        }
       };
       const onError = (error: Error): void => {
         const failure = new RuntimeBridgeClientError("runtime.internalError", `Runtime bridge connection failed: ${error.message}`);
@@ -215,6 +228,14 @@ export class RuntimeBridgeConnection {
         else this.invalidate(failure);
       };
       const onClose = (): void => {
+        try {
+          this.decoder.finish();
+        } catch (errorValue) {
+          const failure = new RuntimeBridgeClientError("runtime.internalError", `Runtime bridge framing failed: ${formatError(errorValue)}`);
+          if (this.handshake !== undefined) this.finishHandshake(failure);
+          else this.invalidate(failure);
+          return;
+        }
         const failure = new RuntimeBridgeClientError(
           "runtime.internalError",
           this.handshake === undefined
@@ -232,14 +253,15 @@ export class RuntimeBridgeConnection {
       socket.on("close", onClose);
       socket.on("data", onData);
       socket.on("connect", () => {
-        socket.write(serializeMessage({
+        this.writeControlPayload(Buffer.from(JSON.stringify({
           type: "hello",
           protocolVersion: RUNTIME_BRIDGE_PROTOCOL_VERSION,
-          coreVersion: RUNTIME_BRIDGE_CORE_VERSION,
-          token: this.instance.token,
-          clientInstanceId: randomUUID(),
-          capabilities: [...CLIENT_CAPABILITIES],
-        }));
+          role: "vscode",
+          clientEndpointId: this.clientEndpointId,
+          ...(this.instance.token.length === 0 ? {} : { token: this.instance.token }),
+          contractHash: "",
+          payloads: ["json"],
+        }), "utf8"));
       });
     });
   }
@@ -282,6 +304,18 @@ export class RuntimeBridgeConnection {
     this.decoder.reset();
   }
 
+  private writeControlPayload(payload: Buffer): void {
+    try {
+      this.socket?.write(encodeRuntimeBridgeFrame(
+        RuntimeBridgeChannel.Control,
+        RuntimeBridgePayloadKind.Json,
+        payload,
+      ));
+    } catch (errorValue) {
+      this.invalidate(new RuntimeBridgeClientError("runtime.internalError", `Runtime bridge write failed: ${formatError(errorValue)}`));
+    }
+  }
+
   private async expectLeaseResponse(response: ResponseMessage, fallback: string): Promise<void> {
     if (response.status !== "ok") {
       throw new RuntimeBridgeClientError(response.error, response.detail ?? fallback);
@@ -321,7 +355,12 @@ export class RuntimeBridgeConnection {
         timer,
       });
       try {
-        this.socket?.write(serializeMessage(payload), (error?: Error | null) => {
+        const encoded = encodeRuntimeBridgeFrame(
+          RuntimeBridgeChannel.Control,
+          RuntimeBridgePayloadKind.Json,
+          Buffer.from(JSON.stringify(payload), "utf8"),
+        );
+        this.socket?.write(encoded, (error?: Error | null) => {
           if (error !== undefined && error !== null) {
             settle(new RuntimeBridgeClientError("runtime.internalError", `Runtime bridge write failed: ${error.message}`));
           }
@@ -355,10 +394,10 @@ export class RuntimeBridgeConnection {
       }
 
       if (message.type === "welcome") {
-        if (message.instanceId !== this.instance.instanceId) {
+        if (message.endpointId !== this.instance.instanceId) {
           this.finishHandshake(new RuntimeBridgeClientError(
             "runtime.invalidMessage",
-            `Runtime instance identity mismatch: expected '${this.instance.instanceId}', received '${message.instanceId}'.`,
+            `Runtime instance identity mismatch: expected '${this.instance.instanceId}', received '${message.endpointId}'.`,
           ));
           return;
         }
@@ -453,7 +492,7 @@ function toClientError(errorValue: unknown): RuntimeBridgeClientError {
 }
 
 type ParsedMessage =
-  | { readonly type: "welcome"; readonly instanceId: string }
+  | WelcomeMessage
   | { readonly type: "response"; readonly requestId: string; readonly raw: Record<string, unknown> }
   | { readonly type: "error"; readonly code: string; readonly detail?: string }
   | { readonly type: "event" };
@@ -461,7 +500,7 @@ type ParsedMessage =
 function parseMessage(value: unknown): ParsedMessage {
   const record = requireObject(value);
   const type = requireString(record, "type", "$.type");
-  if (type === "welcome") return { type, instanceId: parseWelcome(record).instanceId };
+  if (type === "welcome") return parseWelcome(record);
   if (type === "response") return { type, requestId: requireRequestId(record), raw: record };
   if (type === "error") {
     const code = requireString(record, "code", "$.code");
@@ -516,7 +555,7 @@ function parseDiscoveryRecord(value: unknown): RuntimeBridgeInstanceRecord {
   ]);
   requireConstVersion(record, "formatVersion", RUNTIME_BRIDGE_DISCOVERY_FORMAT_VERSION);
   requireConstVersion(record, "protocolVersion", RUNTIME_BRIDGE_PROTOCOL_VERSION);
-  requireConstVersion(record, "coreVersion", RUNTIME_BRIDGE_CORE_VERSION);
+  requireConstVersion(record, "coreVersion", RUNTIME_BRIDGE_DISCOVERY_CORE_VERSION);
 
   const instanceId = requirePatternedString(record, "instanceId", INSTANCE_ID_PATTERN);
   const kind = requireString(record, "kind", "$.kind");
@@ -551,23 +590,52 @@ function parseDiscoveryRecord(value: unknown): RuntimeBridgeInstanceRecord {
   };
 }
 
-function parseWelcome(record: Record<string, unknown>): { readonly instanceId: string } {
-  requireExactKeys(record, ["type", "protocolVersion", "coreVersion", "instanceId", "kind", "generation", "capabilities", "startedAt"]);
+function parseWelcome(record: Record<string, unknown>): WelcomeMessage {
+  requireExactKeys(record, [
+    "type", "protocolVersion", "endpointId", "sessionId", "resumed", "connectType",
+    "generation", "bootId", "contractHash", "payloads", "debugEnabled", "startedAt",
+  ]);
   requireConstVersion(record, "protocolVersion", RUNTIME_BRIDGE_PROTOCOL_VERSION);
-  requireConstVersion(record, "coreVersion", RUNTIME_BRIDGE_CORE_VERSION);
-  const instanceId = requirePatternedString(record, "instanceId", INSTANCE_ID_PATTERN);
-  const kind = requireString(record, "kind", "$.kind");
-  if ((instanceId.startsWith("editor-") && kind !== "editor-play")
-    || (instanceId.startsWith("player-") && kind !== "player")) {
-    throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.kind: Instance id prefix must match the kind.");
+  const endpointId = requirePatternedString(record, "endpointId", ENDPOINT_ID_PATTERN);
+  const sessionId = requirePatternedString(record, "sessionId", SESSION_ID_PATTERN);
+  const connectType = requireString(record, "connectType", "$.connectType");
+  if (connectType !== "editor-player" && connectType !== "player") {
+    throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.connectType: Expected editor-player or player.");
+  }
+  if ((endpointId.startsWith("editor-") && connectType !== "editor-player")
+    || (endpointId.startsWith("player-") && connectType !== "player")) {
+    throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.connectType: Endpoint id prefix must match connectType.");
   }
   const generation = requireInteger(record, "generation", "$.generation");
   if (generation < 1) {
     throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.generation: Expected a positive generation.");
   }
+  const resumed = record.resumed;
+  if (typeof resumed !== "boolean") {
+    throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.resumed: Expected a boolean.");
+  }
+  const bootId = requirePatternedString(record, "bootId", BOOT_ID_PATTERN);
+  const contractHash = requirePatternedString(record, "contractHash", CONTRACT_HASH_PATTERN);
+  const payloads = requirePayloads(record);
+  const debugEnabled = record.debugEnabled;
+  if (typeof debugEnabled !== "boolean") {
+    throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.debugEnabled: Expected a boolean.");
+  }
   requirePatternedString(record, "startedAt", STARTED_AT_PATTERN);
-  requireCapabilities(record);
-  return { instanceId };
+  return {
+    type: "welcome",
+    protocolVersion: RUNTIME_BRIDGE_PROTOCOL_VERSION,
+    endpointId,
+    sessionId,
+    resumed,
+    connectType,
+    generation,
+    bootId,
+    contractHash,
+    payloads,
+    debugEnabled,
+    startedAt: record.startedAt as string,
+  };
 }
 
 function parseDocumentSnapshot(value: unknown): RuntimeDocumentSnapshot {
@@ -612,6 +680,23 @@ function requireCapabilities(record: Record<string, unknown>): readonly RuntimeB
     throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.capabilities: Capabilities must be unique.");
   }
   return capabilities;
+}
+
+function requirePayloads(record: Record<string, unknown>): readonly ("json" | "binary")[] {
+  const value = record.payloads;
+  if (!Array.isArray(value) || value.length === 0 || !value.includes("json")) {
+    throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.payloads: Expected a payload list containing json.");
+  }
+  const payloads = value.map((entry) => {
+    if (entry !== "json" && entry !== "binary") {
+      throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.payloads: Expected json or binary payload names.");
+    }
+    return entry;
+  });
+  if (new Set(payloads).size !== payloads.length) {
+    throw new RuntimeBridgeClientError("runtime.invalidMessage", "$.payloads: Payloads must be unique.");
+  }
+  return payloads;
 }
 
 function requireObject(value: unknown): Record<string, unknown> {
@@ -671,8 +756,14 @@ function requireRequestId(record: Record<string, unknown>): string {
   return requirePatternedString(record, "requestId", REQUEST_ID_PATTERN);
 }
 
-function serializeMessage(message: unknown): string {
-  return `${JSON.stringify(message)}\n`;
+function classifyKeepAlive(payload: Buffer): "ping" | "pong" | undefined {
+  if (payload.length === 0 || payload.length > 64) return undefined;
+  try {
+    const value = JSON.parse(payload.toString("utf8")) as { readonly type?: unknown };
+    return value.type === "ping" || value.type === "pong" ? value.type : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function processExists(pid: number): boolean {

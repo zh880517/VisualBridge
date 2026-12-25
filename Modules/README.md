@@ -53,16 +53,16 @@ drift）。目标目录必须位于 `Assets/` 之外，否则 Unity 会把 `.vbm
 
 | 命令 | 作用 |
 | --- | --- |
-| `npm install` | 只在 tgz 重建后跑（`engine-strict` 要求 Node 22.22.1） |
+| `npm install` | 只在 tgz 重建后跑（`engine-strict` 要求 Node 26.13.1） |
 | `npm run check` | 6 个 workspace 的 `tsc --noEmit` |
 | `npm test` | 6 个 workspace 的测试 |
 | `npm run build` | 打 4 个 bundle 并分发到 7 个目标 |
 | `node scripts/build.mjs --no-distribute` | 只打 4 个 bundle，不写 7 个目标工程（`TestData/**` 只读时用） |
 | `npm run check:targets` | 只校验分发与最新产物一致 |
-| `npm run check:dependencies` | 依赖策略 |
+| `npm run check:dependencies` | Modules 独立依赖策略 |
 
 ## SDK 升级与仓外复验
 
-SDK 版本以 `build.targets.json` 的 `sdkVersion` 与六个工作区的 tgz 路径为准，模块自身版本可独立更新。升级时先在主仓运行 `npm run build:sdk`，然后进入 `Modules/` 执行 `npm install`。不要在主仓根目录执行 `npm install --prefix Modules`，npm 10.9.4 在该环境会把主仓误加为 `file:..` 依赖。检查锁文件只变更 SDK 的路径、版本和 integrity。
+SDK 版本以 `build.targets.json` 的 `sdkVersion` 与六个工作区的 tgz 路径为准，模块自身版本可独立更新。升级时先在主仓运行 `npm run build:sdk`，然后进入 `Modules/` 执行 `npm install`。不要在主仓根目录执行 `npm install --prefix Modules`，npm 11.20.0 在该环境会把主仓误加为 `file:..` 依赖。检查锁文件只变更 SDK 的路径、版本和 integrity。
 
 在主仓根目录执行 `node ModuleSdk/scripts/check-external.mjs`。它在仓外复制纯源码与发行包，使用独立锁文件跑 `npm ci`、六个工作区的类型检查与四域构建，检查 TypeScript 和 esbuild 的实际输入。语义测试仍在主仓运行，因为运行时要读取固定的工程样例。

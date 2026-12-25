@@ -37,7 +37,7 @@
 
 - 位置：`<系统临时目录>/visualbridge-runtime/<instanceId>.json`（与 Editor Bridge 的 `visualbridge-bridge` 目录分离，互不读写对方记录）。
 - instanceId：Play 模式实例 `editor-<Editor进程pid>`，Player 实例 `player-<Player进程pid>`——同一 Editor 的多次 Play 会话复用同一 instanceId。
-- 字段：`kind`（`"editor-play"` | `"player"`）、`protocolVersion`、`capabilities`、`tcpPort`（仅监听 `127.0.0.1`）、`token`（≥192 位十六进制）、`pid`、`generation`、`startedAt`。
+- 字段：`kind`（`"editor-play"` | `"player"`）、`protocolVersion`、`capabilities`、`tcpPort`（Editor Play 监听 `127.0.0.1`，Player 端点按 Player 监听策略）、`token`（Editor Play 为至少 192 位十六进制，Player 无认证时为空串）、`pid`、`generation`、`startedAt`。
 - 心跳：每秒 touch 记录 mtime；陈旧判定 = **心跳 >5 秒或 pid 已死双信号**——mid-play domain reload 窗口内 pid 仍活而心跳冻结（实测 Run A：泄漏记录冻结 2 分 17 秒仍可检测），此时只有心跳超时可用。
 
 ### 17.2 生命周期语义（实测冻结）
@@ -52,7 +52,7 @@
 ### 17.3 威胁模型（本机信任边界）
 
 - **信任域**：本机同用户进程视为同一信任域（与 Editor Bridge 一致）。token 首条消息握手防「无意连接与陈旧会话」，不防同用户恶意进程（其本可直接读写磁盘与内存）。
-- **攻击面与处置**：(a) 临时目录记录被同用户进程伪造/篡改/覆盖——接受（同信任域）；记录写入用原子替换，读取方校验 token 格式与代际。(b) 恶意进程抢占端口诱导连接——连接后 token 握手失败即断开（对齐 Editor Bridge `bridge.invalidToken` 语义）。(c) 记录残留——心跳/pid 双信号陈旧判定，绝不连接陈旧记录。(d) 端点暴露——仅 `127.0.0.1`，远程场景属阶段 C，另行威胁模型。
+- **攻击面与处置**：(a) 临时目录记录被同用户进程伪造/篡改/覆盖——接受（同信任域）；记录写入用原子替换，读取方校验 token 格式与代际。(b) Editor Play 的恶意进程抢占端口诱导连接——连接后 token 握手失败即断开（对齐 Editor Bridge `bridge.invalidToken` 语义）。Player 端点按已冻结的 Player 策略绑定全部网卡且不认证，启动时显式警告，该风险不等同于阶段 C 远程能力。(c) 记录残留——心跳/pid 双信号陈旧判定，绝不连接陈旧记录。(d) 远程场景属阶段 C，另行威胁模型。
 - **与 Editor Bridge 威胁模型的分界**：Editor Bridge 记录由 VS Code 写、Unity 读；Runtime 记录由 Unity/Player 写、VS Code 读。两套目录、token、代际与能力集完全独立，互不通用——Editor Bridge 保持 open/reveal 只读语义，Runtime 通道的写语义（调试控制）只存在于本模型的 token 握手之后。
 
 ### 17.4 工程告示
@@ -62,20 +62,20 @@
 
 ## 18. Runtime Bridge 协议（冻结设计，VB-UX-09，2026-08-31）
 
-本节冻结本机 Runtime 通道的协议设计；Schema 见 `visualbridge-runtime-bridge.schema.json`（`runtimeBridge` 版本 1），发现层遵循第 17 章。
+本节冻结本机 Runtime 通道的协议设计；Schema 见 `visualbridge-runtime-bridge.schema.json`（`runtimeBridge` 领域版本 1，连接层 `protocolVersion 4`），发现层遵循第 17 章。
 
 ### 18.1 共享协议核的实现方式
 
-Editor Bridge Schema 字节冻结不改。共享核落地为：Runtime Bridge Schema 中与 Editor Bridge 语义一致的 core 形状（hello/welcome/error 消息结构、NDJSON 行分帧、≥192 位 hex token 首条消息认证、协议版本/能力协商、实例 generation）+ 每条 hello/welcome 携带的 `coreVersion: 1` 声明字段。Editor Bridge V1 事后认定为 core 兼容先例；其未来 V2 升级时才改为 `$ref` 共享 defs。新通道必须复用 core 形状并声明 coreVersion——这是本仓库的协议规范，不是可选建议。共享核独立于各通道的 `protocolVersion` 演进，互不牵连。
+Editor Bridge Schema 字节冻结不改。共享核落地为：Runtime Bridge Schema 中与 Editor Bridge 语义一致的 core 形状（hello/welcome/error 消息结构、6 字节帧头与 CRC16、≥192 位 hex token 首条消息认证、统一 `protocolVersion 4`、实例 generation）+ 发现记录保留 `coreVersion: 1`。握手消息不再携带 `coreVersion` 或能力协商字段，完整能力集由协议版本隐含。新通道必须复用 core 形状，这是本仓库的协议规范，不是可选建议。
 
 ### 18.2 消息集
 
-- `hello`（client→instance）：token、protocolVersion(1)、coreVersion(1)、clientInstanceId(uuid)、capabilities。
-- `welcome`（instance→client）：instanceId（`editor-<pid>`/`player-<pid>`）、kind、generation、capabilities（`snapshot`/`events`；18.3 增补 `lease`/`sources`）、startedAt。
+- `hello`（client→instance）：`protocolVersion(4)`、`role: vscode`、`clientEndpointId`、可选 token、`contractHash`、`payloads`，可选 `resumeSessionId`。
+- `welcome`（instance→client）：`endpointId`、`sessionId`、`resumed`、`connectType`、`generation`、`bootId`、`contractHash`、`payloads`、`debugEnabled`、`startedAt`。
 - `request`/`response`（requestId 配对）：动作 `getSnapshot`（可选 `documentTypeIds` 过滤）与调试语义动作 `acquireLease`/`releaseLease`/`getDocumentSources`（见 18.3）；ok 响应携带 `documents[]`（`{documentTypeId, documentId, kind, data}`——data 为解析后的编译产物）或 `sources[]`（互斥），error 响应携带 `runtime.*` 错误码。
 - `event`（instance→client）：V1 仅 `artifactsChanged`——Play 模式下监听编译产物目录变化并向已订阅客户端推送新快照。
 - `error`（连接级）：`runtime.invalidToken/invalidJson/invalidMessage/unknownMessageType/protocolVersionMismatch/unknownRequest/internalError`；首条消息必须 hello，token 不符即断开（对齐 Editor Bridge）。
-- 传输：仅 `127.0.0.1` TCP（无命名管道端点——发现记录无 pipePath 字段）；客户端单线程同步请求/响应模型（Mono 管道死锁教训，见 §12）。
+- 传输：TCP 连接使用 6 字节帧头、CRC16 和通道位。Editor Play 仅监听 `127.0.0.1`，Player 端点使用 Player 监听策略；客户端控制面保持单线程同步请求/响应模型（Mono 管道死锁教训，见 §12）。
 
 ### 18.3 调试语义与权限模型（VB-UX-10 增补，2026-08-31）
 
@@ -85,11 +85,11 @@ Editor Bridge Schema 字节冻结不改。共享核落地为：Runtime Bridge Sc
 
 - **单控制者租约模型**（「后续 Unity 连接与 Debug 设计入口」多客户端权限待决项的裁决）：同一 Runtime 实例同一时刻至多一个**连接**持有调试租约（绑定连接对象而非 clientInstanceId——同客户端重连视为新连接）；`acquireLease` 幂等、他人持有时 `runtime.leaseDenied`（detail 含持有者）；`releaseLease` 三态（ok/`leaseNotHeld`/`leaseDenied`）；连接断开自动释放；`getDocumentSources` 要求持有租约（无租约 `runtime.leaseRequired`）；`getSnapshot` 与事件订阅为观察者语义、不要求租约。抢占不静默——后来者得到明确拒绝，控制权转移只能经持有者主动释放或断线。
 - **文档级 Source 映射与漂移防护**：`getDocumentSources` 返回每个运行中文档的 Authoring 源路径与 SHA-256——structured/entity/graph 取产物 `inputs.document`（严格必填），table 取其 sourceMapping 的 `sources[]`（每源文件一条）。VS Code 侧对照工作区当前文档字节计算漂移；漂移必须在调用方显式呈现（当前 Hash 与运行时 Hash 并列），阻止把新 Authoring 身份静默映射到旧 Runtime 数据。会话状态绝不写回 Authoring 源。
-- 消息集增量为 Schema 内扩展（`protocolVersion` 维持 1）：capability 增 `lease`/`sources`；request action 增 `acquireLease`/`releaseLease`/`getDocumentSources`（`documentTypeIds` 仅 `getSnapshot` 允许，allOf 条件约束）；ok 响应 `documents`/`sources` 互斥（oneOf）；错误码增 `runtime.leaseRequired`/`leaseDenied`/`leaseNotHeld`。三方 parity fixture 扩至 36 例。
+- 消息集增量为 Schema 内扩展（`protocolVersion` 维持 4）：request action 包含 `getSnapshot`、`acquireLease`、`releaseLease`、`getDocumentSources`（`documentTypeIds` 仅 `getSnapshot` 允许，allOf 条件约束）；ok 响应 `documents`/`sources` 互斥（oneOf）；错误码包含 `runtime.leaseRequired`、`runtime.leaseDenied`、`runtime.leaseNotHeld`。
 
 ### 18.4 实现边界
 
-- Unity 侧：`VisualBridge.Runtime` 按第 13.7 节决策 B 升级——asmdef 增加 Newtonsoft 预编译引用，新增 `VisualBridgeRuntimeArtifactStore`（产物根由调用方解析：Editor Play 宿主固定传 `Library/VisualBridge/Compiled`，Player 约定为 `StreamingAssets/VisualBridge/Compiled`，但 Player 侧接线尚未落地）与 `VisualBridgeRuntimeBridgeServer`（监听/注册记录/心跳，遵循第 17 章生命周期语义）；`VisualBridge.Editor` 以 `[InitializeOnLoad]` 兜底 mid-play reload 窗口。调试语义（断点/调用栈）不进入本版本——属 VB-UX-10。
+- Unity 侧：`VisualBridge.Runtime` 按第 13.7 节决策 B 升级——asmdef 增加 Newtonsoft 预编译引用，新增 `VisualBridgeRuntimeArtifactStore`（Editor Play 读取 `Library/VisualBridge/Compiled`，Player 读取 `StreamingAssets/VisualBridge/Compiled`）与 `VisualBridgeRuntimeBridgeServer`（监听/注册记录/心跳，遵循第 17 章生命周期语义）；Player 自动监听引导已落地，但构建期产物拷贝和构建隔离仍在 Backlog。`VisualBridge.Editor` 以 `[InitializeOnLoad]` 兜底 mid-play reload 窗口。调试语义（断点/调用栈）不进入本版本——属 VB-UX-10。
 - VS Code 侧：`RuntimeBridgeService` 枚举 `visualbridge-runtime` 发现目录、按调用方给定的 `instanceId` 连接与订阅（含租约控制与 Source 映射查询），并以测试命令暴露状态供自动化。DAP 只读检查适配器与 Graph 执行调试 UI 已落地（见 [`VSCodeGraphEditor.md`](VSCodeGraphEditor.md) 与 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md)）；仍不支持断点、单步与表达式求值。
 - 三方 parity fixture：`visualbridge-runtime-bridge-cases.json` 由 AJV（generate.mjs）、Unity 严格校验器（EditMode）与扩展宿主测试共同消费；用例数随协议增量扩展（VB-UX-10 为 36 例，VB-UX-13 起为 56 例），以 fixture 文件为准。
 

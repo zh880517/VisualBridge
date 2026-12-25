@@ -108,11 +108,13 @@ npm run build:bundles      # 重新打包所有领域 bundle
 npm run check:targets      # 校验 bundle 与源码一致（drift 即失败）
 npm run build:sdk          # 生成并更新 Modules/Sdk/*.tgz
 npm run check:sdk          # 校验 SDK tgz 与声明一致
+npm run check:dependencies --prefix Modules  # 校验 Modules 可独立拷出仓库的依赖策略
 ```
 
 - `build:sdk` 用仓库自带的确定性打包器（最小 ustar writer + gzip stored 块，**不使用 `npm pack`**）产出 `.tgz`，字节只由仓库内容决定，因此 `check:sdk` 的字节基线**跨 Node/npm/zlib 版本稳定**；`check:sdk` 重新打包后与已提交的 `Modules/Sdk/*.tgz` 逐字节比较。
 - SDK 0.2.0 由构建工具注入 `sdkVersion`，模块自行管理 `version`。旧包可以缺省 `sdkVersion`。模块 manifest 的 `apiVersion` 必须等于宿主 `MODULE_API_VERSION`（当前 1）。不匹配会被 `module.apiVersionMismatch` 停用（`disabled`）；`sdkVersion` 只产生 warning 诊断、不参与门禁。
 - 模块工程只依赖 `Modules/Sdk/*.tgz` 与自己的构建依赖（React、React Flow 等由 `buildModule` 打进 bundle/Webview IIFE）；**bundle 运行期**只允许 `require` Node 内置模块，打包产物必须可求值、manifest 合法。
+- 根级 `npm run check` 会在类型检查前调用 `npm run check:dependencies --prefix Modules`，因此模块依赖策略与主仓库依赖策略同时作为发布门禁。
 
 ## 7. 故障定位
 

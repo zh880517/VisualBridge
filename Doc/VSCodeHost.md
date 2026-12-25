@@ -125,4 +125,4 @@ Restricted Mode 允许发现和检查 Project File。领域模块仅在 Workspac
 
 Host 自动化使用固定 VS Code `1.105.1` 的隔离 Extension Development Host，工作区由 `TestData` 复制，不能修改仓库样例或用户配置。VSIX 验收还需在隔离的 User Data 与 Extensions 目录安装并确认实际激活；仅打包成功或 CLI 报告安装成功，不证明 Webview、资源或命令路由有效。
 
-当前仓库固定 Node.js `22.22.1` 和 npm `10.9.4`。开发、Host 测试和 provider/MCP 运行应使用该基线，不能把更宽松的本机 Node 范围当成发布契约。
+当前仓库固定 Node.js `26.13.1` 和 npm `11.20.0`。开发、Host 测试和 provider/MCP 运行应使用该基线，不能把更宽松的本机 Node 范围当成发布契约。

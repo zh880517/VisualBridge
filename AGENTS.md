@@ -14,7 +14,7 @@ VisualBridge 是平台实现的 monorepo。`Core/` 存放与宿主无关的 Type
 
 ## 构建、测试与开发命令
 
-使用 `.nvmrc`、`engines.node` 与 `packageManager` 声明的 Node.js 22.22.1 和 npm 10.9.4。安装前先切换 Node 版本；`.npmrc` 会在运行时不匹配时直接报错，这是刻意设计。
+使用 `.nvmrc`、`engines.node` 与 `packageManager` 声明的 Node.js 26.13.1 和 npm 11.20.0。安装前先切换 Node 版本；`.npmrc` 会在运行时不匹配时直接报错，这是刻意设计。
 
 - `npm ci` — 按根 lockfile 安装确定的 monorepo 依赖。
 - `npm run check` — 依赖策略检查、Protocol 生成一致性检查，以及全部 workspace 的 TypeScript 类型检查。

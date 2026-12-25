@@ -37,7 +37,7 @@ Workspace/
 
 Unity 的 `Project/VisualBridge` 设置页默认把模块 bundle 输出到 `VisualBridgeExtensions/Modules`。导入模块时会自动把 `moduleRoot` 和 `modules[].entry` 写入 Project File。历史 Project File 未声明 `moduleRoot` 时，默认值仍是 `.`，因此原有工程布局保持兼容。
 
-VS Code 扩展运行在 VS Code 自带的 Extension Host 中，不需要用户单独安装 Node.js。当前 CLI/MCP 是 Node 进程，直接运行源码或 Node 产物需要 Node.js 22.22.1。若产品要求完全免装 Node，需要另行交付包含 Node Runtime 的独立 CLI 可执行文件。
+VS Code 扩展运行在 VS Code 自带的 Extension Host 中，不需要用户单独安装 Node.js。当前 CLI/MCP 是 Node 进程，直接运行源码或 Node 产物需要 Node.js 26.13.1。若产品要求完全免装 Node，需要另行交付包含 Node Runtime 的独立 CLI 可执行文件。
 
 VSIX 安装使用 GitHub Release 清单：
 

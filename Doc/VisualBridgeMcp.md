@@ -50,7 +50,7 @@ AI Host 每个会话启动一个进程，通过 stdin/stdout 通信。发现根�
 1. 环境变量 `VISUALBRIDGE_WORKSPACE`。
 2. 进程当前目录。
 
-运行要求固定为 Node.js `22.22.1` 和 npm `10.9.4`。新 checkout 先在仓库根目录按 lockfile 安装并构建：
+运行要求固定为 Node.js `26.13.1` 和 npm `11.20.0`。新 checkout 先在仓库根目录按 lockfile 安装并构建：
 
 ```text
 npm ci
@@ -79,7 +79,7 @@ node Tools/VisualBridgeMcp/dist/server.js
 }
 ```
 
-目标项目不保存 MCP 源码、`node_modules` 或 VSIX。可以把 `Tools/VisualBridgeMcp/dist`、`Tools/NodeHost/dist` 和模块 bundle 放在独立的 VisualBridge 工具目录，AI Host 的 `args` 指向该目录中的 `server.js`，`VISUALBRIDGE_WORKSPACE` 指向配置工程或其上级工作区。VSIX 通过 GitHub Release 安装到用户级 VS Code，MCP 仍需要本机 Node.js 22.22.1。
+目标项目不保存 MCP 源码、`node_modules` 或 VSIX。可以把 `Tools/VisualBridgeMcp/dist`、`Tools/NodeHost/dist` 和模块 bundle 放在独立的 VisualBridge 工具目录，AI Host 的 `args` 指向该目录中的 `server.js`，`VISUALBRIDGE_WORKSPACE` 指向配置工程或其上级工作区。VSIX 通过 GitHub Release 安装到用户级 VS Code，MCP 仍需要本机 Node.js 26.13.1。
 
 stdout 只承载 MCP 协议。Transport 错误和 Provider stderr 写入进程 stderr；Project 发现、路径、Schema 与工具执行失败通过结构化 MCP Tool Error 返回，不承诺额外 stderr 副本。发现过程递归查找 `VisualBridge.project.vbjson`，跳过 `.git`、`.codegraph`、`node_modules` 和 Unity `Library`。无效 Project 与重复 `projectId` 返回发现问题，不成为可选择上下文。
 
@@ -275,7 +275,7 @@ Document Delete 的 `plan.ownedIdentities` 包含整个 Document；`entity.compo
 
 ## Runtime 检查工具
 
-`visualbridge_runtime` 是只读的 Runtime 检查入口，消费已冻结的 Runtime Bridge V1 契约（发现层与协议见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 17/18 章）：
+`visualbridge_runtime` 是只读的 Runtime 检查入口，消费已冻结的 Runtime Bridge 连接层 v4 契约（发现记录仍为 `formatVersion 1`、`coreVersion 1`，发现层与协议见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 17/18 章）：
 
 | action | 行为 |
 | --- | --- |

@@ -639,7 +639,7 @@ test("MCP runtime tool inspects a live Runtime instance and releases its debug l
     const writeRecord = async () => {
       await writeFile(recordPath, `${JSON.stringify({
         formatVersion: 1,
-        protocolVersion: 1,
+        protocolVersion: 4,
         coreVersion: 1,
         instanceId,
         kind: "editor-play",
@@ -2769,17 +2769,42 @@ test("MCP does not fall back to a static registration when a bundle lacks activa
   });
 });
 
-// 假 Runtime 实例：实现 Runtime Bridge V1 协议子集（hello/welcome + 四个 request action + 断开自动释放租约）。
+// 假 Runtime 实例：实现统一 Runtime Bridge v4 控制面子集。
+const RUNTIME_FRAME_HEADER_BYTES = 6;
+const RUNTIME_CRC16_TABLE = buildRuntimeCrc16Table();
+
+function encodeRuntimeFrame(message) {
+  const payload = Buffer.from(JSON.stringify(message), "utf8");
+  const header = Buffer.alloc(RUNTIME_FRAME_HEADER_BYTES);
+  header.writeUInt32BE((1 << 29) | payload.length, 0);
+  header.writeUInt16BE(runtimeCrc16(header.subarray(0, 4)), 4);
+  return Buffer.concat([header, payload]);
+}
+
+function consumeRuntimeFrames(buffer, onMessage) {
+  let remaining = buffer;
+  while (remaining.length >= RUNTIME_FRAME_HEADER_BYTES) {
+    const word = remaining.readUInt32BE(0);
+    const payloadLength = word & 0x1fffffff;
+    const frameLength = RUNTIME_FRAME_HEADER_BYTES + payloadLength;
+    if (remaining.length < frameLength) break;
+    const payload = remaining.subarray(RUNTIME_FRAME_HEADER_BYTES, frameLength);
+    remaining = remaining.subarray(frameLength);
+    if ((word >>> 31) === 0 && ((word >>> 29) & 0x3) === 1) onMessage(JSON.parse(payload.toString("utf8")));
+  }
+  return remaining;
+}
+
 function startFakeRuntime({ instanceId, token, documents, sources }) {
   const startedAt = new Date().toISOString();
   const connections = new Set();
   let leaseHolder;
   const send = (socket, message) => {
-    if (!socket.destroyed) socket.write(`${JSON.stringify(message)}\n`);
+    if (!socket.destroyed) socket.write(encodeRuntimeFrame(message));
   };
   const server = net.createServer((socket) => {
     connections.add(socket);
-    let buffer = "";
+    let buffer = Buffer.alloc(0);
     let greeted = false;
     const respond = (message) => {
       const requestId = message.requestId;
@@ -2791,7 +2816,6 @@ function startFakeRuntime({ instanceId, token, documents, sources }) {
         return;
       }
       if (message.action === "acquireLease") {
-        // 已销毁的持有者视为已释放（close 事件传播存在异步窗口）。
         if (leaseHolder !== undefined && leaseHolder !== socket && !leaseHolder.destroyed) {
           send(socket, { type: "response", requestId, status: "error", error: "runtime.leaseDenied", detail: "Held by another connection." });
           return;
@@ -2820,28 +2844,19 @@ function startFakeRuntime({ instanceId, token, documents, sources }) {
       send(socket, { type: "response", requestId, status: "error", error: "runtime.unknownRequest" });
     };
     socket.on("data", (chunk) => {
-      buffer += chunk.toString("utf8");
-      let newlineIndex = buffer.indexOf("\n");
-      while (newlineIndex >= 0) {
-        const line = buffer.slice(0, newlineIndex);
-        buffer = buffer.slice(newlineIndex + 1);
-        let message;
-        try {
-          message = JSON.parse(line);
-        } catch {
-          send(socket, { type: "error", code: "runtime.invalidJson" });
-          socket.destroy();
-          newlineIndex = buffer.indexOf("\n");
-          continue;
-        }
+      buffer = Buffer.concat([buffer, chunk]);
+      buffer = consumeRuntimeFrames(buffer, (message) => {
+        if (message.type === "pong") return;
         if (!greeted) {
           const validHello = message.type === "hello"
             && message.token === token
-            && message.protocolVersion === 1
-            && message.coreVersion === 1
-            && Array.isArray(message.capabilities)
-            && message.capabilities.length > 0
-            && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(message.clientInstanceId);
+            && message.protocolVersion === 4
+            && message.role === "vscode"
+            && typeof message.clientEndpointId === "string"
+            && message.contractHash === ""
+            && Array.isArray(message.payloads)
+            && message.payloads.length === 1
+            && message.payloads[0] === "json";
           if (!validHello) {
             send(socket, { type: "error", code: "runtime.invalidToken", detail: "Invalid hello." });
             socket.destroy();
@@ -2849,12 +2864,16 @@ function startFakeRuntime({ instanceId, token, documents, sources }) {
             greeted = true;
             send(socket, {
               type: "welcome",
-              protocolVersion: 1,
-              coreVersion: 1,
-              instanceId,
-              kind: "editor-play",
+              protocolVersion: 4,
+              endpointId: instanceId,
+              sessionId: `${instanceId}#boot-1`,
+              resumed: false,
+              connectType: "editor-player",
               generation: 1,
-              capabilities: ["snapshot", "events", "lease", "sources"],
+              bootId: "boot-1",
+              contractHash: "",
+              payloads: ["json"],
+              debugEnabled: false,
               startedAt,
             });
           }
@@ -2864,8 +2883,7 @@ function startFakeRuntime({ instanceId, token, documents, sources }) {
         } else {
           respond(message);
         }
-        newlineIndex = buffer.indexOf("\n");
-      }
+      });
     });
     socket.on("close", () => {
       connections.delete(socket);
@@ -2886,11 +2904,11 @@ function startFakeRuntime({ instanceId, token, documents, sources }) {
   });
 }
 
-// 直连 Runtime 实例的极简客户端：hello 握手后按 requestId 配对响应。
+// 直连 Runtime 实例的极简客户端：统一 v4 hello 后按 requestId 配对响应。
 function connectRuntimeClient(port, token) {
   return new Promise((resolve, reject) => {
     const socket = net.connect({ host: "127.0.0.1", port });
-    let buffer = "";
+    let buffer = Buffer.alloc(0);
     let nextId = 0;
     const pending = new Map();
     const api = {
@@ -2898,32 +2916,29 @@ function connectRuntimeClient(port, token) {
         return new Promise((resolveResponse) => {
           const requestId = `probe-${nextId++}`;
           pending.set(requestId, resolveResponse);
-          socket.write(`${JSON.stringify({ type: "request", requestId, action })}\n`);
+          socket.write(encodeRuntimeFrame({ type: "request", requestId, action }));
         });
       },
-      close: () => {
-        socket.destroy();
-      },
+      close: () => socket.destroy(),
     };
     socket.on("error", reject);
     socket.on("connect", () => {
-      socket.write(`${JSON.stringify({
+      socket.write(encodeRuntimeFrame({
         type: "hello",
-        protocolVersion: 1,
-        coreVersion: 1,
+        protocolVersion: 4,
+        role: "vscode",
+        clientEndpointId: `vscode-${randomUUID()}`,
         token,
-        clientInstanceId: randomUUID(),
-        capabilities: ["snapshot", "events", "lease", "sources"],
-      })}\n`);
+        contractHash: "",
+        payloads: ["json"],
+      }));
     });
     socket.on("data", (chunk) => {
-      buffer += chunk.toString("utf8");
-      let newlineIndex = buffer.indexOf("\n");
-      while (newlineIndex >= 0) {
-        const line = buffer.slice(0, newlineIndex);
-        buffer = buffer.slice(newlineIndex + 1);
-        const message = JSON.parse(line);
-        if (message.type === "welcome") {
+      buffer = Buffer.concat([buffer, chunk]);
+      buffer = consumeRuntimeFrames(buffer, (message) => {
+        if (message.type === "ping") {
+          socket.write(encodeRuntimeFrame({ type: "pong" }));
+        } else if (message.type === "welcome") {
           resolve(api);
         } else if (message.type === "response") {
           const resolveResponse = pending.get(message.requestId);
@@ -2932,10 +2947,27 @@ function connectRuntimeClient(port, token) {
             resolveResponse(message);
           }
         }
-        newlineIndex = buffer.indexOf("\n");
-      }
+      });
     });
   });
+}
+
+function runtimeCrc16(bytes) {
+  let crc = 0xffff;
+  for (const byte of bytes) crc = RUNTIME_CRC16_TABLE[((crc >>> 8) ^ byte) & 0xff] ^ ((crc << 8) & 0xffff);
+  return crc & 0xffff;
+}
+
+function buildRuntimeCrc16Table() {
+  const table = new Uint16Array(256);
+  for (let index = 0; index < table.length; index += 1) {
+    let value = index << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = (value & 0x8000) !== 0 ? ((value << 1) ^ 0x1021) & 0xffff : (value << 1) & 0xffff;
+    }
+    table[index] = value;
+  }
+  return table;
 }
 
 // 等待前一持有者的断开释放传播到假实例（本地 TCP 关闭事件是异步的）。
