@@ -11,6 +11,13 @@ import type { ProjectContext } from "../../src/project/projectRegistry";
 const uri = (fsPath: string, scheme = "file") => ({ fsPath, scheme, toString: () => scheme + ":" + fsPath }) as vscode.Uri;
 const id = "visualbridge.fixture.good";
 const entry = "fixture.vbmodule.js";
+const moduleDefinition = (options?: { readonly version: number }) => ({
+  id,
+  entry,
+  typeMetadata: [],
+  export: { formatId: "fixture.runtime.bytes", outputRoot: "Compiled/Fixture", extension: ".bytes" },
+  ...(options === undefined ? {} : { options }),
+});
 
 test("bundle publication replaces exactly one marker and discards superseded or closed preparations", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "vb-registry-"));
@@ -34,7 +41,7 @@ test("bundle publication replaces exactly one marker and discards superseded or 
     return {
       rootUri: uri(directory), markerUri: uri(path.join(directory, "VisualBridge.project.vbjson")),
       definition: {
-        formatVersion: 2, projectId: name, documentRoots: ["Docs"], modules: [{ id, entry }],
+        formatVersion: 2, projectId: name, externRoot: ".", typeMetadata: [], documentRoots: ["Docs"], modules: [moduleDefinition()],
         documentTypes: [{ id: "sample", editor: "fixture", include: ["Docs/*"], exclude: [], catalogs: [] }],
         providers: [],
       },
@@ -52,7 +59,7 @@ test("bundle publication replaces exactly one marker and discards superseded or 
   assert.deepEqual([title(a), title(b)], ["A1", "B2"]);
   const previous = loadedModuleDependencies(a);
   const pinned = documentFacetFor(b, "fixture");
-  const changed = { ...a, definition: { ...a.definition, modules: [{ id, entry, options: { version: 2 } }] } };
+  const changed = { ...a, definition: { ...a.definition, modules: [moduleDefinition({ version: 2 })] } };
   assert.equal(title(changed), undefined);
   await writeFile(path.join(a.rootUri.fsPath, entry), code.replaceAll("Fixture", "A2"));
   assert.deepEqual(await source.refreshStale!(a), [id]);
