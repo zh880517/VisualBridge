@@ -10,7 +10,7 @@ const cliPath = path.resolve(testDirectory, "..", "dist", "cli.js");
 test("CLI rejects an incomplete export request", async () => {
   const result = await runNode([cliPath, "export", "--module", "visualbridge.structured"]);
   assert.equal(result.code, 2);
-  assert.match(result.stderr, /--project, --module and --out are required/);
+  assert.match(result.stderr, /--project and --module are required/);
 });
 
 function runNode(args) {

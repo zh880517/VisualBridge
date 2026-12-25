@@ -7,3 +7,5 @@ export * from "./configExport";
 export * from "./projectPathResolver";
 export * from "./typeMetadataRegistry";
 export * from "./moduleMetadata";
+export * from "./artifactSink";
+export * from "./exportFacet";

@@ -15,7 +15,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test test/projectTransaction.test.mjs test/projectProviderRuntime.test.mjs test/projectProviderHost.test.mjs test/moduleLoader.test.mjs test/configExport.test.mjs test/projectPathResolver.test.mjs test/typeMetadataRegistry.test.mjs test/moduleMetadata.test.mjs"
+    "test": "npm run build && node --test test/projectTransaction.test.mjs test/projectProviderRuntime.test.mjs test/projectProviderHost.test.mjs test/moduleLoader.test.mjs test/configExport.test.mjs test/projectPathResolver.test.mjs test/typeMetadataRegistry.test.mjs test/moduleMetadata.test.mjs test/artifactSink.test.mjs test/exportFacet.test.mjs"
   },
   "dependencies": {
     "@visualbridge/core": "*"

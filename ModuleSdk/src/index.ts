@@ -29,6 +29,7 @@ import type {
   TypeMetadataRegistry,
   TypeMetadataType,
   TypeMetadataTypeReference,
+  VisualBridgeProjectDefinition,
 } from "@visualbridge/core";
 
 // 领域与共享层使用的稳定类型。API 1 同时保留其余类型的通配再导出，避免破坏既有模块。
@@ -434,8 +435,61 @@ export interface ModuleRegistration {
    * 因此这里不再用 `unknown` 制造逆变冲突。
    */
   readonly editors: readonly EditorRegistration<any, any>[];
+  /** 模块自定义运行时导出面。序列化逻辑留在模块内，宿主只提供上下文与 artifact sink。 */
+  readonly exportFacet?: ModuleExportFacet;
+  /** `exportFacet` 的短别名，便于模块注册对象表达导出职责。 */
+  readonly export?: ModuleExportFacet;
   validateOptions?(options: JsonObject | undefined): readonly DocumentDiagnostic[];
   dispose?(): void;
+}
+
+export interface ExportFormat {
+  readonly formatId: string;
+  readonly extension: string;
+}
+
+export interface ExportPlanRequest {
+  readonly formatId?: string;
+  readonly files?: readonly string[];
+  readonly ids?: readonly string[];
+  readonly options?: JsonObject;
+}
+
+export interface ExportPlan {
+  readonly formatId: string;
+  readonly files: readonly string[];
+  readonly payload?: JsonValue;
+}
+
+export interface ExportSourceSnapshot {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+  readonly hash: string;
+}
+
+export interface ExportContext {
+  readonly project: VisualBridgeProjectDefinition;
+  readonly sharedTypeRegistry: TypeMetadataRegistry;
+  readonly moduleTypeRegistry: TypeMetadataRegistry;
+  readonly sources: readonly ExportSourceSnapshot[];
+  readonly options: JsonObject | undefined;
+  readonly selection: JsonObject | undefined;
+}
+
+export interface ExportResult {
+  readonly artifacts?: readonly { readonly path: string; readonly hash: string }[];
+  readonly diagnostics?: readonly DocumentDiagnostic[];
+}
+
+export interface ArtifactSink {
+  write(path: string, data: Uint8Array | string): Promise<{ readonly path: string; readonly hash: string }>;
+  writeArtifact?(path: string, data: Uint8Array | string): Promise<{ readonly path: string; readonly hash: string }>;
+}
+
+export interface ModuleExportFacet {
+  readonly formats: readonly ExportFormat[];
+  plan(request: ExportPlanRequest): Promise<ExportPlan>;
+  export(plan: ExportPlan, context: ExportContext, sink: ArtifactSink): Promise<ExportResult>;
 }
 
 /**
