@@ -401,12 +401,21 @@ function readManifest(value: unknown): ModuleManifest | undefined {
   if (id === undefined || version === undefined || apiVersion === undefined || sdkVersion === null || editors === undefined) {
     return undefined;
   }
+  let metadata: ModuleManifest["metadata"] | undefined;
+  if (value.metadata !== undefined) {
+    if (!isRecord(value.metadata)
+      || typeof value.metadata.formatVersion !== "number"
+      || !Number.isSafeInteger(value.metadata.formatVersion)
+      || readIdentifier(value.metadata.namespace) === undefined) return undefined;
+    metadata = { formatVersion: value.metadata.formatVersion, namespace: value.metadata.namespace as string };
+  }
   return {
     id,
     version,
     apiVersion,
     ...(sdkVersion === undefined ? {} : { sdkVersion }),
     editors,
+    ...(metadata === undefined ? {} : { metadata }),
   };
 }
 

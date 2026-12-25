@@ -6,3 +6,4 @@ export * from "./projectModuleRegistry";
 export * from "./configExport";
 export * from "./projectPathResolver";
 export * from "./typeMetadataRegistry";
+export * from "./moduleMetadata";

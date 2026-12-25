@@ -24,6 +24,7 @@ export interface ModuleManifestView {
   readonly apiVersion: number;
   readonly sdkVersion?: string;
   readonly editors: readonly string[];
+  readonly metadata?: { readonly formatVersion: number; readonly namespace: string };
 }
 
 /** 单个 editor 的注册视图；`webview` 是模块 bundle 里的 webview key。 */
@@ -78,6 +79,7 @@ export interface HostLoadedModule {
   /** 实际字节的 `sha256:<hex>`；读取失败时 undefined。 */
   readonly hash: string | undefined;
   readonly declaredHash: string | undefined;
+  readonly metadataHash?: string;
 }
 
 /**

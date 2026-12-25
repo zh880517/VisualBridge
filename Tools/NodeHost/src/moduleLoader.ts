@@ -18,11 +18,15 @@ import { compileFunction } from "node:vm";
 import {
   PROJECT_MODULE_ENTRY_SUFFIX,
   PROJECT_MODULE_HASH_PATTERN,
+  loadTypeMetadataRegistry,
   isJsonValue,
   type JsonValue,
   type DocumentTypeDefinition,
   type ProjectModuleDefinition,
+  type TypeMetadataRegistry,
+  type ProjectTypeMetadataReference,
 } from "@visualbridge/core";
+import { loadModuleMetadata, ModuleMetadataError, type ModuleMetadataExpectation } from "./moduleMetadata";
 
 /** 模块契约版本；宿主只接受 `manifest.apiVersion` 等于该值的 bundle。 */
 export const MODULE_API_VERSION = 1;
@@ -75,6 +79,7 @@ export interface ModuleManifest {
   /** 只用于诊断，不参与门禁。 */
   readonly sdkVersion?: string;
   readonly editors: readonly string[];
+  readonly metadata?: ModuleMetadataExpectation;
 }
 
 export interface ModuleWebview {
@@ -89,8 +94,11 @@ export interface ModuleLoaderOptions {
   readonly projectRoot: string;
   /** 模块 bundle 根目录，相对于 Project File 所在目录；缺省为 projectRoot。 */
   readonly moduleRoot?: string;
+  /** 外置产物根目录，相对于 projectRoot。声明后 entry 和 metadata 均从此目录解析。 */
+  readonly externRoot?: string;
   readonly projectId: string;
   readonly modules: readonly ModuleDefinition[];
+  readonly sharedTypeMetadata?: readonly ProjectTypeMetadataReference[];
   readonly documentTypes?: readonly DocumentTypeDefinition[];
   /** 默认不授权，VS Code / MCP 分别传入各自的授权结果。 */
   readonly trusted?: boolean;
@@ -107,6 +115,8 @@ export interface ModuleHostContext {
   readonly entry: string;
   readonly manifest: ModuleManifest;
   readonly options: JsonObject | undefined;
+  readonly sharedTypeRegistry: TypeMetadataRegistry;
+  readonly moduleTypeRegistry: TypeMetadataRegistry;
 }
 
 /** 调用者提供的最小宿主面。 */
@@ -142,6 +152,9 @@ export interface LoadedModule<TRegistration = unknown> {
   readonly hash?: string;
   readonly declaredHash?: string;
   readonly options?: JsonObject;
+  readonly metadataHash?: string;
+  readonly sharedTypeRegistry?: TypeMetadataRegistry;
+  readonly moduleTypeRegistry?: TypeMetadataRegistry;
 }
 
 export interface ModuleLoadResult<TRegistration = unknown> {
@@ -219,6 +232,9 @@ interface ModuleState {
   entryPath: string | undefined;
   hash: string | undefined;
   disposed: boolean;
+  metadataHash: string | undefined;
+  sharedTypeRegistry: TypeMetadataRegistry | undefined;
+  moduleTypeRegistry: TypeMetadataRegistry | undefined;
 }
 
 export class ModuleLoader<TRegistration = unknown> {
@@ -249,7 +265,7 @@ export class ModuleLoader<TRegistration = unknown> {
     options: ModuleLoaderOptions,
   ): Promise<ModuleLoader<TRegistration>> {
     const projectRoot = await resolveProjectRoot(options.projectRoot);
-    const moduleRoot = await resolveModuleRoot(projectRoot, options.moduleRoot);
+    const moduleRoot = await resolveModuleRoot(projectRoot, options.externRoot ?? options.moduleRoot);
     const loader = new ModuleLoader<TRegistration>(options, projectRoot, moduleRoot);
     await loader.reload(options.modules, options.projectId);
     return loader;
@@ -353,6 +369,29 @@ export class ModuleLoader<TRegistration = unknown> {
           moduleId: state.definition.id,
           message: "Module bytes changed after loading.",
         });
+      }
+      if (state.manifest !== undefined && ((state.definition.typeMetadata?.length ?? 0) > 0 || (this.options.sharedTypeMetadata?.length ?? 0) > 0)) {
+        try {
+          const metadata = await this.loadMetadata(state.definition, state.manifest);
+          if (metadata?.metadataHash !== state.metadataHash && state.status === "loaded") {
+            state.status = "stale";
+            this.log({
+              timestamp: new Date().toISOString(),
+              level: "warning",
+              event: "module.metadataStale",
+              projectId: this.projectId,
+              moduleId: state.definition.id,
+              message: "Module metadata changed after loading.",
+            });
+          }
+        } catch (errorValue) {
+          if (state.status === "loaded") state.status = "stale";
+          addDiagnosticOnce(state.diagnostics, diagnostic(
+            "module.loadFailed",
+            `Module metadata became invalid: ${describeError(errorValue)}.`,
+            `${modulePath(state.index)}.typeMetadata`,
+          ));
+        }
       }
     }
     this.resultValue = this.buildResult();
@@ -478,11 +517,18 @@ export class ModuleLoader<TRegistration = unknown> {
         state.diagnostics.push(sdkDiagnostic);
       }
 
+      const metadata = await this.loadMetadata(definition, bundle.manifest);
+      state.metadataHash = metadata?.metadataHash;
+      state.sharedTypeRegistry = metadata?.sharedRegistry;
+      state.moduleTypeRegistry = metadata?.moduleRegistry;
+
       const host = this.createHost({
         moduleId: definition.id,
         entry: definition.entry,
         manifest: bundle.manifest,
         options: definition.options,
+        sharedTypeRegistry: metadata?.sharedRegistry ?? emptyTypeRegistry(),
+        moduleTypeRegistry: metadata?.moduleRegistry ?? emptyTypeRegistry(),
       });
       let registrationValue: unknown;
       try {
@@ -676,6 +722,26 @@ export class ModuleLoader<TRegistration = unknown> {
     };
   }
 
+  private async loadMetadata(
+    definition: ModuleDefinition,
+    manifest: ModuleManifest,
+  ): Promise<Awaited<ReturnType<typeof loadModuleMetadata>> | undefined> {
+    const shared = this.options.sharedTypeMetadata ?? [];
+    const moduleMetadata = definition.typeMetadata ?? [];
+    if (shared.length === 0 && moduleMetadata.length === 0) return undefined;
+    try {
+      return await loadModuleMetadata({
+        externRoot: this.moduleRoot,
+        shared,
+        module: moduleMetadata,
+        ...(manifest.metadata === undefined ? {} : { expected: manifest.metadata }),
+      });
+    } catch (errorValue) {
+      const message = errorValue instanceof ModuleMetadataError ? errorValue.message : describeError(errorValue);
+      throw new ModuleLoaderError("module.loadFailed", `Module '${definition.id}' metadata is invalid: ${message}.`, { pathSuffix: "typeMetadata" });
+    }
+  }
+
   private createHost(context: ModuleHostContext): ModuleLoaderHost {
     const projectId = this.projectId;
     const host = {
@@ -835,6 +901,9 @@ function createState(definition: ModuleDefinition, index: number): ModuleState {
     entryPath: undefined,
     hash: undefined,
     disposed: false,
+    metadataHash: undefined,
+    sharedTypeRegistry: undefined,
+    moduleTypeRegistry: undefined,
   };
 }
 
@@ -853,6 +922,9 @@ function toLoadedModule<TRegistration>(state: ModuleState): LoadedModule<TRegist
     ...(state.hash === undefined ? {} : { hash: state.hash }),
     ...(state.definition.options === undefined ? {} : { options: state.definition.options }),
     ...(state.definition.hash === undefined ? {} : { declaredHash: state.definition.hash }),
+    ...(state.metadataHash === undefined ? {} : { metadataHash: state.metadataHash }),
+    ...(state.sharedTypeRegistry === undefined ? {} : { sharedTypeRegistry: state.sharedTypeRegistry }),
+    ...(state.moduleTypeRegistry === undefined ? {} : { moduleTypeRegistry: state.moduleTypeRegistry }),
   };
 }
 
@@ -1271,12 +1343,24 @@ function readManifest(value: unknown): ModuleManifest | undefined {
   if (id === undefined || version === undefined || apiVersion === undefined || editors === undefined) {
     return undefined;
   }
+  let metadata: ModuleMetadataExpectation | undefined;
+  if (value.metadata !== undefined || value.typeMetadata !== undefined) {
+    const candidate = value.metadata ?? value.typeMetadata;
+    if (!isRecord(candidate)
+      || typeof candidate.formatVersion !== "number"
+      || !Number.isSafeInteger(candidate.formatVersion)
+      || readIdentifier(candidate.namespace) === undefined) {
+      return undefined;
+    }
+    metadata = { formatVersion: candidate.formatVersion, namespace: candidate.namespace as string };
+  }
   return {
     id,
     version,
     apiVersion,
     ...(sdkVersion === undefined ? {} : { sdkVersion }),
     editors,
+    ...(metadata === undefined ? {} : { metadata }),
   };
 }
 
@@ -1614,6 +1698,12 @@ function emptyClaims(): ClaimTables {
     referenceKinds: new Map(),
     debugCategories: new Map(),
   };
+}
+
+function emptyTypeRegistry(): TypeMetadataRegistry {
+  const result = loadTypeMetadataRegistry([]);
+  if (!result.success || result.registry === undefined) throw new Error("Unable to create empty type metadata registry.");
+  return result.registry;
 }
 
 function describeError(errorValue: unknown): string {

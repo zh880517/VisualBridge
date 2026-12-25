@@ -164,6 +164,11 @@ export interface ModuleManifest {
   readonly sdkVersion?: string;
   /** 模块提供的 editor id；必须唯一。 */
   readonly editors: readonly string[];
+  /** 模块外置 metadata 的预期格式与 namespace，bundle 不携带 metadata 内容。 */
+  readonly metadata?: {
+    readonly formatVersion: number;
+    readonly namespace: string;
+  };
 }
 
 export interface ModuleWebview {

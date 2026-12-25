@@ -181,10 +181,12 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
     }
     const loader = await ModuleLoader.create<ModuleRegistration>({
       projectRoot: project.rootUri.fsPath,
+      externRoot: project.definition.externRoot,
       moduleRoot: project.definition.moduleRoot ?? ".",
       projectId: project.definition.projectId,
       documentTypes: project.definition.documentTypes,
       modules: project.definition.modules,
+      sharedTypeMetadata: project.definition.typeMetadata,
       trusted: true,
       sdkVersion: HOST_MODULE_SDK_VERSION satisfies typeof MODULE_SDK_VERSION,
       log: (entry) => {
@@ -263,12 +265,14 @@ export function createBundleModuleSource(options: BundleModuleSourceOptions): Mo
         version: module.manifest.version,
         apiVersion: module.manifest.apiVersion,
         ...(module.manifest.sdkVersion === undefined ? {} : { sdkVersion: module.manifest.sdkVersion }),
+        ...(module.manifest.metadata === undefined ? {} : { metadata: module.manifest.metadata }),
         editors: module.manifest.editors,
       },
       registration: registrationView(module),
       bundle: bundles.get(module.id),
       hash: module.hash,
       declaredHash: module.declaredHash,
+      ...(module.metadataHash === undefined ? {} : { metadataHash: module.metadataHash }),
     }));
 
     return {
