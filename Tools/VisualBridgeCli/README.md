@@ -1,30 +1,9 @@
-# VisualBridge Node CLI
+# VisualBridge CLI
 
-Node CLI 通过 Unity CLI 调用 Unity Editor 中的 `visualbridge.config_export` 命令。导出字节先在临时目录校验事件协议和 SHA-256，再使用 NodeHost 的 Project Transaction 原子写入目标目录。
+CLI 直接读取 `Config/VisualBridge.vbproject`，加载 `VBExtern` 中的模块 bundle 和外置 metadata，并调用模块 Export Facet 生成声明的运行时 artifact。CLI 不启动 Unity Editor。
 
-## 构建
-
-```powershell
-npm run build --workspace @visualbridge/cli
+```text
+visualbridge export --project Config/VisualBridge.vbproject --module game.table [--format game.runtime.bytes] [--file Tables/Skills_A.csv] [--id row-id]
 ```
 
-## 导出整个模块
-
-```powershell
-node Tools/VisualBridgeCli/dist/cli.js export `
-  --project D:\Game `
-  --module visualbridge.structured `
-  --out D:\Game\Build\Config
-```
-
-## 导出指定文件
-
-```powershell
-node Tools/VisualBridgeCli/dist/cli.js export `
-  --project D:\Game `
-  --module visualbridge.structured `
-  --file VisualBridgeAuthoring/Config/Game.gamesettings `
-  --out D:\Game\Build\Config
-```
-
-`--file` 和 `--id` 不能同时使用。省略两者表示导出模块中的全部配置。`--extension .bytes` 可以为输出文件替换扩展名，省略时保留源文件相对路径和扩展名。
+输出路径、扩展名、事务和 SHA-256 由 Project File 与 NodeHost ArtifactSink 校验，序列化逻辑由模块 Export Facet 负责。

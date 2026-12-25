@@ -4,7 +4,6 @@
     "namespace": "VisualBridge.Protocol.Generated",
     "schemas": [
       "visualbridge-catalog-source.schema.json",
-      "visualbridge-config-export.schema.json",
       "visualbridge-editor-bridge.schema.json",
       "visualbridge-entity-catalog.schema.json",
       "visualbridge-graph-catalog.schema.json",
@@ -43,8 +42,7 @@
     "projectTransactionJournal": 2,
     "projectTransactionLockOwner": 1,
     "projectProvider": 2,
-    "mcp": 2,
-    "configExport": 1
+    "mcp": 2
   },
   "hashDomains": {
     "baseHash": "exact-authoritative-source-bytes-before-write",

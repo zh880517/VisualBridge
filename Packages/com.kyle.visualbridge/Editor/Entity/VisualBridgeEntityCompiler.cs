@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Newtonsoft.Json.Linq;
 using VisualBridge.Runtime;
 
@@ -70,15 +71,7 @@ namespace VisualBridge.Editor
         {
             var profile = VisualBridgeIntegrationProfileLoader.Load(unityProjectRoot);
             VisualBridgeStructuredCompiler.RequireFrozenOutputRoot(profile);
-            VisualBridgeStructuredCompiler.RejectOutputAlias(profile.CompileOutputRoot);
-
-            var catalogCheck = VisualBridgeEntityCatalogExporter.Export(profile.ProjectRoot, VisualBridgeCatalogExportMode.Check);
-            if (catalogCheck.DriftDetected)
-            {
-                var paths = string.Join(", ", catalogCheck.Outputs.Where(output => output.Changed).Select(output => output.Path));
-                throw Error("compile.catalogDrift", "$.catalogExports", "Generated Entity Catalogs are stale: " + paths);
-            }
-
+            VisualBridgeStructuredCompiler.RejectOutputAlias(profile.CompileOutputRoot);`r`n
             var project = VisualBridgeAuthoringProjectParser.Parse(profile.AuthoringProjectPath);
             var inputSnapshots = new Dictionary<string, VisualBridgeStructuredCompiler.InputSnapshot>(VisualBridgeStructuredCompiler.FilePathComparer);
             VisualBridgeStructuredCompiler.AddInput(inputSnapshots, profile.ProfilePath);
@@ -266,11 +259,20 @@ namespace VisualBridge.Editor
             }
 
             var attribute = entityTypeAttributes.Length != 0 ? entityTypeAttributes[0] : componentAttributes[0];
-            var catalogId = VisualBridgeStructuredCatalogExporter.ReadConstructorString(attribute, 0, registeredName);
+            var catalogId = ReadConstructorString(attribute, 0, registeredName);
             if (!string.Equals(catalogId, expectedCatalogId, StringComparison.Ordinal))
             {
                 throw Error("compile.catalogMetadataMismatch", registeredName, "Entity metadata belongs to a different Catalog.");
             }
+        }
+
+        private static string ReadConstructorString(CustomAttributeData attribute, int index, string path)
+        {
+            if (attribute.ConstructorArguments.Count <= index || !(attribute.ConstructorArguments[index].Value is string value))
+            {
+                throw Error("compile.invalidMetadata", path, "Expected a string constructor argument.");
+            }
+            return value;
         }
 
         private static Dictionary<string, JObject> BuildIdentityIndex(IReadOnlyList<CatalogDescriptor> catalogs, string arrayName)

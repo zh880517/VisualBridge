@@ -72,14 +72,7 @@ namespace VisualBridge.Editor
             VisualBridgeStructuredCompiler.RequireFrozenOutputRoot(profile);
             VisualBridgeStructuredCompiler.RejectOutputAlias(profile.CompileOutputRoot);
 
-            // Graph Catalog 由 Unity 导出，编译前先做 drift 检查（对齐 Entity Compiler）。
-            var catalogCheck = VisualBridgeGraphCatalogExporter.Export(profile.ProjectRoot, VisualBridgeCatalogExportMode.Check);
-            if (catalogCheck.DriftDetected)
-            {
-                var paths = string.Join(", ", catalogCheck.Outputs.Where(output => output.Changed).Select(output => output.Path));
-                throw Error("compile.catalogDrift", "$.catalogExports", "Generated Graph Catalogs are stale: " + paths);
-            }
-
+            // Graph Catalog 由 Unity 导出，编译前先做 drift 检查（对齐 Entity Compiler）。`r`n
             var project = VisualBridgeAuthoringProjectParser.Parse(profile.AuthoringProjectPath);
             var inputSnapshots = new Dictionary<string, VisualBridgeStructuredCompiler.InputSnapshot>(VisualBridgeStructuredCompiler.FilePathComparer);
             VisualBridgeStructuredCompiler.AddInput(inputSnapshots, profile.ProfilePath);

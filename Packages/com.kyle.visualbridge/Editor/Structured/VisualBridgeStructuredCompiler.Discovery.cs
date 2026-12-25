@@ -135,7 +135,6 @@ namespace VisualBridge.Editor
 
                 var source = definitions[0].Definition["source"] as JObject;
                 if (source == null
-                    || !string.Equals(source.Value<string>("providerId"), VisualBridgeStructuredCatalogExporter.ProviderId, StringComparison.Ordinal)
                     || !string.Equals(source.Value<string>("typeName"), config.RegisteredName, StringComparison.Ordinal)
                     || !string.Equals(config.CatalogId, definitions[0].Catalog.Root.Value<string>("catalogId"), StringComparison.Ordinal))
                 {

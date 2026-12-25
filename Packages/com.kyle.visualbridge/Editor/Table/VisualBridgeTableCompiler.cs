@@ -94,15 +94,7 @@ namespace VisualBridge.Editor
         {
             var profile = VisualBridgeIntegrationProfileLoader.Load(unityProjectRoot);
             VisualBridgeStructuredCompiler.RequireFrozenOutputRoot(profile);
-            VisualBridgeStructuredCompiler.RejectOutputAlias(profile.CompileOutputRoot);
-
-            var catalogCheck = VisualBridgeTableCatalogExporter.Export(profile.ProjectRoot, VisualBridgeCatalogExportMode.Check);
-            if (catalogCheck.DriftDetected)
-            {
-                var paths = string.Join(", ", catalogCheck.Outputs.Where(output => output.Changed).Select(output => output.Path));
-                throw Error("compile.catalogDrift", "$.catalogExports", "Generated Table Catalogs are stale: " + paths);
-            }
-
+            VisualBridgeStructuredCompiler.RejectOutputAlias(profile.CompileOutputRoot);`r`n
             var project = VisualBridgeAuthoringProjectParser.Parse(profile.AuthoringProjectPath);
             var inputSnapshots = new Dictionary<string, VisualBridgeStructuredCompiler.InputSnapshot>(VisualBridgeStructuredCompiler.FilePathComparer);
             VisualBridgeStructuredCompiler.AddInput(inputSnapshots, profile.ProfilePath);

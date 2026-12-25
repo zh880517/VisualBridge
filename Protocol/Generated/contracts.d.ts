@@ -61,26 +61,6 @@ export namespace VisualBridgeCatalogSource {
   export type Identifier = string;
 }
 
-// 来源：Protocol/Schema/visualbridge-config-export.schema.json
-// $id: https://visualbridge.dev/schema/visualbridge-config-export.schema.json
-export namespace VisualBridgeConfigExport {
-  export type Root = (Request) | (Event);
-  export type ConfigBegin = (EventBase) & ({ readonly "configId": string; readonly "moduleId": string; readonly "relativePath": string; readonly "type": "configBegin"; readonly [key: string]: unknown });
-  export type ConfigEnd = (EventBase) & ({ readonly "configId": string; readonly "moduleId": string; readonly "type": "configEnd"; readonly [key: string]: unknown });
-  export type ConfigSkipped = (EventBase) & ({ readonly "configId": string; readonly "diagnostic": Diagnostic; readonly "moduleId": string; readonly "relativePath"?: string; readonly "type": "configSkipped"; readonly [key: string]: unknown });
-  export type ConfigWritten = (EventBase) & ({ readonly "byteLength": number; readonly "configId": string; readonly "moduleId": string; readonly "payloadBase64": string; readonly "relativePath": string; readonly "sha256": string; readonly "type": "configWritten"; readonly [key: string]: unknown });
-  export type Diagnostic = { readonly "code": string; readonly "message": string; readonly "path"?: string | null };
-  export type Event = (ExportBegin) | (ModuleBegin) | (ConfigBegin) | (ConfigWritten) | (ConfigSkipped) | (ConfigEnd) | (ModuleEnd) | (ExportEnd);
-  export type EventBase = { readonly "type": string; readonly "version": Version; readonly [key: string]: unknown };
-  export type ExportBegin = (EventBase) & ({ readonly "moduleId": string; readonly "requestId"?: string | null; readonly "type": "exportBegin"; readonly [key: string]: unknown });
-  export type ExportEnd = (EventBase) & ({ readonly "diagnostics": readonly Diagnostic[]; readonly "exportedCount": number; readonly "success": boolean; readonly "type": "exportEnd"; readonly [key: string]: unknown });
-  export type ModuleBegin = (EventBase) & ({ readonly "configRootPath": string; readonly "moduleId": string; readonly "type": "moduleBegin"; readonly [key: string]: unknown });
-  export type ModuleEnd = (EventBase) & ({ readonly "moduleId": string; readonly "type": "moduleEnd"; readonly [key: string]: unknown });
-  export type Request = ((RequestBase)) | ((RequestBase)) | ((RequestBase));
-  export type RequestBase = { readonly "configIds"?: readonly string[]; readonly "configPaths"?: readonly string[]; readonly "moduleId": string; readonly "requestId"?: string; readonly "type": "configExportRequest"; readonly "version": Version };
-  export type Version = 1;
-}
-
 // 来源：Protocol/Schema/visualbridge-editor-bridge.schema.json
 // $id: https://visualbridge.dev/schema/visualbridge-editor-bridge.schema.json
 export namespace VisualBridgeEditorBridge {
