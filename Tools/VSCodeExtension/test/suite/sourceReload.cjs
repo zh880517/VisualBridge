@@ -33,7 +33,7 @@ async function textReveals(workspacePath) {
     }],
   ]) {
     const uri = vscode.Uri.file(path.join(workspacePath, folder, location.path));
-    const marker = vscode.Uri.file(path.join(workspacePath, folder, "VisualBridge.project.vbjson"));
+    const marker = vscode.Uri.file(path.join(workspacePath, folder, "VisualBridge.vbproject"));
     const state = async () => (await test("getTextEditorState", uri)).sessions;
     await assert.rejects(command("visualbridge.revealReference", { ...location, documentTypeId: "invalid" }), /outside/);
     await assert.rejects(command("visualbridge.revealReference", { ...location, elementKind: "invalid" }), /Invalid/);
@@ -90,7 +90,7 @@ exports.run = async (workspacePath) => {
     assert.equal((await test("getTableEditorState", csv)).panelCount, 0);
     await reveal(workbook, 301, 1);
     await reveal(workbook, 301, 2);
-    const marker = vscode.Uri.file(path.join(root, "VisualBridge.project.vbjson"));
+    const marker = vscode.Uri.file(path.join(root, "VisualBridge.vbproject"));
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(marker), { preview: false });
     await reveal(workbook, 301, 3);
     await command("workbench.action.closeAllGroups");

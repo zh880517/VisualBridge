@@ -1,6 +1,6 @@
 import { createIsolationProjects } from "../../../TestData/ProjectModuleIsolation/fixture.mjs";
 import { spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,7 @@ try {
     mkdir(extensionsPath, { recursive: true }),
     mkdir(cachePath, { recursive: true }),
   ]);
+  await rm(path.join(workspacePath, "VisualBridge.project.vbjson"), { force: true });
 
   const { a2 } = await createIsolationProjects(workspacePath);
   await writeFile(path.join(temporaryPath, "a2.bundle"), a2);
