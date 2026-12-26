@@ -28,7 +28,7 @@ const repositoryRoot = path.resolve(helperDirectory, "..", "..", "..");
 
 export const providerFixtureSource = path.join(repositoryRoot, "TestData", "ProviderSemanticProject");
 export const providerFixtureEntry = "Providers/sample-provider.mjs";
-export const providerFixtureProjectFile = "VisualBridge.project.vbjson";
+export const providerFixtureProjectFile = "VisualBridge.vbproject";
 export const providerArgumentSentinel = "literal value ; & | < > $() \"quoted\"";
 export const providerRuntimeTestOptions = Object.freeze({
   requestTimeoutMs: 200,
