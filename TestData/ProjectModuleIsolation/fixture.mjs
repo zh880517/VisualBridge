@@ -48,7 +48,12 @@ export async function createIsolationProjects(workspaceRoot, options = {}) {
     const documentTypes = [];
     async function deploy(name, code) {
       const entry = "Modules/" + name + ".vbmodule.js";
-      modules.push({ id: "isolation." + name, entry });
+      modules.push({
+        id: "isolation." + name,
+        entry,
+        typeMetadata: [],
+        export: { formatId: `isolation.${name}.runtime.bytes`, outputRoot: `Compiled/${name}`, extension: ".bytes" },
+      });
       await writeFile(path.join(root, entry), instrument(root, name, code));
     }
     await deploy("probe", bundles[version]);
@@ -61,8 +66,8 @@ export async function createIsolationProjects(workspaceRoot, options = {}) {
       await writeFile(path.join(root, "Docs/Main." + editor), JSON.stringify(line, null, 2) + "\n");
       await writeFile(path.join(root, catalog), editor + "\n");
     }
-    const definition = { formatVersion: 2, projectId, documentRoots: ["Docs"], modules, documentTypes };
-    await writeFile(path.join(root, "VisualBridge.project.vbjson"), JSON.stringify(definition, null, 2) + "\n");
+    const definition = { formatVersion: 2, projectId, externRoot: ".", typeMetadata: [], documentRoots: ["Docs"], modules, documentTypes };
+    await writeFile(path.join(root, "VisualBridge.vbproject"), JSON.stringify(definition, null, 2) + "\n");
     return root;
   }
   const a = await project("IsolationA", "A1", false);

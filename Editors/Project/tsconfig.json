@@ -1,5 +1,8 @@
 {
   "extends": "../../tsconfig.editor.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
   "include": [
     "index.ts",
     "src/**/*.ts",

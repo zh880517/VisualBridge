@@ -8,7 +8,13 @@
   "modules": [
     {
       "id": "visualbridge.graph",
-      "entry": "Modules/graph.vbmodule.js"
+      "entry": "Modules/graph.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.graph.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.graph",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.table",
@@ -18,6 +24,12 @@
           "nameKeyRow": 2,
           "dataStartRow": 3
         }
+      },
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.table.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.table",
+        "extension": ".bytes"
       }
     }
   ],
@@ -46,5 +58,7 @@
         "Catalog/Skills.vbtablecatalog"
       ]
     }
-  ]
+  ],
+  "externRoot": ".",
+  "typeMetadata": []
 }

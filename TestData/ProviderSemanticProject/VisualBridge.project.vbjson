@@ -7,7 +7,13 @@
   "modules": [
     {
       "id": "visualbridge.structured",
-      "entry": "Modules/structured.vbmodule.js"
+      "entry": "Modules/structured.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.structured.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.structured",
+        "extension": ".bytes"
+      }
     }
   ],
   "documentTypes": [
@@ -44,5 +50,7 @@
         }
       }
     }
-  ]
+  ],
+  "externRoot": ".",
+  "typeMetadata": []
 }

@@ -11,15 +11,15 @@ import {
   VisualBridgeWorkspace,
 } from "../dist/projectWorkspace.js";
 
-const PROJECT_FILE_NAME = "VisualBridge.project.vbjson";
+const PROJECT_FILE_NAME = "VisualBridge.vbproject";
 
 test("project file identity follows platform case rules", () => {
   assert.equal(
-    projectFilePathEquals("Sample/VisualBridge.project.vbjson", "sample/visualbridge.PROJECT.vbjson", "win32"),
+    projectFilePathEquals("Sample/VisualBridge.vbproject", "sample/visualbridge.VBPROJECT", "win32"),
     true,
   );
   assert.equal(
-    projectFilePathEquals("Sample/VisualBridge.project.vbjson", "sample/visualbridge.PROJECT.vbjson", "linux"),
+    projectFilePathEquals("Sample/VisualBridge.vbproject", "sample/visualbridge.VBPROJECT", "linux"),
     false,
   );
   assert.equal(projectFilePathEquals("Sample/Project", "Sample/Project", "linux"), true);
@@ -53,11 +53,11 @@ test("resolveProject matches an existing project file with different casing on W
   await withWorkspace(async (workspaceRoot) => {
     const workspace = await VisualBridgeWorkspace.create(workspaceRoot);
     if (process.platform === "win32") {
-      const project = await workspace.resolveProject("visualbridge.PROJECT.VBJSON");
+      const project = await workspace.resolveProject("visualbridge.VBPROJECT");
       assert.equal(project.projectFile, PROJECT_FILE_NAME);
     } else {
       await assert.rejects(
-        workspace.resolveProject("visualbridge.PROJECT.VBJSON"),
+        workspace.resolveProject("visualbridge.VBPROJECT"),
         (error) => error.code === "project.notFound",
       );
     }

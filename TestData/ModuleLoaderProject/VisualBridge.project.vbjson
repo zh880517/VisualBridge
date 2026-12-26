@@ -7,63 +7,147 @@
   "modules": [
     {
       "id": "visualbridge.fixture.good",
-      "entry": "Modules/good.vbmodule.js"
+      "entry": "Modules/good.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.good.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.good",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.builtin",
-      "entry": "Modules/builtin.vbmodule.js"
+      "entry": "Modules/builtin.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.builtin.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.builtin",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.conflict",
-      "entry": "Modules/conflict.vbmodule.js"
+      "entry": "Modules/conflict.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.conflict.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.conflict",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.reference-conflict",
-      "entry": "Modules/reference-conflict.vbmodule.js"
+      "entry": "Modules/reference-conflict.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.reference-conflict.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.reference-conflict",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.debug-conflict",
-      "entry": "Modules/debug-conflict.vbmodule.js"
+      "entry": "Modules/debug-conflict.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.debug-conflict.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.debug-conflict",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.hash",
       "entry": "Modules/hash.vbmodule.js",
-      "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.hash.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.hash",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.require",
-      "entry": "Modules/require.vbmodule.js"
+      "entry": "Modules/require.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.require.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.require",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.activate",
-      "entry": "Modules/activate.vbmodule.js"
+      "entry": "Modules/activate.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.activate.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.activate",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.api",
-      "entry": "Modules/api.vbmodule.js"
+      "entry": "Modules/api.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.api.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.api",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.id",
-      "entry": "Modules/id.vbmodule.js"
+      "entry": "Modules/id.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.id.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.id",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.manifest",
-      "entry": "Modules/manifest.vbmodule.js"
+      "entry": "Modules/manifest.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.manifest.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.manifest",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.registration",
-      "entry": "Modules/registration.vbmodule.js"
+      "entry": "Modules/registration.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.registration.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.registration",
+        "extension": ".bytes"
+      }
     },
     {
       "id": "visualbridge.fixture.options",
       "entry": "Modules/options.vbmodule.js",
       "options": {
         "bad": true
+      },
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.options.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.options",
+        "extension": ".bytes"
       }
     },
     {
       "id": "visualbridge.fixture.call",
-      "entry": "Modules/call.vbmodule.js"
+      "entry": "Modules/call.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.fixture.call.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.fixture.call",
+        "extension": ".bytes"
+      }
     }
   ],
   "documentTypes": [
@@ -76,5 +160,7 @@
       "exclude": [],
       "catalogs": []
     }
-  ]
+  ],
+  "externRoot": ".",
+  "typeMetadata": []
 }

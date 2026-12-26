@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import type {
   DocumentLifecycleDeleteTarget,
@@ -57,6 +58,7 @@ import { DebugFacetWindowBridge } from "./debug/debugFacetWindowBridge";
 import { createReplayFacetEndpoint } from "./debug/replayFacetEndpoint";
 import { collectDebugFacetSources, connectsOnOpen } from "./debug/debugFacetSources";
 import type { DebugEnvelope } from "./bridge/debugIngress";
+import { ExternWatcher, type ExternSnapshot } from "./project/externWatcher";
 
 interface LifecycleElementDeleteRequest {
   readonly projectId: string;
@@ -144,6 +146,34 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const reloadGate = new ModuleReloadGate(projects, tableEditorProvider);
   modules.guardReload((project) => reloadGate.isDirty(project));
   await modules.initialize();
+
+  // VBExtern 是运行时依赖根。外部生成器连续写入时由 ExternWatcher 合并事件，
+  // 稳定后再重载模块 generation。失败只写诊断，旧 generation 由模块注册表继续服务。
+  let externWatcherDisposables: vscode.Disposable[] = [];
+  const rebindExternWatchers = (): void => {
+    externWatcherDisposables.forEach((disposable) => disposable.dispose());
+    externWatcherDisposables = [];
+    for (const project of projects.projects) {
+      const externRoot = vscode.Uri.joinPath(project.rootUri, ...project.definition.externRoot.split("/"));
+      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(externRoot, "**/*"));
+      const coordinator = new ExternWatcher<ExternSnapshot>({
+        readSnapshot: () => readExternSnapshot(externRoot),
+        reload: async () => { await modules.reloadProject(project, "externChanged"); },
+        invalid: (errorValue) => output.appendLine(`[modules] externRoot reload failed: ${formatError(errorValue)}`),
+      });
+      const notify = (uri: vscode.Uri) => coordinator.notify(uri.path);
+      externWatcherDisposables.push(
+        watcher,
+        watcher.onDidCreate(notify),
+        watcher.onDidChange(notify),
+        watcher.onDidDelete(notify),
+        { dispose: () => coordinator.stop() },
+      );
+    }
+  };
+  rebindExternWatchers();
+  context.subscriptions.push({ dispose: () => externWatcherDisposables.forEach((disposable) => disposable.dispose()) });
+  context.subscriptions.push(projects.onDidChange(rebindExternWatchers));
 
   // `VB_SKIP_MODULES=1`：受信任也跳过装载，用于把"编辑器自身的问题"与"模块的问题"分开排查。
   if (modules.authorization === "skipped") {
@@ -1583,3 +1613,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 }
 
 export function deactivate(): void {}
+
+async function readExternSnapshot(root: vscode.Uri): Promise<ExternSnapshot> {
+  const files = await vscode.workspace.findFiles(
+    new vscode.RelativePattern(root, "**/*"),
+    "**/{*.tmp,*.rollback,*.partial}",
+  );
+  const entries = [];
+  for (const uri of files.sort((left, right) => left.path.localeCompare(right.path))) {
+    const bytes = await vscode.workspace.fs.readFile(uri);
+    entries.push({
+      path: vscode.workspace.asRelativePath(uri, false),
+      size: bytes.byteLength,
+      hash: createHash("sha256").update(bytes).digest("hex"),
+    });
+  }
+  return { files: entries };
+}
+
+function formatError(errorValue: unknown): string {
+  return errorValue instanceof Error ? errorValue.message : String(errorValue);
+}

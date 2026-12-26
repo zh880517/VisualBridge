@@ -135,7 +135,17 @@ export function clearModuleDraft(state: ProjectEditorState): ProjectEditorState 
 export function createModule(project: VisualBridgeProjectDefinition): ProjectModuleDefinition {
   let index = project.modules.length + 1;
   while (project.modules.some((entry) => entry.id === `project.module.${index}`)) index += 1;
-  return { id: `project.module.${index}`, entry: `Modules/module-${index}.vbmodule.js` };
+  const id = `project.module.${index}`;
+  return {
+    id,
+    entry: `Modules/module-${index}.vbmodule.js`,
+    typeMetadata: [],
+    export: {
+      formatId: `${id}.runtime.bytes`,
+      outputRoot: `Compiled/Modules/module-${index}`,
+      extension: ".bytes",
+    },
+  };
 }
 
 /** 模块 options 的编辑文本；未声明时显示空对象。 */

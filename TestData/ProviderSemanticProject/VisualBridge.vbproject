@@ -1,0 +1,56 @@
+{
+  "formatVersion": 2,
+  "projectId": "visualbridge.provider-semantics",
+  "documentRoots": [
+    "Config"
+  ],
+  "modules": [
+    {
+      "id": "visualbridge.structured",
+      "entry": "Modules/structured.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.structured.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.structured",
+        "extension": ".bytes"
+      }
+    }
+  ],
+  "documentTypes": [
+    {
+      "id": "sample.provider.settings",
+      "editor": "structured",
+      "include": [
+        "Config/**/*.providerconfig"
+      ],
+      "exclude": [],
+      "catalogs": [
+        "Catalog/Provider.vbstructuredcatalog"
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "id": "sample.provider",
+      "entry": "Providers/sample-provider.mjs",
+      "args": [
+        "--mode",
+        "healthy"
+      ],
+      "capabilities": {
+        "reference": {
+          "kinds": [
+            "sample.asset"
+          ]
+        },
+        "validator": {
+          "documentTypes": [
+            "sample.provider.settings"
+          ]
+        }
+      }
+    }
+  ],
+  "externRoot": ".",
+  "typeMetadata": []
+}

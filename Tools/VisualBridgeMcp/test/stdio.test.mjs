@@ -45,7 +45,7 @@ test("MCP isolation keeps schemas project-local across A, B and A in one stdio c
     assert.equal(preview.previewHash, hash(Buffer.from(preview.planPayload)));
     assert.equal(preview.dependencies.find((item) => item.kind === "project").hash, hash(Buffer.from(JSON.stringify({
       modules: [{ hash: first.modules[0].sha256, path: first.modules[0].entry }],
-      project: { hash: hash(await readFile(path.join(a, "VisualBridge.project.vbjson"))), path: "VisualBridge.project.vbjson" },
+      project: { hash: hash(await readFile(path.join(a, "VisualBridge.vbproject"))), path: "VisualBridge.vbproject" },
     }))));
     const rename = {
       projectFile: projectA, kind: "document", target: { documentTypeId: "probe" },
@@ -169,7 +169,7 @@ test("MCP isolation reports SDK drift, missing capabilities, and rejects incompa
     assert.equal(invalid.modules[0].diagnostics[0].code, "module.apiVersionMismatch");
     assert.equal(await readFile(events, "utf8"), "++--");
     await version("version: '3.0.0'");
-    await unlink(path.join(a, "VisualBridge.project.vbjson"));
+    await unlink(path.join(a, "VisualBridge.vbproject"));
     await call(client, "visualbridge_project", { action: "discover" });
     await call(client, "visualbridge_project", { action: "discover" });
     assert.equal(await readFile(events, "utf8"), "++--+-");
@@ -1259,7 +1259,7 @@ test("MCP Table lifecycle copies physical-only rows while protecting effective i
     sheetDefinition.partition.duplicatePolicy = "keepFirst";
     await writeFile(catalogFile, `${JSON.stringify(catalog, undefined, 2)}\n`, "utf8");
 
-    const projectFilePath = path.join(projectRoot, "VisualBridge.project.vbjson");
+    const projectFilePath = path.join(projectRoot, "VisualBridge.vbproject");
     const projectDefinition = JSON.parse(await readFile(projectFilePath, "utf8"));
     projectDefinition.documentTypes.find((documentType) => documentType.id === "sample.table.skills")
       .include.push("Tables/Copies/Skills_*.skillstable");
@@ -1882,7 +1882,7 @@ test("MCP Table search preserves typed cells when number and string values have 
 
 test("MCP project transactions recover dead-owner journals and preserve unknown external bytes", async () => {
   await withFixture("GraphSemanticProject", async ({ projectRoot, client }) => {
-    const projectPath = path.join(projectRoot, "VisualBridge.project.vbjson");
+    const projectPath = path.join(projectRoot, "VisualBridge.vbproject");
     const projectDefinition = JSON.parse(await readFile(projectPath, "utf8"));
     projectDefinition.documentRoots = ["."];
     projectDefinition.documentTypes[0].include.push(".visualbridge-*", "**/*.tmp", "**/*.rollback");
@@ -2155,7 +2155,7 @@ test("MCP Project Providers stay disabled by default and tools cannot elevate au
   const fixture = await createProviderFixture();
   const running = await startClient(fixture.temporaryRoot);
   try {
-    const projectFile = `ProviderSemanticProject/VisualBridge.project.vbjson`;
+    const projectFile = `ProviderSemanticProject/VisualBridge.vbproject`;
     const result = await call(running.client, "visualbridge_references", {
       projectFile,
       action: "search",
@@ -2180,7 +2180,7 @@ test("MCP explicit startup authorization enables Provider reference and validato
     VISUALBRIDGE_PROVIDER_ALLOWLIST: JSON.stringify([fixture.entryPath]),
   });
   try {
-    const projectFile = `ProviderSemanticProject/VisualBridge.project.vbjson`;
+    const projectFile = `ProviderSemanticProject/VisualBridge.vbproject`;
     const references = await call(running.client, "visualbridge_references", {
       projectFile,
       action: "search",
@@ -2357,7 +2357,7 @@ test("MCP Provider Reference cursors reject a restarted Provider process generat
     VISUALBRIDGE_PROVIDER_ALLOWLIST: JSON.stringify([fixture.entryPath]),
   });
   try {
-    const projectFile = "ProviderSemanticProject/VisualBridge.project.vbjson";
+    const projectFile = "ProviderSemanticProject/VisualBridge.vbproject";
     const first = await call(running.client, "visualbridge_references", {
       projectFile,
       action: "search",
@@ -2411,7 +2411,7 @@ test("MCP can round-trip a large legal Provider continuation without outer-curso
     VISUALBRIDGE_PROVIDER_ALLOWLIST: JSON.stringify([fixture.entryPath]),
   });
   try {
-    const projectFile = "ProviderSemanticProject/VisualBridge.project.vbjson";
+    const projectFile = "ProviderSemanticProject/VisualBridge.vbproject";
     const first = await call(running.client, "visualbridge_references", {
       projectFile,
       action: "search",
@@ -2448,7 +2448,7 @@ test("MCP rejects non-allowlisted Provider entries and reports direct Authoring 
   });
   try {
     const result = await call(unauthorizedClient.client, "visualbridge_references", {
-      projectFile: "ProviderSemanticProject/VisualBridge.project.vbjson",
+      projectFile: "ProviderSemanticProject/VisualBridge.vbproject",
       action: "search",
       kind: "sample.asset",
       target: { scope: "weapons" },
@@ -2477,7 +2477,7 @@ test("MCP rejects non-allowlisted Provider entries and reports direct Authoring 
       name: "visualbridge_document",
       arguments: {
         action: "validate",
-        projectFile: "ProviderSemanticProject/VisualBridge.project.vbjson",
+        projectFile: "ProviderSemanticProject/VisualBridge.vbproject",
         documentTypeId: "sample.provider.settings",
         editor: "structured",
         path: "Config/ProviderSettings.providerconfig",
@@ -2671,7 +2671,7 @@ test("MCP disables a module whose declared hash does not match the bundle bytes"
       path.join(projectRoot, "Modules", "graph.vbmodule.js"),
       Buffer.from("module.exports = { manifest: { id: 'visualbridge.graph' } };\n", "utf8"),
     );
-    const projectFilePath = path.join(projectRoot, "VisualBridge.project.vbjson");
+    const projectFilePath = path.join(projectRoot, "VisualBridge.vbproject");
     const definition = JSON.parse(await readFile(projectFilePath, "utf8"));
     const graphModule = definition.modules.find((entry) => entry.id === "visualbridge.graph");
     assert.ok(graphModule, "fixture must declare the graph module");
@@ -3223,7 +3223,7 @@ test("MCP catalog errors name the editor, the Document Type and the catalog path
       documentTypeId: "hero-config",
       editor: "entity",
     };
-    const projectPath = path.join(projectRoot, "VisualBridge.project.vbjson");
+    const projectPath = path.join(projectRoot, "VisualBridge.vbproject");
     const projectDefinition = JSON.parse(await readFile(projectPath, "utf8"));
     const heroConfig = projectDefinition.documentTypes.find((entry) => entry.id === "hero-config");
     const declaredCatalogs = [...heroConfig.catalogs];
@@ -3256,7 +3256,7 @@ test("MCP catalog errors name the editor, the Document Type and the catalog path
 test("MCP Table create names the missing tableLayout instead of an unrelated declared source", async () => {
   await withFixture("TableSemanticProject", async ({ projectRoot, client }) => {
     const projectFile = (await call(client, "visualbridge_project", { action: "discover" })).projects[0].projectFile;
-    const projectPath = path.join(projectRoot, "VisualBridge.project.vbjson");
+    const projectPath = path.join(projectRoot, "VisualBridge.vbproject");
     const projectDefinition = JSON.parse(await readFile(projectPath, "utf8"));
     const tableModule = projectDefinition.modules.find((entry) => entry.id === "visualbridge.table");
     delete tableModule.options.tableLayout;

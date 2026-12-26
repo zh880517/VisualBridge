@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
-import type { VisualBridgeProjectDefinition } from "@visualbridge/core";
+import type { ProjectModuleDefinition, VisualBridgeProjectDefinition } from "@visualbridge/core";
 import type * as ProjectFixture from "../../../TestData/projectFixture.js";
 import {
   clearModuleDraft,
@@ -54,6 +54,20 @@ function projectState(project: VisualBridgeProjectDefinition): ProjectStateMessa
     project,
     isDirty: true,
     issues: [],
+  };
+}
+
+function moduleDefinition(
+  id: string,
+  entry: string,
+  options?: ProjectModuleDefinition["options"],
+): VisualBridgeProjectDefinition["modules"][number] {
+  return {
+    id,
+    entry,
+    typeMetadata: [],
+    export: { formatId: `${id}.runtime.bytes`, outputRoot: `Compiled/${id}`, extension: ".bytes" },
+    ...(options === undefined ? {} : { options }),
   };
 }
 
@@ -132,23 +146,25 @@ test("string list moves follow drag direction and tolerate out-of-range indexes"
 
 test("default Module skips IDs already present and uses the bundle entry suffix", () => {
   const project = emptyProject({
-    modules: [{ id: "project.module.2", entry: "Modules/custom.vbmodule.js" }],
+    modules: [moduleDefinition("project.module.2", "Modules/custom.vbmodule.js")],
   });
 
   assert.deepEqual(createModule(project), {
     id: "project.module.3",
     entry: "Modules/module-3.vbmodule.js",
+    typeMetadata: [],
+    export: {
+      formatId: "project.module.3.runtime.bytes",
+      outputRoot: "Compiled/Modules/module-3",
+      extension: ".bytes",
+    },
   });
 });
 
 test("Module options text round-trips as a JSON object only", () => {
-  assert.equal(moduleOptionsText({ id: "visualbridge.table", entry: "Modules/table.vbmodule.js" }), "{}");
+  assert.equal(moduleOptionsText(moduleDefinition("visualbridge.table", "Modules/table.vbmodule.js")), "{}");
   assert.equal(
-    moduleOptionsText({
-      id: "visualbridge.table",
-      entry: "Modules/table.vbmodule.js",
-      options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } },
-    }),
+    moduleOptionsText(moduleDefinition("visualbridge.table", "Modules/table.vbmodule.js", { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } })),
     '{\n  "tableLayout": {\n    "nameKeyRow": 2,\n    "dataStartRow": 3\n  }\n}',
   );
   assert.deepEqual(parseModuleOptions('{"nested":{"value":[1,true,null]}}'), {
@@ -173,18 +189,15 @@ test("Module runtime status labels and hash prefix feed the Modules section", ()
 });
 
 test("Module draft reset key only tracks persisted entry and options", () => {
-  const base = { id: "visualbridge.table", entry: "Modules/table.vbmodule.js" };
-  const withOptions = { ...base, options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } } };
+  const base = moduleDefinition("visualbridge.table", "Modules/table.vbmodule.js");
+  const withOptions = moduleDefinition("visualbridge.table", "Modules/table.vbmodule.js", { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } });
 
   assert.equal(moduleDraftResetKey(base), moduleDraftResetKey({ ...base }));
   assert.notEqual(moduleDraftResetKey(base), moduleDraftResetKey(withOptions));
-  assert.equal(moduleDraftResetKey(withOptions), moduleDraftResetKey({
-    ...withOptions,
-    options: { tableLayout: { dataStartRow: 3, nameKeyRow: 2 } },
-  }));
+  assert.equal(moduleDraftResetKey(withOptions), moduleDraftResetKey(moduleDefinition("visualbridge.table", "Modules/table.vbmodule.js", { tableLayout: { dataStartRow: 3, nameKeyRow: 2 } })));
   assert.notEqual(
     moduleDraftResetKey(base),
-    moduleDraftResetKey({ ...base, entry: "Modules/renamed.vbmodule.js" }),
+    moduleDraftResetKey(moduleDefinition("visualbridge.table", "Modules/renamed.vbmodule.js")),
   );
 });
 

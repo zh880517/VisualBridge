@@ -1,0 +1,41 @@
+{
+  "formatVersion": 2,
+  "projectId": "visualbridge.table-semantics",
+  "externRoot": "VBExtern",
+  "typeMetadata": [],
+  "documentRoots": [
+    "Tables"
+  ],
+  "modules": [
+    {
+      "id": "visualbridge.table",
+      "entry": "Modules/table.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.table.runtime.bytes",
+        "outputRoot": "Compiled/Table",
+        "extension": ".bytes"
+      },
+      "options": {
+        "tableLayout": {
+          "nameKeyRow": 2,
+          "dataStartRow": 3
+        }
+      }
+    }
+  ],
+  "documentTypes": [
+    {
+      "id": "game.table.skills",
+      "editor": "table",
+      "include": [
+        "Tables/Skills_*.csv",
+        "Tables/Skills.xlsx"
+      ],
+      "exclude": [],
+      "catalogs": [
+        "Catalog/Gameplay.vbtablecatalog"
+      ]
+    }
+  ]
+}

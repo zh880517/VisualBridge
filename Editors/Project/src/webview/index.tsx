@@ -333,6 +333,8 @@ function ModuleDraftCard(props: {
     props.onSave({
       id: draft.id,
       entry: draft.entry,
+      typeMetadata: draft.typeMetadata,
+      export: draft.export,
       ...(Object.keys(options).length === 0 ? {} : { options }),
     });
   };

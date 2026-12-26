@@ -1,0 +1,64 @@
+{
+  "formatVersion": 2,
+  "projectId": "GraphSemanticProject",
+  "documentRoots": [
+    "Graph",
+    "Tables"
+  ],
+  "modules": [
+    {
+      "id": "visualbridge.graph",
+      "entry": "Modules/graph.vbmodule.js",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.graph.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.graph",
+        "extension": ".bytes"
+      }
+    },
+    {
+      "id": "visualbridge.table",
+      "entry": "Modules/table.vbmodule.js",
+      "options": {
+        "tableLayout": {
+          "nameKeyRow": 2,
+          "dataStartRow": 3
+        }
+      },
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.table.runtime.bytes",
+        "outputRoot": "Compiled/visualbridge.table",
+        "extension": ".bytes"
+      }
+    }
+  ],
+  "documentTypes": [
+    {
+      "id": "logicGraph",
+      "editor": "graph",
+      "include": [
+        "Graph/**/*.vbgraph"
+      ],
+      "exclude": [],
+      "catalogs": [
+        "Catalog/Common.vbgraphcatalog",
+        "Catalog/Logic.vbgraphcatalog",
+        "Catalog/Blocked.vbgraphcatalog"
+      ]
+    },
+    {
+      "id": "sample.table.skills",
+      "editor": "table",
+      "include": [
+        "Tables/Skills_*.skillstable"
+      ],
+      "exclude": [],
+      "catalogs": [
+        "Catalog/Skills.vbtablecatalog"
+      ]
+    }
+  ],
+  "externRoot": ".",
+  "typeMetadata": []
+}
