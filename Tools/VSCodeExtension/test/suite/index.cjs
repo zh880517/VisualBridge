@@ -175,7 +175,7 @@ exports.run = async function run() {
   });
 
   await test("caches only successful Provider validation for the current source, dependency and host generation", async () => {
-    const projectPath = path.join(workspacePath, "ProviderSemanticProject", "VisualBridge.project.vbjson");
+    const projectPath = path.join(workspacePath, "ProviderSemanticProject", "VisualBridge.vbproject");
     const markerUri = vscode.Uri.file(projectPath);
     const sourcePath = path.join(workspacePath, "ProviderSemanticProject", "Config", "ProviderSettings.providerconfig");
     const sourceBytes = await readFile(sourcePath);
@@ -505,13 +505,13 @@ exports.run = async function run() {
     const projectRoot = path.join(workspacePath, "StructuredSemanticProject");
     const sourceUri = vscode.Uri.file(path.join(projectRoot, "Config", "Game.gamesettings"));
     const targetUri = vscode.Uri.file(path.join(projectRoot, "Config", "DirtyBeforeMutate.gamesettings"));
-    const markerUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson"));
+    const markerUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.vbproject"));
     try {
       await assert.rejects(vscode.commands.executeCommand("visualbridge.test.lifecycleMove", {
         projectId: "visualbridge.structured-semantics",
         sourcePath: "Config/Game.gamesettings",
         targetPath: "Config/DirtyBeforeMutate.gamesettings",
-        dirtyBeforeMutatePath: "VisualBridge.project.vbjson",
+        dirtyBeforeMutatePath: "VisualBridge.vbproject",
       }), /Save or revert every dirty VisualBridge editor/u);
       await vscode.workspace.fs.stat(sourceUri);
       await assertMissing(targetUri);
@@ -669,7 +669,7 @@ exports.run = async function run() {
 
   await test("copies CSV families with keepFirst and keepLast physical-only rows", async () => {
     const projectRoot = path.join(workspacePath, "TableSemanticProject");
-    const markerUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson"));
+    const markerUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.vbproject"));
     const catalogUri = vscode.Uri.file(path.join(projectRoot, "Catalog", "Gameplay.vbtablecatalog"));
     const secondSourceUri = vscode.Uri.file(path.join(projectRoot, "Tables", "Skills_B.csv"));
     const markerBefore = await vscode.workspace.fs.readFile(markerUri);
@@ -2286,7 +2286,7 @@ exports.run = async function run() {
     const markerUri = vscode.Uri.file(path.join(
       workspacePath,
       "GraphSemanticProject",
-      "VisualBridge.project.vbjson",
+      "VisualBridge.vbproject",
     ));
     await withTimeout(vscode.commands.executeCommand("vscode.open", graphUri), 20_000, "Graph did not open.");
     await waitForAsync(
@@ -2821,7 +2821,7 @@ exports.run = async function run() {
     const uri = vscode.Uri.file(path.join(
       workspacePath,
       "StructuredSemanticProject",
-      "VisualBridge.project.vbjson",
+      "VisualBridge.vbproject",
     ));
     const before = await vscode.workspace.fs.readFile(uri);
     await vscode.commands.executeCommand("vscode.openWith", uri, "visualbridge.projectSettingsEditor");
@@ -2964,7 +2964,7 @@ exports.run = async function run() {
     // 模块就会悄悄通过。
     const fixtureProject = JSON.parse(new TextDecoder("utf-8").decode(
       await vscode.workspace.fs.readFile(
-        vscode.Uri.file(path.join(workspacePath, "ModuleLoaderProject", "VisualBridge.project.vbjson")),
+        vscode.Uri.file(path.join(workspacePath, "ModuleLoaderProject", "VisualBridge.vbproject")),
       ),
     ));
     const fixtureModuleIds = new Set((fixtureProject.modules ?? []).map((module) => module.id));
@@ -3037,7 +3037,7 @@ exports.run = async function run() {
     // 验收第 4 条：bundle 在磁盘上变化后进入 stale，用户确认重载必须真的重新装载
     // （注册源在模块定义未变时会复用旧 loader，reload 必须带 force）。
     const projectRoot = path.join(workspacePath, "TableSemanticProject");
-    const projectUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson"));
+    const projectUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.vbproject"));
     const bundleUri = vscode.Uri.file(path.join(projectRoot, "Modules", "table.vbmodule.js"));
     const bundleBefore = await vscode.workspace.fs.readFile(bundleUri);
     const projectBefore = await vscode.workspace.fs.readFile(projectUri);
@@ -3105,7 +3105,7 @@ exports.run = async function run() {
       assert.ok(entity, "The Entity project is missing from the module registry snapshot.");
       // 本次加载里该 Project 的 marker key 必须被释放两次：先释放上一个条目，再释放解包失败的这个
       // loader。只在 buildEntry 之后登记条目的写法下，失败时一次都不会发生（loader 永久泄漏）。
-      const entityMarker = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson")).toString();
+      const entityMarker = vscode.Uri.file(path.join(projectRoot, "VisualBridge.vbproject")).toString();
       const entityDisposals = state.disposedProjectKeys
         .slice(disposedBefore)
         .filter((key) => key === entityMarker).length;
@@ -3211,7 +3211,7 @@ exports.run = async function run() {
 
       // 隐藏面板再显示：面板不可见时 Webview 上下文被销毁，重新可见时会重新请求旧目录里的脚本。
       // 旧目录若在重载时被删，这里必然拿不到 ready 会话（404/空白）。
-      const projectFileUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson"));
+      const projectFileUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.vbproject"));
       const projectDocument = await vscode.workspace.openTextDocument(projectFileUri);
       await vscode.window.showTextDocument(projectDocument);
       // 用扩展自己的命令回到 Graph 面板：它按模块注册的 viewType 打开（直接写 viewType 会开出另一个 tab）。
@@ -3279,7 +3279,7 @@ exports.run = async function run() {
     // 注册源必须在幂等短路**之前**比较授权态，否则会话中撤回信任后条目/facet/loader 全都留着。
     const projectRoot = path.join(workspacePath, "EntitySemanticProject");
     const entityUri = vscode.Uri.file(path.join(projectRoot, "Config", "Entities", "Player.herojson"));
-    const entityMarker = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson")).toString();
+    const entityMarker = vscode.Uri.file(path.join(projectRoot, "VisualBridge.vbproject")).toString();
     const state = async () => vscode.commands.executeCommand("visualbridge.test.getModuleRegistryState");
     const facetSources = async () => vscode.commands.executeCommand("visualbridge.test.getDocumentFacetSources");
     const entityFacet = (sources) => sources.find((entry) => entry.editor === "entity");
@@ -3323,7 +3323,7 @@ exports.run = async function run() {
     const projectRoot = path.join(workspacePath, "TableSemanticProject");
     const bundleUri = vscode.Uri.file(path.join(projectRoot, "Modules", "table.vbmodule.js"));
     const bundleBefore = await vscode.workspace.fs.readFile(bundleUri);
-    const marker = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson")).toString();
+    const marker = vscode.Uri.file(path.join(projectRoot, "VisualBridge.vbproject")).toString();
     const facetSources = async () => vscode.commands.executeCommand("visualbridge.test.getDocumentFacetSources");
     const tableFacets = async () => (await facetSources()).filter((entry) => entry.editor === "table");
     const owner = async () => (await tableFacets()).find((item) => item.ownerKey === marker);
@@ -3350,7 +3350,7 @@ exports.run = async function run() {
 
   await test("isolates a failed module and reports module.activateFailed at modules[i]", async () => {
     const projectRoot = path.join(workspacePath, "EntitySemanticProject");
-    const markerUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.project.vbjson"));
+    const markerUri = vscode.Uri.file(path.join(projectRoot, "VisualBridge.vbproject"));
     const entityUri = vscode.Uri.file(path.join(projectRoot, "Config", "Entities", "Player.herojson"));
     const epochBefore = (await vscode.commands.executeCommand("visualbridge.test.getDocumentIndexSnapshot")).stats.epoch;
     try {
@@ -3521,7 +3521,7 @@ exports.run = async function run() {
 
   await test("falls back to a read-only shell when no module declares the editor", async () => {
     const projectRoot = vscode.Uri.file(path.join(workspacePath, "UncoveredShellProject"));
-    const markerUri = vscode.Uri.joinPath(projectRoot, "VisualBridge.project.vbjson");
+    const markerUri = vscode.Uri.joinPath(projectRoot, "VisualBridge.vbproject");
     const documentUri = vscode.Uri.joinPath(projectRoot, "Config", "Sample.fixtureconfig");
     try {
       await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(projectRoot, "Config"));
@@ -3581,7 +3581,7 @@ exports.run = async function run() {
     const markerUri = vscode.Uri.file(path.join(
       workspacePath,
       "StructuredSemanticProject",
-      "VisualBridge.project.vbjson",
+      "VisualBridge.vbproject",
     ));
     const before = await vscode.workspace.fs.readFile(markerUri);
     const tableHash = `sha256:${"ab12cd34ef56".repeat(5)}7890`;
@@ -5044,7 +5044,7 @@ exports.run = async function run() {
   });
 
   await test("F4 re-reads modules[].options.debug after a module reload and locates invalid options", async () => {
-    const projectUri = vscode.Uri.file(path.join(workspacePath, "GraphSemanticProject", "VisualBridge.project.vbjson"));
+    const projectUri = vscode.Uri.file(path.join(workspacePath, "GraphSemanticProject", "VisualBridge.vbproject"));
     const original = await vscode.workspace.fs.readFile(projectUri);
     const readDefinition = () => JSON.parse(new TextDecoder("utf-8").decode(original));
     const writeDefinition = async (definition) => {
