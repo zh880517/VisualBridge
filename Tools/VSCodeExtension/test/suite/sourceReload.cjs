@@ -35,8 +35,7 @@ async function textReveals(workspacePath) {
     const uri = vscode.Uri.file(path.join(workspacePath, folder, location.path));
     const marker = vscode.Uri.file(path.join(workspacePath, folder, "VisualBridge.vbproject"));
     const state = async () => (await test("getTextEditorState", uri)).sessions;
-    // Project routing is validated before the module target, and an unknown type is a no-op for this shell fixture.
-    await command("visualbridge.revealReference", { ...location, documentTypeId: "invalid" });
+    await assert.rejects(command("visualbridge.revealReference", { ...location, documentTypeId: "invalid" }), /outside/);
     await assert.rejects(command("visualbridge.revealReference", { ...location, elementKind: "invalid" }), /Invalid/);
     assert.deepEqual(await state(), []);
     for (let count = 1; count <= 3; count++) {
