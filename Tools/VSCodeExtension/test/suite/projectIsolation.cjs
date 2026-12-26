@@ -6,7 +6,7 @@ const vscode = require("vscode");
 const cmd = (name, ...args) => vscode.commands.executeCommand("visualbridge.test." + name, ...args);
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const project = (id) => "Isolation" + id;
-const marker = (root, id) => path.join(root, project(id), "VisualBridge.project.vbjson");
+const marker = (root, id) => path.join(root, project(id), "VisualBridge.vbproject");
 const file = (root, id, editor, name = "Main") => vscode.Uri.file(path.join(root, project(id), "Docs", name + "." + editor));
 const location = (id, editor) => ({
   projectId: project(id), documentTypeId: editor, path: "Docs/Main." + editor, elementKind: "line", elementId: "line1",

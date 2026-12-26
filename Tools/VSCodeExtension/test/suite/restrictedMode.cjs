@@ -33,7 +33,7 @@ exports.run = async function run() {
     await vscode.commands.executeCommand("visualbridge.refreshProjects");
     const diagnostics = await vscode.commands.executeCommand(
       "visualbridge.test.validateProviderDocument",
-      vscode.Uri.file(path.join(workspacePath, "VisualBridge.project.vbjson")),
+      vscode.Uri.file(path.join(workspacePath, "VisualBridge.vbproject")),
       {
         documentTypeId: "sample.provider.settings",
         path: "Config/ProviderSettings.providerconfig",
@@ -69,7 +69,7 @@ exports.run = async function run() {
     assert.equal(project.modules[0].diagnostics[0].code, "module.untrusted");
     assert.equal(project.modules[0].diagnostics[0].path, "modules[0]");
 
-    const markerUri = vscode.Uri.file(path.join(workspacePath, "VisualBridge.project.vbjson"));
+    const markerUri = vscode.Uri.file(path.join(workspacePath, "VisualBridge.vbproject"));
     const untrusted = vscode.languages
       .getDiagnostics(markerUri)
       .find((entry) => entry.code === "module.untrusted");
@@ -86,7 +86,7 @@ exports.run = async function run() {
 
   await test("renders an untrusted module document as a read-only shell with the trust hint", async () => {
     const uri = vscode.Uri.file(path.join(workspacePath, "Config", "ProviderSettings.providerconfig"));
-    const markerUri = vscode.Uri.file(path.join(workspacePath, "VisualBridge.project.vbjson"));
+    const markerUri = vscode.Uri.file(path.join(workspacePath, "VisualBridge.vbproject"));
     try {
       await vscode.commands.executeCommand("visualbridge.openDocument", uri);
       await waitForAsync(
@@ -131,7 +131,7 @@ exports.run = async function run() {
 
   await test("auto-loads modules after Workspace Trust is granted without reloading the window", async () => {
     const uri = vscode.Uri.file(path.join(workspacePath, "Config", "ProviderSettings.providerconfig"));
-    const markerUri = vscode.Uri.file(path.join(workspacePath, "VisualBridge.project.vbjson"));
+    const markerUri = vscode.Uri.file(path.join(workspacePath, "VisualBridge.vbproject"));
     try {
       await vscode.commands.executeCommand("visualbridge.openDocument", uri);
       await waitForAsync(
@@ -191,7 +191,7 @@ exports.run = async function run() {
 
   await test("gates the standalone Table editor behind module trust", async () => {
     const projectRoot = vscode.Uri.file(path.join(workspacePath, "TableGateProject"));
-    const markerUri = vscode.Uri.joinPath(projectRoot, "VisualBridge.project.vbjson");
+    const markerUri = vscode.Uri.joinPath(projectRoot, "VisualBridge.vbproject");
     const documentUri = vscode.Uri.joinPath(projectRoot, "Tables", "Sample.csv");
     try {
       await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(projectRoot, "Tables"));
@@ -255,7 +255,7 @@ exports.run = async function run() {
   });
 
   await test("does not parse domain Catalogs when applying Project Settings in Restricted Mode", async () => {
-    const markerUri = vscode.Uri.file(path.join(workspacePath, "VisualBridge.project.vbjson"));
+    const markerUri = vscode.Uri.file(path.join(workspacePath, "VisualBridge.vbproject"));
     const catalogUri = vscode.Uri.file(path.join(workspacePath, "Catalog", "Provider.vbstructuredcatalog"));
     const projectBefore = await vscode.workspace.fs.readFile(markerUri);
     const catalogBefore = await vscode.workspace.fs.readFile(catalogUri);
