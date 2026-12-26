@@ -291,7 +291,7 @@ async function readDocumentSnapshot(projectRoot, displayName) {
 }
 
 async function captureAuthoringManifest(projectRoot) {
-  const paths = ["VisualBridge.project.vbjson"];
+  const paths = ["VisualBridge.vbproject"];
   await collectFiles(projectRoot, "Catalog", paths);
   await collectFiles(projectRoot, "Config", paths);
   return await Promise.all(paths.sort(compareUtf16CodeUnits).map(async (relativePath) => ({

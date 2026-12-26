@@ -545,7 +545,7 @@ function invocation(projectRoot) {
 }
 
 async function captureAuthoringManifest(projectRoot) {
-  const paths = ["VisualBridge.project.vbjson"];
+  const paths = ["VisualBridge.vbproject"];
   await collectFiles(projectRoot, "Catalog", paths);
   await collectFiles(projectRoot, "Config", paths);
   const entries = await Promise.all(paths.sort(compareUtf16CodeUnits).map(async (relativePath) => ({
@@ -566,7 +566,7 @@ async function collectFiles(projectRoot, relativeDirectory, result) {
 }
 
 async function readProject(projectRoot) {
-  return JSON.parse(await readFile(path.join(projectRoot, "VisualBridge.project.vbjson"), "utf8"));
+  return JSON.parse(await readFile(path.join(projectRoot, "VisualBridge.vbproject"), "utf8"));
 }
 
 function sha256(bytes) {
