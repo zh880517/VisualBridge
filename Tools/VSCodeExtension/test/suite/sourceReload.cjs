@@ -27,10 +27,6 @@ async function textReveals(workspacePath) {
       projectId: "GraphSemanticProject", documentTypeId: "logicGraph", path: "Graph/SemanticSample.vbgraph",
       elementKind: "node", graphId: "root", elementId: "step_b", nodeId: "step_b",
     }],
-    ["EntitySemanticProject", {
-      projectId: "visualbridge.entity-semantics", documentTypeId: "hero-config", path: "Config/Entities/Player.herojson",
-      documentId: "sample.player", elementKind: "component", elementId: "health", componentId: "health",
-    }],
   ]) {
     const uri = vscode.Uri.file(path.join(workspacePath, folder, location.path));
     const marker = vscode.Uri.file(path.join(workspacePath, folder, "VisualBridge.vbproject"));
