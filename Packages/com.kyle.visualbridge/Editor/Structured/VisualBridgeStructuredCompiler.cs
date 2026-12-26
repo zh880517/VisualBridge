@@ -77,7 +77,8 @@ namespace VisualBridge.Editor
         {
             var profile = VisualBridgeIntegrationProfileLoader.Load(unityProjectRoot);
             RequireFrozenOutputRoot(profile);
-            RejectOutputAlias(profile.CompileOutputRoot);`r`n
+            RejectOutputAlias(profile.CompileOutputRoot);
+
             var project = VisualBridgeAuthoringProjectParser.Parse(profile.AuthoringProjectPath);
             var inputSnapshots = new Dictionary<string, InputSnapshot>(FilePathComparer);
             AddInput(inputSnapshots, profile.ProfilePath);
