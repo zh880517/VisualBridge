@@ -23,7 +23,7 @@ import {
   type StructuredCatalog,
 } from "../index";
 
-const fixtureRoot = path.resolve(__dirname, "../../../../TestData/StructuredSemanticProject");
+const fixtureRoot = path.resolve(__dirname, "../../../../Tools/TestSupport/fixtures/StructuredSemanticProject");
 const catalogText = readFileSync(path.join(fixtureRoot, "Catalog/Game.vbstructuredcatalog"), "utf8");
 const documentText = readFileSync(path.join(fixtureRoot, "Config/Game.gamesettings"), "utf8");
 const documentTypeId = "sample.game.settings";

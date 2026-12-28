@@ -27,7 +27,7 @@ verifyDomainBoundaryAnchors();
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: [serverPath],
-  env: { ...process.env, VISUALBRIDGE_WORKSPACE: path.join(repositoryRoot, "TestData", "GraphSemanticProject") },
+  env: { ...process.env, VISUALBRIDGE_WORKSPACE: path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "GraphSemanticProject") },
   stderr: "pipe",
 });
 const client = new Client({ name: "visualbridge-protocol-contract-check", version: "1.0.0" });

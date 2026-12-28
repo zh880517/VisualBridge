@@ -34,7 +34,7 @@ flowchart LR
 
 ## 2. Project 声明
 
-固定样例位于 [`TestData/ProviderSemanticProject`](../TestData/ProviderSemanticProject)。声明的最小结构为：
+固定样例位于 [`Tools/TestSupport/fixtures/ProviderSemanticProject`](../Tools/TestSupport/fixtures/ProviderSemanticProject)。声明的最小结构为：
 
 ```json visualbridge-schema=visualbridge-project.schema.json#/properties/providers
 [
@@ -136,10 +136,10 @@ Provider 独立进程仍继承当前用户的文件权限，因此“独立进�
 MCP 默认禁用。PowerShell 启动示例：
 
 ```powershell
-$entry = (Resolve-Path '.\TestData\ProviderSemanticProject\Providers\sample-provider.mjs').Path
+$entry = (Resolve-Path '.\Tools\TestSupport\fixtures\ProviderSemanticProject\Providers\sample-provider.mjs').Path
 $env:VISUALBRIDGE_PROVIDER_ENABLED = '1'
 $env:VISUALBRIDGE_PROVIDER_ALLOWLIST = ConvertTo-Json -Compress @($entry)
-$env:VISUALBRIDGE_WORKSPACE = (Resolve-Path '.\TestData\ProviderSemanticProject').Path
+$env:VISUALBRIDGE_WORKSPACE = (Resolve-Path '.\Tools\TestSupport\fixtures\ProviderSemanticProject').Path
 node .\Tools\VisualBridgeMcp\dist\server.js
 ```
 
@@ -150,7 +150,7 @@ node .\Tools\VisualBridgeMcp\dist\server.js
 ## 6. Provider 开发与使用手册
 
 1. 先为业务选择稳定且 Project 内唯一的 Reference kind，或选择要校验的已有 Document Type；不要复用文件后缀作为 kind。
-2. 实现一个读取 stdin、逐行解析 JSON、按 `id` 回写单行 JSON 的 `.mjs` 进程。可参考 [`sample-provider.mjs`](../TestData/ProviderSemanticProject/Providers/sample-provider.mjs)。
+2. 实现一个读取 stdin、逐行解析 JSON、按 `id` 回写单行 JSON 的 `.mjs` 进程。可参考 [`sample-provider.mjs`](../Tools/TestSupport/fixtures/ProviderSemanticProject/Providers/sample-provider.mjs)。
 3. `initialize` 必须确认协议版本，`capabilities` 只返回 Project 声明的子集。未知 method 返回标准 `methodNotFound`，业务暂不可用返回 `providerUnavailable`。
 4. Reference target 必须是稳定结构化 JSON；候选 value 只用 string/number 稳定键，显示名放 `title`，导航信息放 `location`。搜索要实现 V2 continuation/snapshot 配对、稳定排序和三个固定 cursor business status。
 5. Validator 只读取请求的 `content`，不要自行按扩展名重读或修改文件。诊断 `path` 使用领域语义路径，`documentPath` 必须原样来自请求快照。

@@ -22,12 +22,14 @@ jobs:
       - run: npm run package:vscode
       - run: npm run build:sdk
       - run: npm run build:modules
+      - name: Build release module bundles
+        shell: bash
+        run: node Modules/scripts/build.mjs --output Products/VisualBridge/Modules --no-distribute
       - name: Stage module bundles
         shell: bash
         run: |
           mkdir -p Products/VisualBridge/Sdk Products/VisualBridge/Modules
           cp Modules/Sdk/*.tgz Products/VisualBridge/Sdk/
-          cp Modules/BuiltIn/*.vbmodule.js Products/VisualBridge/Modules/
           (cd Products && zip -qr "VisualBridge-Extensions-${GITHUB_REF_NAME#v}.zip" VisualBridge)
       - name: Package Unity Package fallback asset
         shell: bash

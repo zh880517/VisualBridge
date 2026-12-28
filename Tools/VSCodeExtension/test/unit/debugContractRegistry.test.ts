@@ -11,9 +11,9 @@ import {
   selectDebugConfigFile,
 } from "../../src/bridge/debugContractRegistry";
 
-// .test-dist 比源码深一层：按编译输出深度解析仓库根，复用 TestData 的共享 fixture。
+// .test-dist 比源码深一层：按编译输出深度解析仓库根，复用 Tools/TestSupport/fixtures 的共享 fixture。
 const repositoryRoot = path.resolve(__dirname, "../../../../..");
-const fixtures = path.join(repositoryRoot, "TestData", "DebugContracts");
+const fixtures = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "DebugContracts");
 const unityProject = path.join(fixtures, "UnityProject");
 const unityArtifacts = path.join(unityProject, "Assets", "VisualBridgeGenerated", "Debug");
 const customProject = path.join(fixtures, "CustomProject");
@@ -103,7 +103,7 @@ test("reads an explicit ArtifactsRoot from VisualBridgeDebugConfig.asset", async
 
 test("a non-Unity Project root with no supplemental directory loads no contract and does not throw", async () => {
   const set = await new DebugContractRegistry().load({
-    projectRoots: [path.join(repositoryRoot, "TestData", "EntitySemanticProject")],
+    projectRoots: [path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "EntitySemanticProject")],
   });
 
   assert.equal(set.hashes.length, 0);
@@ -155,7 +155,7 @@ test("a supplemental directory adds interfaces but never overrides the conventio
 
 test("a supplemental-only workspace publishes the supplemental fingerprint", async () => {
   const set = await new DebugContractRegistry().load({
-    projectRoots: [path.join(repositoryRoot, "TestData", "GraphSemanticProject")],
+    projectRoots: [path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "GraphSemanticProject")],
     supplementalDirectories: [supplementalDirectory],
   });
   const snapshot = set.snapshots[0];
@@ -187,7 +187,7 @@ test("every Project root resolves its own Unity project instead of sharing one a
 test("a missing supplemental directory warns exactly once per registry", async () => {
   const registry = new DebugContractRegistry();
   const missing = path.join(fixtures, "DoesNotExist");
-  const projectRoots = [path.join(repositoryRoot, "TestData", "GraphSemanticProject")];
+  const projectRoots = [path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "GraphSemanticProject")];
 
   const first = await registry.load({ projectRoots, supplementalDirectories: [missing] });
   assert.equal(first.hashes.length, 0);

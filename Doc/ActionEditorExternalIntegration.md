@@ -145,7 +145,7 @@ VisualBridge 开发仓库同时保存源码和两类模块产品。源码用于�
 | 源码 | `Tools/VisualBridgeMcp`、`Tools/NodeHost` | MCP 和 Node 宿主源码 |
 | Unity 源码包 | `Packages/com.kyle.visualbridge` | Unity C# Runtime 和 Editor |
 | 成品 | `Modules/Sdk/*.tgz` | 模块作者使用的 SDK 产品 |
-| 成品 | `Modules/BuiltIn/*.vbmodule.js` | 内置领域模块 bundle 产品 |
+| 成品 | 测试工程 `Modules/*.vbmodule.js` | 内置领域模块 bundle 产品 |
 | 成品 | `Editors/Project/dist` | Project Editor Webview 成品 |
 | 成品 | `Tools/VSCodeExtension/dist` | VS Code 扩展 Host bundle 和资源 |
 | 成品 | `Tools/VSCodeExtension/artifacts/*.vsix` | 内部安装载荷，不发布到公共市场 |
@@ -155,12 +155,7 @@ VisualBridge 开发仓库同时保存源码和两类模块产品。源码用于�
 仓库产品目录固定为以下形态。
 
 ```text
-VisualBridge/
-├── Core/
-├── Editors/
-├── Modules/
-│   ├── Sdk/
-│   └── BuiltIn/
+VisualBridge/`r`n├── Core/`r`n├── Editors/`r`n├── Modules/`r`n│   └── Sdk/
 ├── Protocol/
 ├── Tools/
 ├── Products/
@@ -174,7 +169,7 @@ VisualBridge/
     └── com.kyle.visualbridge/
 ```
 
-Release 工作流把 `Modules/Sdk` 和 `Modules/BuiltIn` 复制到 `Products/VisualBridge/Sdk` 和 `Products/VisualBridge/Modules`，生成完整的 `VisualBridge-Extensions-<version>.zip`。Unity 工具链把两个产品目录安装到目标工程的 `VisualBridgeExtensions/Sdk` 和 `VisualBridgeExtensions/Modules`。
+Release 工作流把 `Modules/Sdk` 和测试工程中的 `Modules/*.vbmodule.js` 复制到 `Products/VisualBridge/Sdk` 和 `Products/VisualBridge/Modules`，生成完整的 `VisualBridge-Extensions-<version>.zip`。Unity 工具链把两个产品目录安装到目标工程的 `VisualBridgeExtensions/Sdk` 和 `VisualBridgeExtensions/Modules`。
 
 VS Code 侧的模块加载器使用 Project File 的 `externRoot` 指向的 `Modules/*.vbmodule.js`，不加载 `Modules/*/src` 中的 TypeScript。
 

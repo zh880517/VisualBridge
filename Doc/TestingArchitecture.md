@@ -1,6 +1,6 @@
 # 测试工程目录与门禁
 
-本文规定测试代码、共享夹具和人工诊断工具的边界。测试代码只放在能够说明被测模块的目录中，跨工作区复用的普通输入数据统一放在 `TestData/`。Unity 需要通过 AssetDatabase 加载的 parity fixture 保留在 `UnityProject/Assets/VisualBridgePackageTests/Fixtures/`，该目录不属于 UPM 包。`TestData/` 只保存夹具，不保存测试实现。
+本文规定测试代码、共享夹具和人工诊断工具的边界。测试代码只放在能够说明被测模块的目录中，跨工作区复用的普通输入数据统一放在 `Tools/TestSupport/fixtures/`。Unity 需要通过 AssetDatabase 加载的 parity fixture 保留在 `UnityProject/Assets/VisualBridgePackageTests/Fixtures/`，该目录不属于 UPM 包。`Tools/TestSupport/fixtures/` 只保存夹具，不保存测试实现。
 
 ## 目录职责
 
@@ -16,7 +16,7 @@
 | `Tools/VisualBridgeMcp/test` | MCP 工具、授权、stdio 和运行时客户端测试 | `npm run test --workspace @visualbridge/mcp` |
 | `Tools/VisualBridgeCli/test` | CLI 参数和命令行为测试 | `npm run test --workspace @visualbridge/cli` |
 | `Tools/LargeCorpus/test` | 确定性大工程语料和基准测试 | `npm run test --workspace @visualbridge/large-corpus` |
-| `Tools/SampleValidation/test` | 维护样例工程的语义验证 | `npm run test --workspace @visualbridge/sample-validation` |
+| `Tools/TestSupport/fixtures` | 跨工作区共享的自动化输入夹具 | 由各测试工作区复制或读取 |
 | `Tools/ProtocolContract/test` | 协议生成脚本使用的契约分配输入，不是独立测试套件 | `npm run test:protocol` |
 | `Tools/VSCodeExtension/test/unit` | 扩展进程内单元测试 | `npm run test:unit --workspace visualbridge` |
 | `Tools/VSCodeExtension/test/host` | 受信任和 Restricted Mode 的 Extension Host 测试 | `npm run test:host --workspace visualbridge` |

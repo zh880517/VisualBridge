@@ -12,7 +12,7 @@ import {
 } from "../index";
 
 // 假宿主：断言控制器只经 SessionHost 查询，不 import vscode、不自己读文件。
-const fixtureRoot = path.resolve(__dirname, "../../../..", "TestData", "EntitySemanticProject");
+const fixtureRoot = path.resolve(__dirname, "../../../..", "Tools", "TestSupport", "fixtures", "EntitySemanticProject");
 
 function readFixture(...segments: string[]): string {
   return readFileSync(path.join(fixtureRoot, ...segments), "utf8");

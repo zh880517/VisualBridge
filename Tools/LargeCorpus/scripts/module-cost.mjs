@@ -56,7 +56,7 @@ async function prepare(temporary) {
   const require = createRequire(path.join(modulesRoot, "package.json"));
   const { buildModule } = require("@visualbridge/module-sdk/build");
   const { modules } = JSON.parse(await readFile(path.join(modulesRoot, "build.targets.json"), "utf8"));
-  const source = path.join(root, "Samples", "PreUnityAuthoring");
+  const source = path.join(root, "UnityProject", "VisualBridgeAuthoring");
   const definition = JSON.parse(await readFile(path.join(source, marker), "utf8"));
   const output = path.join(temporary, "prototype");
   await mkdir(output);

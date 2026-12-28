@@ -28,7 +28,7 @@ import {
   type TableTypeDefinition,
 } from "../index";
 
-const fixtureRoot = path.resolve(__dirname, "../../../../TestData/TableSemanticProject");
+const fixtureRoot = path.resolve(__dirname, "../../../../Tools/TestSupport/fixtures/TableSemanticProject");
 
 async function loadFixture(): Promise<{
   readonly tableType: TableTypeDefinition;

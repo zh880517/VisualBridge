@@ -12,7 +12,7 @@
 - [外部工程目录布局](ExternalProjectLayout.md)：工具源码/产物与项目配置分离、`externRoot` 配置和 CLI 的 Node.js 运行边界。
 - [Unity Package README](../Packages/com.kyle.visualbridge/README.md)：`com.kyle.visualbridge` 的程序集边界、metadata 标注、外置 metadata 与 CLI Export Facet 与四领域 Compile、Editor Bridge 与 Runtime Bridge、菜单/batch 入口和边界说明。
 - [ActionEditor 外部接入与本地联调方案](ActionEditorExternalIntegration.md)：Unity Package、TypeScript Core、VS Code 扩展、MCP、协议生成物的所有权边界，以及外部链接、本地联调和 Unity 导入边界。
-- [Pre-Unity Authoring Sample](../Samples/PreUnityAuthoring/README.md)：四类 Authoring 文档、四类 Catalog 和可选 Provider V2 的维护样例。
+- [Unity Authoring Project](../UnityProject/VisualBridgeAuthoring/README.md)：四类 Authoring 文档、四类 Catalog 和可选 Provider V2 的维护样例。
 
 ## 总体架构与共享平台
 

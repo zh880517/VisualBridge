@@ -18,10 +18,10 @@ const parserModules = new Map();
 /** 四个领域模块的分发入口；`null` 表示还没装载（`editorFacets()` 内惰性装载一次）。 */
 let moduleFacets;
 const EDITOR_MODULES = [
-  ["graph", "visualbridge.graph", "Modules/BuiltIn/graph.vbmodule.js"],
-  ["entity", "visualbridge.entity", "Modules/BuiltIn/entity.vbmodule.js"],
-  ["structured", "visualbridge.structured", "Modules/BuiltIn/structured.vbmodule.js"],
-  ["table", "visualbridge.table", "Modules/BuiltIn/table.vbmodule.js"],
+  ["graph", "visualbridge.graph", "Modules/graph.vbmodule.js"],
+  ["entity", "visualbridge.entity", "Modules/entity.vbmodule.js"],
+  ["structured", "visualbridge.structured", "Modules/structured.vbmodule.js"],
+  ["table", "visualbridge.table", "Modules/table.vbmodule.js"],
 ];
 const markdownProcessor = unified().use(remarkParse).use(remarkGfm);
 const ignoredDirectories = new Set([
@@ -74,7 +74,6 @@ function checkRequiredEntrypoints(allDocuments) {
   for (const entrypoint of [
     "README.md",
     "Tools/VSCodeExtension/README.md",
-    "Samples/PreUnityAuthoring/README.md",
   ]) {
     if (!allDocuments.has(entrypoint)) fail(`Required documentation entrypoint '${entrypoint}' is missing.`);
   }
@@ -83,11 +82,10 @@ function checkRequiredEntrypoints(allDocuments) {
 function checkRootDocumentationScript() {
   const rootPackage = readJsonSync(path.join(repositoryRoot, "package.json"));
   const commands = rootPackage.scripts?.["check:docs"]?.split(/\s*&&\s*/u) ?? [];
-  const sampleBuildIndex = commands.indexOf("npm run test:samples");
   const documentationIndex = commands.indexOf("npm run check --workspace @visualbridge/documentation");
   const mcpIndex = commands.indexOf("npm run check:mcp --workspace @visualbridge/protocol-contract");
-  if (!(sampleBuildIndex >= 0 && documentationIndex > sampleBuildIndex && mcpIndex > documentationIndex)) {
-    fail("Root check:docs must build and validate product parsers through test:samples before documentation examples, then check the live MCP contract.");
+  if (!(documentationIndex >= 0 && mcpIndex > documentationIndex)) {
+    fail("Root check:docs must validate documentation examples before checking the live MCP contract.");
   }
 }
 
@@ -99,7 +97,7 @@ async function collectMarkdownFiles(root) {
     if (
       entry.name === "README.md"
       || normalized.startsWith("Doc/")
-      || normalized.startsWith("Samples/")
+      || normalized.startsWith("UnityProject/")
     ) result.push(absolutePath);
   });
   return result.sort((left, right) => compareOrdinal(relative(left), relative(right)));
@@ -412,7 +410,7 @@ async function validateParserExample(marker, text, document, line) {
 /**
  * marker → 生产实现。
  *
- * 领域文档/目录不再经 legacy 包的 `dist` 校验，而是走分发形态：`Modules/BuiltIn/*.vbmodule.js` 由
+ * 领域文档/目录不再经 legacy 包的 `dist` 校验，而是走分发形态：`UnityProject/VisualBridgeAuthoring/Modules/*.vbmodule.js` 由
  * `ModuleLoader` 求值，再调该 editor 注册的 `semantic` / `catalog` facet（附录 D.2/D.3）。
  * 因此这里校验的是**随产品发出去的 bundle**，标记名保持与正式文档一致（改文档归 G2b）。
  */
@@ -479,14 +477,14 @@ async function editorFacets() {
   let loader;
   try {
     loader = await nodeHost.ModuleLoader.create({
-      projectRoot: repositoryRoot,
+      projectRoot: path.join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring"),
       projectId: "visualbridge.documentation-check",
       modules,
       trusted: true,
     });
   } catch (error) {
     throw new Error(
-      `无法装载 Modules/BuiltIn/*.vbmodule.js（先跑 npm run prepare:modules）：${formatError(error)}`,
+      `无法装载 UnityProject/VisualBridgeAuthoring/Modules/*.vbmodule.js（先跑 npm run prepare:modules）：${formatError(error)}`,
     );
   }
   const facets = new Map();

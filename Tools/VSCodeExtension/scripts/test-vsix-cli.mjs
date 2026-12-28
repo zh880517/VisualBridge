@@ -228,7 +228,7 @@ async function verifyHostBundleCarriesNoDomainCode(installedPath, expectedManife
 
 async function runPackagedActivation(installedPath, executablePath) {
   await Promise.all([
-    cp(path.join(repositoryPath, "TestData"), workspacePath, { recursive: true }),
+    cp(path.join(repositoryPath, "UnityProject", "VisualBridgeAuthoring"), workspacePath, { recursive: true }),
     mkdir(cachePath, { recursive: true }),
   ]);
   console.log(`[vscode-cli] Activating packaged extension with VS Code ${testVersion}`);

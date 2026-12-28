@@ -10,7 +10,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { createIsolationProjects } from "../../../TestData/ProjectModuleIsolation/fixture.mjs";
+import { createIsolationProjects } from "../../../Tools/TestSupport/fixtures/ProjectModuleIsolation/fixture.mjs";
 import {
   createProviderFixture,
   readProviderEvents,
@@ -336,7 +336,7 @@ test("MCP V2 exposes eight stable tools and routes Graph semantics with real cro
       assert.equal(module.version, "0.1.0");
       assert.equal(module.editors.length, 1);
       assert.equal(module.editors[0].editor, module.id.split(".")[1]);
-      // C1 的 bundle 已分发到 TestData 工程：entry 存在就必须报出它的真实字节 Hash，
+      // C1 的 bundle 已分发到 Tools/TestSupport/fixtures 工程：entry 存在就必须报出它的真实字节 Hash，
       // 而不是继续用"还没构建"的空值。
       assert.equal(
         module.sha256,
@@ -3374,7 +3374,7 @@ test("MCP refactor reports refactor.invalidSource when a declared source cannot 
 async function withFixture(name, action, options = {}) {
   const physicalTemporaryRoot = await mkdtemp(path.join(tmpdir(), "visualbridge-mcp-v2-"));
   const physicalProjectRoot = path.join(physicalTemporaryRoot, name);
-  await cp(path.join(repositoryRoot, "TestData", name), physicalProjectRoot, { recursive: true });
+  await cp(path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", name), physicalProjectRoot, { recursive: true });
   let aliasParent;
   let temporaryRoot = physicalTemporaryRoot;
   if (options.trustedRootAliasContext !== undefined) {

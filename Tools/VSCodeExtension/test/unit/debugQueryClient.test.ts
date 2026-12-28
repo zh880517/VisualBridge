@@ -33,9 +33,9 @@ import {
 import { MAX_PENDING_QUERIES, QUERY_TIMEOUT_MS } from "../../src/bridge/debugQueryTracker";
 import { groupRecordsByFrame } from "../../src/bridge/debugStore";
 
-/** `.test-dist` 比源码深一层：按编译输出深度解析仓库根，复用 TestData 的共享 fixture。 */
+/** `.test-dist` 比源码深一层：按编译输出深度解析仓库根，复用 Tools/TestSupport/fixtures 的共享 fixture。 */
 const repositoryRoot = path.resolve(__dirname, "../../../../..");
-const unityProject = path.join(repositoryRoot, "TestData", "DebugContracts", "UnityProject");
+const unityProject = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "DebugContracts", "UnityProject");
 
 async function primaryContracts(): Promise<DebugContractSnapshot> {
   const set = await new DebugContractRegistry().load({ projectRoots: [unityProject] });

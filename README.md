@@ -57,7 +57,7 @@ npm run install:vscode
 打开维护中的完整样例：
 
 ```powershell
-code .\Samples\PreUnityAuthoring
+code .\UnityProject\VisualBridgeAuthoring
 ```
 
 VS Code 在工作区发现名为 `Config/VisualBridge.vbproject` 的文件时自动激活扩展；只有样例 Project File 成功解析和校验后才建立 Project 功能。使用 Activity Bar 的 **VisualBridge / Documents** 打开四类文档；项目自定义后缀也可以通过 Explorer 的 **VisualBridge: Open Document** 进入相同路由。首次使用的完整步骤见 [安装与快速开始](Doc/GettingStarted.md)。
@@ -71,7 +71,7 @@ VS Code 在工作区发现名为 `Config/VisualBridge.vbproject` 的文件时自
 - [外部工程目录布局](Doc/ExternalProjectLayout.md)：工具目录、配置工程、GitHub Release VSIX 和 `externRoot` 配置。
 - [Backlog](Doc/Backlog.md)：八项未完成、待方案冻结或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。
 - [VS Code Extension](Tools/VSCodeExtension/README.md)：扩展清单、公开命令、View ID、Custom Editor viewType 和开发验证。
-- [Pre-Unity Authoring Sample](Samples/PreUnityAuthoring/README.md)：覆盖四类文档和可选 Project Provider V2 的维护样例。
+- [Unity Authoring Project](UnityProject/VisualBridgeAuthoring/README.md)：覆盖四类文档和可选 Project Provider V2 的维护样例。
 
 ## 开发与验证
 

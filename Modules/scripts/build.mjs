@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * 打包 4 个领域 bundle 到 `BuiltIn/`，并把每个目标工程声明的那几个 `.vbmodule.js` 分发到它的
- * `Modules/` 目录（附录 D.1 / D.3）。
+ * 打包 4 个领域 bundle 到临时目录，并把每个目标工程声明的那几个 `.vbmodule.js` 分发到它的
+ * `Modules/` 目录（附录 D.1 / D.3）。源码工作区不保存 bundle 副本。
  *
  * 三条约定（README「入口形状」一节有完整解释），本脚本把它们钉死在构建期：
  *
@@ -9,22 +9,23 @@
  *    的 wrapper 会用虚拟模块里由 `webviews` 配置生成的那份覆盖它
  *    （`ModuleSdk/src/build/index.ts:96-102`），入口自己导出的既不生效也不报错，
  *    是最容易误以为"生效了"的坑 —— `assertEntryShape` 会直接失败。
- * 2. 输出名固定 `<editor>.vbmodule.js`。仓库产品目录保存为 `BuiltIn/<editor>.vbmodule.js`，
- *    目标工程仍使用 `Modules/<editor>.vbmodule.js`，因此分发时不需要改 Project File。
+ * 2. 输出名固定 `<editor>.vbmodule.js`。目标工程使用 `Modules/<editor>.vbmodule.js`，
+ *    因此分发时不需要改 Project File。
  * 3. 分发的模块集合**从目标工程的 Project File 反推**：声明了却没有 bundle 视为错误，
  *    目录里多出未声明的 bundle 也是错误。
  *
  * `--check` 只校验不落盘（目标目录内容与最新产物字节一致）。
- * `--no-distribute` 只打 `Modules/BuiltIn/*.vbmodule.js`，不写 7 个目标工程（C1 第三轮用它，
- * 因为 `TestData/**` 在该轮是只读的；分发留到"翻开关"那一轮）。
+ * `--no-distribute` 只在临时目录构建，不写目标工程。配合 `--output <dir>` 时，
+ * 把 bundle 写入指定的发布目录。
  *
  * 构建前先跑 `assertNoResolutionEscape()`：bundle 的每个输入都必须落在 `Modules/` 内。
  * 见该函数上的注释 —— 没有它，"依赖悄悄解析到仓库根 node_modules"会让仓库内构建与
  * 干净副本构建产出不同字节，而 `--check` 因为只与本机产物比对，抓不到这种漂移。
  */
 import { createHash } from "node:crypto";
-import { cp, mkdir, readFile, readdir, rm, access } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, access } from "node:fs/promises";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,6 +55,12 @@ const { build: esbuild } = sdkRequire("esbuild");
 const config = JSON.parse(await readFile(path.join(modulesRoot, "build.targets.json"), "utf8"));
 const checkOnly = process.argv.includes("--check");
 const noDistribute = process.argv.includes("--no-distribute");
+const outputArgumentIndex = process.argv.indexOf("--output");
+const outputDirectory = outputArgumentIndex >= 0
+  ? process.argv[outputArgumentIndex + 1]
+    ? path.resolve(repositoryRoot, process.argv[outputArgumentIndex + 1])
+    : (() => { throw new Error("--output requires a directory"); })()
+  : undefined;
 /** `--check` 仍要读目标工程比对；`--no-distribute` 则连读都不读。 */
 const targetProjects = checkOnly || !noDistribute ? config.targets : [];
 
@@ -196,86 +203,98 @@ async function declaredModules(projectRoot) {
 // 先跑解析守卫：有解析逃逸就不该产出任何产物（否则分发写出去的字节不可复现）。
 await assertNoResolutionEscape();
 
-const built = new Map();
-for (const definition of config.modules) {
-  const entryPath = path.join(modulesRoot, definition.entry);
-  await assertEntryShape(entryPath);
-  const outfile = path.join(modulesRoot, definition.outfile);
-  const result = await buildModule({
-    entry: entryPath,
-    outfile,
-    webviews: definition.webviews ?? {},
-    workingDirectory: modulesRoot,
-  });
-  if (result.manifest.sdkVersion !== config.sdkVersion) {
-    throw new Error(`${definition.id}: expected SDK ${config.sdkVersion}, found ${result.manifest.sdkVersion}`);
+const buildDirectory = await mkdtemp(path.join(os.tmpdir(), "visualbridge-modules-"));
+try {
+  const built = new Map();
+  for (const definition of config.modules) {
+    const entryPath = path.join(modulesRoot, definition.entry);
+    await assertEntryShape(entryPath);
+    const outfile = path.join(buildDirectory, path.basename(definition.outfile));
+    const result = await buildModule({
+      entry: entryPath,
+      outfile,
+      webviews: definition.webviews ?? {},
+      workingDirectory: modulesRoot,
+    });
+    if (result.manifest.sdkVersion !== config.sdkVersion) {
+      throw new Error(`${definition.id}: expected SDK ${config.sdkVersion}, found ${result.manifest.sdkVersion}`);
+    }
+    for (const input of result.inputs) {
+      if (!isInsideModules(input)) throw new Error(`${definition.id}: bundle input escapes Modules/ ${input}`);
+    }
+    built.set(definition.id, {
+      id: definition.id,
+      outfile,
+      hash: result.hash,
+      byteLength: result.byteLength,
+      webviews: Object.keys(result.webviews),
+    });
   }
-  for (const input of result.inputs) {
-    if (!isInsideModules(input)) throw new Error(`${definition.id}: bundle input escapes Modules/ ${input}`);
-  }
-  built.set(definition.id, {
-    id: definition.id,
-    outfile,
-    hash: result.hash,
-    byteLength: result.byteLength,
-    webviews: Object.keys(result.webviews),
-  });
-}
 
-let drift = 0;
-for (const projectRoot of targetProjects) {
-  const declared = await declaredModules(projectRoot);
-  const targetDirectory = path.join(repositoryRoot, projectRoot, "Modules");
-  if (checkOnly) {
+  if (outputDirectory !== undefined) {
+    await mkdir(outputDirectory, { recursive: true });
+    for (const source of built.values()) {
+      await cp(source.outfile, path.join(outputDirectory, path.basename(source.outfile)));
+    }
+    console.log(`bundle output -> ${path.relative(repositoryRoot, outputDirectory) || outputDirectory}`);
+  }
+
+  let drift = 0;
+  for (const projectRoot of targetProjects) {
+    const declared = await declaredModules(projectRoot);
+    const targetDirectory = path.join(repositoryRoot, projectRoot, "Modules");
+    if (checkOnly) {
+      for (const module of declared) {
+        const targetPath = path.join(repositoryRoot, projectRoot, module.entry);
+        const expected = built.get(module.id);
+        if (expected === undefined) {
+          throw new Error(`${projectRoot}: declares '${module.entry}' but no module builds as '${module.id}'.`);
+        }
+        if (!(await pathExists(targetPath))) {
+          console.error(`缺少分发产物 ${path.relative(repositoryRoot, targetPath)}；请先运行 npm run build:modules（或 npm run build:bundles）`);
+          drift += 1;
+          continue;
+        }
+        if (sha256(await readFile(targetPath)) !== expected.hash) {
+          console.error(`DRIFT ${projectRoot}: ${module.entry} bytes differ from the fresh build`);
+          drift += 1;
+        }
+      }
+      const extra = (await pathExists(targetDirectory) ? await readdir(targetDirectory) : [])
+        .filter((name) => name.endsWith(".vbmodule.js") && !declared.some((module) => path.basename(module.entry) === name));
+      for (const name of extra) {
+        console.error(`DRIFT ${projectRoot}: ${name} is not declared by the project file`);
+        drift += 1;
+      }
+      continue;
+    }
+    if (noDistribute) continue;
+    await mkdir(targetDirectory, { recursive: true });
+    for (const name of (await readdir(targetDirectory))
+      .filter((entry) => entry.endsWith(".vbmodule.js") && !declared.some((module) => path.basename(module.entry) === entry))) {
+      await rm(path.join(targetDirectory, name), { force: true });
+    }
     for (const module of declared) {
-      const targetPath = path.join(repositoryRoot, projectRoot, module.entry);
-      const expected = built.get(module.id);
-      if (expected === undefined) {
+      const source = built.get(module.id);
+      if (source === undefined) {
         throw new Error(`${projectRoot}: declares '${module.entry}' but no module builds as '${module.id}'.`);
       }
-      if (!(await pathExists(targetPath))) {
-        // 缺产物不是"字节漂移"，而是"从没分发过"——干净 clone 的默认状态。
-        // 只丢一行 DRIFT 会让人以为是内容差异而去对比 hash，故显式给可执行的动作。
-        console.error(`缺少分发产物 ${path.relative(repositoryRoot, targetPath)}；请先运行 npm run build:modules（或 npm run build:bundles）`);
-        drift += 1;
-        continue;
-      }
-      if (sha256(await readFile(targetPath)) !== expected.hash) {
-        console.error(`DRIFT ${projectRoot}: ${module.entry} bytes differ from the fresh build`);
-        drift += 1;
-      }
+      await cp(source.outfile, path.join(repositoryRoot, projectRoot, module.entry));
     }
-    const extra = (await pathExists(targetDirectory) ? await readdir(targetDirectory) : [])
-      .filter((name) => name.endsWith(".vbmodule.js") && !declared.some((module) => path.basename(module.entry) === name));
-    for (const name of extra) {
-      console.error(`DRIFT ${projectRoot}: ${name} is not declared by the project file`);
-      drift += 1;
-    }
-    continue;
+    console.log(`${projectRoot}: ${declared.map((module) => module.id).join(", ") || "(no modules)"}`);
   }
-  await mkdir(targetDirectory, { recursive: true });
-  for (const name of (await readdir(targetDirectory))
-    .filter((entry) => entry.endsWith(".vbmodule.js") && !declared.some((module) => path.basename(module.entry) === entry))) {
-    await rm(path.join(targetDirectory, name), { force: true });
-  }
-  for (const module of declared) {
-    const source = built.get(module.id);
-    if (source === undefined) {
-      throw new Error(`${projectRoot}: declares '${module.entry}' but no module builds as '${module.id}'.`);
-    }
-    await cp(source.outfile, path.join(repositoryRoot, projectRoot, module.entry));
-  }
-  console.log(`${projectRoot}: ${declared.map((module) => module.id).join(", ") || "(no modules)"}`);
-}
 
-for (const module of built.values()) {
-  console.log(`${module.id} -> ${path.relative(modulesRoot, module.outfile)} ${module.hash} ${module.byteLength}B webviews=${module.webviews.join(",")}`);
-}
-
-if (checkOnly) {
-  if (drift > 0) {
-    console.error(`${drift} distribution drift(s); run 'npm run build' in Modules/ to refresh.`);
-    process.exit(1);
+  for (const module of built.values()) {
+    console.log(`${module.id} -> ${path.basename(module.outfile)} ${module.hash} ${module.byteLength}B webviews=${module.webviews.join(",")}`);
   }
-  console.log("distribution matches the fresh build");
+
+  if (checkOnly) {
+    if (drift > 0) {
+      console.error(`${drift} distribution drift(s); run 'npm run build' in Modules/ to refresh.`);
+      process.exit(1);
+    }
+    console.log("distribution matches the fresh build");
+  }
+} finally {
+  await rm(buildDirectory, { recursive: true, force: true });
 }

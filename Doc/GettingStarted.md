@@ -79,7 +79,7 @@ npm run install:vscode
 
 ## 4. 打开维护样例
 
-仓库的 `Samples/PreUnityAuthoring` 是 Unity 接入前的正式最小样例，包含：
+仓库的 `UnityProject/VisualBridgeAuthoring` 是 Unity 接入前的正式最小样例，包含：
 
 - Graph V3：`Logic/Opening.encounter`；
 - Entity V1：`Entities/Hero.character`；
@@ -91,7 +91,7 @@ npm run install:vscode
 安装 VSIX 后打开样例目录：
 
 ```powershell
-code .\Samples\PreUnityAuthoring
+code .\UnityProject\VisualBridgeAuthoring
 ```
 
 确认以下状态：

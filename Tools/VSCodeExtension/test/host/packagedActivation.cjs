@@ -23,12 +23,7 @@ exports.run = async function run() {
   const commands = new Set(await vscode.commands.getCommands(true));
   assert.ok(commands.has("visualbridge.openDocument"));
 
-  const graphUri = vscode.Uri.file(path.join(
-    workspacePath,
-    "GraphSemanticProject",
-    "Graph",
-    "SemanticSample.vbgraph",
-  ));
+  const graphUri = vscode.Uri.file(path.join(workspacePath, "Graphs", "Encounter.vbflow"));
   await vscode.commands.executeCommand("visualbridge.openDocument", graphUri);
   const activeTab = await waitFor(
     () => vscode.window.tabGroups.activeTabGroup.activeTab,

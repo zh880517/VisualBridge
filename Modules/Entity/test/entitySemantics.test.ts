@@ -28,7 +28,7 @@ import {
   type EntityDocument,
 } from "../index";
 
-const projectRoot = path.resolve(__dirname, "../../../..", "TestData", "EntitySemanticProject");
+const projectRoot = path.resolve(__dirname, "../../../..", "Tools", "TestSupport", "fixtures", "EntitySemanticProject");
 
 interface Fixture {
   readonly catalogs: readonly EntityCatalog[];

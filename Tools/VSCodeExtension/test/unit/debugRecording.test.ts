@@ -48,9 +48,9 @@ import {
 } from "../../src/bridge/debugRecordingSource";
 import { DebugRecordingMonitor } from "../../src/debug/debugRecordingMonitor";
 
-// .test-dist 比源码深一层：按编译输出深度解析仓库根，复用 TestData 的共享 fixture。
+// .test-dist 比源码深一层：按编译输出深度解析仓库根，复用 Tools/TestSupport/fixtures 的共享 fixture。
 const repositoryRoot = path.resolve(__dirname, "../../../../..");
-const unityProject = path.join(repositoryRoot, "TestData", "DebugContracts", "UnityProject");
+const unityProject = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "DebugContracts", "UnityProject");
 
 /** 固定时钟：`startedAt` / `endedAt` 都用它，测试不依赖真实时间。 */
 const FIXED_CLOCK = Date.UTC(2026, 9, 29, 1, 2, 3);
@@ -1515,7 +1515,7 @@ test("a 32 MB-class recording (70k records, ~74 MB decoded) still opens (P1-A gr
 
 test("a recorded contract conflict round-trips and still reports contract-conflict (F5-03)", async () => {
   await withTempDir(async (directory) => {
-    const supplemental = path.join(repositoryRoot, "TestData", "DebugContracts", "Supplemental");
+    const supplemental = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "DebugContracts", "Supplemental");
     const set = await new DebugContractRegistry().load({
       projectRoots: [unityProject],
       supplementalDirectories: [supplemental],

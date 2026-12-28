@@ -16,7 +16,7 @@ async function buildOutsideRepository() {
     await cp(fileURLToPath(new URL("Dialogue/", import.meta.url)), temp, { recursive: true });
     const lock = JSON.parse(await readFile(path.join(temp, "package-lock.json"), "utf8"));
     const version = lock.packages["node_modules/@visualbridge/module-sdk"].version;
-    const sdk = new URL("../../Modules/Sdk/visualbridge-module-sdk-" + version + ".tgz", import.meta.url);
+    const sdk = new URL("../../../../Modules/Sdk/visualbridge-module-sdk-" + version + ".tgz", import.meta.url);
     await copyFile(sdk, path.join(temp, "sdk.tgz"));
     const npm = process.env.npm_execpath ?? path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
     const options = { cwd: temp, env: { ...process.env, NODE_PATH: "" }, stdio: "inherit", windowsHide: true };

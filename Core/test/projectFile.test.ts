@@ -7,10 +7,10 @@ import {
   serializeProjectFile,
   type VisualBridgeProjectDefinition,
 } from "../index";
-import type * as ProjectFixture from "../../TestData/projectFixture.js";
+import type * as ProjectFixture from "../../Tools/TestSupport/fixtures/projectFixture.js";
 
 // dist 布局比源码多一层，因此运行时按编译输出深度解析共享 fixture；类型走源码路径。
-const { createTestProject } = require("../../../TestData/projectFixture.js") as typeof ProjectFixture;
+const { createTestProject } = require("../../../Tools/TestSupport/fixtures/projectFixture.js") as typeof ProjectFixture;
 
 function createModule(id: string, entry: string, extra: Record<string, unknown> = {}) {
   return {

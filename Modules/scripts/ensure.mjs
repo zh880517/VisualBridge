@@ -1,12 +1,12 @@
 /**
  * 模块产物供给（存在即跳过，缺失才供给）。
  *
- * `Modules/node_modules`、`Modules/BuiltIn/` 下四个 bundle、以及 7 个目标工程里分发出去的 bundle 都在
+ * `Modules/node_modules`、以及 7 个目标工程里分发出去的 bundle 都在
  * `.gitignore` 里，干净 clone 上任何一个门禁都可能缺料。本脚本把"补料"收敛成一处：
  * - `Modules/node_modules` 缺失/半装 → `npm ci --prefix Modules`；
  * - 已安装的 `@visualbridge/module-sdk` 与 `Modules/Sdk/*.tgz` 不一致（拉到含新 tgz 的提交后
  *   本机仍是旧 SDK）→ 重装该依赖后继续，绝不静默用旧 SDK 构建；
- * - 任一 BuiltIn bundle 或任一目标工程里的分发产物缺失 → `node Modules/scripts/build.mjs`；
+ * - 任一目标工程里的分发产物缺失 → `node Modules/scripts/build.mjs`；
  * - 都齐 → 什么都不做（毫秒级、不写盘、不连网）。
  *
  * 版本门禁**不绕过**：`.npmrc` 的 `engine-strict=true` 是刻意设计。`npm ci` 之前先比对
@@ -20,7 +20,6 @@ import { fileURLToPath } from "node:url";
 
 const modulesRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.dirname(modulesRoot);
-const bundleIds = ["entity", "graph", "structured", "table"];
 const { sdkVersion, targets: distributionTargets } = await readJson(path.join(modulesRoot, "build.targets.json"));
 const sdkTarball = path.join(modulesRoot, "Sdk", `visualbridge-module-sdk-${sdkVersion}.tgz`);
 const installedSdk = path.join(modulesRoot, "node_modules", "@visualbridge", "module-sdk");
@@ -197,16 +196,12 @@ const missingNodeModules = !(await exists(path.join(modulesRoot, "node_modules")
   // 目录在但装了一半（离线缓存残缺时会出现）同样要重装：只看目录存在会漏掉这种情况。
   || !(await exists(path.join(installedSdk, "package.json")))
   || !(await exists(path.join(modulesRoot, "node_modules", "esbuild", "package.json")));
-const missingBundles = [];
-for (const id of bundleIds) {
-  if (!(await exists(path.join(modulesRoot, "BuiltIn", `${id}.vbmodule.js`)))) missingBundles.push(`BuiltIn/${id}.vbmodule.js`);
-}
 if (!(await exists(sdkTarball))) throw new Error(`[modules] 缺少 SDK 发行包 ${sdkTarball}`);
 const sdkDrift = missingNodeModules ? "absent" : await sdkState();
 
 if (sdkDrift === "ok"
-  && missingBundles.length === 0 && missingDistribution.length === 0) {
-  console.log("[modules] ensure: node_modules、4 个 bundle、7 个目标与 SDK tgz 条目全集一致，跳过供给。");
+  && missingDistribution.length === 0) {
+  console.log("[modules] ensure: node_modules、7 个目标与 SDK tgz 条目全集一致，跳过供给。");
   process.exit(0);
 }
 
@@ -227,8 +222,8 @@ if (sdkDrift === "drift" || String(sdkDrift).startsWith("drift:")) {
   runNpm(["ci", "--prefix", modulesRoot]);
 }
 
-if (sdkDrift !== "ok" || missingBundles.length > 0 || missingDistribution.length > 0) {
-  const missing = [...missingBundles, ...missingDistribution];
+if (sdkDrift !== "ok" || missingDistribution.length > 0) {
+  const missing = [...missingDistribution];
   console.log(`[modules] ensure: 缺失 ${missing.length} 个产物（${missing.slice(0, 4).join(", ")}${missing.length > 4 ? ", …" : ""}），执行 node Modules/scripts/build.mjs。`);
   run(process.execPath, [path.join(modulesRoot, "scripts", "build.mjs")]);
 }

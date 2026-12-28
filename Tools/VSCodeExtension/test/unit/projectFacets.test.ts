@@ -21,7 +21,7 @@ const moduleDefinition = (options?: { readonly version: number }) => ({
 
 test("bundle publication replaces exactly one marker and discards superseded or closed preparations", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "vb-registry-"));
-  const code = await readFile(path.resolve("../../TestData/ModuleLoaderProject/Modules/good.vbmodule.js"), "utf8");
+  const code = await readFile(path.resolve("../../Tools/TestSupport/fixtures/ModuleLoaderProject/Modules/good.vbmodule.js"), "utf8");
   const log: string[] = [];
   let trusted = true;
   const config = {

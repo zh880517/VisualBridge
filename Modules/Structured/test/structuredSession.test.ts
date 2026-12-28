@@ -10,7 +10,7 @@ import {
   type ModuleSessionHost,
 } from "../index";
 
-const projectRoot = path.resolve(__dirname, "../../../..", "TestData", "StructuredSemanticProject");
+const projectRoot = path.resolve(__dirname, "../../../..", "Tools", "TestSupport", "fixtures", "StructuredSemanticProject");
 
 function readFixture(...segments: string[]): string {
   return readFileSync(path.join(projectRoot, ...segments), "utf8");

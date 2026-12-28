@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 import type { ProjectModuleDefinition, VisualBridgeProjectDefinition } from "@visualbridge/core";
-import type * as ProjectFixture from "../../../TestData/projectFixture.js";
+import type * as ProjectFixture from "../../../Tools/TestSupport/fixtures/projectFixture.js";
 import {
   clearModuleDraft,
   clearProviderDraft,
@@ -31,7 +31,7 @@ import {
 const { createTestProject } = require(path.resolve(
   __dirname,
   "../../../..",
-  "TestData",
+  "Tools", "TestSupport", "fixtures",
   "projectFixture.js",
 )) as typeof ProjectFixture;
 

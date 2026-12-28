@@ -220,7 +220,7 @@ export interface ModuleSessionController {
 
 - 授权只在宿主启动或 Trust 变化时读取；Tool 参数不能提权；模块授权与 Provider 授权相互独立。
 
-`Modules/`：独立 npm 工程（**不在根 workspaces**），workspaces = `Shared/Form`、`Shared/Ui`、`Graph`、`Entity`、`Structured`、`Table`；含 `build.targets.json`、`scripts/build.mjs`、`Sdk/`（只读 SDK tgz）和 `BuiltIn/`（内置模块 bundle）。根脚本：`build:sdk`（打包到 `Modules/Sdk/`）、`check:sdk`（与已提交 tgz 比字节）、`build:modules`（`npm ci --prefix Modules && npm run build --prefix Modules`）；`VB_SKIP_MODULES=1` 仅本地跳过。
+`Modules/`：独立 npm 工程（**不在根 workspaces**），workspaces = `Shared/Form`、`Shared/Ui`、`Graph`、`Entity`、`Structured`、`Table`；含 `build.targets.json`、`scripts/build.mjs` 和 `Sdk/`（只读 SDK tgz）。bundle 由构建脚本直接分发到测试工程或发布目录。根脚本：`build:sdk`（打包到 `Modules/Sdk/`）、`check:sdk`（与已提交 tgz 比字节）、`build:modules`（`npm ci --prefix Modules && npm run build --prefix Modules`）；`VB_SKIP_MODULES=1` 仅本地跳过。
 
 Webview 资源：解到 `context.globalStorageUri/modules/<sha256>/<key>.js|.css`，设为 `localResourceRoots`；HTML 由宿主统一生成（`<div id="root" data-project-id data-document-type data-relative-path>` + nonce + 样式链接），CSP 固定为四个领域编辑器并集：
 

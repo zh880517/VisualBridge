@@ -34,7 +34,7 @@ code --install-extension .\Tools\VSCodeExtension\artifacts\visualbridge.vsix --f
 ```
 
 2. Unity 侧：本仓库开发宿主即 `UnityProject/`，Package Manager 直接解析本地 `Packages/com.kyle.visualbridge`。第三方工程以嵌入方式安装（复制整个 `Packages/com.kyle.visualbridge` 目录），并按第 4 节配置 Profile。
-3. 打开 VS Code 时使用包含 Authoring Project（`VisualBridge.vbproject`）的工作区；样例见 [Pre-Unity Authoring 样例](../Samples/PreUnityAuthoring/README.md)。
+3. 打开 VS Code 时使用包含 Authoring Project（`VisualBridge.vbproject`）的工作区；样例见 [Unity Authoring 参考工程](../UnityProject/VisualBridgeAuthoring/README.md)。
 
 ## 4. Integration Profile 配置
 

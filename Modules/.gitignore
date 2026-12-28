@@ -2,4 +2,3 @@ node_modules/
 dist/
 .test-dist/
 *.tsbuildinfo
-/BuiltIn/*.vbmodule.js

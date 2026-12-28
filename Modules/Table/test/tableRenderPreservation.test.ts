@@ -25,7 +25,7 @@ import {
   type TableTypeDefinition,
 } from "../index";
 
-const fixtureRoot = path.resolve(__dirname, "../../../..", "TestData", "TableSemanticProject");
+const fixtureRoot = path.resolve(__dirname, "../../../..", "Tools", "TestSupport", "fixtures", "TableSemanticProject");
 const documentTypeId = "game.table.skills";
 const sourcePath = "Tables/Skills_A.csv";
 

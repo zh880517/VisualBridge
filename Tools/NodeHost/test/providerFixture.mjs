@@ -26,7 +26,7 @@ const VALID_MODES = new Set([
 const helperDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(helperDirectory, "..", "..", "..");
 
-export const providerFixtureSource = path.join(repositoryRoot, "TestData", "ProviderSemanticProject");
+export const providerFixtureSource = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "ProviderSemanticProject");
 export const providerFixtureEntry = "Providers/sample-provider.mjs";
 export const providerFixtureProjectFile = "VisualBridge.vbproject";
 export const providerArgumentSentinel = "literal value ; & | < > $() \"quoted\"";

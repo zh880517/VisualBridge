@@ -360,4 +360,4 @@ Unity Entity Compiler 已按以下约束实现（`Packages/com.kyle.visualbridge
 - Compiler 的产物是派生数据，不能反向成为权威编辑源。
 - Unity 侧不提供 Authoring 导入器；Runtime Bridge 只承担本机只读检查（实例发现、文档快照、Source 映射与 Graph 执行观察），不承载 Entity 编辑语义，见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 第 17、18 章。
 
-固定语义样例位于 `TestData/EntitySemanticProject`。它使用项目自定义 `.herojson` 后缀，并覆盖多 Catalog Registry、稳定 ID / alias、跨 Catalog Group 引用、Entity Component 引用、数值、颜色、递归对象、List、组件限制、启用状态、Operation 原子性和确定性序列化。
+固定语义样例位于 `Tools/TestSupport/fixtures/EntitySemanticProject`。它使用项目自定义 `.herojson` 后缀，并覆盖多 Catalog Registry、稳定 ID / alias、跨 Catalog Group 引用、Entity Component 引用、数值、颜色、递归对象、List、组件限制、启用状态、Operation 原子性和确定性序列化。

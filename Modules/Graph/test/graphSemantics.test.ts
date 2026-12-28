@@ -33,7 +33,7 @@ import {
   type GraphEdge,
 } from "../index";
 
-const projectRoot = path.resolve(__dirname, "../../../..", "TestData", "GraphSemanticProject");
+const projectRoot = path.resolve(__dirname, "../../../..", "Tools", "TestSupport", "fixtures", "GraphSemanticProject");
 
 interface Fixture {
   readonly catalogs: readonly GraphCatalog[];

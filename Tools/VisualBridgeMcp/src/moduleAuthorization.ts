@@ -60,7 +60,7 @@ export type ModuleEntryVerification =
  * `module.entryAlias`（真实路径经 junction/symlink 别名越出工作区）、`module.notFound`
  * （工程声明的 entry 不存在）、`module.loadFailed`（存在但不可读）。
  *
- * 缺失 entry 是**失败**：C1 已产出并分发 bundle，`Modules/BuiltIn/*.vbmodule.js` 不再有“待构建”
+ * 缺失 entry 是**失败**：工程必须提供已分发的 `.vbmodule.js`，不再有“待构建”
  * 的过渡态，再把 ENOENT 当 `loaded` 会让“工程声明了不存在的模块”静默通过。
  * 存在但不可读（例如 entry 是目录）同样是失败，否则“目录 junction 逃逸”会被 readFile
  * 的 EISDIR 掩盖成 `loaded`。

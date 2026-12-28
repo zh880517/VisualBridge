@@ -16,9 +16,9 @@ import {
 } from "../../src/bridge/debugIngress";
 import { DebugContractRegistry, type DebugContractSnapshot } from "../../src/bridge/debugContractRegistry";
 
-// .test-dist 比源码深一层：按编译输出深度解析仓库根，复用 TestData 的共享 fixture。
+// .test-dist 比源码深一层：按编译输出深度解析仓库根，复用 Tools/TestSupport/fixtures 的共享 fixture。
 const repositoryRoot = path.resolve(__dirname, "../../../../..");
-const unityProject = path.join(repositoryRoot, "TestData", "DebugContracts", "UnityProject");
+const unityProject = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "DebugContracts", "UnityProject");
 
 /** `graph` 分类的契约（NodeStarted id 10 / Ticked id 11 / Query id 12）。 */
 async function primaryContracts(): Promise<DebugContractSnapshot> {

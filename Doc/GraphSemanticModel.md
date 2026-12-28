@@ -196,6 +196,6 @@ Operation 中复用的完整对象结构如下。所有 ID 都是稳定 ID；`no
 
 ## 自动化语义基线
 
-`TestData/GraphSemanticProject` 是签入仓库的 Graph 语义测试夹具，由 Core 测试与 stdio MCP 集成测试共享。它的三个 Catalog 和一个 Graph 覆盖 Registry 身份与别名、受支持 Catalog 与选择器过滤、方向性的流程/数据基数、`int`/`float`/`any`/`stringFromAny` 兼容性、两种 `List<T>` 端口模式、动态子图接口锁定、声明式 Reference、无损节点替换、稳定的元素重命名传播、原子 Operation 批次以及确定性的 Graph/Catalog 序列化。
+`Tools/TestSupport/fixtures/GraphSemanticProject` 是签入仓库的 Graph 语义测试夹具，由 Core 测试与 stdio MCP 集成测试共享。它的三个 Catalog 和一个 Graph 覆盖 Registry 身份与别名、受支持 Catalog 与选择器过滤、方向性的流程/数据基数、`int`/`float`/`any`/`stringFromAny` 兼容性、两种 `List<T>` 端口模式、动态子图接口锁定、声明式 Reference、无损节点替换、稳定的元素重命名传播、原子 Operation 批次以及确定性的 Graph/Catalog 序列化。
 
 Graph 包使用 Node 内置的测试运行器，不包含 Unity 测试。`npm test` 先运行这套语义测试套件，然后针对同一 Authoring Project 的临时副本启动真实的 MCP stdio 服务器。集成测试证明：过期的 hash 会被拒绝且不修改文件，有效的 GraphOperation 批次会被原子持久化，而后续某个 Operation 失败时整个批次都不会被应用。

@@ -167,7 +167,7 @@ VisualBridge/
 │  ├─ LargeCorpus/
 │  ├─ NodeHost/
 │  ├─ ProtocolContract/
-│  ├─ SampleValidation/
+│  ├─ TestSupport/
 │  ├─ VSCodeExtension/
 │  └─ VisualBridgeMcp/
 ├─ Packages/
@@ -195,7 +195,7 @@ VisualBridge/
 
 阶段目标是证明“文本源文件 -> VisualBridgeCore -> 校验与确定性修改”。
 
-Project、Graph Core、Entity Core、Structured Core、Table Core、共享 Form Field、Reference System、Project Refactoring、Document Index 和 stdio MCP 垂直切片现已落地。四类文档分别由 `TestData` 固定样例及 Node 自动化测试持续验证；随后新增的 Unity Structured offline slice 由独立 Profile/Package/Catalog 校验/Compiler 与 Unity EditMode/batchmode 门槛验证。Runtime、Debug、DAP、Player 和其他三个领域的 Unity 实现仍不在当前能力内。
+Project、Graph Core、Entity Core、Structured Core、Table Core、共享 Form Field、Reference System、Project Refactoring、Document Index 和 stdio MCP 垂直切片现已落地。四类文档分别由 `Tools/TestSupport/fixtures` 固定样例及 Node 自动化测试持续验证；随后新增的 Unity Structured offline slice 由独立 Profile/Package/Catalog 校验/Compiler 与 Unity EditMode/batchmode 门槛验证。Runtime、Debug、DAP、Player 和其他三个领域的 Unity 实现仍不在当前能力内。
 
 ### 阶段二：VS Code 编辑闭环
 
@@ -208,7 +208,7 @@ Project、Graph Core、Entity Core、Structured Core、Table Core、共享 Form 
 
 阶段目标是人工与 AI 能编辑同一源文件，并得到一致结果。
 
-VS Code 宿主边界使用官方 `@vscode/test-electron` 在最低支持版本 `1.105.1` 的隔离 Extension Host 中验证。固定测试工作区必须由 `TestData` 复制生成，不能修改仓库样例或用户现有 VS Code 配置；Host 测试负责自动激活、Project 发现、命令和 Custom Editor 路由，打包后的 VSIX 另由本机 VS Code CLI 在隔离 User Data / Extensions 目录中验证安装身份与完整运行资源。CLI 安装成功不等同于 Webview 功能通过，领域交互继续由 Core / Editor 测试和针对性的真实页面验证负责。
+VS Code 宿主边界使用官方 `@vscode/test-electron` 在最低支持版本 `1.105.1` 的隔离 Extension Host 中验证。固定测试工作区必须由 `Tools/TestSupport/fixtures` 复制生成，不能修改仓库样例或用户现有 VS Code 配置；Host 测试负责自动激活、Project 发现、命令和 Custom Editor 路由，打包后的 VSIX 另由本机 VS Code CLI 在隔离 User Data / Extensions 目录中验证安装身份与完整运行资源。CLI 安装成功不等同于 Webview 功能通过，领域交互继续由 Core / Editor 测试和针对性的真实页面验证负责。
 
 ### 阶段三：Catalog、Reference 与项目扩展
 

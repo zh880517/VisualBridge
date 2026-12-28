@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { writeTestProject } from "../../../TestData/projectFixture.js";
+import { writeTestProject } from "../../../Tools/TestSupport/fixtures/projectFixture.js";
 import {
   isRealDirectoryEntry,
   isRealFileEntry,

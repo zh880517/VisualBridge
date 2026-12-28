@@ -112,7 +112,7 @@ export async function refreshCorpusManifest(rootPath, manifest) {
 /**
  * 装载生成语料并构建四域 Catalog Registry（C2 / G2a2）。
  *
- * 领域能力**只经分发产物**取得：`<root>/Modules/BuiltIn/*.vbmodule.js` 由 `installCorpusModules` 放入，
+ * 领域能力**只经分发产物**取得：`UnityProject/VisualBridgeAuthoring/Modules/*.vbmodule.js` 由 `installCorpusModules` 放入，
  * 再经 `ModuleLoader` 求值拿 facet。生成器本身仍只产数据，装载前先补 bundle。
  */
 export async function loadCorpusValidation(rootPath, manifest) {
@@ -171,15 +171,15 @@ export async function verifyCorpusManifest(rootPath, manifest) {
 }
 
 /**
- * 把仓库 `Modules/BuiltIn/` 里的四个 bundle 放进生成语料的 `Modules/`。
+ * 把Unity 工程 `UnityProject/VisualBridgeAuthoring/Modules/` 里的四个 bundle 放进生成语料的 `Modules/`。
  *
  * 语料生成器只产出数据（不依赖构建产物），而 Project File 已声明
- * `Modules/<editor>.vbmodule.js`；`npm run prepare:modules` / `build:bundles` 负责从 `Modules/BuiltIn/` 分发它们。
+ * `Modules/<editor>.vbmodule.js`；`npm run prepare:modules` / `build:bundles` 负责从样例工程分发它们。
  * `loadCorpusValidation` 在装载前自己补一次，因此语料根永远自洽。
  */
 export async function installCorpusModules(rootPath) {
   const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
-  const from = join(repositoryRoot, "Modules", "BuiltIn");
+  const from = join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring", "Modules");
   const to = join(rootPath, "Modules");
   await mkdir(to, { recursive: true });
   for (const editor of ["graph", "entity", "structured", "table"]) {

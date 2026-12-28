@@ -2972,7 +2972,7 @@ exports.run = async function run() {
     assert.ok(state.activationCount > 0, "No module activation was observed in the trusted workspace.");
     // 已信任时注册源 activate 了四个模块（只观测注册源路径；bundle 级静态 init 不在观测范围，
     // 归 C1/C2 把领域代码移出宿主，Restricted Mode 下这个列表必须为空）。
-    // C2 起 bundle 由 ModuleLoader 求值：测试工作区里 TestData/ModuleLoaderProject 的 fixture
+    // C2 起 bundle 由 ModuleLoader 求值：测试工作区里 Tools/TestSupport/fixtures/ModuleLoaderProject 的 fixture
     // bundle 也会被求值（它们的 loaded/failed 状态由各自的断言覆盖）。这里只排除**那个 fixture
     // Project 自己声明的模块 id**，而不是任意 `visualbridge.fixture.` 前缀——否则新增一个 fixture
     // 模块就会悄悄通过。
@@ -3959,7 +3959,7 @@ exports.run = async function run() {
       const contractDirectory = path.join(workspacePath, "Assets", "VisualBridgeGenerated", "Debug");
       const contractPath = path.join(contractDirectory, "debug-contracts.json");
       const fixturePath = path.join(__dirname, "..", "..", "..", "..",
-        "TestData", "DebugContracts", "UnityProject", "Assets", "VisualBridgeGenerated", "Debug", "debug-contracts.json");
+        "Tools", "TestSupport", "fixtures", "DebugContracts", "UnityProject", "Assets", "VisualBridgeGenerated", "Debug", "debug-contracts.json");
       const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
       const expectedHash = fixture.contractHash;
       assert.match(expectedHash, /^[0-9a-f]{16}$/, "The fixture must carry a real 16-hex contract fingerprint.");

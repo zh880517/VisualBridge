@@ -17,7 +17,7 @@ import {
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, "..", "..", "..");
-const FIXTURE_ROOT = path.join(REPOSITORY_ROOT, "TestData", "ModuleLoaderProject");
+const FIXTURE_ROOT = path.join(REPOSITORY_ROOT, "Tools", "TestSupport", "fixtures", "ModuleLoaderProject");
 const SDK_BUILD_PATH = path.join(REPOSITORY_ROOT, "ModuleSdk", "dist", "build", "index.js");
 const CORE_BUILD_PATH = path.join(REPOSITORY_ROOT, "Core", "dist", "index.js");
 const SDK_SOURCE_PATH = path.join(REPOSITORY_ROOT, "ModuleSdk", "src", "index.ts");
@@ -633,10 +633,10 @@ test("all shipped bundles create independent controllers and retain editor metad
   const expected = ["graph", "entity", "structured", "table"];
   const { sdkVersion } = JSON.parse(await readFile(path.join(REPOSITORY_ROOT, "Modules", "build.targets.json"), "utf8"));
   const loader = await ModuleLoader.create({
-    projectRoot: path.join(REPOSITORY_ROOT, "Modules"),
-    externRoot: "BuiltIn",
+    projectRoot: path.join(REPOSITORY_ROOT, "UnityProject", "VisualBridgeAuthoring"),
+    externRoot: ".",
     projectId: "test",
-    modules: expected.map((id) => ({ id: "visualbridge." + id, entry: id + ".vbmodule.js" })),
+    modules: expected.map((id) => ({ id: "visualbridge." + id, entry: "Modules/" + id + ".vbmodule.js" })),
     trusted: true,
     sdkVersion,
   });

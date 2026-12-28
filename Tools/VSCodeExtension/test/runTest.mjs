@@ -1,4 +1,4 @@
-import { createIsolationProjects } from "../../../TestData/ProjectModuleIsolation/fixture.mjs";
+import { createIsolationProjects } from "../../../Tools/TestSupport/fixtures/ProjectModuleIsolation/fixture.mjs";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,7 +12,7 @@ const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const extensionPath = path.resolve(testDirectory, "..");
 const extensionManifest = JSON.parse(await readFile(path.join(extensionPath, "package.json"), "utf8"));
 const repositoryPath = path.resolve(extensionPath, "..", "..");
-const sourceWorkspacePath = path.join(repositoryPath, "TestData");
+const sourceWorkspacePath = path.join(repositoryPath, "Tools", "TestSupport", "fixtures");
 const cachePath = path.join(repositoryPath, ".utmp", "vscode-test");
 const temporaryPath = await mkdtemp(path.join(tmpdir(), TEST_DIRECTORY_PREFIX));
 const workspacePath = path.join(temporaryPath, "workspace");

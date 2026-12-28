@@ -192,7 +192,7 @@ AuthoringRoot/
 - `Logic`、`Entities`、`Config` 和 `Tables`：示例中的 Authoring 源目录；实际名称和后缀完全由 `documentRoots` 与 `include` / `exclude` 决定。
 - `Providers`：可选的已构建 Project Provider V2 `.mjs` 入口；只有 Project 声明且宿主授权后运行。
 
-维护中的通用 Authoring 结构见 [`Samples/PreUnityAuthoring`](../Samples/PreUnityAuthoring/README.md)；Unity 固定样例位于 `UnityProject/VisualBridgeAuthoring`。四域 Compiler 只在 `UnityProject/Library/VisualBridge/Compiled` 创建可删除派生数据，不创建 `.visualbridge/generated`、`.visualbridge/cache` 或 `Library/VisualBridge/Discovery`。Bridge discovery 记录不写入 Authoring Project，而是各自写入系统临时目录：Editor Bridge 用 `visualbridge-bridge/<windowId>.json`（VS Code 侧按窗口发布），Runtime Bridge 用 `visualbridge-runtime/*.json`（Unity 实例自写）。
+维护中的通用 Authoring 结构见 [`UnityProject/VisualBridgeAuthoring`](../UnityProject/VisualBridgeAuthoring/README.md)；Unity 固定样例位于 `UnityProject/VisualBridgeAuthoring`。四域 Compiler 只在 `UnityProject/Library/VisualBridge/Compiled` 创建可删除派生数据，不创建 `.visualbridge/generated`、`.visualbridge/cache` 或 `Library/VisualBridge/Discovery`。Bridge discovery 记录不写入 Authoring Project，而是各自写入系统临时目录：Editor Bridge 用 `visualbridge-bridge/<windowId>.json`（VS Code 侧按窗口发布），Runtime Bridge 用 `visualbridge-runtime/*.json`（Unity 实例自写）。
 
 ### VisualBridge Project File 职责
 

@@ -1,6 +1,6 @@
 # 文档门禁
 
-`npm run check:docs` 在不打开 VS Code 或 Unity 的前提下校验受维护的 Markdown、VS Code 扩展面、MCP 注册表与可执行示例。它先运行 `npm run test:samples` 构建产品 Parser，再运行 `npm run build --workspace @visualbridge/mcp` 自行生成 MCP 构建产物，随后复用 Protocol Contract 工作区真实的 stdio `check:mcp`，因此无需依赖此前偶然留下的 `dist` 状态。
+`npm run check:docs` 在不打开 VS Code 或 Unity 的前提下校验受维护的 Markdown、VS Code 扩展面、MCP 注册表与可执行示例。它先运行产品构建，再运行 `npm run build --workspace @visualbridge/mcp` 自行生成 MCP 构建产物，随后复用 Protocol Contract 工作区真实的 stdio `check:mcp`，因此无需依赖此前偶然留下的 `dist` 状态。
 
 ## JSON 围栏元数据
 
@@ -19,7 +19,7 @@
 
 不存在遗留豁免：受维护文档中的每个 `json` 或 `jsonc` 围栏，无论新旧，都必须带可执行元数据，否则门禁失败。
 
-受维护的 `Samples/PreUnityAuthoring` 文件由 `npm run test:samples` 单独校验：每个 JSON Project、Catalog 与 Document 源文件都通过其正式 JSON Schema 与生产 Parser；CSV 额外通过生产 Table Parser。
+受维护的 `UnityProject/VisualBridgeAuthoring` 文件由文档门禁校验正式 Schema、Parser 和模块 bundle。
 
 ## 固定的 Parser 依赖
 
