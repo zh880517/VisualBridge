@@ -164,7 +164,9 @@ VisualBridge/
 ├── Protocol/
 ├── Tools/
 ├── Products/
-│   ├── Modules/
+│   ├── VisualBridge/
+│   │   ├── Sdk/
+│   │   └── Modules/
 │   ├── VSCodeExtension/
 │   ├── Protocol/
 │   └── UnityPackages/
