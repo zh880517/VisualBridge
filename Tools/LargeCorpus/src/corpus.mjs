@@ -433,14 +433,33 @@ function createProjectFile() {
   return {
     formatVersion: 2,
     projectId: "visualbridge.large-corpus",
+    externRoot: ".",
+    typeMetadata: [],
     documentRoots: ["Graph", "Entity", "Structured", "Table"],
     modules: [
-      { id: "visualbridge.graph", entry: "Modules/graph.vbmodule.js" },
-      { id: "visualbridge.entity", entry: "Modules/entity.vbmodule.js" },
-      { id: "visualbridge.structured", entry: "Modules/structured.vbmodule.js" },
+      {
+        id: "visualbridge.graph",
+        entry: "Modules/graph.vbmodule.js",
+        typeMetadata: [],
+        export: { formatId: "visualbridge.graph.runtime.bytes", outputRoot: "Compiled/Graph", extension: ".bytes" },
+      },
+      {
+        id: "visualbridge.entity",
+        entry: "Modules/entity.vbmodule.js",
+        typeMetadata: [],
+        export: { formatId: "visualbridge.entity.runtime.bytes", outputRoot: "Compiled/Entity", extension: ".bytes" },
+      },
+      {
+        id: "visualbridge.structured",
+        entry: "Modules/structured.vbmodule.js",
+        typeMetadata: [],
+        export: { formatId: "visualbridge.structured.runtime.bytes", outputRoot: "Compiled/Structured", extension: ".bytes" },
+      },
       {
         id: "visualbridge.table",
         entry: "Modules/table.vbmodule.js",
+        typeMetadata: [],
+        export: { formatId: "visualbridge.table.runtime.bytes", outputRoot: "Compiled/Table", extension: ".bytes" },
         options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } },
       },
     ],

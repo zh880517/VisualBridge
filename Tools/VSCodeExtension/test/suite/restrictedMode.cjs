@@ -198,10 +198,17 @@ exports.run = async function run() {
       await vscode.workspace.fs.writeFile(markerUri, new TextEncoder().encode(`${JSON.stringify({
         formatVersion: 2,
         projectId: "visualbridge.b1.table-gate",
+        externRoot: ".",
         documentRoots: ["Tables"],
         modules: [{
           id: "visualbridge.table",
           entry: "Modules/table.vbmodule.js",
+          typeMetadata: [],
+          export: {
+            formatId: "visualbridge.table.runtime.bytes",
+            outputRoot: "Compiled/Table",
+            extension: ".bytes",
+          },
           options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } },
         }],
         documentTypes: [{

@@ -33,7 +33,11 @@ const validRegistration = `({
     formats: [{ formatId: "game.runtime.bytes", extension: ".bytes" }],
     async plan(request) { return { formatId: request.formatId, files: [] }; },
     async export(plan, context, sink) {
-      await sink.write("runtime.bytes", Buffer.from(JSON.stringify({ formatId: plan.formatId, projectId: context.project.projectId })));
+      await sink.write("runtime.bytes", Buffer.from(JSON.stringify({
+        formatId: plan.formatId,
+        projectId: context.project.projectId,
+        catalogs: context.selection.catalogs?.length ?? 0,
+      })));
       return {};
     },
   },
@@ -44,6 +48,7 @@ async function fixture() {
   const config = path.join(root, "Config");
   const extern = path.join(root, "VBExtern", "Modules");
   await mkdir(config, { recursive: true });
+  await mkdir(path.join(config, "Catalog"), { recursive: true });
   await mkdir(extern, { recursive: true });
   await writeFile(path.join(config, "VisualBridge.vbproject"), JSON.stringify({
     formatVersion: 2,
@@ -52,8 +57,9 @@ async function fixture() {
     typeMetadata: [],
     documentRoots: ["."],
     modules: [{ id: "game.module", entry: "Modules/game.module.vbmodule.js", typeMetadata: [], export: { formatId: "game.runtime.bytes", outputRoot: "Compiled/Table", extension: ".bytes" } }],
-    documentTypes: [],
+    documentTypes: [{ id: "game.settings", editor: "structured", include: ["Config/**/*.json"], exclude: [], catalogs: ["Catalog/Game.json"] }],
   }), "utf8");
+  await writeFile(path.join(config, "Catalog", "Game.json"), JSON.stringify({ catalog: "game" }), "utf8");
   await writeFile(path.join(extern, "game.module.vbmodule.js"), `module.exports = { manifest: { id: "game.module", version: "1", apiVersion: 1, editors: ["structured"] }, webviews: { sample: { script: "sample", style: "" } }, activate: () => (${validRegistration}) };`, "utf8");
   return { root, project: path.join(config, "VisualBridge.vbproject"), artifact: path.join(config, "Compiled", "Table", "runtime.bytes") };
 }
@@ -64,4 +70,5 @@ test("runModuleExport executes a module facet and publishes declared artifacts",
   assert.equal(result.formatId, "game.runtime.bytes");
   assert.equal(result.artifacts.length, 1);
   assert.match((await readFile(paths.artifact, "utf8")), /game\.project/u);
+  assert.match((await readFile(paths.artifact, "utf8")), /"catalogs":1/u);
 });

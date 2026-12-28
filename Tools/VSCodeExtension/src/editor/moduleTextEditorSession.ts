@@ -352,7 +352,10 @@ export class ModuleTextEditorSession {
   /** 测试注入执行调试消息（带 epoch token，与真实 Webview 消息同路径）。 */
   public async sendDebugMessageForTest(message: unknown): Promise<void> {
     const webviewToken = this.webviewEpoch.currentToken;
-    if (!this.isReady || webviewToken === undefined) {
+    // 分屏中的可见 Webview 即使不是当前活动列也能接收宿主调试消息。
+    // 测试注入沿用真实 Host→Webview 路径，只要求当前代次 ready，不把用户焦点当成通信前提。
+    if (!this.webviewReady || !this.webviewEpoch.isReady || this.disposed
+      || !this.options.facets.isCurrent() || webviewToken === undefined) {
       throw new Error(`No ready ${this.options.facets.displayName} editor session was found.`);
     }
     const webviewEpoch = this.webviewEpoch.capture();

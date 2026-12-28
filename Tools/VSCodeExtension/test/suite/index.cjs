@@ -1834,6 +1834,13 @@ exports.run = async function run() {
     const graphUri = vscode.Uri.file(path.join(workspacePath, "GraphSemanticProject", "Graph", "SemanticSample.vbgraph"));
     const entityUri = vscode.Uri.file(path.join(workspacePath, "EntitySemanticProject", "Config", "Entities", "Player.herojson"));
     try {
+      await vscode.commands.executeCommand("vscode.openWith", graphUri, "visualbridge.documentEditor");
+      await waitForAsync(
+        () => vscode.commands.executeCommand("visualbridge.test.getGraphEditorState", graphUri),
+        (state) => state.readySessionCount === 1 && state.activeSessionCount === 1,
+        20_000,
+        "Graph editor was not ready before the reference jump.",
+      );
       await vscode.commands.executeCommand("visualbridge.revealReference", {
         projectId: "GraphSemanticProject",
         documentTypeId: "logicGraph",
@@ -1853,6 +1860,13 @@ exports.run = async function run() {
       );
       await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
 
+      await vscode.commands.executeCommand("vscode.openWith", entityUri, "visualbridge.documentEditor");
+      await waitForAsync(
+        () => vscode.commands.executeCommand("visualbridge.test.getEntityEditorState", entityUri),
+        (state) => state.readySessionCount === 1,
+        20_000,
+        "Entity editor was not ready before the reference jump.",
+      );
       await vscode.commands.executeCommand("visualbridge.revealReference", {
         projectId: "visualbridge.entity-semantics",
         documentTypeId: "hero-config",
@@ -3528,6 +3542,7 @@ exports.run = async function run() {
       await vscode.workspace.fs.writeFile(markerUri, new TextEncoder().encode(`${JSON.stringify({
         formatVersion: 2,
         projectId: "visualbridge.b1.shell-fixture",
+        externRoot: ".",
         documentRoots: ["Config"],
         modules: [],
         documentTypes: [{
@@ -5613,6 +5628,12 @@ exports.run = async function run() {
       assert.equal(copy.lastAck?.instanceId, undefined);
 
       // 快照/resync 必须与广播同一作用域：B 的 resync 只能拿到 B 自己的历史（空），不是 A 的时间轴。
+      await waitForAsync(
+        () => vscode.commands.executeCommand("visualbridge.test.getTextEditorState", copyUri),
+        (state) => state?.sessions?.some((session) => session.ready === true && session.active === true) === true,
+        20_000,
+        "The copied Graph Webview was not active and ready before the scoped resync.",
+      );
       await vscode.commands.executeCommand(
         "visualbridge.test.sendGraphEditorDebugMessage",
         copyUri,

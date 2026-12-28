@@ -81,13 +81,18 @@ export async function runModuleExport(request: ExportRunRequest): Promise<Export
     const files = await readSnapshots(resolved.configRoot, plan.files);
     const sharedRegistry = loaded.sharedTypeRegistry ?? await loadSharedTypeMetadataRegistry(resolved.sharedTypeMetadata);
     const moduleRegistry = loaded.moduleTypeRegistry ?? sharedRegistry;
+    const catalogs = await readProjectCatalogs(resolved.configRoot, project, loaded.manifest?.editors ?? []);
+    const selection = {
+      ...(request.options ?? {}),
+      ...(Object.hasOwn(request.options ?? {}, "catalogs") || catalogs.length === 0 ? {} : { catalogs }),
+    };
     const context: ExportContext = {
       project,
       sharedTypeRegistry: sharedRegistry,
       moduleTypeRegistry: moduleRegistry,
       sources: files,
       options: definition.options,
-      selection: request.options,
+      selection,
     };
     const sink = new ArtifactSink({ projectRoot: resolved.projectRoot, outputRoot: route.export.outputRoot, extension: route.export.extension });
     const result = await facet.export(plan, context, sink);
@@ -120,6 +125,29 @@ async function readSnapshots(root: string, paths: readonly string[]): Promise<re
     result.push({ path: relative, bytes, hash: `sha256:${createHash("sha256").update(bytes).digest("hex")}` });
   }
   return result;
+}
+
+async function readProjectCatalogs(
+  configRoot: string,
+  project: VisualBridgeProjectDefinition,
+  editors: readonly string[],
+): Promise<readonly { readonly path: string; readonly value: unknown }[]> {
+  const paths = [...new Set(
+    project.documentTypes
+      .filter((documentType) => editors.includes(documentType.editor))
+      .flatMap((documentType) => documentType.catalogs),
+  )].sort();
+  if (paths.length === 0) return [];
+  const snapshots = await readSnapshots(configRoot, paths);
+  return snapshots.map((snapshot) => {
+    let value: unknown;
+    try {
+      value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(snapshot.bytes));
+    } catch (errorValue) {
+      throw new Error(`Catalog '${snapshot.path}' is invalid JSON: ${errorValue instanceof Error ? errorValue.message : String(errorValue)}`);
+    }
+    return { path: snapshot.path, value };
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, any> {

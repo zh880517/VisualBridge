@@ -6,12 +6,16 @@
  * `assertEntryShape` 会在打包前直接失败。
  */
 import {
+  canonicalJsonStringify,
   MODULE_API_VERSION,
+  serializeFieldDefinition,
   type ArtifactSink,
   type ExportContext,
   type ExportPlan,
   type ExportPlanRequest,
   type ExportResult,
+  type FieldDefinition,
+  type FieldValueDefinition,
   type EditorRegistration,
   type JsonValue,
   type ModuleExportFacet,
@@ -30,7 +34,15 @@ import { parseCsvTable } from "./csvCodec";
 import { parseXlsxTable } from "./xlsxCodec";
 import { resolveTableLayoutFromOptions } from "./projectTableLayout";
 import { validateTableDocument, resolveEffectiveTableRows, type TableDocument } from "./tableDocument";
-import type { TableTypeDefinition } from "./tableCatalog";
+import {
+  buildTableCatalogRegistry,
+  matchTableSheetDefinitions,
+  parseTableCatalog,
+  resolveTableType,
+  TABLE_CATALOG_FORMAT_VERSION,
+  type TableCatalog,
+  type TableTypeDefinition,
+} from "./tableCatalog";
 import {
   TABLE_REVEAL_MESSAGE_TYPE,
   TABLE_REVEAL_RESULT_MESSAGE_TYPE,
@@ -58,11 +70,12 @@ const exportFacet: ModuleExportFacet = {
     return { formatId: request.formatId ?? "table.runtime.bytes", files };
   },
   async export(plan: ExportPlan, context: ExportContext, sink: ArtifactSink): Promise<ExportResult> {
-    const tableType = readTableType(context.selection ?? context.options);
-    const layout = resolveTableLayoutFromOptions(context.options);
-    if (tableType === undefined) throw new Error("Table export requires selection.tableType metadata.");
-    if (layout === undefined) throw new Error("Table export requires options.tableLayout.");
     const sources = [...context.sources].sort((left, right) => left.path.localeCompare(right.path));
+    const tableType = readTableType(context.selection ?? context.options, sources.map((source) => source.path));
+    const layout = resolveTableLayoutFromOptions(context.options);
+    if (tableType === undefined) throw new Error("Table export requires tableType metadata or a declared Table Catalog.");
+    if (layout === undefined) throw new Error("Table export requires options.tableLayout.");
+    validateTableTypeReferences(tableType, context);
     const parsed = await parseSources(sources, tableType, layout);
     const diagnostics = validateTableDocument(parsed, tableType);
     if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
@@ -73,10 +86,19 @@ const exportFacet: ModuleExportFacet = {
     if (effectiveDiagnostics.some((diagnostic) => diagnostic.severity === "error")) {
       throw new Error(effectiveDiagnostics.map((diagnostic) => diagnostic.message).join(" "));
     }
-    const payload = JSON.stringify({
-      format: parsed.format,
-      sheets: parsed.sheets,
-      effectiveRows: effective.flatMap((result) => result.rows),
+    const sourcePaths = sources.map((source) => source.path);
+    const sourceHashes = sources.map((source) => source.hash);
+    const payload = canonicalJsonStringify({
+      domain: "table",
+      formatId: plan.formatId,
+      source: sourcePaths.length === 1 ? sourcePaths[0] : sourcePaths,
+      hash: sourceHashes.length === 1 ? sourceHashes[0] : sourceHashes,
+      value: {
+        tableTypeId: tableType.id,
+        format: parsed.format,
+        sheets: parsed.sheets,
+        effectiveRows: effective.flatMap((result) => result.rows),
+      },
     });
     const artifact = await sink.write(`${tableType.id}.bytes`, payload);
     return { artifacts: [artifact], diagnostics: [...diagnostics, ...effectiveDiagnostics] };
@@ -118,12 +140,144 @@ export function activate(_host: ModuleHost): ModuleRegistration {
   return { editors: [editor], exportFacet };
 }
 
-function readTableType(value: unknown): TableTypeDefinition | undefined {
+function readTableType(value: unknown, sourcePaths: readonly string[]): TableTypeDefinition | undefined {
   if (!isRecord(value)) return undefined;
-  const candidate = value.tableType ?? value;
-  if (!isRecord(candidate) || typeof candidate.id !== "string" || !Array.isArray(candidate.sheets)) return undefined;
-  return candidate as unknown as TableTypeDefinition;
+  const explicit = value.tableType ?? (isTableTypeLike(value) ? value : undefined);
+  if (explicit !== undefined) return parseExplicitTableType(explicit);
+
+  const catalogs = readCatalogs(value.catalogs);
+  if (catalogs.length === 0) return undefined;
+  const registryResult = buildTableCatalogRegistry(catalogs);
+  if (!registryResult.success) {
+    throw new Error(`Table Catalog metadata is invalid: ${registryResult.diagnostics.map((diagnostic) => diagnostic.message).join(" ")}`);
+  }
+  const requestedId = typeof value.tableTypeId === "string" ? value.tableTypeId : undefined;
+  if (requestedId !== undefined) {
+    const resolved = resolveTableType(registryResult.document, requestedId);
+    if (resolved === undefined) throw new Error(`Table Catalog does not declare table type '${requestedId}'.`);
+    return resolved;
+  }
+  const csvPaths = sourcePaths
+    .filter((sourcePath) => !/\.xlsx$/iu.test(sourcePath))
+    .map((sourcePath) => sourcePath.split("/").pop()!.replace(/\.[^.]*$/u, ""));
+  const candidates = csvPaths.length === 0
+    ? registryResult.document.tableTypes
+    : registryResult.document.tableTypes.filter((tableType) => csvPaths.every((physicalName) => (
+      tableType.sheets.some((sheet) => matchTableSheetDefinitions(tableType, physicalName).includes(sheet))
+    )));
+  if (candidates.length === 1) return candidates[0];
+  if (candidates.length > 1) {
+    throw new Error(`Table Catalog selection is ambiguous for sources '${sourcePaths.join("', '")}': ${candidates.map((candidate) => candidate.id).join(", ")}.`);
+  }
+  if (registryResult.document.tableTypes.length === 1) return registryResult.document.tableTypes[0];
+  return undefined;
 }
+
+function parseExplicitTableType(value: unknown): TableTypeDefinition {
+  if (!isRecord(value) || typeof value.id !== "string" || !Array.isArray(value.sheets)) {
+    throw new Error("Table export requires a valid tableType metadata object.");
+  }
+  const catalog = {
+    formatVersion: TABLE_CATALOG_FORMAT_VERSION,
+    catalogId: "visualbridge.export",
+    title: "Runtime export metadata",
+    source: { status: "unknown" },
+    tableTypes: [serializeTableTypeMetadata(value)],
+  };
+  const parsed = parseTableCatalog(canonicalJsonStringify(catalog));
+  if (!parsed.success) {
+    throw new Error(`Table metadata is invalid: ${parsed.diagnostics.map((diagnostic) => diagnostic.message).join(" ")}`);
+  }
+  return parsed.document.tableTypes[0]!;
+}
+
+function readCatalogs(value: unknown): readonly TableCatalog[] {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  for (const [index, entry] of value.entries()) {
+    const candidate = isRecord(entry) && Object.hasOwn(entry, "value") ? entry.value : entry;
+    if (!isRecord(candidate)) throw new Error(`Table Catalog metadata entry ${index} must be an object.`);
+    const parsed = parseTableCatalog(canonicalJsonStringify(candidate));
+    if (!parsed.success) {
+      throw new Error(`Table Catalog metadata entry ${index} is invalid: ${parsed.diagnostics.map((diagnostic) => diagnostic.message).join(" ")}`);
+    }
+    result.push(parsed.document);
+  }
+  return result;
+}
+
+function isTableTypeLike(value: Record<string, unknown>): boolean {
+  return typeof value.id === "string" && Array.isArray(value.sheets);
+}
+
+function serializeTableTypeMetadata(candidate: Record<string, unknown>): Record<string, unknown> {
+  const tableType = Object.fromEntries(
+    Object.entries(candidate).filter(([key]) => key !== "catalogId" && key !== "catalogTitle"),
+  );
+  if (!Array.isArray(candidate.sheets)) return tableType;
+  return {
+    ...tableType,
+    sheets: candidate.sheets.map((sheet) => {
+      if (!isRecord(sheet) || !Array.isArray(sheet.columns)) return sheet;
+      return {
+        ...sheet,
+        columns: sheet.columns.map((column) => {
+          if (!isRecord(column)) return column;
+          const serialized = serializeFieldDefinition(column as unknown as FieldDefinition) as Record<string, unknown>;
+          return {
+            ...serialized,
+            nameKey: column.nameKey,
+            nameKeyAliases: column.nameKeyAliases,
+            cellEncoding: column.cellEncoding,
+            ...(column.dictionary === undefined ? {} : { dictionary: column.dictionary }),
+          };
+        }),
+      };
+    }),
+  };
+}
+
+function validateTableTypeReferences(tableType: TableTypeDefinition, context: ExportContext): void {
+  for (const sheet of tableType.sheets) {
+    for (const column of sheet.columns) {
+      validateFieldTypeReference(column, `tableType.${tableType.id}.sheets.${sheet.id}.columns.${column.id}`, context);
+    }
+  }
+}
+
+function validateFieldTypeReference(
+  definition: FieldValueDefinition,
+  path: string,
+  context: ExportContext,
+): void {
+  if (definition.dataTypeId !== undefined && !isKnownType(definition.dataTypeId, context)) {
+    throw new Error(`Table metadata '${path}' references unknown data type '${definition.dataTypeId}'.`);
+  }
+  if (definition.valueType === "object") {
+    for (const field of definition.fields ?? []) {
+      validateFieldTypeReference(field, `${path}.${field.id}`, context);
+    }
+  } else if (definition.valueType === "array" && definition.item !== undefined) {
+    validateFieldTypeReference(definition.item, `${path}.item`, context);
+  }
+}
+
+function isKnownType(typeId: string, context: ExportContext): boolean {
+  const [container, elementType] = typeId.split(".", 2);
+  return BUILT_IN_TYPE_IDS.has(typeId)
+    || ((container === "array" || container === "list" || container === "set")
+      && elementType !== undefined
+      && (BUILT_IN_TYPE_IDS.has(elementType)
+        || context.moduleTypeRegistry.hasType(elementType)
+        || context.sharedTypeRegistry.hasType(elementType)))
+    || context.moduleTypeRegistry.hasType(typeId)
+    || context.sharedTypeRegistry.hasType(typeId);
+}
+
+const BUILT_IN_TYPE_IDS = new Set([
+  "bool", "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong",
+  "float", "double", "decimal", "char", "string", "object", "any", "bytes", "void", "color",
+]);
 
 async function parseSources(
   sources: readonly { readonly path: string; readonly bytes: Uint8Array }[],

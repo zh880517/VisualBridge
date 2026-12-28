@@ -1,7 +1,7 @@
 {
   "formatVersion": 2,
   "projectId": "visualbridge.entity-semantics",
-  "externRoot": "VBExtern",
+  "externRoot": ".",
   "typeMetadata": [],
   "documentRoots": [
     "Config",
