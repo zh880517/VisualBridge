@@ -21,7 +21,7 @@ Unity 包与 VS Code 扩展之间通过两类交接面通信。
 | --- | --- | --- | --- |
 | Unity C# Runtime | `Packages/com.kyle.visualbridge/Runtime` | 是 | Metadata、Runtime Bridge、产物加载和 Graph 执行采集 |
 | Unity C# Editor | `Packages/com.kyle.visualbridge/Editor` | 是 | Catalog、Compiler、Editor Bridge、Runtime Bridge 宿主和菜单 |
-| Unity EditMode Tests | `Packages/com.kyle.visualbridge/Tests` | 是 | Unity 包的 EditMode 测试 |
+| Unity EditMode Tests | `UnityProject/Assets/VisualBridgePackageTests` | 否 | VisualBridge 开发宿主的 EditMode 测试，不进入 UPM 包 |
 | TypeScript Core | `Core` | 否 | 宿主无关的 Project、Document、Catalog、Reference 和事务能力 |
 | VS Code UI | `Editors/Ui`、`Modules` | 否 | Webview 和领域编辑器 |
 | VS Code Extension | `Tools/VSCodeExtension` | 否 | 激活、命令、Custom Editor、Bridge 消费和 DAP 检查适配器 |
@@ -145,7 +145,7 @@ VisualBridge 开发仓库同时保存源码和成品。源码只用于扩展工�
 | 源码 | `Protocol/Schema` | 协议单一事实来源 |
 | 源码 | `Tools/VSCodeExtension/src` | VS Code 扩展源码 |
 | 源码 | `Tools/VisualBridgeMcp`、`Tools/NodeHost` | MCP 和 Node 宿主源码 |
-| Unity 源码包 | `Packages/com.kyle.visualbridge` | Unity C# Runtime、Editor 和测试 |
+| Unity 源码包 | `Packages/com.kyle.visualbridge` | Unity C# Runtime 和 Editor |
 | 成品 | `Modules/*.vbmodule.js` | 领域模块 bundle，供 VS Code 侧模块加载 |
 | 成品 | `Editors/Project/dist` | Project Editor Webview 成品 |
 | 成品 | `Tools/VSCodeExtension/dist` | VS Code 扩展 Host bundle 和资源 |
@@ -260,7 +260,7 @@ ActionEditor 的包引用必须指向具体的 Unity 包目录：
 
 不要把引用指向 `External/VisualBridge` 根目录，也不要把 VisualBridge monorepo 复制到 `Assets/`。
 
-Unity 需要读取的内容只放在 `Packages/com.kyle.visualbridge/` 中，包括 C#、asmdef、Unity 测试、包 README、`package.json` 和必要的 `.meta` 文件。`Core`、`Editors`、`Modules/*/src`、`Protocol`、`Tools`、`node_modules`、`dist` 和 `.vsix` 都位于 Unity Package 目录之外。`dist` 和 `.vsix` 可以作为 VisualBridge 的成品提交，但不能放进 Unity Package。
+Unity Package 目录只放入 C# Runtime、Editor、包 README、`package.json` 和必要的 `.meta` 文件。开发宿主的 Unity EditMode 测试位于 `UnityProject/Assets/VisualBridgePackageTests/`，不会随 UPM 包分发。`Core`、`Editors`、`Modules/*/src`、`Protocol`、`Tools`、`node_modules`、`dist` 和 `.vsix` 都位于 Unity Package 目录之外。`dist` 和 `.vsix` 可以作为 VisualBridge 的成品提交，但不能放进 Unity Package。
 
 通过 `External/VisualBridge` 打开 VS Code 多根工作区时，TypeScript 工具链可以正常运行。Unity 只加载 manifest 指向的 UPM 包目录，不会因为本地链接而导入外部仓库的 TypeScript 源码。
 

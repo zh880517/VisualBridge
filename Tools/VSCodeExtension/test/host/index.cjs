@@ -3650,7 +3650,7 @@ exports.run = async function run() {
 
   await test("shares the Editor Bridge parity fixture with the schema and Unity validators", async () => {
     const fixturePath = path.join(__dirname, "..", "..", "..", "..",
-      "Packages", "com.kyle.visualbridge", "Tests", "Fixtures", "visualbridge-editor-bridge-cases.json");
+      "UnityProject", "Assets", "VisualBridgePackageTests", "Fixtures", "visualbridge-editor-bridge-cases.json");
     const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
     assert.ok(Array.isArray(fixture.cases) && fixture.cases.length > 0);
     for (const testCase of fixture.cases) {
@@ -3669,7 +3669,7 @@ exports.run = async function run() {
 
   await test("shares the Graph Catalog parity fixture with the schema and Unity validators", async () => {
     const fixturePath = path.join(__dirname, "..", "..", "..", "..",
-      "Packages", "com.kyle.visualbridge", "Tests", "Fixtures", "visualbridge-graph-catalog-cases.json");
+      "UnityProject", "Assets", "VisualBridgePackageTests", "Fixtures", "visualbridge-graph-catalog-cases.json");
     const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
     assert.ok(Array.isArray(fixture.cases) && fixture.cases.length >= 12);
     for (const testCase of fixture.cases) {
@@ -3684,7 +3684,7 @@ exports.run = async function run() {
 
   await test("shares the Runtime Bridge parity fixture with the schema and Unity validators", async () => {
     const fixturePath = path.join(__dirname, "..", "..", "..", "..",
-      "Packages", "com.kyle.visualbridge", "Tests", "Fixtures", "visualbridge-runtime-bridge-cases.json");
+      "UnityProject", "Assets", "VisualBridgePackageTests", "Fixtures", "visualbridge-runtime-bridge-cases.json");
     const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
     assert.ok(Array.isArray(fixture.cases) && fixture.cases.length >= 12);
     for (const testCase of fixture.cases) {

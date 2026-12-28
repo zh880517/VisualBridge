@@ -29,7 +29,7 @@ namespace VisualBridge.Editor.Tests
         public void BridgeSchemaAndValidatorShareParityFixture()
         {
             var fixtureAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(
-                "Packages/com.kyle.visualbridge/Tests/Fixtures/visualbridge-editor-bridge-cases.json");
+                "Assets/VisualBridgePackageTests/Fixtures/visualbridge-editor-bridge-cases.json");
             Assert.That(fixtureAsset, Is.Not.Null);
             var root = ParseWithoutDateCoercion(fixtureAsset.text);
             var cases = (JArray)root["cases"];

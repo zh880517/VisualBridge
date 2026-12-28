@@ -227,9 +227,9 @@ async function verifyUnityIntegrationProfileExamples(compiler) {
   const validator = requireValidator(compiler, profileId);
   const fixturePath = path.join(
     repositoryRoot,
-    "Packages",
-    "com.kyle.visualbridge",
-    "Tests",
+    "UnityProject",
+    "Assets",
+    "VisualBridgePackageTests",
     "Fixtures",
     "visualbridge-unity-integration-profile-cases.json",
   );
@@ -264,9 +264,9 @@ async function verifyEditorBridgeExamples(compiler) {
   );
   const fixturePath = path.join(
     repositoryRoot,
-    "Packages",
-    "com.kyle.visualbridge",
-    "Tests",
+    "UnityProject",
+    "Assets",
+    "VisualBridgePackageTests",
     "Fixtures",
     "visualbridge-editor-bridge-cases.json",
   );
@@ -372,9 +372,9 @@ async function verifyRuntimeBridgeExamples(compiler) {
   );
   const fixturePath = path.join(
     repositoryRoot,
-    "Packages",
-    "com.kyle.visualbridge",
-    "Tests",
+    "UnityProject",
+    "Assets",
+    "VisualBridgePackageTests",
     "Fixtures",
     "visualbridge-runtime-bridge-cases.json",
   );
@@ -408,9 +408,9 @@ async function verifyGraphCatalogExamples(compiler) {
   );
   const fixturePath = path.join(
     repositoryRoot,
-    "Packages",
-    "com.kyle.visualbridge",
-    "Tests",
+    "UnityProject",
+    "Assets",
+    "VisualBridgePackageTests",
     "Fixtures",
     "visualbridge-graph-catalog-cases.json",
   );

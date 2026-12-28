@@ -10,9 +10,11 @@
 
 | 程序集 | 平台 | 职责 |
 | --- | --- | --- |
+
 | `VisualBridge.Runtime` | 全平台、noEngineReferences | 两类职责。Metadata 面（`Runtime/Metadata/`）：Structured 的 `VisualBridgeStructuredCatalog` / `VisualBridgeStructuredConfig` / `VisualBridgeField`，Entity 的 `VisualBridgeEntityCatalog` / `VisualBridgeEntityComponentGroup` / `VisualBridgeEntityType` / `VisualBridgeEntityComponent`，Graph 的 `VisualBridgeGraphCatalog` / `VisualBridgeGraphType` / `VisualBridgeNodeType` / `VisualBridgePort` / `VisualBridgeDynamicPortGroup` / `VisualBridgeGraphDataType` / `VisualBridgeGraphInitialNode` / `VisualBridgeGraphNodeConstraint` attribute，以及 `VisualBridgeEditorKind`、`VisualBridgePortDirection` / `VisualBridgePortKind` / `VisualBridgePortConnectionMode`、`VisualBridgeListPortMode`、`VisualBridgeGraphUsage` 枚举。Runtime Bridge 面（`Runtime/Bridge/`）：`VisualBridgeRuntimeBridgeServer`（统一 6 字节帧协议服务端：token 握手、快照、单控制者租约、Source 映射、产物目录轮询推送）、`VisualBridgeRuntimeBridgeDiscovery`（发现记录枚举与心跳/pid 陈旧判定）、`VisualBridgeRuntimeBridgeValidator`（严格 wire 校验与消息模型）、`VisualBridgeRuntimeArtifactStore`（编译产物与 Source 映射加载）、`VisualBridgeGraphExecutionCapture`（游戏侧 Graph 执行采集门面）。不引用任何 Unity API（只预编译引用 `Newtonsoft.Json.dll`），可进 Player 构建；Player 的运行时引导和产物根解析已存在，构建期产物拷贝仍属后续工作（见「边界」）。 |
 | `VisualBridge.Editor` | Editor only | Integration Profile 加载、Structured / Entity / Table / Graph Compiler 与各域 Validator、生成的 Schema 契约哈希注册表与消息模型（`Generated/VisualBridgeProtocolContracts.g.cs`）、Editor Bridge 客户端/服务/窗口、Runtime Bridge 的 Play 模式宿主与 E2E batch 入口，以及全部菜单。 |
-| `VisualBridge.Editor.Tests` | Editor only | EditMode 测试（`Tests/Editor/`）：四域 Compiler、Editor Bridge 客户端/服务/发现、Runtime Bridge 服务端（握手、并发客户端、租约、产物加载、`artifactsChanged` 推送、发现陈旧判定）与 Graph 执行采集；测试文件按 `Compiler/`、`Bridge/`、`Debug/`、`Toolchain/`、`Support/` 分组；两条 Bridge 各有与 AJV 生成器共享的 parity fixture（`Tests/Fixtures/`）。引用 `Newtonsoft.Json.dll`。 |
+
+Unity EditMode 测试不随 UPM 包分发，统一放在开发宿主的 [`UnityProject/Assets/VisualBridgePackageTests`](../../UnityProject/Assets/VisualBridgePackageTests) 中。该目录的测试程序集仍引用包内 `VisualBridge.Runtime`、`VisualBridge.Editor` 和 Debug 程序集。
 
 ## 使用
 
@@ -74,7 +76,7 @@ Runtime Bridge 服务器由 `VisualBridge.Editor` 的 Play 模式宿主在进入
 
 ## 验证
 
-EditMode 测试位于 `Tests/Editor/`，用 Unity Test Framework 的 EditMode 平台运行。完整验证命令（refresh、三域 Catalog 与四域 Compile 的 Generate/Check、EditMode、Editor Bridge 与 Runtime Bridge E2E）见[仓库 README](../../README.md)与[Unity 接入手册](../../Doc/UnityIntegrationManual.md)。
+EditMode 测试位于 `UnityProject/Assets/VisualBridgePackageTests/Editor/`，用 Unity Test Framework 的 EditMode 平台运行。完整验证命令（refresh、三域 Catalog 与四域 Compile 的 Generate/Check、EditMode、Editor Bridge 与 Runtime Bridge E2E）见[仓库 README](../../README.md)与[Unity 接入手册](../../Doc/UnityIntegrationManual.md)。
 
 ## 边界
 

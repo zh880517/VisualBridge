@@ -1,6 +1,6 @@
 # 测试工程目录与门禁
 
-本文规定测试代码、共享夹具和人工诊断工具的边界。测试代码只放在能够说明被测模块的目录中，跨工作区复用的输入数据统一放在 `TestData/`。`TestData/` 只保存夹具，不保存测试实现。
+本文规定测试代码、共享夹具和人工诊断工具的边界。测试代码只放在能够说明被测模块的目录中，跨工作区复用的普通输入数据统一放在 `TestData/`。Unity 需要通过 AssetDatabase 加载的 parity fixture 保留在 `UnityProject/Assets/VisualBridgePackageTests/Fixtures/`，该目录不属于 UPM 包。`TestData/` 只保存夹具，不保存测试实现。
 
 ## 目录职责
 
@@ -24,8 +24,8 @@
 | `Tools/VSCodeExtension/test/support` | 测试运行器共享的协议帧、握手和临时目录辅助代码 | 由对应测试入口间接调用 |
 | `Tools/VSCodeExtension/test/vsix-runner` | 已打包 VSIX 的隔离 Extension Host 入口 | `npm run test:vscode:cli` |
 | `Tools/VSCodeExtension/diagnostics` | 需要人工连接活体 Unity 的诊断工具，不计入自动化门禁 | 手工运行 |
-| `Packages/com.kyle.visualbridge/Tests/Editor` | Unity Package EditMode 测试，覆盖 Compiler、Bridge、Debug 和 Toolchain | Unity batchmode EditMode |
-| `Packages/com.kyle.visualbridge/Tests/Fixtures` | Unity 测试与 Node 协议校验共享的 parity fixture | 被测试间接读取 |
+| `UnityProject/Assets/VisualBridgePackageTests/Editor` | Unity Package 的开发宿主 EditMode 测试，覆盖 Compiler、Bridge、Debug 和 Toolchain | Unity batchmode EditMode |
+| `UnityProject/Assets/VisualBridgePackageTests/Fixtures` | Unity 测试与 Node 协议校验共享的 parity fixture | 被测试间接读取 |
 | `UnityProject/Assets/VisualBridgeGraphDebug/Tests` | GraphDebug 示例功能自己的 Unity EditMode 测试 | Unity batchmode EditMode |
 
 `Editors/Ui/test/uiLogic.test.tsx` 与 `Modules/Shared/Ui/test/uiLogic.test.tsx` 内容相同是刻意的同步结果。后者由模块构建脚本从前者复制，不能把它当成重复测试删除。`Tools/NodeHost/test/providerFixture.mjs` 是共享夹具实现，`providerFixture.test.mjs` 是实际测试，两者职责不同。
@@ -34,7 +34,7 @@
 
 - VS Code 宿主套件统一放入 `test/host`，Bridge E2E 套件统一放入 `test/e2e`。
 - 人工 Bridge 诊断脚本移出 `test/`，放入 `diagnostics/`，避免被误认为自动化测试。
-- Unity Package EditMode 测试在保留单一 asmdef 的前提下分为 `Compiler`、`Bridge`、`Debug`、`Toolchain` 和 `Support` 五组。
+- 开发宿主中的 Unity Package EditMode 测试在保留单一 asmdef 的前提下分为 `Compiler`、`Bridge`、`Debug`、`Toolchain` 和 `Support` 五组。
 - Entity、Graph、Structured Compiler fixture 直接写入最小静态 Catalog，测试不依赖已经移除的 CatalogExporter。
 - Unity 测试逐条审查后删除了两组完全重复的 Reset/半帧用例，并把四域重复的 BatchExitCodes 断言合并为一个跨域测试。其余用例保留。
 - 删除未接入任何 npm 或 CI 门禁的 `RuntimeTypeMetadata` 旧冒烟测试工程及其专用夹具。保留独立的类型元数据生成器本体。

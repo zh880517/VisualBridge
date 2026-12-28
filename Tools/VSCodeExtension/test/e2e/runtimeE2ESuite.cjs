@@ -335,7 +335,7 @@ exports.run = async function run() {
     // 没有被真正观察到的证据。"宿主结算断连 → 重连 → 重放 debugCreate"（E11 §2/§3）的红态覆盖在
     // C# EditMode 用例 `DetachKeepsLiveRegistrationsAndTheirSlotsForReplay` /
     // `AttachWhileStillDisconnectedDefersTheReplayUntilTheLinkComesUp`
-    // （`Packages/com.kyle.visualbridge/Tests/Editor/Debug/VisualBridgeDebugContractTests.cs`）。
+    // （`UnityProject/Assets/VisualBridgePackageTests/Editor/Debug/VisualBridgeDebugContractTests.cs`）。
     // 要在这里宣称覆盖，得先补一条"重连后 debugCreate 条数/槽位"的断言 —— 在那之前不要这么写。
     const restored = await vscode.commands.executeCommand("visualbridge.test.connectRuntimeInstance", instance);
     assert.equal(restored.instanceId, instance.instanceId);
