@@ -350,7 +350,7 @@ test("Entity Document and Catalog serialization is deterministic while Component
 });
 
 test("Project matching is defined by editor category and arbitrary include patterns, not a fixed extension", () => {
-  const projectResult = parseProjectFile(readFixture("VisualBridge.project.vbjson"));
+  const projectResult = parseProjectFile(readFixture("VisualBridge.vbproject"));
   assert.equal(projectResult.success, true);
   assert.equal(projectResult.value.documentTypes[0]?.editor, "entity");
   assert.deepEqual(projectResult.value.documentTypes[0]?.include, ["Config/Entities/**/*.herojson"]);

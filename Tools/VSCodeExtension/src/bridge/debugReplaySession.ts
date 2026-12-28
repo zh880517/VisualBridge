@@ -75,7 +75,6 @@ export interface DebugReplaySessionOptions {
 export class DebugReplaySession {
   private constructor(
     public readonly filePath: string,
-    private readonly source: FileDebugSource,
     private readonly resultValue: DebugReplayResult,
   ) {}
 
@@ -100,7 +99,7 @@ export class DebugReplaySession {
           ...(options.now === undefined ? {} : { now: options.now }),
         },
       });
-      return new DebugReplaySession(filePath, source, result);
+      return new DebugReplaySession(filePath, result);
     } finally {
       // `replay` 已经把块读进 manager；文件句柄可以立刻释放。
       await source.close();

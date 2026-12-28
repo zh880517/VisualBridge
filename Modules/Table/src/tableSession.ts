@@ -10,15 +10,12 @@ import {
   referenceValuesEqual,
   type DocumentDiagnostic,
   type JsonValue,
-  type ModuleSessionCatalog,
-  type ModuleSessionController,
   type ModuleSessionDocument,
   type ModuleSessionEffect,
   type ModuleSessionHost,
   type ModuleSessionMessage,
   type ModuleSessionSource,
   type ModuleSourceFile,
-  type ModuleSourcesContext,
   type ModuleSourcesKeyRenamePlan,
   type ModuleSourcesParseResult,
   type ModuleSourcesSessionController,
@@ -27,7 +24,7 @@ import {
   type ReferenceLocation,
 } from "@visualbridge/module-sdk";
 import { parseCsvTable, serializeCsvTable } from "./csvCodec";
-import { resolveTableLayoutFromOptions, TABLE_LAYOUT_OPTION, type TableLayoutDefinition } from "./projectTableLayout";
+import { resolveTableLayoutFromOptions, TABLE_LAYOUT_OPTION } from "./projectTableLayout";
 import {
   matchTableSheetDefinitions,
   resolveTableColumn,

@@ -92,9 +92,7 @@ export type ModuleDefinition = ProjectModuleDefinition;
 
 export interface ModuleLoaderOptions {
   readonly projectRoot: string;
-  /** 模块 bundle 根目录，相对于 Project File 所在目录；缺省为 projectRoot。 */
-  readonly moduleRoot?: string;
-  /** 外置产物根目录，相对于 projectRoot。声明后 entry 和 metadata 均从此目录解析。 */
+  /** 外置产物根目录，相对于 Project File 所在目录；缺省为 projectRoot。 */
   readonly externRoot?: string;
   readonly projectId: string;
   readonly modules: readonly ModuleDefinition[];
@@ -240,7 +238,7 @@ interface ModuleState {
 export class ModuleLoader<TRegistration = unknown> {
   private readonly options: ModuleLoaderOptions;
   private readonly projectRoot: string;
-  private readonly moduleRoot: string;
+  private readonly externRoot: string;
   private readonly trusted: boolean;
   private readonly disabledModuleIds: ReadonlySet<string>;
   private states: readonly ModuleState[] = [];
@@ -250,10 +248,10 @@ export class ModuleLoader<TRegistration = unknown> {
   private disposed = false;
   private revision = 0;
 
-  private constructor(options: ModuleLoaderOptions, projectRoot: string, moduleRoot: string) {
+  private constructor(options: ModuleLoaderOptions, projectRoot: string, externRoot: string) {
     this.options = options;
     this.projectRoot = projectRoot;
-    this.moduleRoot = moduleRoot;
+    this.externRoot = externRoot;
     this.projectId = options.projectId;
     this.trusted = options.trusted ?? false;
     this.disabledModuleIds = new Set(options.disabledModuleIds ?? []);
@@ -265,8 +263,8 @@ export class ModuleLoader<TRegistration = unknown> {
     options: ModuleLoaderOptions,
   ): Promise<ModuleLoader<TRegistration>> {
     const projectRoot = await resolveProjectRoot(options.projectRoot);
-    const moduleRoot = await resolveModuleRoot(projectRoot, options.externRoot ?? options.moduleRoot);
-    const loader = new ModuleLoader<TRegistration>(options, projectRoot, moduleRoot);
+    const externRoot = await resolveExternRoot(projectRoot, options.externRoot);
+    const loader = new ModuleLoader<TRegistration>(options, projectRoot, externRoot);
     await loader.reload(options.modules, options.projectId);
     return loader;
   }
@@ -338,7 +336,7 @@ export class ModuleLoader<TRegistration = unknown> {
       if (state.entryPath === undefined || state.hash === undefined) continue;
       let bytes: Buffer;
       try {
-        const entry = await resolveModuleEntry(this.moduleRoot, state.definition.entry);
+        const entry = await resolveModuleEntry(this.externRoot, state.definition.entry);
         bytes = await readFile(entry);
         if (revision !== this.revision) return this.resultValue;
       } catch (errorValue) {
@@ -460,7 +458,7 @@ export class ModuleLoader<TRegistration = unknown> {
     }
 
     try {
-      const entryPath = await resolveModuleEntry(this.moduleRoot, definition.entry);
+      const entryPath = await resolveModuleEntry(this.externRoot, definition.entry);
       state.entryPath = entryPath;
       const bytes = await readModuleBytes(entryPath, definition.entry);
       if (revision !== this.revision) return state;
@@ -731,7 +729,7 @@ export class ModuleLoader<TRegistration = unknown> {
     if (shared.length === 0 && moduleMetadata.length === 0) return undefined;
     try {
       return await loadModuleMetadata({
-        externRoot: this.moduleRoot,
+        externRoot: this.externRoot,
         shared,
         module: moduleMetadata,
         ...(manifest.metadata === undefined ? {} : { expected: manifest.metadata }),
@@ -1451,31 +1449,31 @@ async function resolveProjectRoot(projectRoot: string): Promise<string> {
   return resolved;
 }
 
-async function resolveModuleRoot(projectRoot: string, moduleRoot: string | undefined): Promise<string> {
-  if (moduleRoot === undefined || moduleRoot === ".") return projectRoot;
-  if (typeof moduleRoot !== "string" || moduleRoot.length === 0
-    || moduleRoot.includes("\\") || moduleRoot.includes("//")
-    || moduleRoot.startsWith("/") || moduleRoot.includes(":")
-    || /[\u0000-\u001f\u007f-\u009f]/u.test(moduleRoot)) {
-    throw new ModuleLoaderError("module.invalidPath", "Module root must be a normalized relative path using '/' separators.");
+async function resolveExternRoot(projectRoot: string, externRoot: string | undefined): Promise<string> {
+  if (externRoot === undefined || externRoot === ".") return projectRoot;
+  if (typeof externRoot !== "string" || externRoot.length === 0
+    || externRoot.includes("\\") || externRoot.includes("//")
+    || externRoot.startsWith("/") || externRoot.includes(":")
+    || /[\u0000-\u001f\u007f-\u009f]/u.test(externRoot)) {
+    throw new ModuleLoaderError("module.invalidPath", "externRoot must be a normalized relative path using '/' separators.");
   }
-  if (moduleRoot.split("/").some((segment) => segment.length === 0 || (segment === "." && moduleRoot !== "."))) {
-    throw new ModuleLoaderError("module.invalidPath", "Module root must be a normalized relative path using '/' separators.");
+  if (externRoot.split("/").some((segment) => segment.length === 0 || (segment === "." && externRoot !== "."))) {
+    throw new ModuleLoaderError("module.invalidPath", "externRoot must be a normalized relative path using '/' separators.");
   }
-  const lexical = path.resolve(projectRoot, ...moduleRoot.split("/"));
+  const lexical = path.resolve(projectRoot, ...externRoot.split("/"));
   let resolved: string;
   try {
     resolved = await realpath(lexical);
   } catch (errorValue) {
     throw new ModuleLoaderError(
       "module.notFound",
-      `Module root '${moduleRoot}' is unavailable: ${describeError(errorValue)}.`,
+      `externRoot '${externRoot}' is unavailable: ${describeError(errorValue)}.`,
       { cause: errorValue },
     );
   }
   const stat = await lstat(resolved);
   if (!stat.isDirectory()) {
-    throw new ModuleLoaderError("module.invalidPath", `Module root '${moduleRoot}' must be a directory.`);
+    throw new ModuleLoaderError("module.invalidPath", `externRoot '${externRoot}' must be a directory.`);
   }
   return resolved;
 }
@@ -1617,7 +1615,7 @@ function ensureInside(root: string, candidate: string, displayPath: string): voi
   if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new ModuleLoaderError(
       "module.invalidPath",
-      `Module entry '${displayPath}' leaves the module root.`,
+      `Module entry '${displayPath}' leaves externRoot.`,
       { pathSuffix: "entry" },
     );
   }

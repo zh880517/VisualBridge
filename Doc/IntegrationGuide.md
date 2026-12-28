@@ -13,7 +13,7 @@ Authoring 源文件是唯一权威数据。当前 Unity Package 已能从 Profil
 ```mermaid
 flowchart TD
   A[准备普通 C# class / struct 定义] --> B[导出或准备带 sourceHash 的 Catalog]
-  B --> C[创建 VisualBridge.project.vbjson]
+  B --> C[创建 VisualBridge.vbproject]
   C --> D[声明 documentRoots 和 Document Types]
   D --> E[为每类 Document 绑定 editor 与 Catalog]
   E --> F[用 Project Settings 校验归属和冲突]
@@ -36,7 +36,7 @@ Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core 
 
 ## 3. Project File 与文件路由
 
-每个 Project 使用一个 `VisualBridge.project.vbjson`。正式结构由 [`visualbridge-project.schema.json`](../Protocol/Schema/visualbridge-project.schema.json) 固定，完整样例是 [`Samples/PreUnityAuthoring/VisualBridge.project.vbjson`](../Samples/PreUnityAuthoring/VisualBridge.project.vbjson)。关键字段如下：
+每个 Project 使用一个 `VisualBridge.vbproject`。正式结构由 [`visualbridge-project.schema.json`](../Protocol/Schema/visualbridge-project.schema.json) 固定，完整样例是 [`Samples/PreUnityAuthoring/VisualBridge.vbproject`](../Samples/PreUnityAuthoring/VisualBridge.vbproject)。关键字段如下：
 
 | 字段 | 约束 |
 | --- | --- |

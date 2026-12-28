@@ -6,4 +6,4 @@
 
 每个 editor 注册 semantic、catalog、create、session、webview、mcp 或 debug facet 时，只实现该 editor 实际需要的 facet。引用声明放在 `semantic.references`，不使用引用时传空数组。Workspace Trust 或 Restricted Mode 下，宿主可能停用模块。
 
-建议使用 `module.build.json` 配置 `entry`、`outfile` 和 webview 入口，先运行 `visualbridge-build-module`，再把 bundle 放入 Authoring Project 的 `Modules` 目录并写入 `VisualBridge.project.vbjson`。
+建议使用 `module.build.json` 配置 `entry`、`outfile` 和 webview 入口，先运行 `visualbridge-build-module`，再把 bundle 放入 Authoring Project 的 `Modules` 目录并写入 `VisualBridge.vbproject`。

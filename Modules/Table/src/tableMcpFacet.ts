@@ -7,7 +7,6 @@ import type { JsonValue, McpFacet, McpQueryResult } from "@visualbridge/module-s
 import { canonicalJsonStringify, compareUtf16CodeUnits } from "@visualbridge/module-sdk";
 import {
   formatTableRowDisplayName,
-  resolveTableColumn,
   resolveTableSheet,
   resolveTableType,
   type RegisteredTableTypeDefinition,

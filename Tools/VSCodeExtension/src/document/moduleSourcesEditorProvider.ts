@@ -49,8 +49,6 @@ import type {
 
 export const SOURCES_EDITOR_VIEW_TYPE = "visualbridge.tableEditor";
 
-const OVERWRITE = "覆盖";
-const DISCARD_AND_RELOAD = "放弃并刷新";
 const STALE_REVISION_MESSAGE = "文档已发生变化，编辑器已刷新，请重试刚才的操作。";
 
 interface WebviewMessage extends Readonly<Record<string, unknown>> {

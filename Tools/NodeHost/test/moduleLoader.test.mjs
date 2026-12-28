@@ -705,7 +705,7 @@ async function createFixtureLoader(overrides = {}) {
 }
 
 async function readFixtureProject() {
-  return JSON.parse(await readFile(path.join(FIXTURE_ROOT, "VisualBridge.project.vbjson"), "utf8"));
+  return JSON.parse(await readFile(path.join(FIXTURE_ROOT, "VisualBridge.vbproject"), "utf8"));
 }
 
 async function copyFixtureProject(t) {

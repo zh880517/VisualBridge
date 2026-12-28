@@ -319,10 +319,6 @@ export class DebugRouter {
     return this.hasOwner(category) ? this.claim(category)?.consumer : undefined;
   }
 
-  private mainConsumer(category: string): DebugConsumer {
-    return this.fallback.has(category) ? this.observer : (this.claim(category)?.consumer ?? this.observer);
-  }
-
   /** 主消费者对本条记录的最终归属：facet 抛过错 → 观察者；`accepts` 为假 → 观察者。 */
   private mainFor(record: DebugRecord): DebugConsumer {
     const category = record.category;

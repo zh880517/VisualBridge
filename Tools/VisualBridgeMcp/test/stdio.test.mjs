@@ -340,7 +340,11 @@ test("MCP V2 exposes eight stable tools and routes Graph semantics with real cro
       // 而不是继续用"还没构建"的空值。
       assert.equal(
         module.sha256,
-        hash(await readFile(path.join(projectRoot, ...module.entry.split("/")))),
+        hash(await readFile(path.join(
+          projectRoot,
+          ...project.definition.externRoot.split("/"),
+          ...module.entry.split("/"),
+        ))),
       );
       const operationSchema = module.editors[0].operationSchema;
       assert.equal(operationSchema.type, "object");
@@ -2721,7 +2725,11 @@ test("MCP reports module sha256 and per-editor operationSchema for loaded bundle
     for (const module of project.modules) {
       assert.equal(
         module.sha256,
-        hash(await readFile(path.join(projectRoot, ...module.entry.split("/")))),
+        hash(await readFile(path.join(
+          projectRoot,
+          ...project.definition.externRoot.split("/"),
+          ...module.entry.split("/"),
+        ))),
       );
       assert.equal(module.entry, `Modules/${module.editors[0].editor}.vbmodule.js`);
       assert.equal(module.editors.length, 1);

@@ -2,7 +2,7 @@
 
 ## 1. 定位
 
-Document Browser 是 VS Code 基础插件中的语义工程导航入口。它不替代 VS Code Explorer，也不建立第二套文件所有权；Explorer 继续负责普通文件浏览，Document Browser 只展示已经由 `VisualBridge.project.vbjson` 解析为唯一 Document Type 的 Authoring Document。
+Document Browser 是 VS Code 基础插件中的语义工程导航入口。它不替代 VS Code Explorer，也不建立第二套文件所有权；Explorer 继续负责普通文件浏览，Document Browser 只展示已经由 `VisualBridge.vbproject` 解析为唯一 Document Type 的 Authoring Document。
 
 V1 统一覆盖 Graph、Entity、Structured 和 Table，提供：
 
@@ -13,7 +13,7 @@ V1 统一覆盖 Graph、Entity、Structured 和 Table，提供：
 - 文档出站引用、反向被引用关系和引用目标跳转；
 - CSV 分表的逻辑文档与物理源文件展开。
 
-Document Browser 不实现 Unity Catalog Exporter、Importer、Runtime 或 Debug。
+Document Browser 不实现 Unity Catalog 生成、Importer、Runtime 或 Debug。
 
 Browser V1 已提供浏览、搜索、创建、校验、引用、稳定 ID 重构、复制、路径移动和安全删除。Lifecycle 操作通过单一 Document Lifecycle Service 的严格 preview/apply 流程执行，Tree Item 不直接操作文件系统。完整契约见 [`DocumentLifecycle.md`](DocumentLifecycle.md)。
 

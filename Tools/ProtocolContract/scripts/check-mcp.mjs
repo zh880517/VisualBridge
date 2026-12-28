@@ -405,7 +405,7 @@ async function verifyLiveNegativeExamples(client) {
       name: "visualbridge_refactor_reference",
       arguments: {
         action: "preview",
-        projectFile: "VisualBridge.project.vbjson",
+        projectFile: "VisualBridge.vbproject",
         kind: "document",
         target: {},
         oldValue: "old",
@@ -418,7 +418,7 @@ async function verifyLiveNegativeExamples(client) {
       name: "visualbridge_document_lifecycle",
       arguments: {
         action: "preview",
-        projectFile: "VisualBridge.project.vbjson",
+        projectFile: "VisualBridge.vbproject",
         operation,
         previewHash: hash,
       },
@@ -426,7 +426,7 @@ async function verifyLiveNegativeExamples(client) {
     {
       label: "normalized path with a trailing slash",
       name: "visualbridge_project",
-      arguments: { action: "read", projectFile: "VisualBridge.project.vbjson/" },
+      arguments: { action: "read", projectFile: "VisualBridge.vbproject/" },
     },
   ];
   for (const invalidCall of invalidCalls) {

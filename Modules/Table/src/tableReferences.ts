@@ -4,7 +4,6 @@ import {
   DEFAULT_REFERENCE_SNAPSHOT_DEPENDENCY_KEY,
   normalizeReferenceQuery,
   paginateReferenceCandidates,
-  type DocumentDiagnostic,
   type JsonValue,
   type ReferenceCandidate,
   type ReferenceOccurrence,
@@ -196,8 +195,4 @@ function candidateKey(candidate: ReferenceCandidate): string {
     candidate.location?.sheetId ?? "",
     candidate.location?.rowId ?? "",
   ].join("\u0000");
-}
-
-export function invalidTableReferenceTargetDiagnostic(path: string, message: string): DocumentDiagnostic {
-  return { severity: "error", code: "reference.invalidTarget", path, message };
 }

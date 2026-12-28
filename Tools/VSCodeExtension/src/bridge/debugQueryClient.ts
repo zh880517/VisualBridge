@@ -34,7 +34,6 @@
 import type { DebugResultEnvelope, DebugResponseEnvelope } from "./debugIngress";
 import type { DebugInstanceEndReason } from "./debugInstanceManager";
 import {
-  DEBUG_QUERY_ERROR_CODES,
   isDebugQueryErrorCode,
   type DebugArg,
   type DebugQueryErrorCode,
@@ -814,11 +813,6 @@ export function debugQueryAvailability(
     busy: client.isBusy,
     notice: client.lastNotice,
   };
-}
-
-/** 每条权威错误码都必须有文案；供单测与 `check` 双重保证。 */
-export function isKnownDebugQueryMessage(code: string): boolean {
-  return (DEBUG_QUERY_ERROR_CODES as readonly string[]).includes(code);
 }
 
 /** 构造一个本地条件错误（服务端等宿主侧需要不经过查询就拒绝时用）。 */

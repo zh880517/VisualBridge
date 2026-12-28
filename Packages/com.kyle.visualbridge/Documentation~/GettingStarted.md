@@ -2,7 +2,7 @@
 
 ## 1. 安装 Package
 
-在目标工程 `Packages/manifest.json` 中固定 Git URL、Release tag 或完整 commit。正式工程不要引用 `main` 或其他浮动分支。
+在目标工程 `Packages/manifest.json` 中固定 Git URL、Release tag 或完整 commit。正式工程不要引用 `main` 或其它浮动分支。
 
 ```json
 "com.kyle.visualbridge": "https://github.com/zh880517/VisualBridge.git?path=Packages/com.kyle.visualbridge#v0.1.0"
@@ -12,18 +12,20 @@ Git 客户端必须可用。VisualBridge 自身开发宿主可以继续使用 `f
 
 ## 2. 打开设置页
 
-打开 `Project Settings / VisualBridge`。首次打开时会创建 `ProjectSettings/VisualBridgeSettings.asset`。先选择游戏配置工程目录，再确认 `VisualBridge.project.vbjson` 文件路径。
+打开 `Project Settings / VisualBridge`。首次打开时会创建 `ProjectSettings/VisualBridgeSettings.asset`。先选择配置工程目录，再确认 `Config/VisualBridge.vbproject` 文件路径。
 
 ## 3. 准备 Authoring Project
 
-Authoring Project 只保存 Project File、Catalog、文档源和项目开发配置。模块 bundle 可以放在独立的 VisualBridge 工具目录，由 Project File 的 `moduleRoot` 指向。按 [AuthoringProject.md](AuthoringProject.md) 创建最小 Project File 和文档根。
+Authoring Project 只保存 Project File、Catalog、文档源和项目开发配置。Project File 使用 `VisualBridge.vbproject`，通过顶层 `externRoot` 指向外置工具根目录。模块 `entry` 相对于 `externRoot`，Project File 不再声明 `moduleRoot`。按 [AuthoringProject.md](AuthoringProject.md) 创建最小 Project File 和文档根。
+
+Catalog 由项目的 Authoring 工具或其它受信任流程提供。Unity Package 只读取和校验 Profile 登记的 Catalog，不提供 Catalog 生成命令。
 
 ## 4. 安装 VSIX 与选择工具链
 
 VSIX 不写入目标 Unity 工程。工具链默认从 `https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json` 读取 GitHub Release 清单，选择并校验 `kind` 为 `vsix` 的资产后安装到用户级 VS Code 环境。CLI/MCP 仍由 Node.js 26.13.1 运行。
 
-在 SDK 区域选择 SDK 版本并导入。在模块区域选择内置或项目模块，校验 API 版本和 SHA-256 后导入。模块导入会把 `moduleRoot` 与 `modules[].entry` 写回 Project File，目标工程无需保存 VSIX。
+在 SDK 区域选择 SDK 版本并导入。在模块区域选择内置或项目模块，校验 API 版本和 SHA-256 后导入。模块导入会更新 `externRoot` 与 `modules[].entry`，目标工程无需保存 VSIX。
 
 ## 5. 配置 Profile 和生成产物
 
-继续使用 `ProjectSettings/VisualBridgeIntegration.json` 配置 Catalog Export 和 Compile 输出。依次执行 Catalog Generate、Authoring Compile，再从 VS Code 打开工程。Check 命令退出码为 `2` 时表示发现 drift，需要重新 Generate。
+继续使用 `ProjectSettings/VisualBridgeIntegration.json` 配置 Authoring Project、外置 Catalog 登记和 Compile 输出。Unity 不生成 Catalog。直接执行对应的 Structured、Entity、Table 或 Graph Compiler Generate，再用 Check 检查编译产物 drift。Check 命令退出码为 `2` 时表示发现 drift，需要重新 Generate。

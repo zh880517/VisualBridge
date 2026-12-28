@@ -86,7 +86,7 @@ Catalog 的 Data Type 保留运行时区别。C# `System.Int32` 与 `System.Sing
 
 VS Code 与当前 MCP V2 适配器使用相同的解析器、注册表、Operation、校验器与序列化器。Catalog 文件是文本契约；当编辑必须在没有 Unity 的环境下可用时，应当将其提交入库。当前解析器只接受 Graph Catalog V4；V1-V3 以及旧有的属性级 `required` 方言会被拒绝，而不是被静默升级。这个开发基线有意移除不兼容的遗留解释，而不是同时维护两套字段模型。
 
-Catalog 序列化是确定性的：无序的类型集合和身份别名会排序，defaults 中 JSON object 的键会规范化，输出以换行符结尾。端口、动态组和属性数组保留声明顺序，因为该顺序控制编辑器布局。这让 Unity Graph Catalog Exporter 能够重新生成相同的文件而不产生噪声 diff，同时保留 C# 字段与分支顺序。
+Catalog 序列化是确定性的：无序的类型集合和身份别名会排序，defaults 中 JSON object 的键会规范化，输出以换行符结尾。端口、动态组和属性数组保留声明顺序，因为该顺序控制编辑器布局。项目侧维护的 Catalog 因此可以在重新生成后保持相同字节并保留 C# 字段与分支顺序。
 
 ## Graph Type 与实例约束
 

@@ -81,7 +81,7 @@ node Tools/VisualBridgeMcp/dist/server.js
 
 目标项目不保存 MCP 源码、`node_modules` 或 VSIX。可以把 `Tools/VisualBridgeMcp/dist`、`Tools/NodeHost/dist` 和模块 bundle 放在独立的 VisualBridge 工具目录，AI Host 的 `args` 指向该目录中的 `server.js`，`VISUALBRIDGE_WORKSPACE` 指向配置工程或其上级工作区。VSIX 通过 GitHub Release 安装到用户级 VS Code，MCP 仍需要本机 Node.js 26.13.1。
 
-stdout 只承载 MCP 协议。Transport 错误和 Provider stderr 写入进程 stderr；Project 发现、路径、Schema 与工具执行失败通过结构化 MCP Tool Error 返回，不承诺额外 stderr 副本。发现过程递归查找 `VisualBridge.project.vbjson`，跳过 `.git`、`.codegraph`、`node_modules` 和 Unity `Library`。无效 Project 与重复 `projectId` 返回发现问题，不成为可选择上下文。
+stdout 只承载 MCP 协议。Transport 错误和 Provider stderr 写入进程 stderr；Project 发现、路径、Schema 与工具执行失败通过结构化 MCP Tool Error 返回，不承诺额外 stderr 副本。发现过程递归查找 `VisualBridge.vbproject`，跳过 `.git`、`.codegraph`、`node_modules` 和 Unity `Library`。无效 Project 与重复 `projectId` 返回发现问题，不成为可选择上下文。
 
 ### 模块授权与重载
 
@@ -120,7 +120,7 @@ MCP V2 提供单一 `visualbridge_document_lifecycle` 工具。它只接受 `pre
 
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_document_lifecycle.input
 {
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "action": "preview",
   "operation": {
     "kind": "copy",
@@ -161,7 +161,7 @@ Create 的 `parameters` 由所选 editor 的 `create` 校验，标准模块使�
 
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_document_lifecycle.input
 {
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "action": "preview",
   "operation": {
     "kind": "create",
@@ -186,7 +186,7 @@ Apply 请求必须重复完全相同的 operation：
 
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_document_lifecycle.input
 {
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "action": "apply",
   "operation": {
     "kind": "copy",
@@ -217,7 +217,7 @@ Apply 请求必须重复完全相同的 operation：
       "kind": "project",
       "key": "sample.game",
       "hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "paths": ["Modules/entity.vbmodule.js", "VisualBridge.project.vbjson"]
+      "paths": ["Modules/entity.vbmodule.js", "VisualBridge.vbproject"]
     },
     {
       "kind": "catalog",
@@ -339,7 +339,7 @@ Document Delete 的 `plan.ownedIdentities` 包含整个 Document；`entity.compo
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_project.input
 {
   "action": "read",
-  "projectFile": "Game/VisualBridge.project.vbjson"
+  "projectFile": "Game/VisualBridge.vbproject"
 }
 ```
 
@@ -350,7 +350,7 @@ Document Delete 的 `plan.ownedIdentities` 包含整个 Document；`entity.compo
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_project.input
 {
   "action": "listDocuments",
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "editor": "table",
   "query": "Skills",
   "limit": 50
@@ -368,7 +368,7 @@ Catalog 查询必须显式传入：
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_catalog.input
 {
   "action": "search",
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "documentTypeId": "hero-config",
   "editor": "entity",
   "kind": "componentTypes",
@@ -394,7 +394,7 @@ Catalog 查询必须显式传入：
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_catalog.input
 {
   "action": "read",
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "documentTypeId": "logicGraph",
   "editor": "graph",
   "kind": "graphTypes"
@@ -410,7 +410,7 @@ Graph、Entity、Structured 文本和 Table 载体都通过同一个工具：
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_document.input
 {
   "action": "read",
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "documentTypeId": "hero-config",
   "editor": "entity",
   "path": "Config/Entities/Player.herojson"
@@ -433,7 +433,7 @@ Document search 和 validate 示例：
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_document.input
 {
   "action": "search",
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "documentTypeId": "logicGraph",
   "editor": "graph",
   "path": "Graph/Battle.vbgraph",
@@ -446,7 +446,7 @@ Document search 和 validate 示例：
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_document.input
 {
   "action": "validate",
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "documentTypeId": "game.table.skills",
   "editor": "table",
   "path": "Tables/Skills_A.csv"
@@ -489,7 +489,7 @@ sequenceDiagram
 
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_apply_operations.input
 {
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "documentTypeId": "hero-config",
   "editor": "entity",
   "path": "Config/Entities/Player.herojson",
@@ -598,7 +598,7 @@ Project Provider 授权只从启动环境读取：`VISUALBRIDGE_PROVIDER_ENABLED
 
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_references.input
 {
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "action": "search",
   "kind": "table.row",
   "target": {
@@ -617,7 +617,7 @@ Project Provider 授权只从启动环境读取：`VISUALBRIDGE_PROVIDER_ENABLED
 
 ```json visualbridge-schema=visualbridge-mcp-tools.schema.json#/$defs/visualbridge_refactor_reference.input
 {
-  "projectFile": "Game/VisualBridge.project.vbjson",
+  "projectFile": "Game/VisualBridge.vbproject",
   "action": "preview",
   "kind": "entity.component",
   "target": { "documentTypeId": "hero-config" },

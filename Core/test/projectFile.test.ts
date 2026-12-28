@@ -458,19 +458,19 @@ test("Project modules validate ids, entries, options and optional hash shapes", 
   }
 });
 
-test("Project moduleRoot can point to a sibling tool artifact directory", () => {
+test("Project externRoot can point to a sibling tool artifact directory", () => {
   const parsed = parseProjectFile(JSON.stringify(createTestProject({
-    moduleRoot: "../VisualBridgeTools",
+    externRoot: "../VisualBridgeTools",
     modules: [{ id: "visualbridge.graph", entry: "Modules/graph.vbmodule.js" }],
   })));
   assert.equal(parsed.success, true);
   if (!parsed.success) throw new Error("External module root should be accepted.");
-  assert.equal(parsed.value.moduleRoot, "../VisualBridgeTools");
-  assert.match(serializeProjectFile(parsed.value), /"moduleRoot": "\.\.\/VisualBridgeTools"/u);
+  assert.equal(parsed.value.externRoot, "../VisualBridgeTools");
+  assert.match(serializeProjectFile(parsed.value), /"externRoot": "\.\.\/VisualBridgeTools"/u);
 
-  const invalid = parseProjectFile(JSON.stringify(createTestProject({ moduleRoot: "C:/VisualBridgeTools" })));
+  const invalid = parseProjectFile(JSON.stringify(createTestProject({ externRoot: "C:/VisualBridgeTools" })));
   assert.equal(invalid.success, false);
-  if (!invalid.success) assert.deepEqual(invalid.issues.map((issue) => issue.path), ["moduleRoot"]);
+  if (!invalid.success) assert.deepEqual(invalid.issues.map((issue) => issue.path), ["externRoot"]);
 });
 
 test("Project Module Operations add, upsert, move, set options and remove in order", () => {

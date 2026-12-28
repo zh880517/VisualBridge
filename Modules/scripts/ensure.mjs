@@ -180,11 +180,11 @@ for (const target of distributionTargets) {
   const projectRoot = path.join(repositoryRoot, ...target.split("/"));
   let declaredIds;
   try {
-    declaredIds = (await readJson(path.join(projectRoot, "VisualBridge.project.vbjson"))).modules
+    declaredIds = (await readJson(path.join(projectRoot, "VisualBridge.vbproject"))).modules
       ?.map((module) => module.id) ?? [];
   } catch (errorValue) {
     // 不静默跳过：读不到目标工程的 Project File 意味着这次供料无法验证该目标是否齐备。
-    console.warn(`[modules] ensure: 无法读取 ${target}/VisualBridge.project.vbjson（${String(errorValue)}），跳过该目标的产物检查。`);
+    console.warn(`[modules] ensure: 无法读取 ${target}/VisualBridge.vbproject（${String(errorValue)}），跳过该目标的产物检查。`);
     continue;
   }
   for (const id of declaredIds) {

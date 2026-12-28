@@ -51,10 +51,6 @@ export class BridgeDiscoveryError extends Error {
   }
 }
 
-export function discoveryRecordPath(directory: string, windowId: string): string {
-  return path.join(directory, `${windowId}.json`);
-}
-
 /**
  * 原子发布：先写同目录临时文件，再 rename 覆盖正式记录。
  * 读取方要么看到旧记录，要么看到完整新记录，不会读到半份 JSON。

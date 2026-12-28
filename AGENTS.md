@@ -2,7 +2,7 @@
 
 ## 项目结构与模块组织
 
-VisualBridge 是平台实现的 monorepo。`Core/` 存放与宿主无关的 TypeScript 领域逻辑，不得引用 VS Code、Webview DOM 或 Unity API。`Protocol/` 负责 Schema、消息与生成的跨语言契约。可复用的宿主侧 Webview UI 放在 `Editors/Ui`，Project 文件编辑逻辑在 `Editors/Project`；领域文档类型与编辑器实现放在 `Modules/<领域>`，由 `ModuleSdk/` 构建成 `Modules/*.vbmodule.js` bundle 分发（`Modules/Shared/{Ui,Form}` 是模块侧的共享层副本）。宿主集成位于 `Tools/VSCodeExtension/` 与 `Tools/VisualBridgeMcp/`，两者共用的 Project Transaction 实现在 `Tools/NodeHost/`。其余工具 workspace 各司一门门禁：`Tools/ProtocolContract/`（契约生成与一致性检查）、`Tools/Documentation/`（`check:docs` 文档门禁）、`Tools/SampleValidation/`（样例语义验证）、`Tools/LargeCorpus/`（确定性大工程语料与基准）；`Tools/DependencyPolicy/` 不是 workspace，只承载 `check:dependencies` 的策略脚本。固定 fixtures 在 `TestData/`，维护样例工程在 `Samples/PreUnityAuthoring/`。Unity Package 源码在 `Packages/com.kyle.visualbridge/`，分 `Runtime/`（`Metadata/` 的 attribute 与 `Bridge/` 的 Runtime Bridge、编译产物只读加载、Graph 执行采集门面，`noEngineReferences`、可进 Player 构建）与 `Editor/`（Profile、三域 Catalog Exporter、四域 Compiler、Editor Bridge 客户端、Runtime Bridge 的 Play 模式宿主与 batch 入口）；`UnityProject/` 只是它的开发宿主，Unity 资产在 `UnityProject/Assets/`，包的 EditMode 测试位于 `UnityProject/Assets/VisualBridgePackageTests/`，不进入 UPM 包。
+VisualBridge 是平台实现的 monorepo。`Core/` 存放与宿主无关的 TypeScript 领域逻辑，不得引用 VS Code、Webview DOM 或 Unity API。`Protocol/` 负责 Schema、消息与生成的跨语言契约。可复用的宿主侧 Webview UI 放在 `Editors/Ui`，Project 文件编辑逻辑在 `Editors/Project`；领域文档类型与编辑器实现放在 `Modules/<领域>`，由 `ModuleSdk/` 构建成 `Modules/*.vbmodule.js` bundle 分发（`Modules/Shared/{Ui,Form}` 是模块侧的共享层副本）。宿主集成位于 `Tools/VSCodeExtension/` 与 `Tools/VisualBridgeMcp/`，两者共用的 Project Transaction 实现在 `Tools/NodeHost/`。其余工具 workspace 各司一门禁：`Tools/ProtocolContract/`（契约生成与一致性检查）、`Tools/Documentation/`（`check:docs` 文档门禁）、`Tools/SampleValidation/`（样例语义验证）、`Tools/LargeCorpus/`（确定性大工程语料与基准）；`Tools/DependencyPolicy/` 不是 workspace，只承载 `check:dependencies` 的策略脚本。固定 fixtures 在 `TestData/`，维护样例工程在 `Samples/PreUnityAuthoring/`。Unity Package 源码在 `Packages/com.kyle.visualbridge/`，分 `Runtime/`（`Metadata/` 的 attribute 与 `Bridge/` 的 Runtime Bridge、编译产物只读加载、Graph 执行采集门面，`noEngineReferences`、可进 Player 构建）与 `Editor/`（Profile、外部 Catalog 校验、四域 Compiler、Editor Bridge 客户端、Runtime Bridge 的 Play 模式宿主与 batch 入口）；`UnityProject/` 只是它的开发宿主，Unity 资产在 `UnityProject/Assets/`，包的 EditMode 测试位于 `UnityProject/Assets/VisualBridgePackageTests/`，不进入 UPM 包。
 
 正式文档统一保存在 `Doc/`。任务计划与临时设计笔记放在 `Doc/Temp/`，任务完成后删除。修改模块边界前先阅读 `Doc/VisualBridgeArchitecture.md`（索引）及其核心领域、Authoring/扩展、宿主集成三份子文档。
 
@@ -32,7 +32,7 @@ VisualBridge 是平台实现的 monorepo。`Core/` 存放与宿主无关的 Type
 - `npm run generate:protocol` / `npm run check:protocol` — 重新生成 / 校验 Protocol 的 TypeScript 与 C# 产物（两份 C# 输出必须字节一致）。
 - `npm run check:docs` — 校验正式文档覆盖、链接、锚点、Mermaid 图、命令/编辑器 manifest 与绑定 Schema 的 JSON 示例。
 - `dotnet build .\UnityProject\Assembly-CSharp.csproj` — 不打开 Unity Editor 快速编译检查运行时 C#（传递引用 `VisualBridge.Runtime.csproj`）。
-- `dotnet build .\UnityProject\Assembly-CSharp-Editor.csproj` — 快速编译检查 Editor-only C#（传递引用 `VisualBridge.Editor.csproj`）。两者都不覆盖 `VisualBridge.Editor.Tests.csproj`，EditMode 测试只能用 Unity batchmode `-runTests -testPlatform EditMode` 验证。
+- `dotnet build .\UnityProject\VisualBridge.Editor.csproj` — 快速编译检查 Editor-only C#。`VisualBridge.Editor.Tests.csproj` 不在此快速检查范围内，EditMode 测试只能用 Unity batchmode `-runTests -testPlatform EditMode` 验证。
 - `git diff --check` — 审查前检查空白符错误。
 
 ## 代码智能
@@ -63,7 +63,7 @@ Webview UI 优先使用维护中的开源 React 组件而非自研浏览器控�
 
 ## 测试指南
 
-`npm test` 运行固定的 Core、Graph、Entity、Structured、Table 与 MCP 语义套件，外加 NodeHost 事务、各编辑器包、Protocol 契约、扩展单元与两次隔离 Extension Host 自动化。宿主无关的测试放在 `Core/` 或对应领域模块（`Modules/<领域>`）旁，可复用 fixtures 统一放在 `TestData/`。未设定覆盖率门槛。除非明确要求，不新增 Unity 测试。Unity 变更的门槛不止 `dotnet build`：`dotnet build` 只是快速编译证据，真实门槛是 Unity batchmode 的三域 Catalog Generate/Check、四域 Compile Generate/Check（退出码 `0`/`1`/`2`，`2` 表示 Check 发现 drift）与 EditMode `-runTests`，改动 Editor Bridge / Runtime Bridge 时还要跑 `npm run test:bridge-e2e` / `npm run test:runtime-e2e`；完整命令块见 `Doc/UnityIntegrationManual.md` 第 10 节。当生成工程文件或 Unity 程序集不可用导致验证受限时，如实报告。
+`npm test` 运行固定的 Core、Graph、Entity、Structured、Table 与 MCP 语义套件，外加 NodeHost 事务、各编辑器包、Protocol 契约、扩展单元与两次隔离 Extension Host 自动化。宿主无关的测试放在 `Core/` 或对应领域模块（`Modules/<领域>`）旁，可复用 fixtures 统一放在 `TestData/`。未设定覆盖率门槛。除非明确要求，不新增 Unity 测试。Unity 变更的门槛不止 `dotnet build`：`dotnet build` 只是快速编译证据，真实门槛是 Unity batchmode 的四域 Compile Generate/Check（退出码 `0`/`1`/`2`，`2` 表示 Check 发现 drift）与 EditMode `-runTests`，改动 Editor Bridge / Runtime Bridge 时还要跑 `npm run test:bridge-e2e` / `npm run test:runtime-e2e`；完整命令块见 `Doc/UnityIntegrationManual.md` 第 10 节。当生成工程文件或 Unity 程序集不可用导致验证受限时，如实报告。
 
 ## 提交与 Pull Request 指南
 

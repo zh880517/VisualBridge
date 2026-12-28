@@ -12,7 +12,6 @@ import {
   buildCatalogBundle,
   compareUtf16CodeUnits,
   type DocumentDiagnostic,
-  type DocumentFacet,
   type DocumentFacetContext,
   type DocumentFacetParseResult,
   type DocumentFacetSourceFile,

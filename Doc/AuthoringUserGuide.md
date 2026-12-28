@@ -2,7 +2,7 @@
 
 ## 1. 使用前提
 
-本手册说明本地 Authoring 的人工编辑闭环；其中只有 §4 的 Graph 执行调试需要 Unity 编辑器处于 **Play 模式**，前置条件在该节列出。§11 提到的受管 Structured Catalog 重新生成只需要 Unity 编辑器的菜单或 batch 入口，不需要 Play 模式。开始前应已按 [安装与快速开始](GettingStarted.md) 安装 VSIX，并打开一个包含有效 `VisualBridge.project.vbjson`、Document Type 和 Catalog 的本地工作区。仓库维护样例位于 [`Samples/PreUnityAuthoring`](../Samples/PreUnityAuthoring/README.md)。
+本手册说明本地 Authoring 的人工编辑闭环；其中只有 §4 的 Graph 执行调试需要 Unity 编辑器处于 **Play 模式**，前置条件在该节列出。§11 提到的受管 Structured Catalog 重新生成只需要 Unity 编辑器的菜单或 batch 入口，不需要 Play 模式。开始前应已按 [安装与快速开始](GettingStarted.md) 安装 VSIX，并打开一个包含有效 `VisualBridge.vbproject`、Document Type 和 Catalog 的本地工作区。仓库维护样例位于 [`Samples/PreUnityAuthoring`](../Samples/PreUnityAuthoring/README.md)。
 
 Graph、Entity 和 Structured Config 是文本 Document，通过 `WorkspaceEdit` 参与 VS Code Undo/Redo 与普通保存；Table 使用 Custom Document 和正式 Codec 读写 CSV family 或整个 XLSX Workbook。Webview 只是权威源文件的视图，所有持久修改都必须先转换为领域 Operation、完整校验，再由宿主持久化。
 
@@ -36,10 +36,10 @@ flowchart LR
 Activity Bar 的 **VisualBridge / Unsaved Documents** 常驻列出工作区内全部已编辑但尚未保存的 VisualBridge 内容，视图标题实时显示条数。它是满足上一条“保存或还原”前置约束的操作入口：判定范围与 Lifecycle 的干净闸门同口径（按工作区内全部 Project 汇总），并覆盖 Reference Refactor 的脏编辑器闸门——后者只检查领域文档与 Table 编辑器，不含 Project 元数据与 Catalog，因此视图比 Refactor 闸门更宽。视图列出三类条目：
 
 - Project Registry 能解析到 Document Type 的已置脏文本文档，条目说明中显示所属 Project 与 Document Type；
-- Project 元数据与 Catalog 文件（`VisualBridge.project.vbjson` 以及 Document Type 声明的 Catalog）；
+- Project 元数据与 Catalog 文件（`VisualBridge.vbproject` 以及 Document Type 声明的 Catalog）；
 - 已置脏的 Table 自定义编辑器（CSV family 与 XLSX）。
 
-点击条目直接进入对应的 VisualBridge 编辑器：语义文档走可选文档编辑器并按 Project Registry 路由到已注册稳定 ID 的领域会话（未注册 ID 仍是通用只读 Shell），Table 走表格编辑器，`VisualBridge.project.vbjson` 进入 Project Settings，Catalog 以文本打开。该路由由视图显式指定 Custom Editor，不依赖扩展名关联，因此项目自定义后缀与 `.csv` / `.xlsx` 同样落到领域编辑器；需要以纯文本查看 Table 载体时另用 **Open With...**（三种打开入口见 [安装与快速开始](GettingStarted.md) 第 6 节）。没有条目时视图显示“没有未保存的 VisualBridge 文档”。视图标题栏提供三个按钮：
+点击条目直接进入对应的 VisualBridge 编辑器：语义文档走可选文档编辑器并按 Project Registry 路由到已注册稳定 ID 的领域会话（未注册 ID 仍是通用只读 Shell），Table 走表格编辑器，`VisualBridge.vbproject` 进入 Project Settings，Catalog 以文本打开。该路由由视图显式指定 Custom Editor，不依赖扩展名关联，因此项目自定义后缀与 `.csv` / `.xlsx` 同样落到领域编辑器；需要以纯文本查看 Table 载体时另用 **Open With...**（三种打开入口见 [安装与快速开始](GettingStarted.md) 第 6 节）。没有条目时视图显示“没有未保存的 VisualBridge 文档”。视图标题栏提供三个按钮：
 
 - **Save All Unsaved Documents**：逐个保存文本编辑器和 Table 自定义编辑器，完成后提示已保存数量。
 - **Discard All Unsaved Changes**：先弹出模态确认，选择“放弃改动”后丢弃全部尚未保存的编辑内容并以磁盘字节重建基线（文本走 VS Code 原生 Revert，Table 走 Custom Editor 的 Revert），完成后提示已放弃数量。

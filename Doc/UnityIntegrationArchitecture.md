@@ -2,18 +2,18 @@
 
 > 本页是 Unity Editor 接入架构的索引与总览。完整内容按主题拆分到三份子文档；原有章节标题与锚点保留在文末「原章节锚点索引」，旧链接继续可解析。
 
-本文定义 VisualBridge 在 Unity 接入前 Authoring 基线之后的 Unity Editor 集成架构，并记录当前已落地的 C# contract、UPM Package、Catalog Export/Compile、Editor Bridge 与本机 Runtime Bridge。Authoring 源文件仍是唯一权威数据；Unity 导入结果、编译产物、索引、缓存和映射都是可删除、可重建的派生数据。
+本文定义 VisualBridge 在 Unity 接入前 Authoring 基线之后的 Unity Editor 集成架构，并记录当前已落地的 C# contract、UPM Package、外置 Catalog 校验、离线编译、Editor Bridge 与本机 Runtime Bridge。Authoring 源文件仍是唯一权威数据；Unity 导入结果、编译产物、索引、缓存和映射都是可删除、可重建的派生数据。
 
 当前已落地的范围：
 
 - 从现有 JSON Schema 与 contract manifest 确定性生成 Unity C# wire/data bags，并由 strict `JObject` validator 执行语义校验。
-- Structured、Entity、Graph 三域 Catalog Export，以及 Structured、Entity、Table（CSV family）、Graph 四域离线 Compile。
+- Unity 读取外置 Catalog，离线编译 Structured、Entity、Table（CSV family）和 Graph 文档。运行时配置导出由 Node CLI 和模块负责。
 - 本机回环 Editor Bridge（Unity 请求 VS Code 打开/定位文档）与 Runtime Bridge（实例发现、快照、事件、调试租约、Source 映射、Graph 执行观察）。
 - 断点、调用栈、变量求值与执行控制不进入协议；Player 产物接线与远程/设备连接仍未实现，见 [Backlog](Backlog.md)。
 
 ## 子文档
 
-- [C# 契约与离线 Catalog/Compile](UnityIntegrationArchitectureContracts.md)：首期范围、冻结交接面、Package 边界、C# contract、Profile、Field 映射、三域 Catalog Export、四域 Compile 与领域扩展记录。
+- [C# 契约与离线 Catalog/Compile](UnityIntegrationArchitectureContracts.md)：首期范围、冻结交接面、Package 边界、C# contract、Profile、Field 映射、外置 Catalog 与四域 Compile 与领域扩展记录。
 - [Editor Bridge 与冻结决策](UnityIntegrationArchitectureEditorBridge.md)：Editor Bridge spike/冻结设计、Unity Adapter API 决策、命令与验证层级、已冻结与待关闭决策。
 - [Runtime Bridge 与 Graph 执行观察](UnityIntegrationArchitectureRuntime.md)：Runtime 产物形态、实例发现、Runtime Bridge 协议、DAP 检查适配器与 Graph 执行过程可视化。
 
@@ -47,7 +47,7 @@
 
 ### [8. 普通 C# 类型与共享 Field 映射](UnityIntegrationArchitectureContracts.md#8-普通-c-类型与共享-field-映射)
 
-### [9. Structured Catalog Exporter](UnityIntegrationArchitectureContracts.md#9-structured-catalog-exporter)
+### [9. Structured Catalog 输入校验](UnityIntegrationArchitectureContracts.md#9-structured-catalog-输入校验)
 
 ### [10. Structured Import / Compile](UnityIntegrationArchitectureContracts.md#10-structured-import--compile)
 
@@ -71,7 +71,7 @@
 
 ### [13. 领域扩展边界](UnityIntegrationArchitectureContracts.md#13-领域扩展边界)
 
-#### [13.1 Entity Catalog Export 落地记录（VB-UX-01，2026-08-31）](UnityIntegrationArchitectureContracts.md#131-entity-catalog-export-落地记录vb-ux-012026-08-31)
+#### [13.1 Entity Catalog 输入校验](UnityIntegrationArchitectureContracts.md#131-entity-catalog-输入校验)
 
 #### [13.2 Entity Import / Compile 落地记录（VB-UX-02，2026-08-31）](UnityIntegrationArchitectureContracts.md#132-entity-import--compile-落地记录vb-ux-022026-08-31)
 
@@ -79,11 +79,13 @@
 
 #### [13.4 Table Import / Compile 设计记录（VB-UX-04，2026-08-31）](UnityIntegrationArchitectureContracts.md#134-table-import--compile-设计记录vb-ux-042026-08-31)
 
-#### [13.5 Graph Catalog V4 Export 设计记录（VB-UX-05，2026-08-31）](UnityIntegrationArchitectureContracts.md#135-graph-catalog-v4-export-设计记录vb-ux-052026-08-31)
+#### [13.5 Graph Catalog V4 输入校验](UnityIntegrationArchitectureContracts.md#135-graph-catalog-v4-输入校验)
 
 #### [13.6 Graph Import / Compile 设计记录（VB-UX-06，2026-08-31）](UnityIntegrationArchitectureContracts.md#136-graph-import--compile-设计记录vb-ux-062026-08-31)
 
 #### [13.7 Runtime 产物形态冻结决策（VB-UX-07，2026-08-31）](UnityIntegrationArchitectureRuntime.md#137-runtime-产物形态冻结决策vb-ux-072026-08-31)
+
+#### [13.8 Node CLI 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)
 
 ### [14. 命令与验证层级](UnityIntegrationArchitectureEditorBridge.md#14-命令与验证层级)
 

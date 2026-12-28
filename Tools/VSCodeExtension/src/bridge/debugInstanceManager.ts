@@ -1451,7 +1451,6 @@ export class DebugInstanceManager {
         filterKey: this.filterKeyValue,
         // 全局应用序分配器：seq 在 `append` 写入瞬间分配，外部无法自带（评审 P1 / P2-7）。
         nextArrivalSeq: () => this.nextArrivalSeq(),
-        now: this.now,
         log: this.log,
         setTimer: this.setTimer,
         clearTimer: this.clearTimer,

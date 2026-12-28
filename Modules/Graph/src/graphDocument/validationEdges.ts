@@ -82,16 +82,16 @@ export function validateCardinality(
   catalog: GraphCatalogRegistry | undefined,
   diagnostics: DocumentDiagnostic[],
 ): void {
-  const counts = new Map<string, { readonly count: number; readonly endpoint: GraphEndpoint; readonly role: EndpointRole }>();
+  const counts = new Map<string, { readonly count: number; readonly endpoint: GraphEndpoint }>();
   graph.edges.forEach((edge) => {
     ([{ endpoint: edge.source, role: "source" }, { endpoint: edge.target, role: "target" }] as const).forEach(({ endpoint, role }) => {
       const resolved = resolveEndpoint(graph, endpoint, nodeById, graphById, catalog);
       const key = `${role}|${endpointKey(endpoint, resolved.port?.id)}`;
       const current = counts.get(key);
-      counts.set(key, { endpoint, role, count: (current?.count ?? 0) + 1 });
+      counts.set(key, { endpoint, count: (current?.count ?? 0) + 1 });
     });
   });
-  counts.forEach(({ count, endpoint, role }) => {
+  counts.forEach(({ count, endpoint }) => {
     const resolved = resolveEndpoint(graph, endpoint, nodeById, graphById, catalog);
     const maxConnections = resolved.port === undefined
       ? undefined
@@ -144,8 +144,6 @@ export function validateSemanticDuplicateConnections(
     connections.add(key);
   });
 }
-
-type EndpointRole = "source" | "target";
 
 export function resolveEndpoint(
   graph: GraphDefinition,

@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const modulesRoot = path.join(root, "Modules");
-const marker = "VisualBridge.project.vbjson";
+const marker = "VisualBridge.vbproject";
 const projects = ["A", "B", "C", "D"];
 const rounds = 5;
 

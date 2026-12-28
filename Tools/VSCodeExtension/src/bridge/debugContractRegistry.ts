@@ -366,7 +366,6 @@ export class DebugContractRegistry {
       }
 
       const snapshot = await this.loadSnapshot(
-        projectRoot,
         unityRoot,
         supplementalSources,
         supplementalSkips,
@@ -399,7 +398,6 @@ export class DebugContractRegistry {
   }
 
   private async loadSnapshot(
-    projectRoot: string,
     unityRoot: string | undefined,
     supplementalSources: readonly ParsedContractFile[],
     supplementalSkips: readonly DebugContractSkip[],

@@ -57,9 +57,9 @@ const dependencies: readonly DocumentLifecycleDependency[] = [{
   paths: ["Entity/Hero.herojson", "Graph/Source.vbgraph"],
 }, {
   kind: "project",
-  key: "VisualBridge.project.vbjson",
+  key: "VisualBridge.vbproject",
   hash: "project-hash",
-  paths: ["VisualBridge.project.vbjson"],
+  paths: ["VisualBridge.vbproject"],
 }];
 
 test("lifecycle request types keep create, copy, move, delete and preview/apply discriminated", () => {
@@ -276,7 +276,7 @@ test("shared dependency builder canonicalizes the same physical and Reference sn
   const hashPayload = (payload: string) => createHash("sha256").update(payload).digest("hex");
   const first = await buildCanonicalDocumentLifecycleDependencies({
     projectId: "sample.project",
-    project: { path: "VisualBridge.project.vbjson", hash: "project" },
+    project: { path: "VisualBridge.vbproject", hash: "project" },
     catalogs: [
       { path: "Catalog\\Entity.json", hash: "entity" },
       { path: "Catalog/Graph.json", hash: "graph" },
@@ -289,7 +289,7 @@ test("shared dependency builder canonicalizes the same physical and Reference sn
   }, hashPayload);
   const second = await buildCanonicalDocumentLifecycleDependencies({
     projectId: "sample.project",
-    project: { path: "VisualBridge.project.vbjson", hash: "project" },
+    project: { path: "VisualBridge.vbproject", hash: "project" },
     catalogs: [
       { path: "Catalog/Graph.json", hash: "graph" },
       { path: "Catalog/Entity.json", hash: "entity" },
@@ -341,7 +341,7 @@ test("lifecycle binds preview to the loaded module bytes even when the project a
   const dependencies = async (hash: string) => {
     const result = await buildCanonicalDocumentLifecycleDependencies({
       projectId: "sample.project",
-      project: { path: "VisualBridge.project.vbjson", hash: "project" },
+      project: { path: "VisualBridge.vbproject", hash: "project" },
       modules: [{ path: "Modules\\probe.vbmodule.js", hash }],
       catalogs: [],
       documents: [],
@@ -350,7 +350,7 @@ test("lifecycle binds preview to the loaded module bytes even when the project a
     return result.find((entry) => entry.kind === "project")!;
   };
   const before = await dependencies("A1");
-  assert.deepEqual(before.paths, ["Modules/probe.vbmodule.js", "VisualBridge.project.vbjson"]);
+  assert.deepEqual(before.paths, ["Modules/probe.vbmodule.js", "VisualBridge.vbproject"]);
   assert.notEqual(before.hash, (await dependencies("A2")).hash);
 });
 

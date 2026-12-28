@@ -158,7 +158,7 @@ function verifyContractExamples(compiler) {
   const refactor = requireValidator(compiler, `${authoringId}#/$defs/refactorRequest`);
   const mcpRefactor = requireValidator(compiler, `${mcpId}#/$defs/visualbridge_refactor_reference.input`);
   const refactorBase = {
-    projectFile: "VisualBridge.project.vbjson",
+    projectFile: "VisualBridge.vbproject",
     kind: "document",
     target: {},
     oldValue: "old",
@@ -177,19 +177,19 @@ function verifyContractExamples(compiler) {
     target: { projectId: "sample", documentTypeId: "game.graph", editor: "graph", path: "Graph/A.vbgraph" },
     parameters: { documentId: "graph.a", rootGraphId: "root" },
   };
-  assertValid(lifecycle, { action: "preview", projectFile: "VisualBridge.project.vbjson", operation }, "lifecycle preview");
-  assertInvalid(lifecycle, { action: "preview", projectFile: "VisualBridge.project.vbjson", operation, previewHash: hash }, "lifecycle preview with apply fields");
-  assertInvalid(lifecycle, { action: "apply", projectFile: "VisualBridge.project.vbjson", operation }, "lifecycle apply without manifest");
+  assertValid(lifecycle, { action: "preview", projectFile: "VisualBridge.vbproject", operation }, "lifecycle preview");
+  assertInvalid(lifecycle, { action: "preview", projectFile: "VisualBridge.vbproject", operation, previewHash: hash }, "lifecycle preview with apply fields");
+  assertInvalid(lifecycle, { action: "apply", projectFile: "VisualBridge.vbproject", operation }, "lifecycle apply without manifest");
   // B4 起 create 的 parameters 由模块 create facet 校验：契约只要求它是 JSON 对象，
   // 因此 domain-owned 参数（含未来模块的额外键）必须合法，而 delete target 仍必须带 kind。
   assertValid(lifecycle, {
     action: "preview",
-    projectFile: "VisualBridge.project.vbjson",
+    projectFile: "VisualBridge.vbproject",
     operation: { ...operation, parameters: { documentId: "graph.a", rootGraphId: "root", moduleOwned: true } },
   }, "lifecycle module-owned create parameter");
   assertValid(lifecycle, {
     action: "preview",
-    projectFile: "VisualBridge.project.vbjson",
+    projectFile: "VisualBridge.vbproject",
     operation: {
       kind: "delete",
       source: { projectId: "sample", documentTypeId: "game.graph", editor: "graph", path: "Graph/A.vbgraph" },
@@ -198,7 +198,7 @@ function verifyContractExamples(compiler) {
   }, "lifecycle module-owned delete target");
   assertInvalid(lifecycle, {
     action: "preview",
-    projectFile: "VisualBridge.project.vbjson",
+    projectFile: "VisualBridge.vbproject",
     operation: {
       kind: "delete",
       source: { projectId: "sample", documentTypeId: "game.graph", editor: "graph", path: "Graph/A.vbgraph" },

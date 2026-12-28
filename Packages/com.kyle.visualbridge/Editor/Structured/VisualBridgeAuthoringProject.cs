@@ -12,15 +12,17 @@ namespace VisualBridge.Editor
         public VisualBridgeAuthoringProject(
             string rootPath,
             string projectId,
+            string externRoot,
+            IReadOnlyList<VisualBridgeAuthoringTypeMetadata> typeMetadata,
             IReadOnlyList<string> documentRoots,
-            string moduleRoot,
             IReadOnlyList<VisualBridgeAuthoringModule> modules,
             IReadOnlyList<VisualBridgeAuthoringDocumentType> documentTypes)
         {
             RootPath = rootPath;
             ProjectId = projectId;
+            ExternRoot = externRoot;
+            TypeMetadata = typeMetadata;
             DocumentRoots = documentRoots;
-            ModuleRoot = moduleRoot;
             Modules = modules;
             DocumentTypes = documentTypes;
         }
@@ -29,10 +31,12 @@ namespace VisualBridge.Editor
 
         public string ProjectId { get; }
 
-        public IReadOnlyList<string> DocumentRoots { get; }
+        // 模块 bundle 和外置 metadata 相对于 Project File 的 externRoot。
+        public string ExternRoot { get; }
 
-        // 模块 bundle 根目录，相对于 Project File，可位于独立工具/插件目录。
-        public string ModuleRoot { get; }
+        public IReadOnlyList<VisualBridgeAuthoringTypeMetadata> TypeMetadata { get; }
+
+        public IReadOnlyList<string> DocumentRoots { get; }
 
         // 只做结构校验；documentTypes[].editor 与已加载模块的一致性校验延后到模块装载。
         public IReadOnlyList<VisualBridgeAuthoringModule> Modules { get; }
@@ -40,13 +44,50 @@ namespace VisualBridge.Editor
         public IReadOnlyList<VisualBridgeAuthoringDocumentType> DocumentTypes { get; }
     }
 
+    internal sealed class VisualBridgeAuthoringTypeMetadata
+    {
+        public VisualBridgeAuthoringTypeMetadata(string @namespace, string path)
+        {
+            Namespace = @namespace;
+            Path = path;
+        }
+
+        public string Namespace { get; }
+
+        public string Path { get; }
+    }
+
+    internal sealed class VisualBridgeAuthoringModuleExport
+    {
+        public VisualBridgeAuthoringModuleExport(string formatId, string outputRoot, string extension)
+        {
+            FormatId = formatId;
+            OutputRoot = outputRoot;
+            Extension = extension;
+        }
+
+        public string FormatId { get; }
+
+        public string OutputRoot { get; }
+
+        public string Extension { get; }
+    }
+
     // Project File v2 的模块条目。options 归模块所有，域配置（如 Table 行布局）从这里读取。
     internal sealed class VisualBridgeAuthoringModule
     {
-        public VisualBridgeAuthoringModule(string id, string entry, JObject options, string hash)
+        public VisualBridgeAuthoringModule(
+            string id,
+            string entry,
+            IReadOnlyList<VisualBridgeAuthoringTypeMetadata> typeMetadata,
+            VisualBridgeAuthoringModuleExport export,
+            JObject options,
+            string hash)
         {
             Id = id;
             Entry = entry;
+            TypeMetadata = typeMetadata;
+            Export = export;
             Options = options;
             Hash = hash;
         }
@@ -54,6 +95,10 @@ namespace VisualBridge.Editor
         public string Id { get; }
 
         public string Entry { get; }
+
+        public IReadOnlyList<VisualBridgeAuthoringTypeMetadata> TypeMetadata { get; }
+
+        public VisualBridgeAuthoringModuleExport Export { get; }
 
         public JObject Options { get; }
 
@@ -109,11 +154,12 @@ namespace VisualBridge.Editor
             RequireKeys(
                 root,
                 "$",
-                new[] { "formatVersion", "projectId", "documentRoots", "modules", "documentTypes" },
-                new[] { "providers", "moduleRoot" });
+                new[] { "formatVersion", "projectId", "externRoot", "typeMetadata", "documentRoots", "modules", "documentTypes" },
+                new[] { "providers" });
             var projectId = RequireIdentifier(root["projectId"], "$.projectId");
+            var externRoot = ReadExternRoot(root["externRoot"], "$.externRoot");
+            var typeMetadata = ReadTypeMetadata(root["typeMetadata"], "$.typeMetadata");
             var documentRoots = ReadRelativePaths(root["documentRoots"], "$.documentRoots", true, true);
-            var moduleRoot = root["moduleRoot"] == null ? "." : ReadModuleRoot(root["moduleRoot"], "$.moduleRoot");
             var modules = ReadModules(root["modules"]);
             var documentTypes = ReadDocumentTypes(root["documentTypes"]);
 
@@ -125,8 +171,9 @@ namespace VisualBridge.Editor
             return new VisualBridgeAuthoringProject(
                 Path.GetDirectoryName(Path.GetFullPath(projectPath)),
                 projectId,
+                externRoot,
+                typeMetadata,
                 documentRoots,
-                moduleRoot,
                 modules,
                 documentTypes);
         }
@@ -183,7 +230,7 @@ namespace VisualBridge.Editor
                     throw Error("compile.projectInvalidModule", path, "Expected an object.");
                 }
 
-                RequireKeys(value, path, new[] { "id", "entry" }, new[] { "options", "hash" });
+                RequireKeys(value, path, new[] { "id", "entry", "typeMetadata", "export" }, new[] { "options", "hash" });
                 var id = RequireIdentifier(value["id"], path + ".id");
                 if (!ids.Add(id))
                 {
@@ -200,6 +247,8 @@ namespace VisualBridge.Editor
                         $"Module entry must end with '{ModuleEntrySuffix}'.");
                 }
 
+                var typeMetadata = ReadTypeMetadata(value["typeMetadata"], path + ".typeMetadata");
+                var export = ReadModuleExport(value["export"], path + ".export");
                 JObject options = null;
                 if (value["options"] != null)
                 {
@@ -224,10 +273,62 @@ namespace VisualBridge.Editor
                     }
                 }
 
-                result.Add(new VisualBridgeAuthoringModule(id, entry, options, hash));
+                result.Add(new VisualBridgeAuthoringModule(id, entry, typeMetadata, export, options, hash));
             }
 
             return result;
+        }
+
+        private static IReadOnlyList<VisualBridgeAuthoringTypeMetadata> ReadTypeMetadata(JToken token, string path)
+        {
+            if (!(token is JArray array))
+            {
+                throw Error("compile.projectInvalidTypeMetadata", path, "Expected an array.");
+            }
+
+            var result = new List<VisualBridgeAuthoringTypeMetadata>(array.Count);
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            for (var index = 0; index < array.Count; index++)
+            {
+                var itemPath = $"{path}[{index}]";
+                if (!(array[index] is JObject value))
+                {
+                    throw Error("compile.projectInvalidTypeMetadata", itemPath, "Expected an object.");
+                }
+
+                RequireKeys(value, itemPath, new[] { "namespace", "path" }, Array.Empty<string>());
+                var @namespace = RequireIdentifier(value["namespace"], itemPath + ".namespace");
+                var metadataPath = RequireString(value["path"], itemPath + ".path");
+                ValidateRelativePath(metadataPath, itemPath + ".path", false);
+                if (!keys.Add(@namespace + "\u0000" + metadataPath))
+                {
+                    throw Error("compile.projectDuplicateTypeMetadata", itemPath, "Duplicate type metadata entry.");
+                }
+
+                result.Add(new VisualBridgeAuthoringTypeMetadata(@namespace, metadataPath));
+            }
+
+            return result;
+        }
+
+        private static VisualBridgeAuthoringModuleExport ReadModuleExport(JToken token, string path)
+        {
+            if (!(token is JObject value))
+            {
+                throw Error("compile.projectInvalidModuleExport", path, "Expected an object.");
+            }
+
+            RequireKeys(value, path, new[] { "formatId", "outputRoot", "extension" }, Array.Empty<string>());
+            var formatId = RequireIdentifier(value["formatId"], path + ".formatId");
+            var outputRoot = RequireString(value["outputRoot"], path + ".outputRoot");
+            ValidateRelativePath(outputRoot, path + ".outputRoot", true);
+            var extension = RequireString(value["extension"], path + ".extension");
+            if (!Regex.IsMatch(extension, @"^\.[A-Za-z0-9][A-Za-z0-9._-]*$", RegexOptions.CultureInvariant))
+            {
+                throw Error("compile.projectInvalidModuleExport", path + ".extension", "Expected a file extension beginning with '.'.");
+            }
+
+            return new VisualBridgeAuthoringModuleExport(formatId, outputRoot, extension);
         }
 
         private static IReadOnlyList<VisualBridgeAuthoringDocumentType> ReadDocumentTypes(JToken token)
@@ -499,7 +600,7 @@ namespace VisualBridge.Editor
             }
         }
 
-        private static string ReadModuleRoot(JToken token, string path)
+        private static string ReadExternRoot(JToken token, string path)
         {
             var value = RequireString(token, path);
             if (string.IsNullOrWhiteSpace(value)
@@ -509,11 +610,11 @@ namespace VisualBridge.Editor
                 || value.Contains(":")
                 || value.Any(char.IsControl))
             {
-                throw Error("compile.projectInvalidPath", path, "Expected a normalized relative module root using '/' separators.");
+                throw Error("compile.projectInvalidPath", path, "Expected a normalized relative externRoot using '/' separators.");
             }
-            if (value.Split('/').Any(segment => segment.Length == 0 || (segment == "." && value != ".")))
+            if (value.Split('/').Any(segment => segment.Length == 0))
             {
-                throw Error("compile.projectInvalidPath", path, "Expected a normalized relative module root using '/' separators.");
+                throw Error("compile.projectInvalidPath", path, "Expected a normalized relative externRoot using '/' separators.");
             }
 
             return value;
@@ -596,8 +697,9 @@ namespace VisualBridge.Editor
                 throw Error(
                     "compile.projectUnsupportedVersion",
                     path,
-                    "Expected integer formatVersion 2. Projects using formatVersion 1 must add the required 'modules' array "
-                    + "and move the top-level 'tableLayout' into the 'visualbridge.table' module's 'options.tableLayout'.");
+                    "Expected integer formatVersion 2. Projects using formatVersion 1 must add externRoot, typeMetadata, "
+                    + "the required modules array with typeMetadata/export fields, and move the top-level 'tableLayout' into "
+                    + "the 'visualbridge.table' module's 'options.tableLayout'.");
             }
         }
 

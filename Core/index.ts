@@ -13,7 +13,6 @@ export * from "./Form/field";
 export * from "./Ordering/canonicalJson";
 export * from "./Ordering/ordinal";
 export * from "./Project/projectFile";
-export type * from "./Project/projectPath";
 export * from "./Project/projectMatcher";
 export * from "./Project/projectOperation";
 export type * from "./Metadata/typeMetadata";

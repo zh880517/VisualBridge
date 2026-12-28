@@ -2,13 +2,13 @@
 
 ## 1. 目标与边界
 
-Project Settings 是 `VisualBridge.project.vbjson` 的结构化编辑入口，Catalog Browser 是 Catalog Registry 的只读检查入口。二者共同解决文件路由、Catalog 绑定、来源状态与工程扩展配置，但不把 Catalog 变成手写业务数据，也不实现 Unity Catalog Exporter、Importer、Runtime 或 Debug。
+Project Settings 是 `VisualBridge.vbproject` 的结构化编辑入口，Catalog Browser 是 Catalog Registry 的只读检查入口。二者共同解决文件路由、Catalog 绑定、来源状态与工程扩展配置，但不把 Catalog 变成手写业务数据，也不实现 Unity Catalog 生成、Importer、Runtime 或 Debug。
 
 正式 Authoring 文件仍由 Project 的 Document Type 声明识别；扩展名没有全局固定表。Catalog 文件由外部工具生成或维护，Catalog Browser 只读取、解析和报告，不执行写入。
 
 ## 2. Project File
 
-Project 根目录用固定文件名 `VisualBridge.project.vbjson` 标识。格式版本为 `2`，字段含义如下：
+Project 根目录用固定文件名 `VisualBridge.vbproject` 标识。格式版本为 `2`，字段含义如下：
 
 - `projectId`：Workspace 内无重复的稳定 Project ID。
 - `documentRoots`：Project 相对的可编辑根目录；`.` 表示 Project 根本身。
@@ -73,7 +73,7 @@ Project File Parser 负责结构、未知字段、重复 ID、重复路径、重
 
 ```mermaid
 flowchart TD
-  A[发现 VisualBridge.project.vbjson] --> B[严格解析 Project File]
+  A[发现 VisualBridge.vbproject] --> B[严格解析 Project File]
   B -->|失败| P[发布 Project Problems]
   B --> C[规范化相对路径]
   C --> D[检查路径存在与根目录边界]
@@ -152,7 +152,7 @@ sequenceDiagram
 - `current`：Catalog 内容来自 `sourceHash` 指定的来源快照。
 - `stale`：Catalog 仍来自 `sourceHash`，但外部系统已报告不同的 `currentSourceHash`。两个 Hash 相同会被 Parser 拒绝。
 
-当前 Unity 侧的 Structured、Entity、Graph 与 Table 四个 Catalog Exporter 负责计算并更新各自受管 Catalog 的来源状态，并复用同一 internal 共享实现；VS Code 与 MCP 不扫描或解释 C# 来自行推测 Hash。Editor Bridge 与 Runtime Bridge 都不得改变这项 ownership。Catalog 类型内部已有的 `source.providerId`/`typeName` 是类型导航元数据，与顶层 Catalog 来源快照不是同一概念。
+当前 Unity 侧的 Structured、Entity、Graph 与 Table Compiler 读取项目提供的 Catalog 并校验来源状态；VS Code 与 MCP 不扫描或解释 C# 来自行推测 Hash。Editor Bridge 与 Runtime Bridge 都不得改变这项 ownership。Catalog 类型内部已有的 `source.providerId`/`typeName` 是类型导航元数据，与顶层 Catalog 来源快照不是同一概念。
 
 ## 6. Catalog Browser
 
@@ -183,7 +183,7 @@ flowchart LR
 
 ## 7. 使用步骤
 
-1. 打开包含 `VisualBridge.project.vbjson` 的 Workspace。
+1. 打开包含 `VisualBridge.vbproject` 的 Workspace。
 2. 运行 **VisualBridge: Open Project Settings**，或在 Catalogs 视图点击齿轮按钮。
 3. 编辑 Project ID、根目录、Document Type、glob、Catalog、模块（含 `visualbridge.table` 的 `options.tableLayout`，以 JSON 编辑）或 Provider；列表可拖动排序，功能按钮使用统一图标。新增 Provider/模块时先完成 Draft 的入口与配置，再按勾选图标提交。
 4. 页面显示“配置有效”后使用普通 VS Code 保存；若报告归属、路径或 Catalog 错误，权威文本不会被无效 Operation 改写。

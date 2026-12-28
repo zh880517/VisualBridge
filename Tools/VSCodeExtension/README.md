@@ -2,7 +2,7 @@
 
 本包是 VisualBridge 的 VS Code Host Adapter。扩展只在本地工作区发现并验证 `Config/VisualBridge.vbproject` 后建立 Project 功能；Graph、Entity、Structured 和 Table 的 Parser、Catalog、Operation、Validator、Reference 与 Serializer 来自共享 Core 与各领域模块（`Modules/*.vbmodule.js`），不在 Extension Host 中复制领域规则。
 
-当前 VSIX 是私有 `UNLICENSED` 产物，不通过 Marketplace 分发。Unity 侧的离线领域链（Structured/Entity/Graph Catalog 生成，Structured/Entity/Graph/Table 编译产物生成与检查）、最小 Editor Bridge 与 Runtime Bridge 服务器已在 Unity Package 中实现；本扩展宿主承载 Editor Bridge 服务器（本机 NDJSON，open/reveal），并通过 Runtime Bridge 协议枚举/连接 Runtime 实例（快照、租约、Source 映射），Graph 执行观察经同一条连接的统一调试通道（ch1）。Debug 面为 `visualbridge-runtime` DAP 只检查适配器（attach 型：单伪线程、文档快照变量树与漂移信息），能力声明如实为空：不支持断点/单步/求值——这是 VB-UX-11 冻结的设计边界，项目方已明确不做断点，Graph 执行过程只观察不中断；执行实例的实时跟踪与时间轴回放在 Graph 编辑器页内完成，不经 DAP。
+当前 VSIX 是私有 `UNLICENSED` 产物，不通过 Marketplace 分发。Unity 侧读取项目提供的 Catalog 并执行 Structured/Entity/Graph/Table 编译；最小 Editor Bridge 与 Runtime Bridge 服务器已在 Unity Package 中实现。本扩展宿主承载 Editor Bridge 服务器（本机 NDJSON，open/reveal），并通过 Runtime Bridge 协议枚举/连接 Runtime 实例（快照、租约、Source 映射），Graph 执行观察经同一条连接的统一调试通道（ch1）。Debug 面为 `visualbridge-runtime` DAP 只检查适配器（attach 型：单伪线程、文档快照变量树与漂移信息），能力声明如实为空：不支持断点/单步/求值——这是 VB-UX-11 冻结的设计边界，项目方已明确不做断点，Graph 执行过程只观察不中断；执行实例的实时跟踪与时间轴回放在 Graph 编辑器页内完成，不经 DAP。
 
 目标项目不保存 VSIX。正式安装从 GitHub Release 清单获取 VSIX 资产：
 
@@ -157,4 +157,4 @@ npm run test:vscode:cli
 
 VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
 
-Unity ConfigExport、Catalog Exporter、Unity 配置导出 CLI 和 NDJSON 导出协议已移除。Unity 保留 Compiler 对外置 metadata 和 CLI 产物的消费能力。
+Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物。

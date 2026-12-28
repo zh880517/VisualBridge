@@ -2,7 +2,7 @@
 
 ## 1. 文档定位
 
-本手册面向在 Unity 工程中使用 VisualBridge 的开发者，覆盖环境要求、Integration Profile 配置、四领域（Structured / Entity / Graph / Table）的 Catalog Export 与 Compile（Table 仅 Compile）、Runtime Bridge（Play 模式状态与事件）、日志、冲突恢复与 Editor Bridge 使用。设计与冻结决策以 [Unity Editor 接入架构](UnityIntegrationArchitecture.md) 为准；Editor 切片的历史任务顺序与验证门槛见已归档的 [Unity Editor 接入任务清单](Archive/UnityIntegrationRoadmap.md)，领域扩展与 Runtime 接入的历史任务进度见已归档的 [Unity 领域扩展与 Runtime 接入任务清单](Archive/UnityDomainAndRuntimeRoadmap.md)；当前未实现能力见 [Backlog](Backlog.md)。当前已落地范围为四领域 offline Catalog Export/Compile、Editor Bridge（open/reveal）与本机 Runtime Bridge（Play 模式产物快照、变更事件、调试租约与 Source 映射）；Graph 执行观察经统一调试通道，见 [`DebugArchitecture.md`](DebugArchitecture.md)。
+本手册面向在 Unity 工程中使用 VisualBridge 的开发者，覆盖环境要求、Integration Profile 配置、外部 Catalog 校验、四领域 Compile、Runtime Bridge、日志、冲突恢复与 Editor Bridge。Unity 不生成 Catalog，项目侧提交的 Catalog 由 Unity Compiler 读取和校验。设计与冻结决策以 [Unity Editor 接入架构](UnityIntegrationArchitecture.md) 为准；当前未实现能力见 [Backlog](Backlog.md)。
 
 ## 2. 系统要求与兼容矩阵
 
@@ -34,16 +34,16 @@ code --install-extension .\Tools\VSCodeExtension\artifacts\visualbridge.vsix --f
 ```
 
 2. Unity 侧：本仓库开发宿主即 `UnityProject/`，Package Manager 直接解析本地 `Packages/com.kyle.visualbridge`。第三方工程以嵌入方式安装（复制整个 `Packages/com.kyle.visualbridge` 目录），并按第 4 节配置 Profile。
-3. 打开 VS Code 时使用包含 Authoring Project（`VisualBridge.project.vbjson`）的工作区；样例见 [Pre-Unity Authoring 样例](../Samples/PreUnityAuthoring/README.md)。
+3. 打开 VS Code 时使用包含 Authoring Project（`VisualBridge.vbproject`）的工作区；样例见 [Pre-Unity Authoring 样例](../Samples/PreUnityAuthoring/README.md)。
 
 ## 4. Integration Profile 配置
 
-Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，V1 结构如下（示例取开发宿主实际配置中的 Structured export unit；该宿主另声明 `sample.unity.entity`（输出 `.vbentitycatalog`）与 `sample.unity.graph`（输出 `.vbgraphcatalog`）两个 export unit，字段形状相同）：
+Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，`catalogExports` 只登记项目提供的 Catalog 文件和需要绑定的 Structured/Entity 类型：
 
 ```text
 {
   "formatVersion": 1,
-  "authoringProject": "VisualBridgeAuthoring/VisualBridge.project.vbjson",
+  "authoringProject": "VisualBridgeAuthoring/VisualBridge.vbproject",
   "catalogExports": [
     {
       "catalogId": "sample.unity.gameplay",
@@ -60,32 +60,17 @@ Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，V1 结构如�
 
 - `formatVersion` 必须为 `1`（`profile.unsupportedVersion`）。
 - V1 只关联一个 Unity Project 内的 Authoring Project；路径从 Unity Project root 解析，拒绝绝对路径、冒号、反斜杠、空/`.`/`..` segment 与盘符别名（`profile.invalidPath`），解析后离开 project root 报 `profile.pathOutsideProject`，祖先段 symlink/reparse-point 报 `profile.symlinkForbidden`。
-- `catalogExports[].output` 必须以 `.vbstructuredcatalog`、`.vbentitycatalog` 或 `.vbgraphcatalog` 结尾，否则报 `profile.invalidCatalogOutput`；扩展名决定导出路由（Structured / Entity / Graph Exporter）；catalogId、输出路径与物理同一文件均不得重复（`profile.duplicateCatalogId` / `profile.duplicateOutput` / `profile.duplicatePhysicalOutput`）。
+- `catalogExports[].output` 必须以 `.vbstructuredcatalog`、`.vbentitycatalog`、`.vbgraphcatalog` 或 `.vbtablecatalog` 结尾，否则报 `profile.invalidCatalogOutput`；Catalog ID、输出路径与物理同一文件均不得重复（`profile.duplicateCatalogId` / `profile.duplicateOutput` / `profile.duplicatePhysicalOutput`）。
 - `compileOutputRoot` 在 Compiler V1 必须恰为 `Library/VisualBridge/Compiled`（`compile.outputRootMismatch`）。
 - JSON 必须严格 UTF-8，不允许注释、尾随内容或重复键（`profile.invalidJson`）。
 
-修改 Profile 后无需额外注册：Export/Compile 每次从 Profile 显式解析，不使用进程级缓存或全局状态。
+修改 Profile 后无需额外注册，Compiler 每次从 Profile 显式解析，不使用进程级缓存或全局状态。
 
-## 5. 领域 Catalog Export 与 Compile
+## 5. 四领域 Compile
 
-四个领域共用第 4 节的 Integration Profile、同一编译输出根与同一套退出码语义（`0` 成功、`1` 执行失败、`2` 表示 Check 发现 drift）；Structured、Entity、Graph 和 Table 都有 Catalog Export 与 Compile。Runtime Bridge 见第 6 节，Editor Bridge 见第 7 节。
+四个领域共用第 4 节的 Integration Profile、项目提供的 Catalog、同一编译输出根与同一套退出码语义（`0` 成功、`1` 执行失败、`2` 表示 Check 发现 drift）。Runtime Bridge 见第 6 节，Editor Bridge 见第 7 节。
 
-### 5.1 Structured Catalog Export
-
-C# 类型通过 `VisualBridge.Runtime` 的 attribute 显式标注（`VisualBridgeStructuredCatalog`、`VisualBridgeStructuredConfig`、`VisualBridgeField`，完整字段见 [Package README](../Packages/com.kyle.visualbridge/README.md)）。导出入口：
-
-- 菜单：**Tools / VisualBridge / Generate Structured Catalogs**
-- batchmode：`VisualBridge.Editor.VisualBridgeStructuredCatalogBatch.Generate` / `.Check`
-
-语义：
-
-- **Generate** 从当前程序集快照确定性重写 Catalog 文件（`.vbstructuredcatalog`），并提交 `sourceHash`；不执行配置类型构造函数。
-- **Check** 只读对比，内容漂移时退出码 `2`；执行失败 `1`；一致 `0`。菜单与 batch 复用同一 Exporter 服务。
-- 常见错误：`catalog.typeNotFound`（Profile 引用的类型不存在）、`catalog.identityConflict`（稳定 ID 冲突）、`catalog.invalidDefault` / `catalog.invalidReference`（metadata 声明不一致）、`catalog.staticFieldUnsupported`、`catalog.polymorphismUnsupported`。
-
-Catalog 提交进版本库后由 VS Code 侧作为来源消费；Exporter 是 Catalog 的唯一生成方，禁止手工编辑。
-
-### 5.2 Structured Compile
+### 5.1 Structured Compile
 
 输入是 Authoring Project（Project File + Structured 文档）+ 已提交 Catalog + Integration Profile。入口：
 
@@ -103,47 +88,31 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 行为与恢复语义：
 
 - 编译按 Document Type 唯一路由；产物、mapping 与 manifest 以原子方式提交，失败不破坏上次有效产物，残留备份保留在目标旁供人工恢复。
-- `compile.catalogDrift` 表示 Catalog 与程序集快照不一致，先重跑 Catalog Generate；`compile.inputChanged` 表示编译期间输入变化，直接重跑即可；`compile.outputCollision` / `compile.documentOutsideRoot` 属于配置错误，检查 Profile 与 Project File。
+- `compile.catalogDrift` 表示 Catalog 与当前绑定类型不一致；修正项目提供的 Catalog 或 Profile 后重跑即可。`compile.inputChanged` 表示编译期间输入变化，直接重跑即可；`compile.outputCollision` / `compile.documentOutsideRoot` 属于配置错误，检查 Profile 与 Project File。
 - Compiler 不修改 Authoring Project/File/Document；所有写操作只发生在编译输出根内。
 
-### 5.3 Entity Catalog Export
-
-Entity 领域的 Catalog 导出与 Structured 共用 Profile 与验证门槛，按输出扩展名路由到 `VisualBridgeEntityCatalogExporter`：
-
-- metadata：assembly 级 `VisualBridgeEntityCatalog(catalogId, title)` 与 `VisualBridgeEntityComponentGroup(catalogId, id, title)`；类型级 `VisualBridgeEntityType(catalogId, id, title, AllowedComponentGroupIds)` 与 `VisualBridgeEntityComponent(catalogId, id, title, groupId, MenuPath)`；字段沿用共享的 `VisualBridgeField`。
-- 入口：菜单 **Tools / VisualBridge / Generate Entity Catalogs**；batchmode `VisualBridge.Editor.VisualBridgeEntityCatalogBatch.Generate` / `.Check`（退出码 `0`/`1`/`2` 同 Structured）。
-- 语义：Generate 确定性输出 `{componentGroups, entityTypes, componentTypes}` 的 Entity Catalog V1（`.vbentitycatalog`）；三类身份（id+aliases）单 catalog 内唯一、跨 catalog 全局唯一；`groupId` 与 `allowedComponentGroupIds` 必须引用同 catalog 声明的组；entity catalog 输出必须被 Authoring Project 中 `editor == "entity"` 的 DocumentType 声明（`profile.catalogNotDeclared`）。
-
-### 5.4 Entity Compile
+### 5.2 Entity Compile
 
 `.vbentity` 文档由 `VisualBridgeEntityCompiler` 编译到同一输出根：
 
 - 入口：菜单 **Tools / VisualBridge / Generate Entity Compiled Data**、**Check Entity Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
-- 前置：Entity Catalog Check 必须无 drift（`compile.catalogDrift`），否则先重跑 Catalog Generate 并提交。
+- 前置：Entity Catalog 必须可读取且通过校验（`compile.catalogDrift` 表示输入 Catalog 与绑定类型不一致）。
 - 语义：文档按 entity DocumentType 唯一路由；`entityTypeId`/`componentTypeId` 必须在声明的 Catalog 中唯一解析，组件组必须在 entityType 的 `allowedComponentGroupIds` 白名单内（空白名单即全不允许）；缺失字段以 Catalog 默认值物化进产物；产物布局与 Structured 相同（`documents/`、`mappings/`），但使用独立的 `manifest.entity.json`，两套编译互不接管对方托管集。失败不破坏上次有效产物；stale 产物在 Generate 时清理、Check 时计为 drift。
 
-### 5.5 Graph Catalog Export
-
-Graph 领域的 Catalog 导出按 `.vbgraphcatalog` 扩展名路由到 `VisualBridgeGraphCatalogExporter`，输出 Graph Catalog V4（不接受旧版本）：
-
-- metadata：assembly 级 `VisualBridgeGraphCatalog(catalogId, title)` 与 `VisualBridgeGraphDataType(id, title)`（可选 Color/Accepts）；类型级 `VisualBridgeGraphType`（Usage/SupportedCatalogIds/PortConnectionInput/Output/AllowedNodeTypeIds/Tags/Traits/AllowSubgraphs/AllowedSubgraphTypeIds）、`VisualBridgeNodeType`（category/MenuPath/Tags/Traits/SubgraphGraphTypeIds）与 graphType 类上的 `VisualBridgeGraphNodeConstraint`/`VisualBridgeGraphInitialNode`；字段级 `VisualBridgePort`（flow/data 端口，data 端口 DataTypeId 由 CLR 类型推导）与 `VisualBridgeDynamicPortGroup`（List<T> 动态端口组，list/element 模式）。
-- 入口：菜单 **Tools / VisualBridge / Generate Graph Catalogs**；batchmode `VisualBridge.Editor.VisualBridgeGraphCatalogBatch.Generate` / `.Check`。
-- 语义：graphType/nodeType/dataType 身份全局无歧义；C# 全名只进 `source.typeName`；typed subgraph 节点禁止 flow 端口；端口与字段分离（同字段双声明报错）；三方 parity fixture（AJV / Unity 校验器 / 扩展宿主）锁定契约。
-
-### 5.6 Graph Compile
+### 5.3 Graph Compile
 
 `.vbflow` 等 graph 文档由 `VisualBridgeGraphCompiler` 编译：
 
 - 入口：菜单 **Tools / VisualBridge / Generate Graph Compiled Data**、**Check Graph Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
-- 前置：Graph Catalog Check 无 drift（`compile.catalogDrift`）。
+- 前置：Graph Catalog 必须可读取且通过校验（`compile.catalogDrift` 表示输入 Catalog 与绑定类型不一致）。
 - 语义：文档按 graph DocumentType 唯一路由（不要求 documentType.id 对应 graphType——root 图的 `graphTypeId` 自行解析校验）；VS Code 侧的全部 error 级文档校验在编译器为 fail-closed（身份唯一、边方向/kind/dataType/连接上限、节点允许性、subgraph 白名单与调用类型匹配、实例约束、动态端口、接口端口），warning 级类型别名静默 canonical 化进产物；缺失节点/图属性物化 Catalog 默认值（mapping 记 `origin: metadataDefault`）。
 - 产物：`documents/{projectId}/{documentTypeId}/{documentId}.vbcompiled.json`（保留节点 position 与 subgraphId，节点/边按 id 排序）+ mapping + `manifest.graph.json`，与其他三域 manifest 共存。
 
-### 5.7 Table Compile（CSV family）
+### 5.4 Table Compile（CSV family）
 
-Table Catalog 由 Unity Editor 侧的 Table Exporter 生成，VS Code、MCP 和 Table Compiler 只读取生成的 `.vbtablecatalog`；Unity 只编译 CSV family 文档（`.xlsx` 以 `table.xlsxUnsupported` 拒绝——OOXML 解析不在 V1 依赖边界内）：
+Table Catalog 由项目侧提供，VS Code、MCP 和 Table Compiler 只读取 `.vbtablecatalog`；Unity 只编译 CSV family 文档（`.xlsx` 以 `table.xlsxUnsupported` 拒绝——OOXML 解析不在 V1 依赖边界内）：
 
-- Catalog 入口：菜单 **Tools / VisualBridge / Generate Table Catalogs**；batchmode `VisualBridge.Editor.VisualBridgeTableCatalogBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。编译入口：菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
+- 编译入口：菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
 - 前置：Project File 需在 `id` 为 `visualbridge.table` 的模块里声明 `options.tableLayout {nameKeyRow, dataStartRow}`（缺失报 `compile.tableLayoutMissing`，形状非法报 `compile.projectInvalidTableLayout`）；table documentType 的 id 必须在其声明 catalog 中唯一解析到 tableType。
 - 语义：nameKey 列映射、cell encoding（scalar/json/delimited）、key column 与 rowId（`{sheetDefinitionId}:{物理名}:key-{值}`）、跨分区有效行去重（error/keepFirst/keepLast）全部复刻 VS Code 权威语义；产物按 documentType 聚合为 `documents/{projectId}/{documentTypeId}/{tableTypeId}.vbcompiled.json` + mapping + `manifest.table.json`。
 - 注意：Project File 任何变更都会改变 `projectSha256`，四个编译器（Structured/Entity/Graph/Table）都会按输入 Hash 报 drift，需统一重新 Generate。
@@ -188,7 +157,7 @@ Unity 侧操作：
 | 场景 | 现象 | 恢复 |
 | --- | --- | --- |
 | 编译失败 | 退出码 `1`，日志含 `compile.*` | 上次有效产物未被破坏；修复原因后重跑 Generate。 |
-| Catalog drift | Catalog Check 退出码 `2` | C# metadata 已变更，重跑 Catalog Generate 并提交新 Catalog。 |
+| Catalog drift | Compile Check 退出码 `2` | 项目提供的 Catalog、Profile 或 Authoring 输入发生变化，修正输入后重跑 Compile Generate。 |
 | Authoring 文档外部修改 | VS Code 编辑器提示外部修改冲突 | 按 [Authoring 使用手册](AuthoringUserGuide.md)的冲突恢复流程处理；Unity 侧下次编译自动读取新内容。 |
 | Editor Bridge 记录陈旧 | 窗口列表为空或报 stale | VS Code 窗口仍在则等待下一次心跳；已关闭则重新打开工作区。 |
 | Runtime Bridge 记录陈旧 | 实例列表为空或标记 `runtime.staleRecord` / `runtime.deadPid` | Unity 仍在 Play 模式则等待下一次心跳（每秒 touch）；已退出 Play 模式则记录应已被删除，重新进入 Play 模式即可。 |
@@ -196,7 +165,7 @@ Unity 侧操作：
 
 ## 10. 验证门槛命令
 
-以下 PowerShell 命令逐条执行刷新/导入、Structured/Entity/Graph 的 Catalog Generate 与 Check、Structured/Entity/Table/Graph 的 Compile Generate 与 Check，以及 EditMode tests（与仓库 README 的 Unity 门槛命令一致）；日志与测试结果写入临时目录，不进入产品 diff：
+以下 PowerShell 命令逐条执行刷新/导入、Structured/Entity/Table/Graph 的 Compile Generate 与 Check，以及 EditMode tests；日志与测试结果写入临时目录，不进入产品 diff：
 
 ```powershell
 $unityProject = (Resolve-Path .\UnityProject).Path
@@ -212,18 +181,10 @@ $unityEditor = if ($env:VISUALBRIDGE_UNITY_EDITOR) {
 if (!(Test-Path -LiteralPath $unityEditor)) { throw "Unity Editor not found at $unityEditor" }
 
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -logFile "$env:TEMP\visualbridge-refresh.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCatalogBatch.Generate -logFile "$env:TEMP\visualbridge-catalog-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCatalogBatch.Check -logFile "$env:TEMP\visualbridge-catalog-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCatalogBatch.Generate -logFile "$env:TEMP\visualbridge-entity-catalog-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCatalogBatch.Check -logFile "$env:TEMP\visualbridge-entity-catalog-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeGraphCatalogBatch.Generate -logFile "$env:TEMP\visualbridge-graph-catalog-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeGraphCatalogBatch.Check -logFile "$env:TEMP\visualbridge-graph-catalog-check.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-compile-generate.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Check -logFile "$env:TEMP\visualbridge-compile-check.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-entity-compile-generate.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Check -logFile "$env:TEMP\visualbridge-entity-compile-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCatalogBatch.Generate -logFile "$env:TEMP\visualbridge-table-catalog-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCatalogBatch.Check -logFile "$env:TEMP\visualbridge-table-catalog-check.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-table-compile-generate.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCompilerBatch.Check -logFile "$env:TEMP\visualbridge-table-compile-check.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-graph-compile-generate.log"
@@ -231,9 +192,9 @@ if (!(Test-Path -LiteralPath $unityEditor)) { throw "Unity Editor not found at $
 & $unityEditor -batchmode -nographics -runTests -testPlatform EditMode -projectPath $unityProject -testResults "$env:TEMP\visualbridge-editmode.xml" -logFile "$env:TEMP\visualbridge-editmode.log"
 ```
 
-Catalog 与 Compiler batch 统一返回 `0` 表示成功、`1` 表示执行失败、`2` 表示 Check 发现 drift；退出码之外还必须审计日志与 EditMode XML（见第 8 节）。
+Compiler batch 统一返回 `0` 表示成功、`1` 表示执行失败、`2` 表示 Check 发现 drift；退出码之外还必须审计日志与 EditMode XML（见第 8 节）。
 
-Node 侧配套门槛：`npm run check`、`npm test`、`npm run build`、`npm run package:vscode`、`npm run test:vscode:host`、`npm run test:vscode:cli`、`npm run check:docs`、`npm run test:bridge-e2e`、`npm run test:runtime-e2e`，以及 `dotnet build .\UnityProject\Assembly-CSharp-Editor.csproj` 快速编译检查。完整矩阵与发布边界见 [Release Quality](ReleaseQuality.md)。
+Node 侧配套门槛：`npm run check`、`npm test`、`npm run build`、`npm run package:vscode`、`npm run test:vscode:host`、`npm run test:vscode:cli`、`npm run check:docs`、`npm run test:bridge-e2e`、`npm run test:runtime-e2e`，以及 `dotnet build .\UnityProject\VisualBridge.Editor.csproj` 快速编译检查。完整矩阵与发布边界见 [Release Quality](ReleaseQuality.md)。
 
 ## 11. 已知限制
 

@@ -4,7 +4,7 @@
  * 只有三个来源参与判定，Tool 参数无法提权：
  * 1. `VISUALBRIDGE_MODULES_ENABLED` 环境变量（只接受 `0` / `1` / 未设置）；
  * 2. Project File 的 `modules[]` 声明；
- * 3. 模块 entry 先按 Project File 的 `moduleRoot` 解析，再要求 realpath 落在
+ * 3. 模块 entry 先按 Project File 的 `externRoot` 解析，再要求 realpath 落在
  *    `VISUALBRIDGE_WORKSPACE` 内（拒绝 junction/symlink 逃逸）。
  *
  * 与 Provider 授权相互独立：模块授权失败只影响该 editor 的领域请求。
@@ -71,9 +71,9 @@ export async function verifyModuleEntry(
   workspaceRoot: string,
 ): Promise<ModuleEntryVerification> {
   const trustedRoot = await workspaceRealPath(workspaceRoot);
-  const moduleRoot = path.resolve(project.projectRoot, ...(project.definition.moduleRoot ?? ".").split("/"));
-  const lexical = path.resolve(moduleRoot, ...moduleDefinition.entry.split("/"));
-  const lexicalIssue = containmentIssue(project, moduleDefinition, trustedRoot, lexical, "entry", "module.invalidPath");
+  const externRoot = path.resolve(project.projectRoot, ...project.definition.externRoot.split("/"));
+  const lexical = path.resolve(externRoot, ...moduleDefinition.entry.split("/"));
+  const lexicalIssue = containmentIssue(moduleDefinition, trustedRoot, lexical, "entry", "module.invalidPath");
   if (lexicalIssue !== undefined) {
     return { status: "untrusted", diagnostics: [lexicalIssue] };
   }
@@ -89,7 +89,6 @@ export async function verifyModuleEntry(
   }
   // 别名判定必须与真实根比较：workspace 本身可能就是 junction（例如托管测试的工作区夹具）。
   const resolvedIssue = containmentIssue(
-    project,
     moduleDefinition,
     trustedRoot,
     resolved,
@@ -175,7 +174,6 @@ function entryUnreadable(
 }
 
 function containmentIssue(
-  project: ProjectContext,
   moduleDefinition: ProjectModuleDefinition,
   workspaceRoot: string,
   candidate: string,

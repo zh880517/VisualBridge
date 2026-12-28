@@ -39,7 +39,7 @@ test("bundle publication replaces exactly one marker and discards superseded or 
     await mkdir(directory);
     await writeFile(path.join(directory, entry), code.replaceAll("Fixture", name));
     return {
-      rootUri: uri(directory), markerUri: uri(path.join(directory, "VisualBridge.project.vbjson")),
+      rootUri: uri(directory), markerUri: uri(path.join(directory, "VisualBridge.vbproject")),
       definition: {
         formatVersion: 2, projectId: name, externRoot: ".", typeMetadata: [], documentRoots: ["Docs"], modules: [moduleDefinition()],
         documentTypes: [{ id: "sample", editor: "fixture", include: ["Docs/*"], exclude: [], catalogs: [] }],

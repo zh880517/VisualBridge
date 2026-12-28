@@ -2,7 +2,7 @@
 import type { DocumentDiagnostic } from "@visualbridge/module-sdk";
 import type { GraphCatalogRegistry } from "../graphCatalog";
 import { error } from "./diagnostics";
-import type { GraphDefinition, GraphDocument, GraphNode, GraphSubgraphNode } from "./types";
+import type { GraphDefinition, GraphDocument, GraphSubgraphNode } from "./types";
 import { validateCardinality, validateSemanticDuplicateConnections, validateSemanticEdge } from "./validationEdges";
 import {
   validateAtomicNode,

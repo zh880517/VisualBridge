@@ -53,7 +53,6 @@ export async function createProviderFixture(options = {}) {
     cp(providerFixtureSource, projectRoot, { recursive: true }),
     mkdir(stateDirectory, { recursive: true }),
   ]);
-  await rm(path.join(projectRoot, "VisualBridge.project.vbjson"), { force: true });
   const rewriteSource = options.rewriteSourceRelative === undefined
     ? options.rewriteSource
     : resolveFixtureRelativePath(projectRoot, options.rewriteSourceRelative, "rewriteSourceRelative");

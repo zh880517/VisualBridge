@@ -46,6 +46,21 @@ test("accepts a declared hash that matches the bundle bytes", async () => {
   });
 });
 
+test("resolves an entry relative to an externRoot sibling directory", async () => {
+  await withWorkspace(async ({ workspaceRoot, projectRoot }) => {
+    const externRoot = path.join(workspaceRoot, "VisualBridgeTools");
+    await writeEntry(externRoot, BUNDLE);
+    const verification = await verifyModuleEntry(
+      context(projectRoot, { externRoot: "../VisualBridgeTools" }),
+      declaration(),
+      workspaceRoot,
+    );
+    assert.equal(verification.status, "loaded");
+    assert.equal(verification.sha256, sha256(BUNDLE));
+    assert.deepEqual(verification.diagnostics, []);
+  });
+});
+
 test("rejects a declared hash that does not match the bundle bytes", async () => {
   await withWorkspace(async ({ workspaceRoot, projectRoot }) => {
     await writeEntry(projectRoot, BUNDLE);
@@ -156,18 +171,20 @@ async function withWorkspace(action) {
   }
 }
 
-function context(projectRoot) {
+function context(projectRoot, definitionOverrides = {}) {
   return {
-    projectFile: "GraphSemanticProject/VisualBridge.project.vbjson",
-    absoluteProjectFile: path.join(projectRoot, "VisualBridge.project.vbjson"),
+    projectFile: "GraphSemanticProject/VisualBridge.vbproject",
+    absoluteProjectFile: path.join(projectRoot, "VisualBridge.vbproject"),
     projectRoot,
     definition: {
       formatVersion: 2,
       projectId: "ModuleAuthorizationUnit",
+      externRoot: ".",
       documentRoots: [],
       modules: [declaration()],
       documentTypes: [],
       providers: [],
+      ...definitionOverrides,
     },
   };
 }

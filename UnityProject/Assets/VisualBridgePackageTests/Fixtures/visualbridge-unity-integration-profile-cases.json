@@ -5,7 +5,7 @@
       "valid": true,
       "value": {
         "formatVersion": 1,
-        "authoringProject": "Authoring/VisualBridge.project.vbjson",
+        "authoringProject": "Authoring/VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.catalog",
@@ -25,7 +25,7 @@
       "loaderCode": "profile.unknownProperty",
       "value": {
         "formatVersion": 1,
-        "authoringProject": "Authoring/VisualBridge.project.vbjson",
+        "authoringProject": "Authoring/VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.catalog",
@@ -46,7 +46,7 @@
       "loaderCode": "profile.unsupportedVersion",
       "value": {
         "formatVersion": 2,
-        "authoringProject": "Authoring/VisualBridge.project.vbjson",
+        "authoringProject": "Authoring/VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.catalog",
@@ -66,7 +66,7 @@
       "loaderCode": "profile.invalidIdentifier",
       "value": {
         "formatVersion": 1,
-        "authoringProject": "Authoring/VisualBridge.project.vbjson",
+        "authoringProject": "Authoring/VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.配置",
@@ -86,7 +86,7 @@
       "loaderCode": "profile.invalidPath",
       "value": {
         "formatVersion": 1,
-        "authoringProject": "../VisualBridge.project.vbjson",
+        "authoringProject": "../VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.catalog",
@@ -106,7 +106,7 @@
       "loaderCode": "profile.invalidPath",
       "value": {
         "formatVersion": 1,
-        "authoringProject": "Authoring/VisualBridge.project.vbjson",
+        "authoringProject": "Authoring/VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.catalog",
@@ -126,7 +126,7 @@
       "loaderCode": "profile.invalidCatalogOutput",
       "value": {
         "formatVersion": 1,
-        "authoringProject": "Authoring/VisualBridge.project.vbjson",
+        "authoringProject": "Authoring/VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.catalog",
@@ -146,7 +146,7 @@
       "loaderCode": "profile.invalidType",
       "value": {
         "formatVersion": 1,
-        "authoringProject": "Authoring/VisualBridge.project.vbjson",
+        "authoringProject": "Authoring/VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.catalog",
@@ -166,7 +166,7 @@
       "loaderCode": "profile.invalidType",
       "value": {
         "formatVersion": 1,
-        "authoringProject": "Authoring/VisualBridge.project.vbjson",
+        "authoringProject": "Authoring/VisualBridge.vbproject",
         "catalogExports": [
           {
             "catalogId": "tests.catalog",

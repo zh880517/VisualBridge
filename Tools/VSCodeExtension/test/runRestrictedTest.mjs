@@ -31,8 +31,6 @@ try {
     mkdir(extensionsPath, { recursive: true }),
     mkdir(cachePath, { recursive: true }),
   ]);
-  await rm(path.join(workspacePath, "VisualBridge.project.vbjson"), { force: true });
-
   const { a2 } = await createIsolationProjects(workspacePath);
   await writeFile(path.join(temporaryPath, "a2.bundle"), a2);
   await writeFile(path.join(userDataPath, "User", "settings.json"), `${JSON.stringify({

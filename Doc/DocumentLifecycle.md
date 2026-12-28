@@ -11,7 +11,7 @@ V1 Lifecycle 只处理同一 Authoring Project、同一 Project Document Type �
 - 重命名或移动物理路径；
 - 安全删除完整逻辑 Document、Entity Component、Graph Element 或 Table Row，并为会移除这些可寻址目标的普通 Operation 提供统一 guard。
 
-跨 Project、跨 Document Type 的复制或移动属于导入/转换，不在 V1。Unity Catalog Exporter、Importer、Runtime 和 Debug 也不在本契约范围内。
+跨 Project、跨 Document Type 的复制或移动属于导入/转换，不在 V1。Unity Catalog 生成、Importer、Runtime 和 Debug 也不在本契约范围内。
 
 ## 2. Path is not identity
 

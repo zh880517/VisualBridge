@@ -35,7 +35,7 @@ async function loadFixture(): Promise<{
   readonly layout: { readonly nameKeyRow: number; readonly dataStartRow: number };
   readonly csv: string;
 }> {
-  const projectResult = parseProjectFile(await readFile(path.join(fixtureRoot, "VisualBridge.project.vbjson"), "utf8"));
+  const projectResult = parseProjectFile(await readFile(path.join(fixtureRoot, "VisualBridge.vbproject"), "utf8"));
   assert.equal(projectResult.success, true);
   if (!projectResult.success) {
     throw new Error("Fixture project is unavailable.");

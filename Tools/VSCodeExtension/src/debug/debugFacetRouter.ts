@@ -26,7 +26,6 @@ import type {
   DebugRenderUpdate,
   EditorContext,
   JsonValue,
-  ModuleLogFunction,
 } from "@visualbridge/module-sdk";
 import type { DebugCategoryReplayResult } from "../bridge/debugInstanceManager";
 import type { DebugConsumer, DebugResetReason, DebugRouter } from "../bridge/debugRouter";
@@ -1052,6 +1051,3 @@ function normalizeHistoryLimit(limit: number | undefined): number {
 function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
-
-/** 供扩展侧构造 facet context 时复用：模块日志出口。 */
-export type DebugFacetLogger = ModuleLogFunction;

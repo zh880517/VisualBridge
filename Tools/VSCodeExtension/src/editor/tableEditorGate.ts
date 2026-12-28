@@ -97,7 +97,7 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
   public async resolveCustomEditor(
     document: GatedTableDocument,
     webviewPanel: vscode.WebviewPanel,
-    token: vscode.CancellationToken,
+    _token: vscode.CancellationToken,
   ): Promise<void> {
     if (document instanceof ReadonlyShellDocument) {
       this.showShell(document, webviewPanel);

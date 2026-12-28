@@ -213,10 +213,10 @@ export class McpModuleRegistry {
     const sources: DocumentLifecyclePhysicalSourceHash[] = [];
     let registry: ProjectModuleRegistry<ModuleRegistration> | undefined;
     if (evaluable.length > 0) {
-      const moduleRoot = project.definition.moduleRoot ?? ".";
+      const externRoot = project.definition.externRoot;
       const loader = await ModuleLoader.create<ModuleRegistration>({
         projectRoot: project.projectRoot,
-        moduleRoot,
+        externRoot,
         projectId: project.definition.projectId,
         documentTypes: project.definition.documentTypes,
         modules: evaluable,
@@ -235,10 +235,10 @@ export class McpModuleRegistry {
           const sha256 = module.hash?.replace(/^sha256:/u, "");
           if (status === "loaded" && sha256 !== undefined) {
             sources.push({
-              // 外置 bundle 没有 Project-relative 物理路径，使用绝对路径让 CLI 读取与校验同一文件。
-              path: moduleRoot === "."
+              // 工程内 bundle 使用稳定的 Project-relative 路径，外置 bundle 保留绝对路径。
+              path: externRoot === "."
                 ? entry
-                : path.resolve(project.projectRoot, ...moduleRoot.split("/"), ...entry.split("/")),
+                : path.resolve(project.projectRoot, ...externRoot.split("/"), ...entry.split("/")),
               hash: sha256,
             });
           }

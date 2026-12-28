@@ -9,7 +9,7 @@
 - [项目接入与运维手册](IntegrationGuide.md)：Catalog、Document Type、任意扩展名、Provider、MCP、锁与 Hash、日志、授权和故障恢复。
 - [VS Code Extension README](../Tools/VSCodeExtension/README.md)：生产 Command ID（以 `contributes.commands` 为准）、4 个 Custom Editor viewType、4 个 View ID、安装和 Host 自动化。
 - [Unity 接入手册](UnityIntegrationManual.md)：环境与兼容矩阵、Integration Profile 配置、三领域 外置 metadata 与 CLI Export Facet、四领域 Compile、Runtime Bridge、日志、冲突恢复和 Editor Bridge 使用。
-- [外部工程目录布局](ExternalProjectLayout.md)：工具源码/产物与项目配置分离、`moduleRoot` 配置和 CLI 的 Node.js 运行边界。
+- [外部工程目录布局](ExternalProjectLayout.md)：工具源码/产物与项目配置分离、`externRoot` 配置和 CLI 的 Node.js 运行边界。
 - [Unity Package README](../Packages/com.kyle.visualbridge/README.md)：`com.kyle.visualbridge` 的程序集边界、metadata 标注、外置 metadata 与 CLI Export Facet 与四领域 Compile、Editor Bridge 与 Runtime Bridge、菜单/batch 入口和边界说明。
 - [ActionEditor 外部接入与本地联调方案](ActionEditorExternalIntegration.md)：Unity Package、TypeScript Core、VS Code 扩展、MCP、协议生成物的所有权边界，以及外部链接、本地联调和 Unity 导入边界。
 - [Pre-Unity Authoring Sample](../Samples/PreUnityAuthoring/README.md)：四类 Authoring 文档、四类 Catalog 和可选 Provider V2 的维护样例。
@@ -93,4 +93,4 @@
 
 VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
 
-Unity ConfigExport、外置 metadata 与 CLI Export Faceter、Unity 配置导出 CLI 和 NDJSON 导出协议已移除。Unity 保留 Compiler 对外置 metadata 和 CLI 产物的消费能力。
+Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物。

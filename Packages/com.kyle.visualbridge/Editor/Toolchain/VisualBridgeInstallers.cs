@@ -37,6 +37,14 @@ namespace VisualBridge.Editor
             return target;
         }
 
+        private static string DefaultFormatId(string moduleId)
+        {
+            var suffix = moduleId.StartsWith("visualbridge.", StringComparison.Ordinal)
+                ? moduleId.Substring("visualbridge.".Length)
+                : moduleId;
+            return "visualbridge." + suffix + ".runtime.bytes";
+        }
+
         private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;
         private static string Resolve(string root, string relative) => Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
         private static string VersionFromFileName(string path, string fallback)
@@ -139,21 +147,21 @@ namespace VisualBridge.Editor
             var hash = VisualBridgeArtifactDownloader.Sha256(target);
             var selected = settings.SelectedModules.FirstOrDefault(item => string.Equals(item.Id, moduleId, StringComparison.Ordinal));
             if (selected == null) { selected = new VisualBridgeModuleSelection { Id = moduleId }; settings.SelectedModules.Add(selected); }
-            var moduleRoot = Path.GetDirectoryName(destinationRoot);
-            if (string.IsNullOrEmpty(moduleRoot) || string.IsNullOrEmpty(authoringRoot))
-                throw new InvalidDataException("无法计算模块根目录。");
-            selected.Entry = Relative(moduleRoot, target);
+            var externRoot = Path.GetDirectoryName(destinationRoot);
+            if (string.IsNullOrEmpty(externRoot) || string.IsNullOrEmpty(authoringRoot))
+                throw new InvalidDataException("无法计算 externRoot。");
+            selected.Entry = Relative(externRoot, target);
             selected.Sha256 = "sha256:" + hash;
             selected.Enabled = true;
             transaction.Backup(Path.Combine(root, "ProjectSettings", "VisualBridgeSettings.asset"));
             var projectPath = Path.GetFullPath(Path.Combine(root, settings.AuthoringProjectPath.Replace('/', Path.DirectorySeparatorChar)));
             transaction.Backup(projectPath);
             settings.SaveSettings();
-            UpdateProjectFile(settings, moduleId, Relative(authoringRoot, moduleRoot), selected.Entry, selected.Sha256);
+            UpdateProjectFile(settings, moduleId, Relative(authoringRoot, externRoot), selected.Entry, selected.Sha256);
             return target;
         }
 
-        private static void UpdateProjectFile(VisualBridgeProjectSettings settings, string moduleId, string moduleRoot, string entry, string hash)
+        private static void UpdateProjectFile(VisualBridgeProjectSettings settings, string moduleId, string externRoot, string entry, string hash)
         {
             var root = ProjectRoot();
             var projectPath = Path.GetFullPath(Path.Combine(root, settings.AuthoringProjectPath.Replace('/', Path.DirectorySeparatorChar)));
@@ -165,9 +173,24 @@ namespace VisualBridge.Editor
             existing["id"] = moduleId;
             existing["entry"] = entry.Replace('\\', '/');
             existing["hash"] = hash.StartsWith("sha256:", StringComparison.Ordinal) ? hash : "sha256:" + hash;
-            document["moduleRoot"] = moduleRoot.Replace('\\', '/');
+            existing["typeMetadata"] = existing["typeMetadata"] as JArray ?? new JArray();
+            var export = existing["export"] as JObject ?? new JObject();
+            export["formatId"] = export.Value<string>("formatId") ?? DefaultFormatId(moduleId);
+            export["outputRoot"] = export.Value<string>("outputRoot") ?? ("Compiled/" + moduleId.Replace('.', '/'));
+            export["extension"] = export.Value<string>("extension") ?? ".bytes";
+            existing["export"] = export;
+            document["externRoot"] = externRoot.Replace('\\', '/');
+            document["typeMetadata"] = document["typeMetadata"] as JArray ?? new JArray();
             document["modules"] = modules;
             File.WriteAllText(projectPath, document.ToString(Newtonsoft.Json.Formatting.Indented) + Environment.NewLine, new UTF8Encoding(false));
+        }
+
+        private static string DefaultFormatId(string moduleId)
+        {
+            var suffix = moduleId.StartsWith("visualbridge.", StringComparison.Ordinal)
+                ? moduleId.Substring("visualbridge.".Length)
+                : moduleId;
+            return "visualbridge." + suffix + ".runtime.bytes";
         }
 
         private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;

@@ -42,55 +42,22 @@ Runtime、Debug 和 Player 仍需各自独立架构、身份模型、权限与�
 
 - **Unity 侧**：`Packages/com.kyle.visualbridge/Editor/Bridge/` 提供严格校验器、discovery 枚举器、同步请求/响应客户端与服务门面；`Tools/VisualBridge/Editor Bridge/Open in VS Code…` 菜单提供显式窗口选择的最小 UI；`VisualBridge.Editor.VisualBridgeBridgeBatch.RunE2E` 供真实编辑器 E2E 使用。
 - **VS Code 侧**：扩展激活并完成项目/文档索引后启动 `EditorBridgeServer`（named pipe + loopback TCP 双端点、per-window discovery 记录与心跳、token 握手）；open 经 Project Registry 唯一解析，reveal 经文档索引唯一解析后复用 `revealReference` 命令；多候选一律显式拒绝（`bridge.documentAmbiguous`），不做最近连接猜测。
-- **验证**：24 例三方 parity fixture（AJV / Unity strict validator / 扩展宿主解析）一致；Unity EditMode 覆盖握手、generation、能力、非法 JSON、断开、discovery 过滤与多窗口显式选择；扩展宿主集成测试覆盖无效 token、非 JSON、非 hello 首消息、unresolved/ambiguous open 与 reveal 全链路；真实 Unity Editor 6000.7.1f1 与隔离 VS Code 1.105.1 Extension Host 完成 open/reveal E2E（`npm run test:bridge-e2e`）；Bridge 关闭时 Catalog Check 与 Structured Compile Generate/Check 独立通过。
+- **验证**：24 例三方 parity fixture（AJV / Unity strict validator / 扩展宿主解析）一致；Unity EditMode 覆盖握手、generation、能力、非法 JSON、断开、discovery 过滤与多窗口显式选择；扩展宿主集成测试覆盖无效 token、非 JSON、非 hello 首消息、unresolved/ambiguous open 与 reveal 全链路；真实 Unity Editor 6000.7.1f1 与隔离 VS Code 1.105.1 Extension Host 完成 open/reveal E2E（`npm run test:bridge-e2e`）；Bridge 关闭时 Compiler Check 与四域 Compile Generate/Check 独立通过。
 
 ### 13.3 Unity Adapter API 复核决策（VB-UX-03，2026-08-31）
 
-本节是第 13 节复核条件的正式决策记录。触发条件已满足：仓库拥有 Structured 与 Entity 两套真实 Exporter/Compiler，且它们经历了完整实现与验证周期。
+Unity Package 不公开 Catalog Generator、Importer、Compiler 注册表或 Debug Mapping 注册点。四域 Compiler 由固定的 per-domain batch 服务和菜单入口驱动，共用内部路径、哈希、校验和事务逻辑。
 
-**两切片对比证据**：
+Catalog 由项目外部流程提供。Integration Profile 的 `catalogExports[]` 只登记 Catalog 路径、Catalog ID 和需要反射绑定的 Structured/Entity 类型名。Unity 读取并校验登记的 Catalog，不把 C# Metadata 扫描结果写回 Catalog。Graph 和 Table Compiler 直接消费对应 Catalog。
 
-| 维度 | Structured | Entity | 结论 |
-| --- | --- | --- | --- |
-| 生命周期 | Load Profile → 扩展名过滤 → BuildPlan → 绑定校验 → 输出比对 → 原子写；Compiler 另有输入快照/事务/stale 清算 | 完全同构（镜像实现） | 生命周期高度一致，可共享 |
-| 诊断 | `VisualBridgeIntegrationException` + `catalog.*`/`profile.*`/`compile.*` 错误码 | 同一异常与工具函数，新增 `compile.entityType*`/`compile.component*` 系列 | 已共享 |
-| artifact plan | `manifest.json` + `documents/` + `mappings/` | `manifest.entity.json` + 相同子树 | 布局同构，manifest 按域分文件 |
-| 注册方式 | Profile `catalogExports` 扩展名路由 + per-domain metadata attribute + per-domain batch/菜单 | 同 | 已是统一模式 |
-| 字段/序列化/事务 | 实现所有者 | 经 internal 成员复用（Exporter 约 15 个成员、Compiler 24 个成员），无逻辑复制 | 复用已发生且成本可控 |
-| 领域差异点 | 文档校验经反射物化 C# 实例 | 文档校验为纯 JSON 级对照 Catalog（无反射物化） | 有意分化，抽象收益低 |
-
-**备选方案**：
-
-- A. 现在建立公开 Unity Adapter API（Catalog Generator / Importer / Compiler / Debug Mapping 注册点）。
-- B. 维持 per-domain batch 服务模式 + internal 共享层，公开 API 延后。
-- C. 把 internal 共享层重构为显式 internal 模块（不公开，但结构化共享边界）。
-
-**决策：B**（现有 internal 成员共享即 C 的轻量形态，暂不单独重构）。
-
-拒绝 A 的理由：
-
-1. 仅 2/4 领域落地。Graph（Catalog V4、端口/子图/连接规则，导出形态与字段模型差异最大）与 Table（纯消费方、无 Exporter、CSV/XLSX 载体与 table layout）恰是最能检验抽象是否成立的两类反例；此时冻结注册点 API 有较高概率在 VB-UX-05/06 被迫破坏性修订。
-2. 公开 API 是永久 Package 契约：一旦公开，任何调整都需要版本协商；而编译产物格式本身还要经 VB-UX-07 Runtime 产物形态 spike 重估——先冻结产物消费方的注册契约，等于用最不确定的输入做最持久的承诺。
-3. 当前不存在第三方消费者（私有 `UNLICENSED` 包），公开 API 没有现实需求方，只有假想需求方。
-4. 复用价值已经通过 internal 共享兑现：字段构建、序列化、Hash、原子事务、路径校验零复制；per-domain 剩余重复仅 batch 包装（约 70 行/域）与领域绑定的注册表构建，属低频稳定代码。
-
-重开条件（满足其一即重开决策，届时按本节格式追加新记录）：
-
-- Graph 切片（VB-UX-05/06）完成后按其 exit criteria 做第三次轻量复核，若两域差异击穿 internal 共享层则升级为 C 或 A；
-- 出现真实第三方集成需求（非假想消费者）；
-- VB-UX-07 Runtime 产物形态冻结后，若产物消费方需要统一注册面。
-
-**边界声明**：Table（VB-UX-04）与 Graph（VB-UX-05/06）继续按 per-domain batch 服务模式实施——各自实现 Exporter/Compiler/Batch/菜单，经 internal 成员复用共享字段构建、序列化、Hash 与事务实现，不新增公开注册点，也不把 internal 共享层当作公开契约对待。
-
-第三次轻量复核（VB-UX-06 验收项，2026-08-31）：Graph Compiler（第三个、也是契约面最大的切片）实现时**零新增 private→internal 改动**——Entity/Table 建立的共享层（字段构建、序列化、Hash、事务、路径校验，约 20 个 internal 成员）原样承载了 Graph 的全部生命周期需求。VB-UX-03 的方案 B 决策成立，无需修订；internal 共享层在四个领域全部落地后结构稳定，若未来重开决策（见重开条件）可整体提取而不破坏既有切片。
-
+公开注册点没有现实第三方消费者，且各域输入和校验语义仍然不同。保持固定 Compiler 入口可以避免为外部 API 冻结内部生命周期。若未来出现第三方扩展需求，应先完成独立设计、契约版本和跨域验证，再新增公开 API。
 ## 14. 命令与验证层级
 
-当前仓库没有独立发布的 VisualBridge CLI。命令行入口是 Protocol npm script 与 Unity batchmode `-executeMethod`，菜单和 batch wrapper 调用相同的 Exporter/Compiler 服务，不建立第二套业务规则：
+Node CLI 负责模块 Export Facet 的配置导出，Unity batchmode 负责四域 Compile。两条命令使用相同的 Project、Catalog 和 Authoring 输入，但不共享输出目录。菜单和 batch wrapper 只调用对应的 Compiler 服务，不建立第二套业务规则：
 
 - `npm run generate:protocol` / `npm run check:protocol`：生成或检查四个 Protocol 产物；
-- `VisualBridge.Editor.VisualBridgeStructuredCatalogBatch.Generate` / `.Check`：Catalog Generate/Check；Catalog batch 以 `0` 表示成功、`2` 表示 drift、`1` 表示失败；
-- `VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Generate` / `.Check`：Compiled artifact Generate/Check；Compiler batch 以 `0` 表示成功、`1` 表示 drift、`2` 表示失败；
+- Unity Compiler batch 入口：`VisualBridge.Editor.VisualBridgeStructuredCompilerBatch`、`VisualBridge.Editor.VisualBridgeEntityCompilerBatch`、`VisualBridge.Editor.VisualBridgeTableCompilerBatch` 和 `VisualBridge.Editor.VisualBridgeGraphCompilerBatch`，各自提供 `Generate` 与 `Check`。Compiler `Check` 以 `0` 表示无 drift、`1` 表示执行失败、`2` 表示发现 drift；
+
 - Unity Test Framework `-runTests -testPlatform EditMode`：运行 Package Editor tests。
 
 所有 Unity 调用都必须显式提供 `-projectPath`、独立 `-logFile`，测试还需 `-testResults`；仅检查进程退出码不够，还要审计日志与 XML。根 README 给出从 `ProjectVersion.txt` 解析当前 Unity `6000.7.1f1` 的可直接运行 PowerShell 命令。
@@ -100,7 +67,7 @@ Runtime、Debug 和 Player 仍需各自独立架构、身份模型、权限与�
 1. **Protocol/Node gate**：生成漂移、Schema/manifest、现有 Parser/Registry、共享 Field parity 和文档检查。
 2. **dotnet 快速编译**：对 Unity 生成的 C# project 执行 `dotnet build`，用于快速发现类型和程序集错误；它不等价于 Unity 导入成功。
 3. **Unity batchmode refresh/import**：使用固定 Unity Editor 版本真实打开 `UnityProject`、解析本地 Package、刷新 AssetDatabase 并完成脚本编译。
-4. **Unity EditMode 与 batch command**：运行 EditMode tests，并以 batch entry point 实际执行 Catalog Export 和 Structured Compile，检查 test results、日志、退出码和输出 Hash。
+4. **Unity EditMode 与 batch command**：运行 EditMode tests，并以 batch entry point 实际执行四域 Compile，检查 test results、日志、退出码和输出 Hash。
 5. **Bridge E2E**：已于 2026-08-31 在真实 Unity Editor 与隔离 VS Code Extension Host 之间完成 open/reveal 验证，命令为 `npm run test:bridge-e2e`（见 [`ReleaseQuality.md`](ReleaseQuality.md)）；仅有协议单元测试或 batchmode 不能替代此证明。
 
 当前开发宿主固定记录为 Unity `6000.7.1f1`。改变验证版本或声明更低最低版本前，必须重新执行 Package import、编译、EditMode 和垂直切片验证。完整版本兼容矩阵与使用者操作手册见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
@@ -116,7 +83,7 @@ Runtime、Debug 和 Player 仍需各自独立架构、身份模型、权限与�
 - Structured Compile 必须读取 Project File 并按 Document Type 解析 Config Type。
 - C# contract 只从现有 Schema/manifest 生成，不建立手写第二来源。
 - 普通 C# `class` / `struct` 与显式 metadata 是 Catalog 来源；C# 全名不是稳定身份。
-- Exporter 不执行业务初始化方法获取默认值。
+- Compiler 不执行配置类型构造函数或业务初始化方法获取默认值。
 - Compiler 不修改 Authoring Project/File/Document，失败不破坏上次有效派生物。
 - `VisualBridge.Runtime` 是 player-visible、无 Unity API 的程序集；它最初只允许无行为的 metadata marker，后按 §13.7 决策 B 升级为可进 Player 构建的运行时加载库并承载 Runtime Bridge（见 §5）。始终不建立的是 Unity Adapter public API（§13.3 决策 B）与 `ScriptableObject` Authoring 工作流。
 - dotnet 只是快速编译；真实 Unity batchmode import、EditMode 和垂直切片执行是独立发布门槛。
@@ -130,7 +97,7 @@ Structured offline slice 已关闭：
 - manifest 以 `csharpGeneration.schemas` / `outputs` 登记 C# closure 与两份 byte-identical 输出；
 - Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，V1 只关联一个 Unity Project 内 Authoring Project，并拒绝外部/别名路径；
 - metadata API 固定为 assembly `VisualBridgeStructuredCatalog`、type `VisualBridgeStructuredConfig` 和 field-only `VisualBridgeField`；
-- Exporter canonical source snapshot、`sourceHash`、Generate/Check 与原子提交由确定性测试锁定；
+- Compiler 的输入快照、Catalog 校验、Generate/Check 与原子提交由确定性测试锁定；
 - Compiler artifact、source mapping 与 managed manifest 当前固定为 `Library/VisualBridge/Compiled` 内部 Editor 格式，由 Compiler 测试锁定，尚未升级为公开跨语言 Schema。
 
 已随 VB-UI-06/07 关闭（2026-08-31）：

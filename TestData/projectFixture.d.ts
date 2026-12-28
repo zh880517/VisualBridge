@@ -8,7 +8,6 @@ export interface TestProjectOptions {
   readonly externRoot?: string;
   readonly typeMetadata?: readonly unknown[];
   readonly documentRoots?: readonly string[];
-  readonly moduleRoot?: string;
   readonly modules?: readonly unknown[];
   readonly documentTypes?: readonly unknown[];
   readonly providers?: readonly unknown[];

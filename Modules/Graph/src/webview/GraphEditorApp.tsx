@@ -17,7 +17,6 @@ import {
 } from "@xyflow/react";
 import { compareUtf16CodeUnits } from "@visualbridge/module-sdk";
 import {
-  GRAPH_REVEAL_MESSAGE_TYPE,
   GRAPH_REVEAL_RESULT_MESSAGE_TYPE,
   planGraphElementReveal,
   type GraphRevealPlan,
@@ -36,7 +35,6 @@ import {
 } from "./model/graphCatalog";
 import {
   createSelectionSnapshot,
-  keepValidSelection,
   newId,
   selectionsEqual,
 } from "./model/graphUtils";

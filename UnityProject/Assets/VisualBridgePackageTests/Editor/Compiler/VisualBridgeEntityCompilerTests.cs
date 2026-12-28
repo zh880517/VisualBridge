@@ -387,7 +387,7 @@ namespace VisualBridge.Editor.Tests
             {
                 var roots = includeConfigRoot ? "\"Config\", \"Entities\"" : "\"Entities\"";
                 File.WriteAllText(
-                    Path.Combine(Root, "Authoring", "VisualBridge.project.vbjson"),
+                    Path.Combine(Root, "Authoring", "VisualBridge.vbproject"),
                     VisualBridgeProjectFixture.Project(
                         ProjectId,
                         roots,
@@ -427,7 +427,7 @@ namespace VisualBridge.Editor.Tests
 
                 File.WriteAllText(
                     Path.Combine(Root, "ProjectSettings", "VisualBridgeIntegration.json"),
-                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.project.vbjson\",\n  \"catalogExports\": [" + exports + "],\n  \"compileOutputRoot\": \"Library/VisualBridge/Compiled\"\n}\n",
+                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.vbproject\",\n  \"catalogExports\": [" + exports + "],\n  \"compileOutputRoot\": \"Library/VisualBridge/Compiled\"\n}\n",
                     Utf8WithoutBom);
             }
         }

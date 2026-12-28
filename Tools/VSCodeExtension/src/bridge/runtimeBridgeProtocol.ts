@@ -106,12 +106,6 @@ export type RuntimeBridgeInstanceKind = "editor-play" | "player";
 /** welcome 与 Editor 腿同形（附录 A.3）；connectType 只会是 editor-player / player。 */
 export type RuntimeBridgeWelcomeMessage = BridgeWelcomeMessage;
 
-export type RuntimeBridgeRequestAction =
-  | "getSnapshot"
-  | "acquireLease"
-  | "releaseLease"
-  | "getDocumentSources";
-
 export interface RuntimeBridgeSnapshotRequest {
   readonly type: "request";
   readonly requestId: string;
@@ -187,7 +181,6 @@ export interface RuntimeBridgeDiscoveryRecord {
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const STABLE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const TOKEN_PATTERN = /^[0-9a-f]{48,64}$/;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const INSTANCE_ID_PATTERN = /^(editor|player)-[0-9]+$/;
 const STARTED_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DOCUMENT_KIND_PATTERN = /^visualbridge\.(structured|entity|table|graph)\.compiled$/;
@@ -271,10 +264,6 @@ export function parseRuntimeBridgeDiscoveryRecord(value: unknown): RuntimeBridge
   }
 
   return { formatVersion, protocolVersion, coreVersion, instanceId, kind, capabilities, tcpPort, token, pid, generation, startedAt };
-}
-
-export function isRuntimeBridgeProtocolError(errorValue: unknown): errorValue is RuntimeBridgeProtocolError {
-  return errorValue instanceof RuntimeBridgeProtocolError;
 }
 
 function parseHello(record: Record<string, unknown>): RuntimeBridgeHelloMessage {

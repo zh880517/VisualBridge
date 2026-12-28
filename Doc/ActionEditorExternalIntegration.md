@@ -128,9 +128,9 @@ VS Code 扩展打包时，TypeScript Core 会作为扩展构建依赖被打入�
 
 VisualBridge 当前不需要面向外部市场发布 VS Code 扩展。VSIX 通过 GitHub Release 交付，目标项目不保存 VSIX。安装工具读取 [Release 清单](https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json)，校验 SHA-256 后安装扩展 bundle，并在更新失败时保留上一版本用于回滚。
 
-首次安装需要一个可交付的 bootstrap 成品。后续更新可以由已安装的扩展工具准备新版本，并在 VS Code 重启时完成替换。VSIX 可以作为 Release 内部资产保留，不需要发布到 Marketplace。目标项目只提交 `VisualBridge.project.vbjson`、Catalog、Authoring 文档和项目开发配置目录。
+首次安装需要一个可交付的 bootstrap 成品。后续更新可以由已安装的扩展工具准备新版本，并在 VS Code 重启时完成替换。VSIX 可以作为 Release 内部资产保留，不需要发布到 Marketplace。目标项目只提交 `VisualBridge.vbproject`、Catalog、Authoring 文档和项目开发配置目录。
 
-正式使用不依赖开发机上的 `D:/GitHub/VisualBridge` 绝对路径。ActionEditor 可以引用固定的 Unity 包成品目录或归档，VS Code 插件使用 GitHub Release 获取 VSIX，Project File 使用 `moduleRoot` 引用固定的模块成品目录。
+正式使用不依赖开发机上的 `D:/GitHub/VisualBridge` 绝对路径。ActionEditor 可以引用固定的 Unity 包成品目录或归档，VS Code 插件使用 GitHub Release 获取 VSIX，Project File 使用 `externRoot` 引用固定的模块成品目录。
 
 ## 6. VisualBridge 开发仓库的源码与成品
 

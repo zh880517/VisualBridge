@@ -11,7 +11,6 @@ import {
   resolvePortDefinition,
   resolvePropertyDefinition,
   type GraphCatalogRegistry,
-  type GraphNodeTypeDefinition,
   type GraphTypeDefinition,
 } from "../graphCatalog";
 import { error, warning } from "./diagnostics";

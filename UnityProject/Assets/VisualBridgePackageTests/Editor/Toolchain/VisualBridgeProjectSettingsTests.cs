@@ -30,7 +30,7 @@ namespace VisualBridge.Editor.Tests
             try
             {
                 settings.GameConfigDirectory = "Config";
-                settings.AuthoringProjectPath = "Other/VisualBridge.project.vbjson";
+                settings.AuthoringProjectPath = "Other/VisualBridge.vbproject";
 
                 var issues = VisualBridgeProjectSettingsValidator.Validate(Path.GetTempPath(), settings);
 
@@ -40,7 +40,7 @@ namespace VisualBridge.Editor.Tests
         }
 
         [Test]
-        public void ModuleEntryMustBeAProjectRelativeVbModuleInsideAuthoringRoot()
+        public void ModuleEntryMustBeAProjectRelativeVbModuleInsideExternRoot()
         {
             var settings = ScriptableObject.CreateInstance<VisualBridgeProjectSettings>();
             try

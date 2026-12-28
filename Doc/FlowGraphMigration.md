@@ -27,7 +27,7 @@
 
 ## VisualBridge Catalog 映射
 
-Unity Package 已实现 Graph Catalog V4 `.vbgraphcatalog` 导出器（`Packages/com.kyle.visualbridge/Editor/Graph/VisualBridgeGraphCatalogExporter.cs`，菜单 **Tools / VisualBridge / Generate Graph Catalogs**）。它读取的是 VisualBridge 自己的显式 metadata（`VisualBridgeGraphCatalog`、`VisualBridgeNodeType`、`VisualBridgeGraphType`、`VisualBridgePort`、`VisualBridgeDynamicPortGroup`、`VisualBridgeField`、`VisualBridgeGraphDataType`），**不识别** ActionEditor 的 `[FlowNodePath]`、`[FlowTag]`、`[Inputable]`、`OutputData<T>`、`[Alias]`、`[FormerlySerializedAs]`、`IFlowEntry` 或 `TSubGraphNode<,>`；迁移中的游戏工程必须改用 VisualBridge 属性重新声明。Catalog 是代码声明的编辑契约，而不是 Unity 序列化快照。下表是旧 FlowGraph 声明到 Catalog 字段的迁移对照，其右列的 C# 来源在落地实现中由对应的 VisualBridge 属性承载；旧 FlowGraph 资产的自动导入诊断仍未实现：
+项目提供 Graph Catalog V4 `.vbgraphcatalog`，Unity Compiler 只校验并消费它。Catalog 使用 VisualBridge 自己的显式 metadata（`VisualBridgeGraphCatalog`、`VisualBridgeNodeType`、`VisualBridgeGraphType`、`VisualBridgePort`、`VisualBridgeDynamicPortGroup`、`VisualBridgeField`、`VisualBridgeGraphDataType`），**不识别** ActionEditor 的 `[FlowNodePath]`、`[FlowTag]`、`[Inputable]`、`OutputData<T>`、`[Alias]`、`[FormerlySerializedAs]`、`IFlowEntry` 或 `TSubGraphNode<,>`；迁移中的游戏工程必须改用 VisualBridge 属性生成对应 Catalog。Catalog 是代码声明的编辑契约，而不是 Unity 序列化快照。下表是旧 FlowGraph 声明到 Catalog 字段的迁移对照；旧 FlowGraph 资产的自动导入诊断仍未实现：
 
 | VisualBridge 字段 | C# 来源 |
 | --- | --- |
@@ -91,7 +91,7 @@ Catalog 属性的 `valueType: "number"` 只表示 JSON 数值和数值编辑器�
 4. 已完成连接覆盖状态、批量选择、复制粘贴与 Duplicate；持久修改继续通过 Graph Operation 批量提交。
 5. 已完成分层创建菜单、悬空连线创建、同类型选择和 MiniMap。
 6. 已完成 Graph Catalog V4 多 Catalog Registry、Graph Type 支持 Catalog 和方向连接数量规则；Graph Document 继续保持 V3。
-7. 已完成 `Packages/com.kyle.visualbridge` 中的 C# Graph Catalog Exporter 与离线 Compiler（Generate/Check 菜单与 batchmode 入口，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)）。旧 FlowGraph 资产的导入诊断仍未实现。
+7. 已完成 `Packages/com.kyle.visualbridge` 中的 Graph Catalog 校验与离线 Compiler（Generate/Check 菜单与 batchmode 入口，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)）。旧 FlowGraph 资产的导入诊断仍未实现。
 8. 已完成 Graph 执行观察与 VS Code 侧「执行调试」页面（现行链路经统一调试数据面，只观察、不做断点；旧的 Runtime Bridge `graphExecution` 订阅通道已删除）；游戏侧执行引擎与产物导入器归游戏侧，VisualBridge 不实现执行器，见 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md) 与 [`DebugArchitecture.md`](DebugArchitecture.md)。
 
 Unity 导出器只依赖 Protocol/Catalog 契约并输出确定性 JSON；VS Code、MCP 与 Unity Compiler 共享同一套稳定 ID、连接和属性规则。

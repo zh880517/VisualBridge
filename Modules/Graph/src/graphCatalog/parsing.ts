@@ -1,7 +1,4 @@
-import type {
-  DocumentDiagnostic,
-  FieldValueDefinition,
-} from "@visualbridge/module-sdk";
+import type { DocumentDiagnostic } from "@visualbridge/module-sdk";
 import {
   parseFieldDefinitions,
   parseFieldValueDefinition,

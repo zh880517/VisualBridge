@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://visualbridge.dev/schema/visualbridge-unity-integration-profile.schema.json",
   "title": "VisualBridge Unity Integration Profile V1",
-  "description": "ProjectSettings profile for deterministic Unity-to-VisualBridge catalog export and derived-data compilation.",
+  "description": "ProjectSettings profile for Unity Catalog validation and deterministic derived-data compilation.",
   "type": "object",
   "required": [
     "formatVersion",
@@ -63,7 +63,7 @@
             { "$ref": "#/$defs/projectRelativePath" },
             {
               "type": "string",
-              "description": "The file extension routes the export unit: .vbstructuredcatalog uses the Structured Catalog Exporter, .vbentitycatalog uses the Entity Catalog Exporter, .vbgraphcatalog uses the Graph Catalog Exporter, and .vbtablecatalog uses the Table Catalog Exporter.",
+              "description": "The file extension identifies the external Catalog consumed by the corresponding Compiler.",
               "pattern": "\\.(vbstructuredcatalog|vbentitycatalog|vbgraphcatalog|vbtablecatalog)$"
             }
           ]

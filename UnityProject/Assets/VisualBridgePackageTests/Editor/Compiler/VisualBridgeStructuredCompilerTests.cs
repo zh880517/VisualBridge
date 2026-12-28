@@ -136,7 +136,7 @@ namespace VisualBridge.Editor.Tests
                 var heroName = typeof(EntityCompilerHeroType).AssemblyQualifiedName.Replace("\\", "\\\\").Replace("\"", "\\\"");
                 File.WriteAllText(
                     profilePath,
-                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.project.vbjson\",\n  \"catalogExports\": ["
+                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.vbproject\",\n  \"catalogExports\": ["
                         + "{\"catalogId\": \"tests.visualbridge.compiler.catalog\", \"title\": \"VisualBridge Compiler Tests\", \"output\": \"Authoring/Catalog/Compiler.vbstructuredcatalog\", \"types\": [\"" + typeof(CompilerTestSettings).AssemblyQualifiedName.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"]},"
                         + "{\"catalogId\": \"tests.visualbridge.entity\", \"title\": \"VisualBridge Entity Compiler Tests\", \"output\": \"Authoring/Catalog/Entities.vbentitycatalog\", \"types\": [\"" + heroName + "\"]}"
                         + "],\n  \"compileOutputRoot\": \"Library/VisualBridge/Compiled\"\n}\n",
@@ -237,7 +237,7 @@ namespace VisualBridge.Editor.Tests
 
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectInvalidPath"));
             }
         }
@@ -253,7 +253,7 @@ namespace VisualBridge.Editor.Tests
                     "{\"id\":\"tests.compiler.settings\",\"editor\":\"structured\",\"include\":[\" Config/**/*.json\"]}"));
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectInvalidGlob"));
 
                 fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
@@ -263,7 +263,7 @@ namespace VisualBridge.Editor.Tests
                     providersJson: "{\"id\":\"tests.provider\",\"entry\":\"Providers/test.mjs\",\"args\":[],\"capabilities\":{\"reference\":{\"kinds\":[\"document\"]}}}"));
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectReferenceKindConflict"));
             }
         }
@@ -273,7 +273,7 @@ namespace VisualBridge.Editor.Tests
         {
             using (var fixture = new CompilerFixture())
             {
-                var projectPath = Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson");
+                var projectPath = Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject");
 
                 fixture.WriteRawProject(
                     "{\n  \"formatVersion\": 1,\n  \"projectId\": \"tests.compiler.project\",\n  \"documentRoots\": [\"Config\"],\n"
@@ -306,12 +306,12 @@ namespace VisualBridge.Editor.Tests
         {
             using (var fixture = new CompilerFixture())
             {
-                var projectPath = Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson");
+                var projectPath = Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject");
 
                 // Core 经 JSON.parse 后 2 与 2.0 都是 number，Newtonsoft 则区分；
                 // 必须接受整值浮点，避免同一文件两侧结论不同。
                 fixture.WriteRawProject(
-                    "{\n  \"formatVersion\": 2.0,\n  \"projectId\": \"tests.compiler.project\",\n  \"documentRoots\": [\"Config\"],\n"
+                    "{\n  \"formatVersion\": 2.0,\n  \"projectId\": \"tests.compiler.project\",\n  \"externRoot\": \".\",\n  \"typeMetadata\": [],\n  \"documentRoots\": [\"Config\"],\n"
                     + "  \"modules\": [],\n  \"documentTypes\": []\n}\n");
                 var project = VisualBridgeAuthoringProjectParser.Parse(projectPath);
                 Assert.That(project.ProjectId, Is.EqualTo("tests.compiler.project"));
@@ -334,14 +334,14 @@ namespace VisualBridge.Editor.Tests
                     + "  \"documentRoots\": [\"Config\"],\n  \"documentTypes\": []\n}\n");
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectMissingProperty"));
 
                 fixture.WriteRawProject("{\n  \"formatVersion\": 2,\n  \"projectId\": \"tests.compiler.project\",\n"
-                    + "  \"documentRoots\": [\"Config\"],\n  \"modules\": [],\n  \"documentTypes\": [],\n"
+                    + "  \"externRoot\": \".\",\n  \"typeMetadata\": [],\n  \"documentRoots\": [\"Config\"],\n  \"modules\": [],\n  \"documentTypes\": [],\n"
                     + "  \"tableLayout\": { \"nameKeyRow\": 2, \"dataStartRow\": 3 }\n}\n");
                 var unknown = Assert.Throws<VisualBridgeIntegrationException>(() =>
-                    VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson")));
+                    VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject")));
                 Assert.That(unknown.Code, Is.EqualTo("compile.projectUnknownProperty"));
                 Assert.That(unknown.JsonPath, Is.EqualTo("$.tableLayout"));
             }
@@ -367,7 +367,7 @@ namespace VisualBridge.Editor.Tests
                             validHash),
                     }));
                 var project = VisualBridgeAuthoringProjectParser.Parse(
-                    Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"));
+                    Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"));
                 Assert.That(project.Modules.Count, Is.EqualTo(2));
                 Assert.That(project.Modules[1].Id, Is.EqualTo("visualbridge.table"));
                 Assert.That(project.Modules[1].Hash, Is.EqualTo(validHash));
@@ -384,7 +384,7 @@ namespace VisualBridge.Editor.Tests
                     }));
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectDuplicateModule"));
 
                 fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
@@ -394,7 +394,7 @@ namespace VisualBridge.Editor.Tests
                     new[] { VisualBridgeProjectFixture.Module("visualbridge.table", "Modules/table.vbmodule.bundle.js") }));
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectInvalidModule"));
 
                 fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
@@ -404,7 +404,7 @@ namespace VisualBridge.Editor.Tests
                     new[] { VisualBridgeProjectFixture.Module("visualbridge.table", "Modules/table.vbmodule.js", "[]") }));
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectInvalidModule"));
 
                 // entry 的盘符与控制字符由路径校验拒绝（与 Core/Schema 同构）。
@@ -416,7 +416,7 @@ namespace VisualBridge.Editor.Tests
                         string.Empty,
                         new[] { VisualBridgeProjectFixture.Module("visualbridge.table", invalidEntry) }));
                     var invalidPath = Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson")));
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject")));
                     Assert.That(invalidPath.Code, Is.EqualTo("compile.projectInvalidPath"));
                     Assert.That(invalidPath.JsonPath, Is.EqualTo("$.modules[0].entry"));
                 }
@@ -435,7 +435,7 @@ namespace VisualBridge.Editor.Tests
                     }));
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectInvalidModuleHash"));
 
                 // .NET 的 '$' 允许末尾换行，hash 必须用 \z 才与 Core/Schema 同构。
@@ -453,7 +453,7 @@ namespace VisualBridge.Editor.Tests
                     }));
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.project.vbjson"))).Code,
+                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectInvalidModuleHash"));
             }
         }
@@ -620,7 +620,7 @@ namespace VisualBridge.Editor.Tests
 
             public void WriteRawProject(string text)
             {
-                File.WriteAllText(Path.Combine(Root, "Authoring", "VisualBridge.project.vbjson"), text, Utf8WithoutBom);
+                File.WriteAllText(Path.Combine(Root, "Authoring", "VisualBridge.vbproject"), text, Utf8WithoutBom);
             }
 
             public void Dispose()
@@ -633,7 +633,7 @@ namespace VisualBridge.Editor.Tests
                 var types = string.Join(",", typeNames.Select(name => "\"" + name.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""));
                 File.WriteAllText(
                     Path.Combine(Root, "ProjectSettings", "VisualBridgeIntegration.json"),
-                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.project.vbjson\",\n  \"catalogExports\": [{\"catalogId\": \"tests.visualbridge.compiler.catalog\", \"title\": \"VisualBridge Compiler Tests\", \"output\": \"Authoring/Catalog/Compiler.vbstructuredcatalog\", \"types\": [" + types + "]}],\n  \"compileOutputRoot\": \"Library/VisualBridge/Compiled\"\n}\n",
+                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.vbproject\",\n  \"catalogExports\": [{\"catalogId\": \"tests.visualbridge.compiler.catalog\", \"title\": \"VisualBridge Compiler Tests\", \"output\": \"Authoring/Catalog/Compiler.vbstructuredcatalog\", \"types\": [" + types + "]}],\n  \"compileOutputRoot\": \"Library/VisualBridge/Compiled\"\n}\n",
                     Utf8WithoutBom);
             }
         }

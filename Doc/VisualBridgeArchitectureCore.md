@@ -165,13 +165,13 @@ Authoring Project 是平台自己的工程边界，与 Unity Project 和 VS Code
 - 一个 Authoring Project 可以声明多个 Project 相对文档根目录。
 - VS Code 使用的 Project File 可以位于本地工作区内任意工程目录；Unity slice 通过独立的 `ProjectSettings/VisualBridgeIntegration.json` 指向 Unity Project 内的 Project File，不向 Project File v2 增加 Unity 字段。
 
-可编辑根目录由固定的 `VisualBridge.project.vbjson` 标识。该文件使用 VisualBridge 专属文件名和 `.vbjson` 后缀，内容为 JSON。VS Code 插件只有在工作区中发现并成功解析该文件后，才启用 VisualBridge 工程功能。
+可编辑根目录由固定的 `VisualBridge.vbproject` 标识。该文件使用 VisualBridge 专属文件名和 `.vbjson` 后缀，内容为 JSON。VS Code 插件只有在工作区中发现并成功解析该文件后，才启用 VisualBridge 工程功能。
 
 ### 当前可运行工程结构
 
 ```text
 AuthoringRoot/
-├─ VisualBridge.project.vbjson
+├─ VisualBridge.vbproject
 ├─ Catalog/
 │  ├─ Gameplay.vbgraphcatalog
 │  ├─ Gameplay.vbentitycatalog
@@ -187,7 +187,7 @@ AuthoringRoot/
 
 目录职责：
 
-- `VisualBridge.project.vbjson`：当前唯一的工程边界与插件启用标识。
+- `VisualBridge.vbproject`：当前唯一的工程边界与插件启用标识。
 - `Catalog`：Project File 显式引用的四类外部描述文件；目录名可以自定义。
 - `Logic`、`Entities`、`Config` 和 `Tables`：示例中的 Authoring 源目录；实际名称和后缀完全由 `documentRoots` 与 `include` / `exclude` 决定。
 - `Providers`：可选的已构建 Project Provider V2 `.mjs` 入口；只有 Project 声明且宿主授权后运行。
@@ -216,7 +216,7 @@ VisualBridge Project File 不保存编辑器窗口状态、连接端口、当前
 
 ```mermaid
 flowchart TD
-    Workspace[VS Code Workspace] --> Find["发现 VisualBridge.project.vbjson"]
+    Workspace[VS Code Workspace] --> Find["发现 VisualBridge.vbproject"]
     Find --> Validate["解析并校验 Project、根目录和 canonical path"]
     Validate --> Registry["Project Registry\n最近的有效 Project 优先"]
     File[打开或变化的文件] --> Normalize["规范化 Project 相对路径"]
@@ -283,7 +283,7 @@ DocumentType
 - Edge 显式区分 `flow` 与 `data`。流程边决定执行顺序并允许环路；数据边只传值，不决定执行顺序。
 - Graph Document Type 可以加载多个 Graph Catalog。Registry 记录每个节点类型的所属 Catalog，并统一解析 Graph Type、节点类型、跨 Catalog Data Type 和旧类型 alias。
 - Graph Catalog V4 定义节点类型、端口方向、连接种类、数据类型及其可选显示颜色、连接数量、属性、默认值和旧类型别名。未配置颜色时编辑器按 Data Type ID 从内置色板稳定取色；颜色只影响字段、数据端口与数据连线的呈现。Graph Type 以 `supportedCatalogIds` 粗筛节点 Catalog，再以可选 `allowedNodeSelectors` 精筛节点。
-- C# 数值语义在 Data Type ID 中保持为独立的 `int` 与 `float`，不得合并成 `number`。属性的 `valueType: "number"` 仅描述 JSON 数值形态和编辑控件；Unity Catalog Exporter 将 `System.Int32`/`System.Single` 分别映射到 `int`/`float`。
+- C# 数值语义在 Data Type ID 中保持为独立的 `int` 与 `float`，不得合并成 `number`。属性的 `valueType: "number"` 仅描述 JSON 数值形态和编辑控件；项目提供的 Catalog 使用 `int`/`float` 记录对应类型。
 - `List<T>` 字段由带稳定元素 ID 的数据动态组承载，并以 `listPortMode` 在“整个 List 一个输入端口”和“每个元素一个输入端口”之间二选一。元素顺序变化不改变连线身份；整个 List 连接时覆盖完整字面列表，元素连接时只覆盖对应元素。
 - `portConnectionRules` 定义 Graph Type 输入/输出端口的 `single` 或 `multiple` 规则；端口 `maxConnections` 只能进一步收紧。跨 Catalog 数据连接继续遵守同一套全局 Data Type 兼容规则。
 - 编辑器向有效但已占用的单连接端口创建新连线时，在同一批 Operation 中先删除旧连线再添加新连线；多连接端口达到上限后仍拒绝连接，不自动猜测应替换哪一条。

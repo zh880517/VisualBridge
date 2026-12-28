@@ -179,7 +179,7 @@ const sha256 = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("h
 
 /** 目标工程声明了哪些模块（`modules[].id` + `modules[].entry`）。 */
 async function declaredModules(projectRoot) {
-  const projectFile = path.join(repositoryRoot, projectRoot, "VisualBridge.project.vbjson");
+  const projectFile = path.join(repositoryRoot, projectRoot, "VisualBridge.vbproject");
   const definition = JSON.parse(await readFile(projectFile, "utf8"));
   if (!Array.isArray(definition.modules)) return [];
   return definition.modules.map((entry) => {

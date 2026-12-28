@@ -5,7 +5,7 @@ using System.Linq;
 namespace VisualBridge.Editor.Tests
 {
     /// <summary>
-    /// Project File v2 的测试构造器：集中 formatVersion、modules 与 tableLayout 的新位置，避免每个
+    /// Project File v2 的测试构造器：集中 formatVersion、externRoot、modules 与 tableLayout 的新位置，避免每个
     /// EditMode fixture 各写一份容易漂移的内联字符串。
     /// </summary>
     internal static class VisualBridgeProjectFixture
@@ -16,7 +16,8 @@ namespace VisualBridge.Editor.Tests
 
         public static string Module(string id, string entry, string optionsJson = null, string hash = null)
         {
-            return "{ \"id\": \"" + id + "\", \"entry\": \"" + entry + "\""
+            return "{ \"id\": \"" + id + "\", \"entry\": \"" + entry + "\", \"typeMetadata\": [],"
+                + " \"export\": { \"formatId\": \"" + FormatId(id) + "\", \"outputRoot\": \"Compiled\", \"extension\": \".bytes\" }"
                 + (optionsJson == null ? string.Empty : ", \"options\": " + optionsJson)
                 + (hash == null ? string.Empty : ", \"hash\": \"" + hash + "\"")
                 + " }";
@@ -40,11 +41,21 @@ namespace VisualBridge.Editor.Tests
             return "{\n"
                 + "  \"formatVersion\": 2,\n"
                 + "  \"projectId\": \"" + projectId + "\",\n"
+                + "  \"externRoot\": \".\",\n"
+                + "  \"typeMetadata\": [],\n"
                 + "  \"documentRoots\": [" + documentRootsJson + "],\n"
                 + "  \"modules\": [" + string.Join(", ", moduleList) + "],\n"
                 + "  \"documentTypes\": [" + documentTypesJson + "]"
                 + (providersJson == null ? string.Empty : ",\n  \"providers\": [" + providersJson + "]")
                 + "\n}\n";
+        }
+
+        private static string FormatId(string moduleId)
+        {
+            var suffix = moduleId.StartsWith("visualbridge.", StringComparison.Ordinal)
+                ? moduleId.Substring("visualbridge.".Length)
+                : "module";
+            return "visualbridge." + suffix + ".runtime.bytes";
         }
     }
 }

@@ -52,7 +52,7 @@ export async function generateCorpus(rootPath, options = {}) {
   for (const [path, value] of Object.entries(catalogs)) {
     addJson(path, value);
   }
-  addJson("VisualBridge.project.vbjson", createProjectFile());
+  addJson("VisualBridge.vbproject", createProjectFile());
 
   for (let index = 0; index < profile.graphDocuments; index += 1) {
     addJson(`Graph/Graph_${counter(index)}.vbgraph`, createGraphDocument(seed, index));
@@ -199,7 +199,7 @@ export async function loadCorpusModules(rootPath) {
   const core = require("../../../Core/dist/index.js");
   const nodeHost = require("../../../Tools/NodeHost/dist/index.js");
   const projectResult = core.parseProjectFile(
-    await readFile(join(rootPath, "VisualBridge.project.vbjson"), "utf8"),
+    await readFile(join(rootPath, "VisualBridge.vbproject"), "utf8"),
   );
   if (!projectResult.success) {
     throw new Error(`VisualBridge Project failed to parse:\n${projectResult.issues

@@ -10,7 +10,6 @@ import {
   type DocumentFacet,
   type DocumentFacetContext,
   type DocumentFacetSourceFile,
-  type DocumentLifecycleDeleteTarget,
   type DocumentTypeDefinition,
   type IndexedDocument,
   type IndexedDocumentReference,

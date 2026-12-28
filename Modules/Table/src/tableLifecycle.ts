@@ -3,7 +3,6 @@ import {
   referenceValuesEqual,
   type DocumentDiagnostic,
   type DocumentLifecycleDeleteTarget,
-  type JsonValue,
   type OwnedStableIdentity,
   type StableIdentityRemap,
 } from "@visualbridge/module-sdk";

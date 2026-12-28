@@ -12,13 +12,6 @@ export interface TableRevealRequest {
   readonly target: TableRevealTarget;
 }
 
-export interface TableRevealResult {
-  readonly type: typeof TABLE_REVEAL_RESULT_MESSAGE_TYPE;
-  readonly requestId: string;
-  readonly found: boolean;
-  readonly message?: string;
-}
-
 export interface TableRevealRecipient<T> {
   readonly value: T;
   readonly mailbox: TableRevealMailbox;

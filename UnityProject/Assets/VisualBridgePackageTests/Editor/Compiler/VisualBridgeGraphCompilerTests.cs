@@ -542,7 +542,7 @@ namespace VisualBridge.Editor.Tests
                 var types = string.Join(",", DefaultRegisteredTypes().Select(JsonConvert.ToString));
                 File.WriteAllText(
                     Path.Combine(Root, "ProjectSettings", "VisualBridgeIntegration.json"),
-                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.project.vbjson\",\n  \"catalogExports\": [{\"catalogId\": \"tests.visualbridge.graph\""
+                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.vbproject\",\n  \"catalogExports\": [{\"catalogId\": \"tests.visualbridge.graph\""
                     + ", \"title\": \"VisualBridge Graph Compiler Tests\", \"output\": \"Authoring/Catalog/Test.vbgraphcatalog\", \"types\": [" + types + "]}],\n"
                     + "  \"compileOutputRoot\": \"Library/VisualBridge/Compiled\"\n}\n",
                     Utf8WithoutBom);
@@ -551,7 +551,7 @@ namespace VisualBridge.Editor.Tests
             private void WriteProject()
             {
                 File.WriteAllText(
-                    Path.Combine(Root, "Authoring", "VisualBridge.project.vbjson"),
+                    Path.Combine(Root, "Authoring", "VisualBridge.vbproject"),
                     VisualBridgeProjectFixture.Project(
                         ProjectId,
                         "\"Graphs\"",

@@ -54,7 +54,7 @@ flowchart LR
 ]
 ```
 
-该片段放入完整 `VisualBridge.project.vbjson` 的顶层。约束如下：
+该片段放入完整 `VisualBridge.vbproject` 的顶层。约束如下：
 
 - `id` 在 Project 内唯一，使用稳定 identifier；变更它会建立新的 Provider 身份。
 - `entry` 必须是 Project 内规范化、使用 `/` 分隔、无 `.`/`..` 的 `.mjs` 相对路径。宿主解析真实路径后拒绝越界、符号链接别名和未授权入口。
@@ -159,7 +159,7 @@ node .\Tools\VisualBridgeMcp\dist\server.js
 
 VS Code 使用步骤：
 
-1. 打开包含有效 `VisualBridge.project.vbjson` 的工作区并确认 Workspace Trust。
+1. 打开包含有效 `VisualBridge.vbproject` 的工作区并确认 Workspace Trust。
 2. 执行 `VisualBridge: Refresh Projects` 或重新加载窗口，使 Project 定义变化生效。
 3. 在共享 Reference Picker、Document Browser 或 `VisualBridge: Validate All Documents` 中触发 Provider。
 4. 在 `VisualBridge` Output Channel 查看以 `[provider]` 开头的结构化事件；Problems 显示 Provider 诊断或 unavailable/external-modification 信息。
@@ -187,4 +187,4 @@ MCP 使用步骤：
 
 固定自动化覆盖 Project 声明、协议 Parser/Schema、能力越权、参数无 Shell 解释、超时/取消、崩溃/退避、非法 JSON/结果、stderr、候选与诊断越界、源文件新增/覆盖、外部修改优先级、VS Code Trusted/Restricted Host，以及 MCP 默认禁用、显式 allowlist、自定义 Reference/Validator 和直接写入拒绝。
 
-Provider V2 不承载 Unity Catalog Exporter、Importer、Runtime Bridge、Debug/DAP、Provider Operation、自定义 Webview Module 加载或独立 VisualBridge CLI。这些能力也不能借 Provider V2 绕过现有 Core Parser、Operation、Lifecycle、Project Transaction 和 `baseHash` 规则。
+Provider V2 不承载 Unity Catalog 生成、Importer、Runtime Bridge、Debug/DAP、Provider Operation、自定义 Webview Module 加载或独立 VisualBridge CLI。这些能力也不能借 Provider V2 绕过现有 Core Parser、Operation、Lifecycle、Project Transaction 和 `baseHash` 规则。

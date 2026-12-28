@@ -9,7 +9,6 @@ import type {
   DocumentDiagnostic,
   DocumentFacet,
   DocumentFacetContext,
-  DocumentFacetSourceFile,
   DocumentOperationResult,
   JsonValue,
 } from "@visualbridge/module-sdk";
@@ -64,7 +63,7 @@ export const tableDocumentFacet: DocumentFacet<TableDocument, TableCatalogRegist
     return tableSourcesStorage.render(document as unknown as JsonValue, sources, sourcesContext(context));
   },
 
-  describe(document, context) {
+  describe(_document, context) {
     const tableType = resolveType(context);
     return { title: tableType?.title ?? baseName(context.path) };
   },

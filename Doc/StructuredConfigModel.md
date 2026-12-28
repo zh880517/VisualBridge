@@ -155,4 +155,4 @@ Structured 使用 MCP V2 的统一工具，不再暴露类型专用工具：
 
 `TestData/StructuredSemanticProject` 使用 `.gamesettings` 和 `.skillstable` 自定义后缀，覆盖嵌套结构、List、颜色、int/float 语义以及指向 Table Row 的引用。语义测试验证 Registry/alias、严格字段校验、默认值、引用收集、Operation 原子性和确定性序列化；stdio 测试验证真实 MCP Schema、Catalog 搜索、读取、实例搜索、校验、无效批次不落盘和有效多字段原子写入。跨进程冲突、Reference 重构和事务恢复由同一 MCP 套件的 Graph/Entity/Project Transaction 固定样例覆盖。
 
-当前 Unity Catalog Exporter 从游戏实际使用的普通 C# class/struct 生成同一 Catalog V1，并保持稳定 ID；Compiler 只读取 Project、Catalog 与 Structured Document，不回写 Authoring。两者均不得重新引入 `ScriptableObject` Authoring 资产、Unity 专属字段副本或另一套字段编辑协议。Profile、确定性、路径安全、派生物 ownership 与验证门槛见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)。
+当前项目提供普通 C# class/struct 对应的 Catalog V1，并保持稳定 ID；Compiler 只读取 Project、Catalog 与 Structured Document，不回写 Authoring。两者均不得重新引入 `ScriptableObject` Authoring 资产、Unity 专属字段副本或另一套字段编辑协议。Profile、确定性、路径安全、派生物 ownership 与验证门槛见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)。

@@ -15,7 +15,7 @@ const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const sampleRoot = path.join(repositoryRoot, "Samples", "PreUnityAuthoring");
 const schemaRoot = path.join(repositoryRoot, "Protocol", "Schema");
 const schemaBindings = [
-  ["VisualBridge.project.vbjson", "visualbridge-project.schema.json"],
+  ["VisualBridge.vbproject", "visualbridge-project.schema.json"],
   ["Catalog/Gameplay.vbentitycatalog", "visualbridge-entity-catalog.schema.json"],
   ["Catalog/Gameplay.vbgraphcatalog", "visualbridge-graph-catalog.schema.json"],
   ["Catalog/Gameplay.vbstructuredcatalog", "visualbridge-structured-catalog.schema.json"],
@@ -26,7 +26,7 @@ const schemaBindings = [
 ];
 const schemaCompiler = await createSchemaCompiler();
 const authoringSourcePaths = [
-  "VisualBridge.project.vbjson",
+  "VisualBridge.vbproject",
   "Catalog/Gameplay.vbentitycatalog",
   "Catalog/Gameplay.vbgraphcatalog",
   "Catalog/Gameplay.vbstructuredcatalog",
@@ -48,7 +48,7 @@ test("PreUnityAuthoring sample passes official project, catalog, document, and P
     assertSchema(relativePath, schemaFile, text);
     return [relativePath, text];
   })));
-  const projectText = jsonSources.get("VisualBridge.project.vbjson");
+  const projectText = jsonSources.get("VisualBridge.vbproject");
   const projectResult = core.parseProjectFile(projectText);
   assert.equal(projectResult.success, true, formatProjectIssues(projectResult));
   if (!projectResult.success) return;
@@ -339,7 +339,7 @@ test("PreUnityAuthoring modules load through ModuleLoader and reproduce the samp
 
   // Table 是多源文档：`parseSources` 是它唯一的解析入口，`sheetsBySource` 必须回填。
   const table = facets.get("table");
-  const projectResult = core.parseProjectFile(await read("VisualBridge.project.vbjson"));
+  const projectResult = core.parseProjectFile(await read("VisualBridge.vbproject"));
   assert.equal(projectResult.success, true, formatProjectIssues(projectResult));
   const project = projectResult.value;
   const tableCatalog = parseOrThrow(
@@ -363,7 +363,7 @@ test("PreUnityAuthoring modules load through ModuleLoader and reproduce the samp
 /** 装载样例工程的四个模块（只装载一次：facet 与文档语义都从这一份实例取）。 */
 async function sampleModules() {
   if (loadedSampleModules !== undefined) return loadedSampleModules;
-  const projectResult = core.parseProjectFile(await read("VisualBridge.project.vbjson"));
+  const projectResult = core.parseProjectFile(await read("VisualBridge.vbproject"));
   assert.equal(projectResult.success, true, formatProjectIssues(projectResult));
   if (!projectResult.success) throw new Error("Sample Project failed to parse.");
   const project = projectResult.value;

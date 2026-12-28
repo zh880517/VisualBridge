@@ -19,7 +19,6 @@ function createTestProject(options = {}) {
     projectId = "test.project",
     externRoot = "../VBExtern",
     documentRoots = ["."],
-    moduleRoot,
     modules = [],
     typeMetadata = [],
     documentTypes = [],
@@ -32,7 +31,6 @@ function createTestProject(options = {}) {
     externRoot,
     typeMetadata,
     documentRoots,
-    ...(moduleRoot === undefined ? {} : { moduleRoot }),
     modules: modules.map((module) => module && typeof module === "object" && !Array.isArray(module)
       ? {
         typeMetadata: [],
@@ -51,7 +49,7 @@ function createTestProject(options = {}) {
 }
 
 /**
- * 在 `directory` 下写入 `VisualBridge.project.vbjson`，返回定义、文本与实际路径。
+ * 在 `directory` 下写入 `VisualBridge.vbproject`，返回定义、文本与实际路径。
  */
 async function writeTestProject(directory, options = {}) {
   const project = createTestProject(options);

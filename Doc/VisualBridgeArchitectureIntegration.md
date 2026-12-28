@@ -14,7 +14,7 @@
 - Editor Compiler 严格读取 Project、Catalog 与 Document，按 `documentRoots`/`include`/`exclude` 和 Document Type ID 唯一路由，在 `Library/VisualBridge/Compiled` 生成可重建 artifact、source mapping 与 managed manifest；
 - 菜单、Unity batchmode Generate/Check 与 EditMode tests 复用同一 Export/Compile 服务，VS Code 和 Bridge 均不是前置。
 
-Graph Catalog V4、Entity Catalog V1 和 Table Catalog V1 的 Unity Export，以及 Structured / Entity / Table / Graph 四域的离线 Compile 均已落地。Graph Exporter 把稳定 `catalogId`/显示根 `title`、Graph/Node Type 的显式全局无歧义 ID、节点 Catalog 归属、Graph 用途、`supportedCatalogIds`、`portConnectionRules`、允许节点 selector、实例数量约束、初始节点以及 typed subgraph 目标类型写入确定性 Catalog；C# 全名只作为 `source` 追踪信息，不能充当持久身份。Entity 和 Table Catalog Exporter 只扫描正式项目中注册的普通 class / struct，不引入 `ScriptableObject` 包装层，并将字段递归映射到全项目共享字段模型。Table Exporter 生成 `.vbtablecatalog`，Unity、VS Code 和 MCP 都只消费该产物；Unity 编译阶段仍只支持 CSV family（XLSX 载体编译不在 V1 范围）。
+Graph Catalog V4、Entity Catalog V1 和 Table Catalog V1 的项目侧 Catalog，以及 Structured / Entity / Table / Graph 四域的离线 Compile 均已落地。Catalog 记录稳定 `catalogId`/显示根 `title`、Graph/Node Type 的显式全局无歧义 ID、节点 Catalog 归属、Graph 用途、`supportedCatalogIds`、`portConnectionRules`、允许节点 selector、实例数量约束、初始节点以及 typed subgraph 目标类型；C# 全名只作为 `source` 追踪信息，不能充当持久身份。Unity Compiler 只校验项目提供的 Catalog，不引入 `ScriptableObject` 包装层；Unity 编译阶段仍只支持 CSV family（XLSX 载体编译不在 V1 范围）。
 
 已冻结的决策是**不建立公开 Unity Adapter API**（不注册 Catalog Generator、Importer、Compiler 或 Debug Mapping），维持 per-domain batch 服务加 internal 共享层；Authoring 协议只冻结 Catalog/Document 输入输出和稳定身份约束，不冻结 Unity 内部注册 API。决策依据与重开条件见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) §13.3。
 
@@ -212,7 +212,7 @@ VS Code 宿主边界使用官方 `@vscode/test-electron` 在最低支持版本 `
 
 ### 阶段三：Catalog、Reference 与项目扩展
 
-- 完成 Unity 接入前的 Authoring / Catalog 交接契约、Catalog Registry、过期状态和只读 Catalog Browser；该基线最初使用已提交固定 Catalog，后续 Structured Unity slice 已增加同源 C# contract 与确定性 Catalog Exporter。
+- 完成 Unity 接入前的 Authoring / Catalog 交接契约、Catalog Registry、过期状态和只读 Catalog Browser；Unity 只校验项目提供的固定 Catalog。
 - 已落地 Reference Service、通用 Reference Picker、反向关系、项目重构和 Project Provider V2。
 - 已落地 Project Provider 的独立 `.mjs` 进程、重启、诊断、Workspace Trust 与 MCP allowlist 边界。
 - VB-PU-01 至 VB-PU-08 共同构成 Unity 接入前的 Authoring 基线；Project Settings、Catalog 状态、增量索引、Provider 缓存/取消、Table 虚拟化、共享 Form 与 VS Code Host 均属于该基线。其后的 Structured Catalog Export/Compile 已落地，Discovery 和连接协议仍待独立阶段。
@@ -283,7 +283,7 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 - 平台定位为游戏语义内容创作工具，不替代 Unity 场景和渲染编辑。
 - Authoring Project 是独立于 Unity Project 和 VS Code Workspace 的工程概念。
 - Authoring Project 由本地工作区中的 Project File 和其 Project 相对 `documentRoots` 定界；当前不要求它与 Unity `Assets` 平级。
-- VisualBridge Project File 固定命名为 `VisualBridge.project.vbjson`，内容为 JSON；只有发现有效 Project File 才启用插件工程功能。
+- VisualBridge Project File 固定命名为 `VisualBridge.vbproject`，内容为 JSON；只有发现有效 Project File 才启用插件工程功能。
 - 源文档是唯一权威数据，Unity 数据是导入或编译结果。
 - Catalog/Schema 描述能力，Document 保存实例。
 - Document Type 是核心扩展点。
@@ -341,4 +341,4 @@ Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File v2、Pro
 
 VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
 
-Unity ConfigExport、Catalog Exporter、Unity 配置导出 CLI 和 NDJSON 导出协议已移除。Unity 保留 Compiler 对外置 metadata 和 CLI 产物的消费能力。
+Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物。

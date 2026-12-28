@@ -31,7 +31,7 @@ interface Fixture {
 
 async function loadFixture(): Promise<Fixture> {
   const projectResult = parseProjectFile(await readFile(
-    path.join(fixtureRoot, "VisualBridge.project.vbjson"),
+    path.join(fixtureRoot, "VisualBridge.vbproject"),
     "utf8",
   ));
   assert.equal(projectResult.success, true);

@@ -4,7 +4,7 @@ import { ModuleReloadGate, withSessionWrite } from "../../src/editor/moduleReloa
 import type { ProjectContext } from "../../src/project/projectRegistry";
 
 function project(id: string): ProjectContext {
-  return { markerUri: "file:///" + id + "/VisualBridge.project.vbjson", definition: { projectId: id } } as unknown as ProjectContext;
+  return { markerUri: "file:///" + id + "/VisualBridge.vbproject", definition: { projectId: id } } as unknown as ProjectContext;
 }
 
 function setup(choice?: string) {

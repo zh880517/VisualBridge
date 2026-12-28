@@ -170,7 +170,6 @@ export interface DebugStoreOptions {
    * 因此漏注入时宁可**编译失败**，也不退化成局部计数（评审 P2-e）。
    */
   readonly nextArrivalSeq: () => number;
-  readonly now?: () => number;
   readonly log?: (message: string) => void;
   /** 定时器注入点（测试用假定时器；缺省 `setTimeout` 且 `unref()`）。 */
   readonly setTimer?: (callback: () => void, timeoutMs: number) => unknown;
@@ -186,7 +185,6 @@ export class DebugStore {
   public readonly category: string;
 
   private readonly limits: DebugStoreLimits;
-  private readonly now: () => number;
   private readonly log: (message: string) => void;
   private readonly setTimer: (callback: () => void, timeoutMs: number) => unknown;
   private readonly clearTimer: (handle: unknown) => void;
@@ -226,7 +224,6 @@ export class DebugStore {
     this.category = options.category;
     this.limits = normalizeLimits(options.limits);
     this.filterKeyValue = options.filterKey ?? "";
-    this.now = options.now ?? (() => Date.now());
     this.log = options.log ?? (() => undefined);
     this.setTimer = options.setTimer ?? defaultSetTimer;
     this.clearTimer = options.clearTimer ?? defaultClearTimer;

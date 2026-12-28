@@ -102,7 +102,7 @@ export async function loadWorkspaceLifecycleDocument(
     ? await host.facet.parseSources!(sources, context)
     : await parseText(host.facet, sources, indexed, context);
   if (!parsed.success) throw diagnosticsError("Document", parsed.diagnostics);
-  return createHandle(host.facet, parsed.document, context, indexed.documentTypeId, async (document) => (
+  return createHandle(host.facet, parsed.document, context, async (document) => (
     host.facet.renderSources(document, sources, context)
   ));
 }
@@ -125,7 +125,6 @@ function createHandle(
   facet: DocumentFacet<unknown, unknown>,
   document: unknown,
   context: DocumentFacetContext<unknown>,
-  documentTypeId: string,
   render: (document: unknown) => Promise<readonly DocumentFacetSourceFile[]>,
 ): WorkspaceLifecycleDocument {
   const ownedIdentities = facet.collectOwnedIdentities(document, context);

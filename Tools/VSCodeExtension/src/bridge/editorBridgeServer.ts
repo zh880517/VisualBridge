@@ -6,7 +6,6 @@ import * as vscode from "vscode";
 import type { ProjectRegistry } from "../project/projectRegistry";
 import type { WorkspaceDocumentIndex } from "../document/workspaceDocumentIndex";
 import {
-  BRIDGE_CONTRACT_SCHEMA_VERSION,
   BRIDGE_DISCOVERY_DIRECTORY_NAME,
   BRIDGE_DISCOVERY_FORMAT_VERSION,
   BRIDGE_PROTOCOL_VERSION,

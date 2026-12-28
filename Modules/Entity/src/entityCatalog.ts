@@ -6,7 +6,6 @@ import type {
 } from "@visualbridge/module-sdk";
 import {
   compareUtf16CodeUnits,
-  createUnknownCatalogSource,
   parseCatalogSourceDefinition,
   parseFieldDefinitions,
   serializeCatalogSourceDefinition,
@@ -88,18 +87,6 @@ export interface EntityComponentSearchOptions {
   readonly query?: string;
   readonly entityTypeId?: string;
   readonly limit?: number;
-}
-
-export function createEmptyEntityCatalog(catalogId = "empty"): EntityCatalog {
-  return {
-    formatVersion: ENTITY_CATALOG_FORMAT_VERSION,
-    catalogId,
-    title: catalogId,
-    source: createUnknownCatalogSource(),
-    componentGroups: [],
-    entityTypes: [],
-    componentTypes: [],
-  };
 }
 
 export function createEmptyEntityCatalogRegistry(): EntityCatalogRegistry {

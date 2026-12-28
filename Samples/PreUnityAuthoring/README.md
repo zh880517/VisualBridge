@@ -4,7 +4,7 @@
 
 样例包含：
 
-- 一个 `VisualBridge.project.vbjson` 项目；
+- 一个 `VisualBridge.vbproject` 项目；
 - 自定义 `.encounter`、`.character`、`.settingsdata` 文档扩展名；
 - Graph V3、Entity V1、Structured V1 与 Table CSV 文档；
 - 配套的 Graph V4、Entity V1、Structured V1 与 Table V1 Catalog；
@@ -15,7 +15,7 @@
 
 先阅读仓库的[安装与快速开始](../../Doc/GettingStarted.md)，再用 [Authoring 使用手册](../../Doc/AuthoringUserGuide.md)了解四类编辑器、Document Browser、Lifecycle、引用、诊断与恢复。宿主与自动化接入方应阅读[项目接入与运维手册](../../Doc/IntegrationGuide.md)。
 
-Project Provider 是受信任的项目代码。样例自带的 Provider 只在宿主允许其声明的入口、且 VS Code 工作区受信任时启动；若不需要 Provider 行为，从 `VisualBridge.project.vbjson` 中删除 `providers` 数组即可。
+Project Provider 是受信任的项目代码。样例自带的 Provider 只在宿主允许其声明的入口、且 VS Code 工作区受信任时启动；若不需要 Provider 行为，从 `VisualBridge.vbproject` 中删除 `providers` 数组即可。
 
 在仓库根目录用 VisualBridge 生产环境使用的同一套 Parser、Catalog Registry、Validator、Project 匹配器与 Provider 宿主验证整个样例：
 

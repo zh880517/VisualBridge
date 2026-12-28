@@ -55,7 +55,7 @@ https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-r
 code --install-extension .\Downloads\VisualBridge-<version>.vsix --force
 ```
 
-VSIX 只安装到 VS Code 的用户扩展目录。目标项目只保留 `VisualBridge.project.vbjson`、Catalog、Authoring 文档和其它开发配置。
+VSIX 只安装到 VS Code 的用户扩展目录。目标项目只保留 `VisualBridge.vbproject`、Catalog、Authoring 文档和其它开发配置。
 
 Unity 工程中的 `Project Settings / VisualBridge` 会读取同一份 GitHub Release 清单，校验版本和 SHA-256 后执行 VSIX 安装。VSIX 文件会经过临时目录处理，不写入目标项目。
 
@@ -75,7 +75,7 @@ npm run install:vscode
 
 该脚本先执行 `npm run package:vscode` 重新生成 VSIX，再由 `Tools/VSCodeExtension/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装。它要求 `code` CLI 位于 `PATH`；若本机 VS Code 可执行文件不在 `PATH` 上，用 `CODE_CLI` 环境变量指向它。
 
-安装成功只证明扩展包存在；只有打开包含有效 `VisualBridge.project.vbjson` 的工作区后，Project 功能才会激活。CLI/MCP 仍需要 Node.js `26.13.1`，安装方式见 [MCP 使用说明](VisualBridgeMcp.md)。
+安装成功只证明扩展包存在；只有打开包含有效 `VisualBridge.vbproject` 的工作区后，Project 功能才会激活。CLI/MCP 仍需要 Node.js `26.13.1`，安装方式见 [MCP 使用说明](VisualBridgeMcp.md)。
 
 ## 4. 打开维护样例
 
@@ -106,11 +106,11 @@ code .\Samples\PreUnityAuthoring
 
 ## 5. Project 发现与激活
 
-扩展 manifest 使用 `workspaceContains:**/VisualBridge.project.vbjson` 激活。激活后，Project Registry 只接受成功通过严格解析和工作区校验的 Project File。一个工作区可以包含多个 Project；打开文档时以文件所在目录向上最近的有效 Project File 确定候选 Project，再依据 Project 的 `documentRoots`、`include`、`exclude` 和 Document Type 唯一匹配确定编辑器。
+扩展 manifest 使用 `workspaceContains:**/VisualBridge.vbproject` 激活。激活后，Project Registry 只接受成功通过严格解析和工作区校验的 Project File。一个工作区可以包含多个 Project；打开文档时以文件所在目录向上最近的有效 Project File 确定候选 Project，再依据 Project 的 `documentRoots`、`include`、`exclude` 和 Document Type 唯一匹配确定编辑器。
 
 ```mermaid
 flowchart TD
-  A[打开本地 VS Code Workspace] --> B{发现 VisualBridge.project.vbjson?}
+  A[打开本地 VS Code Workspace] --> B{发现 VisualBridge.vbproject?}
   B -->|否| C[不创建 VisualBridge ProjectContext]
   B -->|是| D[严格解析 Project File]
   D -->|无效| E[Problems / VisualBridge Output]
@@ -145,12 +145,12 @@ Table 文件也可以使用 **Open With... / VisualBridge Table Editor**。无�
 
 ## 7. 创建或接入自己的 Project
 
-当前扩展不会在空目录中自动生成 Project File。新项目应以维护样例为起点，或依据 [Project Settings 与 Catalog Browser](ProjectCatalogManagement.md) 和正式 [Project Schema](../Protocol/Schema/visualbridge-project.schema.json) 创建 `VisualBridge.project.vbjson`，并准备匹配的 Catalog。
+当前扩展不会在空目录中自动生成 Project File。新项目应以维护样例为起点，或依据 [Project Settings 与 Catalog Browser](ProjectCatalogManagement.md) 和正式 [Project Schema](../Protocol/Schema/visualbridge-project.schema.json) 创建 `VisualBridge.vbproject`，并准备匹配的 Catalog。
 
 Project File 成功发现后：
 
 1. 运行 **VisualBridge: Open Project Settings**。
-2. 配置 Document Roots、Document Type 的稳定 `id` 与可扩展稳定 `editor` ID、include/exclude、Catalog、模块（`modules`，含 Table 的 `options.tableLayout`）、可选 Provider 和模块产物根目录 `moduleRoot`；当前四个内置 ID 才提供完整领域能力。
+2. 配置 Document Roots、Document Type 的稳定 `id` 与可扩展稳定 `editor` ID、include/exclude、Catalog、模块（`modules`，含 Table 的 `options.tableLayout`）、可选 Provider 和模块产物根目录 `externRoot`；当前四个内置 ID 才提供完整领域能力。
 3. 页面显示配置有效后使用普通 VS Code Save 保存。
 4. 运行 **VisualBridge: Refresh Projects**，在 **Problems** 中消除归属、Catalog 和来源状态问题。
 5. 使用 **VisualBridge: Create Document** 选择业务 Document Type；也可以使用四个领域创建命令。

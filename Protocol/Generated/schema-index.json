@@ -274,7 +274,7 @@
     {
       "file": "Schema/visualbridge-project.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-project.schema.json",
-      "sha256": "9d4fc15274c8134528b4b488d3a1ef25428df422d117006359a668be019d26d6",
+      "sha256": "50b5e085472b6aca1f2e67d77eeaa38f56b47973e036082d3a945e6f6d3ea11c",
       "definitions": [
         "identifier",
         "module",
@@ -394,7 +394,7 @@
     {
       "file": "Schema/visualbridge-unity-integration-profile.schema.json",
       "id": "https://visualbridge.dev/schema/visualbridge-unity-integration-profile.schema.json",
-      "sha256": "864075aecb97eff3d3532d6b5e0fee2b72b496ce7f88472ac071892f056256be",
+      "sha256": "f095c1d8f04d04af2efb75894f666ef3ca83b4343032e351cd5c9b185fd8cd45",
       "definitions": [
         "catalogExport",
         "identifier",

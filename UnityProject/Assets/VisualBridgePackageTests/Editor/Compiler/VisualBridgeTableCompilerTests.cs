@@ -397,7 +397,7 @@ namespace VisualBridge.Editor.Tests
             public void WriteProject(string documentTypeId, string include, bool includeTableLayout, string layoutJson = null)
             {
                 File.WriteAllText(
-                    Path.Combine(Root, "Authoring", "VisualBridge.project.vbjson"),
+                    Path.Combine(Root, "Authoring", "VisualBridge.vbproject"),
                     VisualBridgeProjectFixture.Project(
                         ProjectId,
                         "\"Tables\"",
@@ -426,7 +426,7 @@ namespace VisualBridge.Editor.Tests
                 // Profile 仍要求非空 catalogExports；Table Compiler 不消费导出闭包（无 Exporter），声明一个 Structured 单元即可。
                 File.WriteAllText(
                     Path.Combine(Root, "ProjectSettings", "VisualBridgeIntegration.json"),
-                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.project.vbjson\",\n"
+                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.vbproject\",\n"
                     + "  \"catalogExports\": [\n    {\n      \"catalogId\": \"tests.visualbridge.table.compiler\",\n"
                     + "      \"title\": \"VisualBridge Table Compiler Tests\",\n"
                     + "      \"output\": \"Authoring/Catalog/Compiler.vbstructuredcatalog\",\n"

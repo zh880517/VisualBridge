@@ -16,7 +16,6 @@ import type {
   MutableGraphDefinition,
   MutableGraphDocument,
   MutableGraphNode,
-  MutableGraphSubgraphNode,
 } from "./types";
 import { GRAPH_DOCUMENT_FORMAT_VERSION } from "./types";
 

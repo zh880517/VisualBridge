@@ -2,7 +2,6 @@ import type {
   DocumentDiagnostic,
   DocumentLifecycleDeleteTarget,
   DocumentOperationResult,
-  JsonValue,
   OwnedStableIdentity,
   StableIdentityRemap,
 } from "@visualbridge/module-sdk";

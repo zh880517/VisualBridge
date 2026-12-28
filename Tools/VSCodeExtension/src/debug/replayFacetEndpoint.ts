@@ -23,7 +23,6 @@ import {
   type DebugFacetReplayView,
   type DebugFacetSnapshot,
 } from "./debugFacetRouter";
-import type { DebugFacetWindowBridge } from "./debugFacetWindowBridge";
 
 /** 面板读模块 facet 区域的最小接口（与 `DebugPanelFacets` 结构兼容）。 */
 export interface ReplayFacetEndpoint {

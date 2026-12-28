@@ -18,7 +18,7 @@ namespace VisualBridge.Editor
         public const int CurrentFormatVersion = 1;
         public const string DefaultReleaseRepository = "zh880517/VisualBridge";
         public const string DefaultAuthoringDirectory = "VisualBridgeAuthoring";
-        public const string DefaultAuthoringProject = "VisualBridgeAuthoring/VisualBridge.project.vbjson";
+        public const string DefaultAuthoringProject = "VisualBridgeAuthoring/VisualBridge.vbproject";
         public const string DefaultModuleOutputDirectory = "VisualBridgeExtensions/Modules";
         public const string DefaultSdkSourceDirectory = "VisualBridgeExtensions/Sdk";
         public const string DefaultSdkOutputDirectory = "VisualBridgeExtensions/Sdk";
@@ -237,10 +237,10 @@ namespace VisualBridge.Editor
                     || module.entry.Split('/').Any(segment => segment.Length == 0 || segment == "." || segment == "..")
                     || !module.entry.EndsWith(".vbmodule.js", StringComparison.Ordinal))
                 {
-                    issues.Add(new VisualBridgePathIssue("module.entryInvalid", module.id ?? "selectedModules", "Module entry must be normalized relative to moduleRoot and end with '.vbmodule.js'."));
+                    issues.Add(new VisualBridgePathIssue("module.entryInvalid", module.id ?? "selectedModules", "Module entry must be normalized relative to externRoot and end with '.vbmodule.js'."));
                     continue;
                 }
-                // Entry 现在相对于 Project File 中的 moduleRoot，不再要求 bundle 位于 Authoring 目录。
+                // Entry 现在相对于 Project File 中的 externRoot，不再要求 bundle 位于 Authoring 目录。
             }
         }
 

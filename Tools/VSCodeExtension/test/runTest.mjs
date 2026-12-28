@@ -33,10 +33,6 @@ try {
     mkdir(providerStatePath, { recursive: true }),
     mkdir(runtimeDiscoveryPath, { recursive: true }),
   ]);
-  for (const project of ["EntitySemanticProject", "GraphSemanticProject", "ModuleLoaderProject", "ProviderSemanticProject", "StructuredSemanticProject", "TableSemanticProject"]) {
-    await rm(path.join(workspacePath, project, "VisualBridge.project.vbjson"), { force: true });
-  }
-
   const { a2 } = await createIsolationProjects(workspacePath);
   await writeFile(path.join(temporaryPath, "a2.bundle"), a2);
   const providerProjectPath = path.join(

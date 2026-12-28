@@ -16,7 +16,6 @@ import {
   type DocumentLifecycleDeleteTarget,
   type ReferenceDefinition,
   type ReferenceOccurrence,
-  type ReferenceService,
   type ReferenceValueRenamePlan,
 } from "@visualbridge/core";
 import type { McpDocumentService } from "./documentService.js";

@@ -183,10 +183,6 @@ export function isBridgeErrorCode(value: string): value is BridgeErrorCode {
   return ERROR_CODE_SET.has(value);
 }
 
-export function isBridgeProtocolError(errorValue: unknown): errorValue is BridgeProtocolError {
-  return errorValue instanceof BridgeProtocolError;
-}
-
 export function parseBridgeMessage(value: unknown): BridgeMessage {
   const record = requireObject(value);
   if (typeof record.type !== "string") {

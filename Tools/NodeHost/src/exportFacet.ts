@@ -9,7 +9,6 @@ import { ArtifactSink, type ArtifactRecord } from "./artifactSink";
 import { ModuleLoader } from "./moduleLoader";
 import { loadProjectPaths } from "./projectPathResolver";
 import { loadSharedTypeMetadataRegistry } from "./typeMetadataRegistry";
-import { loadModuleMetadata } from "./moduleMetadata";
 
 interface ExportPlanRequest {
   readonly formatId?: string;

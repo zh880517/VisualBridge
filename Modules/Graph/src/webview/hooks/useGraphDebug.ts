@@ -14,8 +14,6 @@ import type {
   GraphDebugInstance,
 } from "../types";
 
-export { graphDebugEvents, graphDebugInstances, mergeGraphDebugRecords } from "../../debug/graphDebugRecords";
-
 export interface GraphDebugFlash {
   readonly keys: ReadonlySet<string>;
   readonly nodeIds: ReadonlySet<string>;

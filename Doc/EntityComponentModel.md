@@ -4,7 +4,7 @@
 
 本文定义 VisualBridge 当前落地的 Entity / Component JSON 模型、共享字段约束和 VS Code 编辑行为。它参考了 ActionEditor EasyConfig Entity 编辑器的组织方式，但不迁移其 `ScriptableObject`、子资源、包装类或导出按钮。
 
-当前实现负责离线 Authoring JSON、Catalog、语义校验、确定性 Operation 和 VS Code 可视化编辑。Unity Package 已能从 Profile 显式登记、带 metadata 的普通 C# 类型确定性导出 Entity Catalog V1，并在 Editor 中离线编译 Entity 文档（菜单 **Tools / VisualBridge / Generate Entity Catalogs**、**Generate Entity Compiled Data**、**Check Entity Compiled Data**，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)）。Authoring 导入器、Unity Player 产物接线和任何 `ScriptableObject` 兼容层仍不在范围内。
+当前实现负责离线 Authoring JSON、Catalog、语义校验、确定性 Operation 和 VS Code 可视化编辑。项目提供 Entity Catalog V1，Unity Compiler 在 Editor 中校验并离线编译 Entity 文档（菜单 **Tools / VisualBridge / Generate Entity Compiled Data**、**Check Entity Compiled Data**，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)）。Authoring 导入器、Unity Player 产物接线和任何 `ScriptableObject` 兼容层仍不在范围内。
 
 ## 数据所有权
 
@@ -12,7 +12,7 @@
 
 ```text
 游戏运行时 C# 结构
-  -> Unity Catalog Exporter 生成描述
+  -> 项目提供 Catalog 描述
   -> Entity Catalog
   -> VS Code / MCP 编辑 Entity Document
   -> Unity Editor Compiler 生成运行时所需数据
@@ -350,7 +350,7 @@ Webview 只发送 Operation，不直接读写文件。Extension Host 使用 `Wor
 
 ## Unity 侧约束
 
-Unity Catalog Exporter 与 Compiler 已按以下约束实现（`Packages/com.kyle.visualbridge/Editor/Entity/`），后续修改必须继续遵守：
+Unity Entity Compiler 已按以下约束实现（`Packages/com.kyle.visualbridge/Editor/Entity/`），后续修改必须继续遵守：
 
 - 只扫描游戏运行时真正使用的普通 class / struct 和显式元数据。
 - 不要求类型继承 `ScriptableObject`，不生成用于编辑的 `ScriptableObject` 包装资产或子资源。
