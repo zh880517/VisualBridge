@@ -25,12 +25,10 @@ jobs:
       - name: Stage module bundles
         shell: bash
         run: |
-          mkdir -p Products/modules
-          cp Modules/Graph/*.vbmodule.js Products/modules/ || true
-          cp Modules/Entity/*.vbmodule.js Products/modules/ || true
-          cp Modules/Structured/*.vbmodule.js Products/modules/ || true
-          cp Modules/Table/*.vbmodule.js Products/modules/ || true
-          (cd Products/modules && zip -q "../VisualBridge-Modules-${GITHUB_REF_NAME#v}.zip" *.vbmodule.js)
+          mkdir -p Products/VisualBridge/Sdk Products/VisualBridge/Modules
+          cp Modules/Sdk/*.tgz Products/VisualBridge/Sdk/
+          cp Modules/BuiltIn/*.vbmodule.js Products/VisualBridge/Modules/
+          (cd Products && zip -qr "VisualBridge-Extensions-${GITHUB_REF_NAME#v}.zip" VisualBridge)
       - name: Package Unity Package fallback asset
         shell: bash
         run: |

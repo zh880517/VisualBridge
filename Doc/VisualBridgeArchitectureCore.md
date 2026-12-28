@@ -152,7 +152,7 @@ flowchart TB
     Bridge -. future connection .-> Future
 ```
 
-当前实线部分已经在单仓库中落地。Unity Package 已消费同源生成的 C# wire/data bags，并通过 strict `JObject` validator 完成 Profile、Project、Structured / Entity / Graph 三域 Catalog Export 与 Structured / Entity / Graph / Table 四域离线 Compile；Editor Bridge（Unity 请求 VS Code 打开/定位文档）与本机 Runtime Bridge（实例发现、文档快照、调试租约、Source 映射、Graph 执行观察）也已落地，两条通道都不跨网络边界（Runtime Bridge 只监听 `127.0.0.1`，Editor Bridge 的 TCP 端点同样只绑定 `127.0.0.1`、并以 Windows 命名管道为回退）。虚线仍表示尚未实现的边界：Unity Player 构建的产物接线与远程/设备连接（含 WebSocket）。各项冻结决策与实施记录见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 与历史任务记录 [`Archive/UnityDomainAndRuntimeRoadmap.md`](Archive/UnityDomainAndRuntimeRoadmap.md)；当前未实现能力见 [`Backlog.md`](Backlog.md)。
+当前实线部分已经在单仓库中落地。Unity Package 已消费同源生成的 C# wire/data bags，并通过 strict `JObject` validator 完成 Profile、Project、Structured / Entity / Graph 三域 外部 Catalog 校验与 Structured / Entity / Graph / Table 四域离线 Compile；Editor Bridge（Unity 请求 VS Code 打开/定位文档）与本机 Runtime Bridge（实例发现、文档快照、调试租约、Source 映射、Graph 执行观察）也已落地，两条通道都不跨网络边界（Runtime Bridge 只监听 `127.0.0.1`，Editor Bridge 的 TCP 端点同样只绑定 `127.0.0.1`、并以 Windows 命名管道为回退）。虚线仍表示尚未实现的边界：Unity Player 构建的产物接线与远程/设备连接（含 WebSocket）。各项冻结决策与实施记录见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 与历史任务记录 [`Archive/UnityDomainAndRuntimeRoadmap.md`](Archive/UnityDomainAndRuntimeRoadmap.md)；当前未实现能力见 [`Backlog.md`](Backlog.md)。
 
 ## Authoring Project
 
@@ -165,7 +165,7 @@ Authoring Project 是平台自己的工程边界，与 Unity Project 和 VS Code
 - 一个 Authoring Project 可以声明多个 Project 相对文档根目录。
 - VS Code 使用的 Project File 可以位于本地工作区内任意工程目录；Unity slice 通过独立的 `ProjectSettings/VisualBridgeIntegration.json` 指向 Unity Project 内的 Project File，不向 Project File v2 增加 Unity 字段。
 
-可编辑根目录由固定的 `VisualBridge.vbproject` 标识。该文件使用 VisualBridge 专属文件名和 `.vbjson` 后缀，内容为 JSON。VS Code 插件只有在工作区中发现并成功解析该文件后，才启用 VisualBridge 工程功能。
+可编辑根目录由固定的 `VisualBridge.vbproject` 标识。该文件内容为 JSON。VS Code 插件只有在工作区中发现并成功解析该文件后，才启用 VisualBridge 工程功能。
 
 ### 当前可运行工程结构
 
@@ -261,7 +261,7 @@ DocumentType
 └─ Lifecycle Adapter / Stable ID Remap / Delete Closure
 ```
 
-当前 Unity Exporter/Compiler 不属于 VS Code Document Type Adapter 注册契约；它们依据冻结的 Profile、Project、Catalog/Document 与显式 C# metadata 独立运行。Unity 侧也不提供 Authoring 到 Unity 资产的 Debug Mapping 注册面：Runtime Bridge 的文档级 Source 映射（`getDocumentSources` 返回 `sourcePath` 与 `sourceSha256`）是唯一落地的映射契约，漂移由 VS Code / MCP 侧对照工作区字节计算。
+当前 Unity Catalog 校验/Compiler 不属于 VS Code Document Type Adapter 注册契约；它们依据冻结的 Profile、Project、Catalog/Document 与显式 C# metadata 独立运行。Unity 侧也不提供 Authoring 到 Unity 资产的 Debug Mapping 注册面：Runtime Bridge 的文档级 Source 映射（`getDocumentSources` 返回 `sourcePath` 与 `sourceSha256`）是唯一落地的映射契约，漂移由 VS Code / MCP 侧对照工作区字节计算。
 
 当前平台支持：
 
@@ -310,7 +310,7 @@ Entity Document 的默认便利后缀是 `.vbentity`，但业务文件可以使�
 
 Structured Catalog V1 声明 Config Type、来源追踪和共享 Field Definition。文件只包含 `formatVersion`、稳定 `documentId` 和完整 `properties`，不保存标题、路径或 C# 类型名。创建时递归物化全部默认字段；编辑器复用共享 Form/Reference 原语，修改以 `structured.setField` 批次进入 Core；MCP 复用同一语义，并与 Graph、Entity、Table 和 Refactor 共用 `baseHash` 检查与可恢复 Project Transaction。
 
-当前不提供旧格式兼容或迁移层。Unity Structured offline slice 已实现 Catalog Export 与 Editor 派生编译，但不提供 Runtime loader/行为、Debug、DAP、Player 或 `ScriptableObject` 工作流。Authoring 契约见 [`StructuredConfigModel.md`](StructuredConfigModel.md)，Unity 边界见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)。
+当前不提供旧格式兼容或迁移层。Unity Structured offline slice 已实现外部 Catalog 校验与 Editor 派生编译，但不提供 Runtime loader/行为、Debug、DAP、Player 或 `ScriptableObject` 工作流。Authoring 契约见 [`StructuredConfigModel.md`](StructuredConfigModel.md)，Unity 边界见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)。
 
 ### Table 与 Excel
 
@@ -421,7 +421,7 @@ Catalog 是外部工具理解游戏类型的统一入口，可能包含：
 - 游戏数据引用类型。
 - 废弃、别名和最小迁移信息。
 
-Catalog 默认是确定性生成的文本文件。是否提交 Git 由项目策略决定；如果希望 VS Code、AI 和 CI 在不启动 Unity 时工作，则应提交必要 Catalog。
+Catalog 默认是确定性文本文件。是否提交 Git 由项目策略决定；如果希望 VS Code、AI 和 CI 在不启动 Unity 时工作，则应提交必要 Catalog。
 
 同一 Document Type 声明的多个 Catalog 会构成一个 Registry。Catalog ID 和 Data Type ID 全局唯一；Node Type 与 Graph Type 的规范 ID 和 alias 在各自命名空间内全局无歧义。节点归属声明它的 Catalog，Catalog `title` 是该节点在创建列表中的根路径，节点 `menuPath` 在根路径后继续扩展。Registry 统一校验跨 Catalog 引用，不按文件加载顺序解决冲突。
 

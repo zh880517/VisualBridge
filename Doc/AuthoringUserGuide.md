@@ -2,7 +2,7 @@
 
 ## 1. 使用前提
 
-本手册说明本地 Authoring 的人工编辑闭环；其中只有 §4 的 Graph 执行调试需要 Unity 编辑器处于 **Play 模式**，前置条件在该节列出。§11 提到的受管 Structured Catalog 重新生成只需要 Unity 编辑器的菜单或 batch 入口，不需要 Play 模式。开始前应已按 [安装与快速开始](GettingStarted.md) 安装 VSIX，并打开一个包含有效 `VisualBridge.vbproject`、Document Type 和 Catalog 的本地工作区。仓库维护样例位于 [`Samples/PreUnityAuthoring`](../Samples/PreUnityAuthoring/README.md)。
+本手册说明本地 Authoring 的人工编辑闭环；其中只有 §4 的 Graph 执行调试需要 Unity 编辑器处于 **Play 模式**，前置条件在该节列出。开始前应已按 [安装与快速开始](GettingStarted.md) 安装 VSIX，并打开一个包含有效 `VisualBridge.vbproject`、Document Type 和 Catalog 的本地工作区。仓库维护样例位于 [`Samples/PreUnityAuthoring`](../Samples/PreUnityAuthoring/README.md)。
 
 Graph、Entity 和 Structured Config 是文本 Document，通过 `WorkspaceEdit` 参与 VS Code Undo/Redo 与普通保存；Table 使用 Custom Document 和正式 Codec 读写 CSV family 或整个 XLSX Workbook。Webview 只是权威源文件的视图，所有持久修改都必须先转换为领域 Operation、完整校验，再由宿主持久化。
 
@@ -241,7 +241,7 @@ Refactor 不做字符串搜索替换，也不按扩展名猜测文件。目标�
 
 **VisualBridge / Catalogs** 是只读视图。它显示 Registry ready 状态、类型/alias、物理 Catalog、`contentHash`、来源 `unknown/current/stale`、冲突和诊断。点击 Catalog 只打开文本，不会通过 Browser 改写或格式化由外部维护的 Catalog。
 
-遇到 `catalog.sourceStale` 时让 Catalog 的外部维护者重新生成。VS Code Host 不扫描或加载 C#；Unity 项目可通过 Integration Profile 与 Package 的 batch/menu Exporter 重新生成受管 Structured Catalog。详见 [Project Settings 与 Catalog Browser](ProjectCatalogManagement.md) 与 [Unity Editor 接入架构](UnityIntegrationArchitecture.md)。
+遇到 `catalog.sourceStale` 时让 Catalog 的外部维护者重新生成。VS Code Host 和 Unity Compiler 都不扫描或加载 C# 来生成 Catalog。详见 [Project Settings 与 Catalog Browser](ProjectCatalogManagement.md) 与 [Unity Editor 接入架构](UnityIntegrationArchitecture.md)。
 
 ## 12. Problems、Output 与 Restricted Mode
 

@@ -52,7 +52,7 @@
 
 过渡导出器可用 `assembly + dataType.FullName` 产生派生 ID，但必须报告不稳定 ID 诊断。默认值只能来自确定性声明或 `default(T)`；不能为了导出 Catalog 自动执行可能带副作用的 `OnCreate()`。
 
-Catalog 属性的 `valueType: "number"` 只表示 JSON 数值和数值编辑器，不是 C# 类型身份。Unity 导出器必须同时写入具体 `dataTypeId`，以保留整数与浮点数的端口约束、颜色和连接兼容性。默认兼容规则可由 `float.accepts: ["int"]` 表达 C# 的 `int` 到 `float` 扩宽；不能因此允许反向连接。
+Catalog 属性的 `valueType: "number"` 只表示 JSON 数值和数值编辑器，不是 C# 类型身份。项目侧 Catalog 流程必须同时写入具体 `dataTypeId`，以保留整数与浮点数的端口约束、颜色和连接兼容性。默认兼容规则可由 `float.accepts: ["int"]` 表达 C# 的 `int` 到 `float` 扩宽；不能因此允许反向连接。
 
 需要把任意 C# 值转为字符串的输入应导出独立的 `stringFromAny` Data Type，并声明 `acceptsAnySource: true`；对应属性仍使用 `valueType: "string"` 和字符串默认值。该能力只放宽目标输入，不能替代普通 `string`，实际 `ToString` 转换由节点运行时代码负责。
 
@@ -94,6 +94,6 @@ Catalog 属性的 `valueType: "number"` 只表示 JSON 数值和数值编辑器�
 7. 已完成 `Packages/com.kyle.visualbridge` 中的 Graph Catalog 校验与离线 Compiler（Generate/Check 菜单与 batchmode 入口，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)）。旧 FlowGraph 资产的导入诊断仍未实现。
 8. 已完成 Graph 执行观察与 VS Code 侧「执行调试」页面（现行链路经统一调试数据面，只观察、不做断点；旧的 Runtime Bridge `graphExecution` 订阅通道已删除）；游戏侧执行引擎与产物导入器归游戏侧，VisualBridge 不实现执行器，见 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md) 与 [`DebugArchitecture.md`](DebugArchitecture.md)。
 
-Unity 导出器只依赖 Protocol/Catalog 契约并输出确定性 JSON；VS Code、MCP 与 Unity Compiler 共享同一套稳定 ID、连接和属性规则。
+项目侧 Catalog 流程只依赖 Protocol/Catalog 契约并输出确定性 JSON；VS Code、MCP 与 Unity Compiler 共享同一套稳定 ID、连接和属性规则。
 
-Unity 侧导出约束（下列 ActionEditor 概念需由迁移中的游戏工程改用对应的 VisualBridge 属性声明）：Graph/Node Type 都必须使用显式且 Registry 全局无歧义的稳定 ID，C# 全名只进入 `source`；每个节点写入其业务 Catalog，Catalog 导出稳定 `catalogId` 和显示根 `title`；Graph Type 导出 `supportedCatalogIds`、`portConnectionRules`，并将 `[FlowGraphTags]` 导出为范围内的 `allowedNodeSelectors`；`IFlowEntry` 导出 trait、数量约束和初始节点；`TSubGraphNode<TData,TGraph>` 导出为带 `subgraph.graphTypeIds` 的调用节点类型。不得执行 `OnCreate()` 取默认值，且新 exporter 不得覆盖更高版本 Catalog。Unity 代码与 EditMode 测试已随 Exporter/Compiler 落地；旧 FlowGraph 资产的导入器与 Unity Player 产物接线仍未实现。
+Unity 侧 Catalog 约束（下列 ActionEditor 概念需由迁移中的游戏工程改用对应的 VisualBridge 属性声明）：Graph/Node Type 都必须使用显式且 Registry 全局无歧义的稳定 ID，C# 全名只进入 `source`；每个节点写入其业务 Catalog，Catalog 导出稳定 `catalogId` 和显示根 `title`；Graph Type 导出 `supportedCatalogIds`、`portConnectionRules`，并将 `[FlowGraphTags]` 导出为范围内的 `allowedNodeSelectors`；`IFlowEntry` 导出 trait、数量约束和初始节点；`TSubGraphNode<TData,TGraph>` 导出为带 `subgraph.graphTypeIds` 的调用节点类型。不得执行 `OnCreate()` 取默认值，且新流程不得覆盖更高版本 Catalog。Unity Compiler 代码与 EditMode 测试已落地；旧 FlowGraph 资产的导入器与 Unity Player 产物接线仍未实现。

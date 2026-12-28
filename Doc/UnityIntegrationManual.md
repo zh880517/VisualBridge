@@ -198,7 +198,7 @@ Node 侧配套门槛：`npm run check`、`npm test`、`npm run build`、`npm run
 
 ## 11. 已知限制
 
-- 四领域的 offline Catalog Export/Compile（第 5 节）、Editor Bridge（第 7 节）与本机 Runtime Bridge（第 6 节：Play 模式快照、产物事件、调试租约与 Source 映射）均已落地；Graph 执行观察经统一调试通道（见 [`DebugArchitecture.md`](DebugArchitecture.md)），不再是 Runtime Bridge 能力。历史进度与冻结决策见已归档的 [Unity 领域扩展与 Runtime 接入任务清单](Archive/UnityDomainAndRuntimeRoadmap.md)（阶段 A/B/D 关闭，阶段 C 远程与设备连接由项目方推迟），当前未实现能力见 [Backlog](Backlog.md)。
+- 四领域的外部 Catalog 校验/Compile（第 5 节）、Editor Bridge（第 7 节）与本机 Runtime Bridge（第 6 节：Play 模式快照、产物事件、调试租约与 Source 映射）均已落地；Graph 执行观察经统一调试通道（见 [`DebugArchitecture.md`](DebugArchitecture.md)），不再是 Runtime Bridge 能力。历史进度与冻结决策见已归档的 [Unity 领域扩展与 Runtime 接入任务清单](Archive/UnityDomainAndRuntimeRoadmap.md)（阶段 A/B/D 关闭，阶段 C 远程与设备连接由项目方推迟），当前未实现能力见 [Backlog](Backlog.md)。
 - 独立 Player 构建仍未完成构建期接线：`VisualBridgeRuntimeArtifactStore` 和 `VisualBridgeRuntimeBridgePlayerBootstrap` 已能解析 `StreamingAssets/VisualBridge/Compiled` 并启动 Player 监听，但尚缺构建后拷贝、BuildPipeline 隔离和真实 Player E2E。
 - `VisualBridge.Runtime` 已不只是 metadata marker：除 `Runtime/Metadata/` 的 attribute 外，`Runtime/Bridge/` 提供编译产物直读（`VisualBridgeRuntimeArtifactStore` 按四域 manifest 枚举并加载 `*.vbcompiled.json` 与 `.vbsource.json`）、Runtime Bridge 服务端/发现/严格校验器与 Graph 执行采集门面。程序集仍不依赖任何 Unity API（`noEngineReferences: true`、`references: []`，仅预编译引用 `Newtonsoft.Json.dll`），可进 Player 构建。其运行时加载能力的边界是：快照数据为未类型化 JSON，包内没有游戏侧类型化数据绑定或公开 Adapter API（VB-UX-03 决策：不建立公开 Unity Adapter API），产物格式仍是内部格式（`formatVersion`/`kind` 版本化，但未按公开跨语言契约冻结）。
 - 调试面只有「检查」语义：Runtime 协议刻意不含断点/调用栈/变量求值消息——`VisualBridge.Runtime` 自身是数据运行时（只加载编译产物快照），游戏侧 Graph 执行引擎也只暴露观察缝，且项目方明确不做断点；VS Code 的 `visualbridge-runtime` 会话因此是 attach 型只读检查，Graph 执行观察（经统一调试通道）是事件回放而非断点式调试（重开条件见架构文档 §18.3）。

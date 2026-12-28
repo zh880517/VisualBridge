@@ -10,7 +10,7 @@
 
 - `ProjectSettings/VisualBridgeIntegration.json` Profile V1 显式登记一个 Unity Project 内的 Authoring Project、Structured export units 和固定编译输出根；
 - Package metadata marker 以 Attribute 显式登记普通 C# `class` / `struct`、Catalog/Config/Field stable ID、alias、默认值和 editor hint；
-- Editor Exporter 确定性生成或检查 Structured Catalog V1，不执行配置类型构造函数或业务初始化；
+- Editor Compiler 校验 Structured Catalog V1，不执行配置类型构造函数或业务初始化；
 - Editor Compiler 严格读取 Project、Catalog 与 Document，按 `documentRoots`/`include`/`exclude` 和 Document Type ID 唯一路由，在 `Library/VisualBridge/Compiled` 生成可重建 artifact、source mapping 与 managed manifest；
 - 菜单、Unity batchmode Generate/Check 与 EditMode tests 复用同一 Export/Compile 服务，VS Code 和 Bridge 均不是前置。
 
@@ -195,7 +195,7 @@ VisualBridge/
 
 阶段目标是证明“文本源文件 -> VisualBridgeCore -> 校验与确定性修改”。
 
-Project、Graph Core、Entity Core、Structured Core、Table Core、共享 Form Field、Reference System、Project Refactoring、Document Index 和 stdio MCP 垂直切片现已落地。四类文档分别由 `TestData` 固定样例及 Node 自动化测试持续验证；随后新增的 Unity Structured offline slice 由独立 Profile/Package/Exporter/Compiler 与 Unity EditMode/batchmode 门槛验证。Runtime、Debug、DAP、Player 和其他三个领域的 Unity 实现仍不在当前能力内。
+Project、Graph Core、Entity Core、Structured Core、Table Core、共享 Form Field、Reference System、Project Refactoring、Document Index 和 stdio MCP 垂直切片现已落地。四类文档分别由 `TestData` 固定样例及 Node 自动化测试持续验证；随后新增的 Unity Structured offline slice 由独立 Profile/Package/Catalog 校验/Compiler 与 Unity EditMode/batchmode 门槛验证。Runtime、Debug、DAP、Player 和其他三个领域的 Unity 实现仍不在当前能力内。
 
 ### 阶段二：VS Code 编辑闭环
 
@@ -215,7 +215,7 @@ VS Code 宿主边界使用官方 `@vscode/test-electron` 在最低支持版本 `
 - 完成 Unity 接入前的 Authoring / Catalog 交接契约、Catalog Registry、过期状态和只读 Catalog Browser；Unity 只校验项目提供的固定 Catalog。
 - 已落地 Reference Service、通用 Reference Picker、反向关系、项目重构和 Project Provider V2。
 - 已落地 Project Provider 的独立 `.mjs` 进程、重启、诊断、Workspace Trust 与 MCP allowlist 边界。
-- VB-PU-01 至 VB-PU-08 共同构成 Unity 接入前的 Authoring 基线；Project Settings、Catalog 状态、增量索引、Provider 缓存/取消、Table 虚拟化、共享 Form 与 VS Code Host 均属于该基线。其后的 Structured Catalog Export/Compile 已落地，Discovery 和连接协议仍待独立阶段。
+- VB-PU-01 至 VB-PU-08 共同构成 Unity 接入前的 Authoring 基线；Project Settings、Catalog 状态、增量索引、Provider 缓存/取消、Table 虚拟化、共享 Form 与 VS Code Host 均属于该基线。其后的 外部 Catalog 校验/Compile 已落地，Discovery 和连接协议仍待独立阶段。
 
 Project Settings 的 Project Operation、文件归属校验、外部修改冲突和 Catalog Browser 行为见 [`ProjectCatalogManagement.md`](ProjectCatalogManagement.md)。Catalog 顶层 `source` 明确区分 `unknown`、`current` 与 `stale`；Host 从当前字节计算只读 `contentHash`，不在 Browser 中回写外部维护的 Catalog。
 
@@ -225,7 +225,7 @@ Unity 接入前基线的历史范围与完成门槛见 [`Archive/PreUnityDevelop
 
 ### 阶段四：Unity Editor 连接
 
-- 已完成普通 C# class/struct 到 Structured Catalog V1 的确定性 Exporter，以及 Authoring Structured Document 的最小 offline Import/Compile 垂直切片。
+- 已完成外部 Structured Catalog V1 校验，以及 Authoring Structured Document 的最小 offline Import/Compile 垂直切片。
 - 下一步先以独立设计确定 Unity Project/实例发现、传输、认证、版本协商和重连边界；不预选 Discovery File 或 WebSocket。
 - 在已证明的传输与权限边界上实现最小 Editor Bridge，只允许 Unity 请求打开/定位 Authoring 文档。
 

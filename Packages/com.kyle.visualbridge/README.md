@@ -19,7 +19,7 @@ EditMode 测试统一放在开发宿主的 [`UnityProject/Assets/VisualBridgePac
 
 ## Authoring Project 与 Catalog
 
-Unity 工程通过 `ProjectSettings/VisualBridgeIntegration.json` 指向一个工程内的 `Config/VisualBridge.vbproject`。Project File 使用顶层 `externRoot` 指向外置工具根目录，模块的 `entry` 相对于 `externRoot`。Project File 不再声明 `moduleRoot`。
+Unity 工程通过 `ProjectSettings/VisualBridgeIntegration.json` 指向一个工程内的 `Config/VisualBridge.vbproject`。Project File 使用顶层 `externRoot` 指向外置工具根目录，模块的 `entry` 相对于 `externRoot`。
 
 Catalog 是项目提供的外部输入。`catalogExports[]` 只登记 Catalog 路径、Catalog ID 和 Structured/Entity Compiler 所需的 assembly-qualified 类型名闭包。Unity 读取并验证这些文件，不生成、改写或修复 Catalog。Catalog 生产由 Authoring 工具和项目自己的流程负责。
 

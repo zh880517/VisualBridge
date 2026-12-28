@@ -156,22 +156,22 @@ namespace VisualBridge.Editor
             VisualBridgeAuthoringProject project,
             IDictionary<string, VisualBridgeStructuredCompiler.InputSnapshot> inputs)
         {
-            // 只遍历 .vbentitycatalog 导出单元；注册类型必须带 entity metadata 且 catalogId 与导出一致。
-            var catalogExports = new Dictionary<string, VisualBridgeResolvedCatalogExport>(VisualBridgeStructuredCompiler.FilePathComparer);
-            foreach (var export in profile.CatalogExports)
+            // 只遍历 .vbentitycatalog 登记项；注册类型必须带 entity metadata 且 catalogId 与登记项一致。
+            var catalogRegistrations = new Dictionary<string, VisualBridgeCatalogRegistration>(VisualBridgeStructuredCompiler.FilePathComparer);
+            foreach (var registration in profile.CatalogExports)
             {
-                if (!export.OutputPath.EndsWith(".vbentitycatalog", StringComparison.Ordinal))
+                if (!registration.OutputPath.EndsWith(".vbentitycatalog", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                var relativeOutput = VisualBridgeStructuredCompiler.RelativePathInside(project.RootPath, export.OutputPath, "$.catalogExports.output");
-                if (!catalogExports.TryAdd(export.OutputPath, export))
+                var relativeOutput = VisualBridgeStructuredCompiler.RelativePathInside(project.RootPath, registration.OutputPath, "$.catalogExports.output");
+                if (!catalogRegistrations.TryAdd(registration.OutputPath, registration))
                 {
                     throw Error("compile.duplicateCatalog", relativeOutput, "Catalog output is registered more than once.");
                 }
 
-                foreach (var registeredName in export.Types)
+                foreach (var registeredName in registration.Types)
                 {
                     var type = Type.GetType(registeredName, false, false);
                     if (type == null)
@@ -179,7 +179,7 @@ namespace VisualBridge.Editor
                         throw Error("compile.typeNotFound", registeredName, "Registered entity type could not be resolved.");
                     }
 
-                    ValidateRegisteredMetadata(type, registeredName, export.CatalogId);
+                    ValidateRegisteredMetadata(type, registeredName, registration.CatalogId);
                 }
             }
 
@@ -194,9 +194,9 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Entity Catalog does not exist.");
                     }
 
-                    if (!catalogExports.TryGetValue(catalogPath, out var export))
+                    if (!catalogRegistrations.TryGetValue(catalogPath, out var catalogRegistration))
                     {
-                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Entity Catalog is not an output registered by the Unity Integration Profile.");
+                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Entity Catalog is not registered by the Unity Integration Profile.");
                     }
 
                     if (!catalogByPath.ContainsKey(catalogPath))
@@ -205,7 +205,7 @@ namespace VisualBridge.Editor
                         var hash = VisualBridgeStructuredCompiler.HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.catalogInvalidJson");
                         VisualBridgeEntityCatalogValidator.Validate(catalog);
-                        if (!string.Equals(catalog.Value<string>("catalogId"), export.CatalogId, StringComparison.Ordinal))
+                        if (!string.Equals(catalog.Value<string>("catalogId"), catalogRegistration.CatalogId, StringComparison.Ordinal))
                         {
                             throw Error("compile.catalogMetadataMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
                         }

@@ -32,7 +32,7 @@ import {
   type ProjectTransactionMutation,
   type ProjectTransactionPrecondition,
 } from "@visualbridge/node-host";
-import type { TableEditorProvider } from "../editor/tableEditorProvider";
+import type { ModuleSourcesEditorProvider } from "../document/moduleSourcesEditorProvider";
 import type { ProjectContext, ProjectRegistry } from "../project/projectRegistry";
 import type { WorkspaceReferenceService } from "../reference/workspaceReferenceService";
 import type { WorkspaceDocumentIndex } from "./workspaceDocumentIndex";
@@ -78,7 +78,7 @@ export class WorkspaceDocumentLifecycle {
     private readonly projects: ProjectRegistry,
     private readonly documents: WorkspaceDocumentIndex,
     private readonly references: WorkspaceReferenceService,
-    private readonly tableEditors: TableEditorProvider,
+    private readonly tableEditors: ModuleSourcesEditorProvider,
     private readonly output: vscode.OutputChannel,
   ) {}
 

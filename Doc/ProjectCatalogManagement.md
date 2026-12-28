@@ -148,7 +148,7 @@ sequenceDiagram
 }
 ```
 
-- `unknown`：当前没有可信的外部来源 Hash；这是未接入代码导出器的外部 Catalog 允许的状态。正式 Unity Table Catalog 由 Table Exporter 生成并使用 `current`。
+- `unknown`：当前没有可信的外部来源 Hash；这是外部 Catalog 尚未绑定来源流程时允许的状态。正式 Unity Table Catalog 由项目流程提供并使用 `current`。
 - `current`：Catalog 内容来自 `sourceHash` 指定的来源快照。
 - `stale`：Catalog 仍来自 `sourceHash`，但外部系统已报告不同的 `currentSourceHash`。两个 Hash 相同会被 Parser 拒绝。
 

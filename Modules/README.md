@@ -14,7 +14,8 @@ Modules/
   build.targets.json    4 个模块的打包配置 + 7 个分发目标
   scripts/build.mjs     打包 + 分发（--check 只校验）
   scripts/check-dependencies.mjs
-  Sdk/*.tgz             唯一被跟踪的二进制产物
+  Sdk/*.tgz             SDK 二进制产品
+  BuiltIn/*.vbmodule.js 内置领域模块 bundle 产品
   Shared/Form/          @visualbridge/form-editor（webview 表单基件）
   Shared/Ui/            @visualbridge/editor-ui（webview 共享 UI）
   Graph/ Entity/ Structured/ Table/
@@ -25,7 +26,7 @@ Modules/
     test/               语义/会话测试（只依赖 SDK tgz）
 ```
 
-`Shared/Ui` 的发布源是主仓 `Editors/Ui`。修改该目录后从主仓运行 `npm run build:sdk`，命令会同步入口、`src/` 和 `test/`，保留两套工程的包清单和 tsconfig。`npm run check:sdk` 双向检查文件集合和字节差异。`Shared/Form` 由模块工程独立维护。四域 Webview 均从工程内部解析这两个共享包。
+`Shared/Ui` 的发布源是主仓 `Editors/Ui`。修改该目录后从主仓运行 `npm run build:sdk`，命令会同步入口、`src/` 和 `test/`，保留两套工程的包清单和 tsconfig。`npm run check:sdk` 双向检查文件集合和字节差异。`Shared/Form` 由模块工程独立维护。四域 Webview 均从工程内部解析这两个共享包。SDK tgz 固定写入 `Sdk/`，内置模块 bundle 固定写入 `BuiltIn/`，两者共同构成仓库中的模块产品目录。
 
 ## 入口形状（三条硬约定）
 
@@ -33,8 +34,8 @@ Modules/
 2. **入口不要导出 `webviews`。** `buildModule()` 的 wrapper 会用构建配置生成的那一份覆盖它
    （`ModuleSdk/src/build/index.ts:96-102`），入口自己导出的既不生效、也不报错 —— 最容易误以为
    生效的坑。`scripts/build.mjs` 的 `assertEntryShape` 会在打包前直接失败。
-3. **输出名固定 `<editor>.vbmodule.js`。** 7 个 Project File 的 `modules[].entry` 全是
-   `Modules/<editor>.vbmodule.js`，因此打包后不需要改任何工程文件。
+3. **输出名固定 `<editor>.vbmodule.js`。** 仓库产品目录使用 `BuiltIn/<editor>.vbmodule.js`，目标工程使用
+   `Modules/<editor>.vbmodule.js`，因此分发后不需要改 Project File。
 
 `manifest` 最少四个字段：`id` / `version` / `apiVersion`（必须等于 `MODULE_API_VERSION`）/
 `editors`。`sdkVersion` 由打包器根据自身版本写入，只用于诊断。每个 editor 单独登记 `semantic`、`session.createController` 和 Webview。`semantic.references` 即使没有类型也须提供空数组。可选的 `presentation` 给出 `displayName`、`icon` 和 `createTitle`，`debug.connectOnOpen` 表示打开文档时请求连接 Runtime。`activate(host)` 返回 `ModuleRegistration`（`editors[]` +

@@ -1,6 +1,6 @@
 # @visualbridge/module-sdk
 
-VisualBridge 模块作者使用的只读 SDK。仓库把它打包成 `.tgz` 放进 `Modules/Sdk/`，模块工程不反向依赖主仓库源码。
+VisualBridge 模块作者使用的只读 SDK。仓库把它打包成 `.tgz` 放进 `Modules/Sdk/`，内置模块 bundle 放进 `Modules/BuiltIn/`。模块工程不反向依赖主仓库源码。
 
 ## 子路径
 

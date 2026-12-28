@@ -15,7 +15,7 @@ flowchart LR
   SDK --> Entity["Modules/Entity"]
   SDK --> Structured["Modules/Structured"]
   SDK --> Table["Modules/Table"]
-  Graph --> Bundle["Modules/*.vbmodule.js"]
+  Graph --> Bundle["Modules/BuiltIn/*.vbmodule.js"]
   Entity --> Bundle
   Structured --> Bundle
   Table --> Bundle
@@ -26,7 +26,7 @@ flowchart LR
 
 - `Core/`：与宿主无关的领域契约与公共类型；不得引用 VS Code、Webview DOM 或 Unity API。
 - `ModuleSdk/`：模块作者使用的只读 SDK（`@visualbridge/module-sdk`），打包成 `.tgz` 放进 `Modules/Sdk/`；模块工程不反向依赖主仓库源码。
-- `Modules/`：一个**独立的 npm root**（自己的 lockfile 与 workspaces），含四个领域包与 `Shared/Ui`、`Shared/Form`；`Modules/scripts/build.mjs` 把各领域打成 `Modules/*.vbmodule.js`。
+- `Modules/`：一个**独立的 npm root**（自己的 lockfile 与 workspaces），含四个领域包与 `Shared/Ui`、`Shared/Form`；`Modules/scripts/build.mjs` 把各领域打成 `Modules/BuiltIn/*.vbmodule.js`。
 - `Tools/NodeHost/`：`ModuleLoader`（装载、校验、facet 注册）与 Project Transaction。VS Code 扩展与 MCP 共用它。
 - `Editors/`：仍留在宿主侧的编辑器代码，只有 `Editors/Ui`（`@visualbridge/editor-ui` 共享视觉层）与 `Editors/Project`（Project 文件编辑逻辑）；`Editors/Shared/` 只是保留的空占位（`.gitkeep`）；领域编辑器已随领域实现搬到 `Modules/`。
 
@@ -103,7 +103,7 @@ MCP 的启用开关为 `VISUALBRIDGE_MODULES_ENABLED`。进程启动后，工具
 
 ```powershell
 npm run build:modules      # npm ci --prefix Modules && npm run build --prefix Modules
-npm run prepare:modules    # 确保 Modules/*.vbmodule.js 存在（门禁与宿主都依赖）
+npm run prepare:modules    # 确保 Modules/BuiltIn/*.vbmodule.js 存在（门禁与宿主都依赖）
 npm run build:bundles      # 重新打包所有领域 bundle
 npm run check:targets      # 校验 bundle 与源码一致（drift 即失败）
 npm run build:sdk          # 生成并更新 Modules/Sdk/*.tgz

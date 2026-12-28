@@ -634,6 +634,7 @@ test("all shipped bundles create independent controllers and retain editor metad
   const { sdkVersion } = JSON.parse(await readFile(path.join(REPOSITORY_ROOT, "Modules", "build.targets.json"), "utf8"));
   const loader = await ModuleLoader.create({
     projectRoot: path.join(REPOSITORY_ROOT, "Modules"),
+    externRoot: "BuiltIn",
     projectId: "test",
     modules: expected.map((id) => ({ id: "visualbridge." + id, entry: id + ".vbmodule.js" })),
     trusted: true,

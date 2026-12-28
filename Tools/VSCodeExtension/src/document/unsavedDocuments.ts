@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { ProjectRegistry } from "../project/projectRegistry";
 import { OPTIONAL_EDITOR_VIEW_TYPE } from "../editor/documentEditorProvider";
-import { TABLE_EDITOR_VIEW_TYPE, type TableEditorProvider } from "../editor/tableEditorProvider";
+import { SOURCES_EDITOR_VIEW_TYPE, type ModuleSourcesEditorProvider } from "../document/moduleSourcesEditorProvider";
 
 /** 一个未保存的 VisualBridge 编辑单元（文本文档、项目元数据/Catalog 或 Table 自定义编辑器）。 */
 interface UnsavedEntry {
@@ -19,7 +19,7 @@ interface UnsavedEntry {
  */
 function unsavedEntryViewType(kind: UnsavedEntry["kind"]): string {
   if (kind === "table") {
-    return TABLE_EDITOR_VIEW_TYPE;
+    return SOURCES_EDITOR_VIEW_TYPE;
   }
   if (kind === "document") {
     return OPTIONAL_EDITOR_VIEW_TYPE;
@@ -29,7 +29,7 @@ function unsavedEntryViewType(kind: UnsavedEntry["kind"]): string {
 
 export function collectUnsavedVisualBridgeDocuments(
   projects: ProjectRegistry,
-  tableEditorProvider: TableEditorProvider,
+  tableEditorProvider: ModuleSourcesEditorProvider,
 ): readonly UnsavedEntry[] {
   // 与 Workspace 生命周期闸门（assertProjectClean）同一判定范围：
   // 已解析的语义文档 + Project 标记与 Catalog 元数据 + Table 自定义编辑器。
@@ -88,7 +88,7 @@ export function collectUnsavedVisualBridgeDocuments(
 
 export async function saveAllUnsavedDocuments(
   projects: ProjectRegistry,
-  tableEditorProvider: TableEditorProvider,
+  tableEditorProvider: ModuleSourcesEditorProvider,
 ): Promise<number> {
   const entries = collectUnsavedVisualBridgeDocuments(projects, tableEditorProvider);
   let saved = 0;
@@ -112,7 +112,7 @@ export async function saveAllUnsavedDocuments(
 
 export async function discardAllUnsavedDocuments(
   projects: ProjectRegistry,
-  tableEditorProvider: TableEditorProvider,
+  tableEditorProvider: ModuleSourcesEditorProvider,
 ): Promise<number> {
   const entries = collectUnsavedVisualBridgeDocuments(projects, tableEditorProvider);
   let reverted = 0;
@@ -144,7 +144,7 @@ export class UnsavedDocumentsTree implements vscode.TreeDataProvider<UnsavedTree
 
   public constructor(
     private readonly projects: ProjectRegistry,
-    private readonly tableEditorProvider: TableEditorProvider,
+    private readonly tableEditorProvider: ModuleSourcesEditorProvider,
   ) {}
 
   /** 绑定视图实例，用于在标题中实时显示未保存数量。 */

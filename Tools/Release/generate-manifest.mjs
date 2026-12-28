@@ -16,10 +16,12 @@ await mkdir(output, { recursive: true });
 const candidates = [];
 await addIfFile(path.join(repositoryRoot, "Tools/VSCodeExtension/artifacts/visualbridge.vsix"), "vsix", `VisualBridge-${version}.vsix`);
 await addIfFile(path.join(repositoryRoot, "Products", `VisualBridge-UnityPackage-${version}.zip`), "unityPackage", `VisualBridge-UnityPackage-${version}.zip`);
-const sdkDirectory = path.join(repositoryRoot, "Modules/Sdk");
-for (const file of await safeReadDir(sdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(sdkDirectory, file), "sdk", file);
-const modulesDirectory = path.join(repositoryRoot, "Products", "modules");
-for (const file of await safeReadDir(modulesDirectory)) if (file.endsWith(".vbmodule.js") || file.endsWith(".zip")) await addIfFile(path.join(modulesDirectory, file), file.endsWith(".zip") ? "modules" : "module", file);
+const productRoot = path.join(repositoryRoot, "Products", "VisualBridge");
+const productSdkDirectory = path.join(productRoot, "Sdk");
+const productModulesDirectory = path.join(productRoot, "Modules");
+for (const file of await safeReadDir(productSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productSdkDirectory, file), "sdk", file);
+for (const file of await safeReadDir(productModulesDirectory)) if (file.endsWith(".vbmodule.js")) await addIfFile(path.join(productModulesDirectory, file), "module", file);
+await addIfFile(path.join(repositoryRoot, "Products", `VisualBridge-Extensions-${version}.zip`), "tools", `VisualBridge-Extensions-${version}.zip`);
 
 const baseUrl = `https://github.com/zh880517/VisualBridge/releases/download/${tag}`;
 const assets = [];

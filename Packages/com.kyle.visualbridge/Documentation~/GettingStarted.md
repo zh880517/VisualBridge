@@ -16,7 +16,7 @@ Git 客户端必须可用。VisualBridge 自身开发宿主可以继续使用 `f
 
 ## 3. 准备 Authoring Project
 
-Authoring Project 只保存 Project File、Catalog、文档源和项目开发配置。Project File 使用 `VisualBridge.vbproject`，通过顶层 `externRoot` 指向外置工具根目录。模块 `entry` 相对于 `externRoot`，Project File 不再声明 `moduleRoot`。按 [AuthoringProject.md](AuthoringProject.md) 创建最小 Project File 和文档根。
+Authoring Project 只保存 Project File、Catalog、文档源和项目开发配置。Project File 使用 `VisualBridge.vbproject`，通过顶层 `externRoot` 指向外置工具根目录。模块 `entry` 相对于 `externRoot`，按 [AuthoringProject.md](AuthoringProject.md) 创建最小 Project File 和文档根。
 
 Catalog 由项目的 Authoring 工具或其它受信任流程提供。Unity Package 只读取和校验 Profile 登记的 Catalog，不提供 Catalog 生成命令。
 

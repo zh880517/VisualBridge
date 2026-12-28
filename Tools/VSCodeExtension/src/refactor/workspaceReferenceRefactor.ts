@@ -44,7 +44,7 @@ export type {
   WorkspaceReferenceTargetRenameResult,
 } from "./workspaceReferenceRefactorPlan";
 import type { WorkspaceDocumentIndex } from "../document/workspaceDocumentIndex";
-import type { TableEditorProvider } from "../editor/tableEditorProvider";
+import type { ModuleSourcesEditorProvider } from "../document/moduleSourcesEditorProvider";
 import type { ProjectContext, ProjectRegistry } from "../project/projectRegistry";
 import type { WorkspaceReferenceService } from "../reference/workspaceReferenceService";
 
@@ -64,7 +64,7 @@ export class WorkspaceReferenceRefactor {
     private readonly projects: ProjectRegistry,
     private readonly documents: WorkspaceDocumentIndex,
     private readonly references: WorkspaceReferenceService,
-    private readonly tables: TableEditorProvider,
+    private readonly tables: ModuleSourcesEditorProvider,
     private readonly output: vscode.OutputChannel,
   ) {}
 

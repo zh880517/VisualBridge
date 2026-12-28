@@ -35,10 +35,10 @@
 - VS Code 宿主套件统一放入 `test/host`，Bridge E2E 套件统一放入 `test/e2e`。
 - 人工 Bridge 诊断脚本移出 `test/`，放入 `diagnostics/`，避免被误认为自动化测试。
 - 开发宿主中的 Unity Package EditMode 测试在保留单一 asmdef 的前提下分为 `Compiler`、`Bridge`、`Debug`、`Toolchain` 和 `Support` 五组。
-- Entity、Graph、Structured Compiler fixture 直接写入最小静态 Catalog，测试不依赖已经移除的 CatalogExporter。
+- Entity、Graph、Structured Compiler fixture 直接写入最小静态 Catalog，不依赖已移除的旧生成器。
 - Unity 测试逐条审查后删除了两组完全重复的 Reset/半帧用例，并把四域重复的 BatchExitCodes 断言合并为一个跨域测试。其余用例保留。
 - 删除未接入任何 npm 或 CI 门禁的 `RuntimeTypeMetadata` 旧冒烟测试工程及其专用夹具。保留独立的类型元数据生成器本体。
-- 删除已移除 ConfigExport 功能留下的 `test:config-export-e2e` 和 CLI `test:e2e` 假入口。
+删除旧配置导出测试和 CLI 假入口。
 - 根 `test` 入口复用 `test:node`，再追加 Extension Host 测试。拥有多份自动化测试的 Node workspace 采用测试目录通配，新增测试会自动进入本 workspace 的门禁。
 
 ## 后续整理顺序

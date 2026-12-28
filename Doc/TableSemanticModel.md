@@ -20,7 +20,7 @@ Table V1 编辑由 UTF-8 CSV 兼容文本文件或 `.xlsx` 工作簿承载的受
 - 标量、JSON 与基于分隔符的单元格编码；
 - 逻辑 Sheet 与分区规则。
 
-Catalog 载体是一个生成的 `.vbtablecatalog` JSON 文件。Authoring 数据不依赖 `ScriptableObject`、Unity 子资产或仅编辑器可用的包装类型。Table Exporter 只检视注册的普通 C# 类型，不执行构造函数、静态初始化或玩法业务代码来获取默认值，这与 Structured、Entity、Graph 三域 Exporter 的约束一致。
+Catalog 载体是一个生成的 `.vbtablecatalog` JSON 文件。Authoring 数据不依赖 `ScriptableObject`、Unity 子资产或仅编辑器可用的包装类型。Catalog 生产流程不应执行构造函数、静态初始化或玩法业务代码来获取默认值。
 
 表格列复用全项目共享的 Core Field 模型和共享 Form Editor。因此数值、布尔、文本、颜色、下拉选择、List 和递归嵌套的普通结构在 Entity、Structured、Table 和 Graph 编辑器中行为一致。
 
@@ -246,7 +246,7 @@ Lifecycle 预览/应用要求每个相关的 Table Custom Editor 都处于干净
 
 ## 11. MCP 与 Unity 侧边界
 
-Unity 侧已落地的是 Table Catalog Export、严格校验与 CSV family 的离线编译。Exporter 生成 `.vbtablecatalog`，VS Code、MCP 和 Compiler 继续消费与本文档相同的有效逻辑行与编码规则。Unity 侧没有 Table Authoring 导入器、`ScriptableObject` 层，也没有 Table 专属的运行时或调试功能；XLSX 载体编译不在 V1 范围。生成的 Catalog 是跨宿主稳定契约，不建立第二套 Table 语义来源。
+Unity 侧已落地的是 Table Catalog 校验、严格校验与 CSV family 的离线编译。项目流程提供 `.vbtablecatalog`，VS Code、MCP 和 Compiler 继续消费与本文档相同的有效逻辑行与编码规则。Unity 侧没有 Table Authoring 导入器、`ScriptableObject` 层，也没有 Table 专属的运行时或调试功能；XLSX 载体编译不在 V1 范围。生成的 Catalog 是跨宿主稳定契约，不建立第二套 Table 语义来源。
 
 stdio MCP V2 适配器使用与其他文档类型相同的统一工具：`visualbridge_catalog` 读取/搜索 Table Type、Sheet 和 Column 定义；`visualbridge_document` 读取/搜索/校验语义表格；`visualbridge_apply_operations` 使用读取返回的 `baseHash` 应用一个非空的 TableOperation 批处理。表格读取使用 `selector.sheetId`；搜索使用 `selector.sheetDefinitionId` 和 `selector.effectiveOnly`。它返回带类型的单元格，而不是原始 CSV 行或工作簿对象。Search Cursor 绑定规范查询、selector、物理来源 Manifest Hash 和相关 Catalog Hash；任一来源或 Catalog 在页间变化都返回 `cursor.snapshotChanged`，不能在新表上继续旧分页位置。
 

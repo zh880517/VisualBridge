@@ -24,7 +24,7 @@ import {
   DocumentEditorProvider,
   OPTIONAL_EDITOR_VIEW_TYPE,
 } from "./editor/documentEditorProvider";
-import { TABLE_EDITOR_VIEW_TYPE, TableEditorProvider } from "./editor/tableEditorProvider";
+import { SOURCES_EDITOR_VIEW_TYPE, ModuleSourcesEditorProvider } from "./document/moduleSourcesEditorProvider";
 import { TableEditorGate } from "./editor/tableEditorGate";
 import { ProjectRegistry, type ProjectContext } from "./project/projectRegistry";
 import {
@@ -111,7 +111,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     modules,
     output,
   );
-  const tableEditorProvider = new TableEditorProvider(
+  const tableEditorProvider = new ModuleSourcesEditorProvider(
     context.extensionUri,
     projects,
     references,
@@ -937,7 +937,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
     tableEditorProvider,
     tableEditorGate,
-    vscode.window.registerCustomEditorProvider(TABLE_EDITOR_VIEW_TYPE, tableEditorGate, {
+    vscode.window.registerCustomEditorProvider(SOURCES_EDITOR_VIEW_TYPE, tableEditorGate, {
       supportsMultipleEditorsPerDocument: true,
       webviewOptions: { retainContextWhenHidden: false },
     }),

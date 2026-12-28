@@ -5,7 +5,7 @@ import type { JsonValue } from "@visualbridge/core";
 import type { WorkspaceDocumentLifecycle } from "../document/workspaceDocumentLifecycle";
 import { OPTIONAL_EDITOR_VIEW_TYPE } from "../editor/documentEditorProvider";
 import type { ModuleCreatePreparation, ModuleCreateQuestion } from "../editor/moduleEditorFacets";
-import { TABLE_EDITOR_VIEW_TYPE } from "../editor/tableEditorProvider";
+import { SOURCES_EDITOR_VIEW_TYPE } from "../document/moduleSourcesEditorProvider";
 import { documentFacetFor, loadDocumentTypeCatalogRegistry } from "../modules/documentFacetRegistry";
 import type { ProjectContext, ProjectRegistry } from "../project/projectRegistry";
 import {
@@ -117,7 +117,7 @@ export async function createDocument(
     selection.documentType,
     target,
     parameters,
-    entry.facet.storage === "sources" ? TABLE_EDITOR_VIEW_TYPE : OPTIONAL_EDITOR_VIEW_TYPE,
+    entry.facet.storage === "sources" ? SOURCES_EDITOR_VIEW_TYPE : OPTIONAL_EDITOR_VIEW_TYPE,
   );
 }
 

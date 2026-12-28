@@ -13,17 +13,17 @@ namespace VisualBridge.Editor
             VisualBridgeAuthoringProject project,
             IDictionary<string, VisualBridgeStructuredCompiler.InputSnapshot> inputs)
         {
-            // 只信任 Profile 注册的 .vbgraphcatalog 导出单元（graph catalog 由 Unity 导出）。
-            var catalogExports = new Dictionary<string, VisualBridgeResolvedCatalogExport>(VisualBridgeStructuredCompiler.FilePathComparer);
-            foreach (var export in profile.CatalogExports)
+            // 只信任 Profile 登记的 .vbgraphcatalog 输入。
+            var catalogRegistrations = new Dictionary<string, VisualBridgeCatalogRegistration>(VisualBridgeStructuredCompiler.FilePathComparer);
+            foreach (var registration in profile.CatalogExports)
             {
-                if (!export.OutputPath.EndsWith(".vbgraphcatalog", StringComparison.Ordinal))
+                if (!registration.OutputPath.EndsWith(".vbgraphcatalog", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                var relativeOutput = VisualBridgeStructuredCompiler.RelativePathInside(project.RootPath, export.OutputPath, "$.catalogExports.output");
-                if (!catalogExports.TryAdd(export.OutputPath, export))
+                var relativeOutput = VisualBridgeStructuredCompiler.RelativePathInside(project.RootPath, registration.OutputPath, "$.catalogExports.output");
+                if (!catalogRegistrations.TryAdd(registration.OutputPath, registration))
                 {
                     throw Error("compile.duplicateCatalog", relativeOutput, "Catalog output is registered more than once.");
                 }
@@ -45,9 +45,9 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Graph Catalog does not exist.");
                     }
 
-                    if (!catalogExports.TryGetValue(catalogPath, out var export))
+                    if (!catalogRegistrations.TryGetValue(catalogPath, out var catalogRegistration))
                     {
-                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Graph Catalog is not an output registered by the Unity Integration Profile.");
+                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Graph Catalog is not registered by the Unity Integration Profile.");
                     }
 
                     if (!catalogByPath.ContainsKey(catalogPath))
@@ -56,7 +56,7 @@ namespace VisualBridge.Editor
                         var hash = VisualBridgeStructuredCompiler.HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.catalogInvalidJson");
                         VisualBridgeGraphCatalogValidator.Validate(catalog);
-                        if (!string.Equals(catalog.Value<string>("catalogId"), export.CatalogId, StringComparison.Ordinal))
+                        if (!string.Equals(catalog.Value<string>("catalogId"), catalogRegistration.CatalogId, StringComparison.Ordinal))
                         {
                             throw Error("compile.catalogMetadataMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
                         }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 打包 4 个领域 bundle，并把每个目标工程声明的那几个 `.vbmodule.js` 分发到它的
+ * 打包 4 个领域 bundle 到 `BuiltIn/`，并把每个目标工程声明的那几个 `.vbmodule.js` 分发到它的
  * `Modules/` 目录（附录 D.1 / D.3）。
  *
  * 三条约定（README「入口形状」一节有完整解释），本脚本把它们钉死在构建期：
@@ -9,13 +9,13 @@
  *    的 wrapper 会用虚拟模块里由 `webviews` 配置生成的那份覆盖它
  *    （`ModuleSdk/src/build/index.ts:96-102`），入口自己导出的既不生效也不报错，
  *    是最容易误以为"生效了"的坑 —— `assertEntryShape` 会直接失败。
- * 2. 输出名固定 `<editor>.vbmodule.js`，与 7 个 Project File 的 `modules[].entry` 逐字一致，
- *    因此打包不需要改任何工程文件。
+ * 2. 输出名固定 `<editor>.vbmodule.js`。仓库产品目录保存为 `BuiltIn/<editor>.vbmodule.js`，
+ *    目标工程仍使用 `Modules/<editor>.vbmodule.js`，因此分发时不需要改 Project File。
  * 3. 分发的模块集合**从目标工程的 Project File 反推**：声明了却没有 bundle 视为错误，
  *    目录里多出未声明的 bundle 也是错误。
  *
  * `--check` 只校验不落盘（目标目录内容与最新产物字节一致）。
- * `--no-distribute` 只打 `Modules/*.vbmodule.js`，不写 7 个目标工程（C1 第三轮用它，
+ * `--no-distribute` 只打 `Modules/BuiltIn/*.vbmodule.js`，不写 7 个目标工程（C1 第三轮用它，
  * 因为 `TestData/**` 在该轮是只读的；分发留到"翻开关"那一轮）。
  *
  * 构建前先跑 `assertNoResolutionEscape()`：bundle 的每个输入都必须落在 `Modules/` 内。

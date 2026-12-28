@@ -3,7 +3,7 @@ import { documentFacetFor } from "../modules/documentFacetRegistry";
 import type { HostModuleRegistry } from "../modules/hostModuleRegistry";
 import type { DocumentMatch, ProjectRegistry } from "../project/projectRegistry";
 import { OPTIONAL_EDITOR_VIEW_TYPE, type DocumentEditorProvider } from "./documentEditorProvider";
-import { TABLE_EDITOR_VIEW_TYPE, type TableEditorProvider } from "./tableEditorProvider";
+import { SOURCES_EDITOR_VIEW_TYPE, type ModuleSourcesEditorProvider } from "../document/moduleSourcesEditorProvider";
 import { assertDocumentRoute } from "./moduleEditorFacets";
 import { hasElementTarget, isReferenceLocation, isTextPreview } from "./referenceLocation";
 
@@ -28,7 +28,7 @@ async function openResolvedDocument(
   // 没有已授权的模块时只能凭字节判断是否可预览；不确定则交给无文本解码的只读壳。
   const text = storage === "text" || (storage === undefined
     && await vscode.workspace.fs.readFile(uri).then(isTextPreview, () => false));
-  await vscode.commands.executeCommand("vscode.openWith", uri, text ? OPTIONAL_EDITOR_VIEW_TYPE : TABLE_EDITOR_VIEW_TYPE);
+  await vscode.commands.executeCommand("vscode.openWith", uri, text ? OPTIONAL_EDITOR_VIEW_TYPE : SOURCES_EDITOR_VIEW_TYPE);
 }
 
 export async function revealReference(
@@ -36,7 +36,7 @@ export async function revealReference(
   projects: ProjectRegistry,
   modules: HostModuleRegistry,
   text: DocumentEditorProvider,
-  sources: TableEditorProvider,
+  sources: ModuleSourcesEditorProvider,
 ): Promise<void> {
   if (!isReferenceLocation(location)) throw new Error("Invalid VisualBridge reference location.");
   const project = projects.projects.find((candidate) => candidate.definition.projectId === location.projectId);

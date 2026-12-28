@@ -4,11 +4,9 @@ VisualBridge 接入其它项目时，建议把工具交付物与项目配置分�
 
 ```text
 Workspace/
-├── VisualBridgeTools/                 # 工具目录
-│   ├── source/                        # 扩展工具与 CLI 源码（开发机可选）
-│   ├── artifacts/                     # CLI 产物和模块 bundle，VSIX 通过 Release 下载
-│   │   └── Modules/
-│   │       └── game.vbmodule.js
+├── VisualBridgeTools/                 # 工具产品目录
+│   ├── Sdk/                           # @visualbridge/module-sdk tgz
+│   └── Modules/                       # 内置模块 bundle
 │   └── package.json                   # 仅在从源码开发时使用
 └── GameProject/                       # 项目配置工程
     ├── Config/VisualBridge.vbproject
@@ -22,7 +20,7 @@ Workspace/
   "formatVersion": 2,
   "projectId": "game.project",
   "documentRoots": ["VisualBridgeConfig"],
-  "externRoot": "../VisualBridgeTools/artifacts",
+  "externRoot": "../VisualBridgeTools",
   "modules": [
     {
       "id": "visualbridge.graph",
@@ -37,11 +35,11 @@ Workspace/
 
 `externRoot` 只影响模块 bundle 的装载。Document、Catalog、Provider 和 Project Transaction 仍以 Project File 所在目录作为工程根，Provider 入口也继续限制在工程根内。模块 bundle 必须位于 MCP 工作区内，不能通过符号链接或 junction 逃逸。
 
-Unity 的 `Project/VisualBridge` 设置页默认把模块 bundle 输出到 `VisualBridgeExtensions/Modules`。导入模块时会自动把 `externRoot` 和 `modules[].entry` 写入 Project File。历史 Project File 未声明 `externRoot` 时，默认值仍是 `.`，因此原有工程布局保持兼容。
+Unity 的 `Project/VisualBridge` 设置页默认把 SDK 产品放到 `VisualBridgeExtensions/Sdk`，把内置模块放到 `VisualBridgeExtensions/Modules`。导入模块时会把 `externRoot` 和 `modules[].entry` 写入 Project File。当前 Project File 必须显式声明 `externRoot`。
 
 VS Code 扩展运行在 VS Code 自带的 Extension Host 中，不需要用户单独安装 Node.js。当前 CLI/MCP 是 Node 进程，直接运行源码或 Node 产物需要 Node.js 26.13.1。若产品要求完全免装 Node，需要另行交付包含 Node Runtime 的独立 CLI 可执行文件。
 
-VSIX 安装使用 GitHub Release 清单：
+VSIX 安装使用 GitHub Release 清单。Unity 工具链把 SDK 与内置模块产品解包到 `VisualBridgeTools/Sdk` 和 `VisualBridgeTools/Modules`，Project File 只声明 `externRoot` 和模块 entry：
 
 ```text
 https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json

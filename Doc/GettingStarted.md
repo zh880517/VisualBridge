@@ -2,7 +2,7 @@
 
 ## 1. 适用范围
 
-本手册面向第一次安装 VisualBridge VSIX 并打开 Authoring Project 的使用者。当前版本只支持本地文件系统工作区；VS Code Virtual Workspace 不受支持。本手册聚焦 VSIX，因此仍从已提交 Catalog 和 Authoring 源文件开始；仓库同时提供 Unity 侧的 offline Catalog Export（Structured、Entity、Graph）、offline Compiler（Structured、Entity、Table/CSV、Graph）、Editor Bridge 与 Runtime Bridge 本机接入，以及 VS Code 侧的 Graph「执行调试」页面和 `visualbridge-runtime` Debug 适配器（attach 型，只做检查，不支持断点、单步与求值）。环境、Profile 与命令见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)，边界与冻结决策见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)，游戏侧执行观察接入见 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md)。独立 Unity Player 构建、远程与设备连接尚未实现。
+本手册面向第一次安装 VisualBridge VSIX 并打开 Authoring Project 的使用者。当前版本只支持本地文件系统工作区；VS Code Virtual Workspace 不受支持。本手册聚焦 VSIX，因此仍从已提交 Catalog 和 Authoring 源文件开始；仓库同时提供 Unity 侧的 Catalog 校验、offline Compiler（Structured、Entity、Table/CSV、Graph）、Editor Bridge 与 Runtime Bridge 本机接入，以及 VS Code 侧的 Graph「执行调试」页面和 `visualbridge-runtime` Debug 适配器（attach 型，只做检查，不支持断点、单步与求值）。环境、Profile 与命令见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)，边界与冻结决策见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md)，游戏侧执行观察接入见 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md)。独立 Unity Player 构建、远程与设备连接尚未实现。
 
 VisualBridge 是私有 `UNLICENSED` 工具，没有 Marketplace 安装入口。目标项目不保存 VSIX，也不把 VSIX 放入 Unity `Assets/`、`Packages/` 或 Authoring 配置目录。VSIX 从受信任的 GitHub Release 资产取得，开发者也可以从源码仓库本地构建。
 

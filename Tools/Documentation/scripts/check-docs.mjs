@@ -18,10 +18,10 @@ const parserModules = new Map();
 /** 四个领域模块的分发入口；`null` 表示还没装载（`editorFacets()` 内惰性装载一次）。 */
 let moduleFacets;
 const EDITOR_MODULES = [
-  ["graph", "visualbridge.graph", "Modules/graph.vbmodule.js"],
-  ["entity", "visualbridge.entity", "Modules/entity.vbmodule.js"],
-  ["structured", "visualbridge.structured", "Modules/structured.vbmodule.js"],
-  ["table", "visualbridge.table", "Modules/table.vbmodule.js"],
+  ["graph", "visualbridge.graph", "Modules/BuiltIn/graph.vbmodule.js"],
+  ["entity", "visualbridge.entity", "Modules/BuiltIn/entity.vbmodule.js"],
+  ["structured", "visualbridge.structured", "Modules/BuiltIn/structured.vbmodule.js"],
+  ["table", "visualbridge.table", "Modules/BuiltIn/table.vbmodule.js"],
 ];
 const markdownProcessor = unified().use(remarkParse).use(remarkGfm);
 const ignoredDirectories = new Set([
@@ -412,7 +412,7 @@ async function validateParserExample(marker, text, document, line) {
 /**
  * marker → 生产实现。
  *
- * 领域文档/目录不再经 legacy 包的 `dist` 校验，而是走分发形态：`Modules/*.vbmodule.js` 由
+ * 领域文档/目录不再经 legacy 包的 `dist` 校验，而是走分发形态：`Modules/BuiltIn/*.vbmodule.js` 由
  * `ModuleLoader` 求值，再调该 editor 注册的 `semantic` / `catalog` facet（附录 D.2/D.3）。
  * 因此这里校验的是**随产品发出去的 bundle**，标记名保持与正式文档一致（改文档归 G2b）。
  */
@@ -486,7 +486,7 @@ async function editorFacets() {
     });
   } catch (error) {
     throw new Error(
-      `无法装载 Modules/*.vbmodule.js（先跑 npm run prepare:modules）：${formatError(error)}`,
+      `无法装载 Modules/BuiltIn/*.vbmodule.js（先跑 npm run prepare:modules）：${formatError(error)}`,
     );
   }
   const facets = new Map();
@@ -655,10 +655,8 @@ function readJsonSync(file) {
 /**
  * 静态字符串常量表。
  *
- * 除 `const NAME = "value"` 外，还要支持 TS 的再导出别名：
- * `export { SOURCES_EDITOR_VIEW_TYPE as TABLE_EDITOR_VIEW_TYPE } from "..."`。
- * 只解析 `export { … } from` 形式的别名（不是为门禁改源码命名）；别名按需迭代解析，
- * 以支持"A 是 B 的别名、B 又是 C 的别名"这类链。
+ * 除 `const NAME = "value"` 外，也解析 TS 的再导出别名，避免静态注册检查依赖运行时求值。
+ * 别名按需迭代解析，以支持多级导出链。
  */
 function collectStaticConstants(source) {
   const constants = new Map([...source.matchAll(/\b(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*=\s*["']([^"']+)["']/gu)]

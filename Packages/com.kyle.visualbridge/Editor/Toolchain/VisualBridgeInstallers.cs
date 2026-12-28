@@ -37,14 +37,6 @@ namespace VisualBridge.Editor
             return target;
         }
 
-        private static string DefaultFormatId(string moduleId)
-        {
-            var suffix = moduleId.StartsWith("visualbridge.", StringComparison.Ordinal)
-                ? moduleId.Substring("visualbridge.".Length)
-                : moduleId;
-            return "visualbridge." + suffix + ".runtime.bytes";
-        }
-
         private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;
         private static string Resolve(string root, string relative) => Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
         private static string VersionFromFileName(string path, string fallback)
@@ -127,6 +119,45 @@ namespace VisualBridge.Editor
                 if (read == 0) throw new InvalidDataException("SDK tgz 提前结束。");
                 count -= read;
             }
+        }
+    }
+
+    public sealed class VisualBridgeToolsInstaller
+    {
+        public string Import(string archivePath, VisualBridgeProjectSettings settings, VisualBridgeUpdateTransaction transaction)
+        {
+            if (!File.Exists(archivePath)) throw new FileNotFoundException("SDK 与内置模块产品不存在。", archivePath);
+            var sdkDirectory = Path.GetFullPath(Path.Combine(ProjectRoot(), settings.SdkOutputDirectory.Replace('/', Path.DirectorySeparatorChar)));
+            var productRoot = Path.GetDirectoryName(sdkDirectory);
+            if (string.IsNullOrEmpty(productRoot)) throw new InvalidDataException("无法计算产品目录。");
+            using (var archive = ZipFile.OpenRead(archivePath))
+            {
+                foreach (var entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name)) continue;
+                    var normalized = entry.FullName.Replace('\\', '/');
+                    if (!normalized.StartsWith("Sdk/", StringComparison.Ordinal) && !normalized.StartsWith("Modules/", StringComparison.Ordinal))
+                        throw new InvalidDataException("产品压缩包只能包含 Sdk/ 和 Modules/ 目录。");
+                    if (normalized.IndexOf("../", StringComparison.Ordinal) >= 0 || normalized.StartsWith("/", StringComparison.Ordinal))
+                        throw new InvalidDataException("产品压缩包包含越界路径。");
+                    var target = Path.GetFullPath(Path.Combine(productRoot, normalized.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!IsInside(productRoot, target)) throw new InvalidDataException("产品压缩包包含越界路径。");
+                    transaction.Backup(target);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    using (var input = entry.Open()) using (var output = File.Create(target)) input.CopyTo(output);
+                }
+            }
+            settings.SaveSettings();
+            return productRoot;
+        }
+
+        private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;
+        private static bool IsInside(string root, string candidate)
+        {
+            var canonicalRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var canonicalCandidate = Path.GetFullPath(candidate).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return string.Equals(canonicalRoot, canonicalCandidate, StringComparison.OrdinalIgnoreCase)
+                || canonicalCandidate.StartsWith(canonicalRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         }
     }
 

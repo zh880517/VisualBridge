@@ -22,23 +22,23 @@ namespace VisualBridge.Editor
             VisualBridgeAuthoringProject project,
             IDictionary<string, InputSnapshot> inputs)
         {
-            var catalogExports = new Dictionary<string, VisualBridgeResolvedCatalogExport>(FilePathComparer);
+            var catalogRegistrations = new Dictionary<string, VisualBridgeCatalogRegistration>(FilePathComparer);
             var configByCanonicalId = new Dictionary<string, ConfigDescriptor>(StringComparer.Ordinal);
             var configAliases = new Dictionary<string, ConfigDescriptor>(StringComparer.Ordinal);
-            foreach (var export in profile.CatalogExports)
+            foreach (var registration in profile.CatalogExports)
             {
-                if (!export.OutputPath.EndsWith(".vbstructuredcatalog", StringComparison.Ordinal))
+                if (!registration.OutputPath.EndsWith(".vbstructuredcatalog", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                var relativeOutput = RelativePathInside(project.RootPath, export.OutputPath, "$.catalogExports.output");
-                if (!catalogExports.TryAdd(export.OutputPath, export))
+                var relativeOutput = RelativePathInside(project.RootPath, registration.OutputPath, "$.catalogExports.output");
+                if (!catalogRegistrations.TryAdd(registration.OutputPath, registration))
                 {
                     throw Error("compile.duplicateCatalog", relativeOutput, "Catalog output is registered more than once.");
                 }
 
-                foreach (var registeredName in export.Types)
+                foreach (var registeredName in registration.Types)
                 {
                     var type = Type.GetType(registeredName, false, false);
                     if (type == null)
@@ -46,7 +46,7 @@ namespace VisualBridge.Editor
                         throw Error("compile.typeNotFound", registeredName, "Registered config type could not be resolved.");
                     }
 
-                    var descriptor = ReadConfigDescriptor(type, registeredName, export.CatalogId);
+                    var descriptor = ReadConfigDescriptor(type, registeredName, registration.CatalogId);
                     if (configByCanonicalId.ContainsKey(descriptor.Id) || configAliases.ContainsKey(descriptor.Id))
                     {
                         throw Error("compile.configIdentityConflict", descriptor.Id, "Config identity is declared more than once.");
@@ -81,9 +81,9 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Structured Catalog does not exist.");
                     }
 
-                    if (!catalogExports.TryGetValue(catalogPath, out var export))
+                    if (!catalogRegistrations.TryGetValue(catalogPath, out var catalogRegistration))
                     {
-                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Structured Catalog is not an output registered by the Unity Integration Profile.");
+                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Structured Catalog is not registered by the Unity Integration Profile.");
                     }
 
                     if (!catalogByPath.ContainsKey(catalogPath))
@@ -92,7 +92,7 @@ namespace VisualBridge.Editor
                         var hash = HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.catalogInvalidJson");
                         VisualBridgeStructuredCatalogValidator.Validate(catalog);
-                        if (!string.Equals(catalog.Value<string>("catalogId"), export.CatalogId, StringComparison.Ordinal))
+                        if (!string.Equals(catalog.Value<string>("catalogId"), catalogRegistration.CatalogId, StringComparison.Ordinal))
                         {
                             throw Error("compile.catalogIdMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
                         }

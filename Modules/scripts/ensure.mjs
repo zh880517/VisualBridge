@@ -1,12 +1,12 @@
 /**
  * 模块产物供给（存在即跳过，缺失才供给）。
  *
- * `Modules/node_modules`、四个 `*.vbmodule.js`、以及 7 个目标工程里分发出去的 bundle 都在
+ * `Modules/node_modules`、`Modules/BuiltIn/` 下四个 bundle、以及 7 个目标工程里分发出去的 bundle 都在
  * `.gitignore` 里，干净 clone 上任何一个门禁都可能缺料。本脚本把"补料"收敛成一处：
  * - `Modules/node_modules` 缺失/半装 → `npm ci --prefix Modules`；
  * - 已安装的 `@visualbridge/module-sdk` 与 `Modules/Sdk/*.tgz` 不一致（拉到含新 tgz 的提交后
  *   本机仍是旧 SDK）→ 重装该依赖后继续，绝不静默用旧 SDK 构建；
- * - 任一 bundle 或任一目标工程里的分发产物缺失 → `node Modules/scripts/build.mjs`；
+ * - 任一 BuiltIn bundle 或任一目标工程里的分发产物缺失 → `node Modules/scripts/build.mjs`；
  * - 都齐 → 什么都不做（毫秒级、不写盘、不连网）。
  *
  * 版本门禁**不绕过**：`.npmrc` 的 `engine-strict=true` 是刻意设计。`npm ci` 之前先比对
@@ -199,7 +199,7 @@ const missingNodeModules = !(await exists(path.join(modulesRoot, "node_modules")
   || !(await exists(path.join(modulesRoot, "node_modules", "esbuild", "package.json")));
 const missingBundles = [];
 for (const id of bundleIds) {
-  if (!(await exists(path.join(modulesRoot, `${id}.vbmodule.js`)))) missingBundles.push(`${id}.vbmodule.js`);
+  if (!(await exists(path.join(modulesRoot, "BuiltIn", `${id}.vbmodule.js`)))) missingBundles.push(`BuiltIn/${id}.vbmodule.js`);
 }
 if (!(await exists(sdkTarball))) throw new Error(`[modules] 缺少 SDK 发行包 ${sdkTarball}`);
 const sdkDrift = missingNodeModules ? "absent" : await sdkState();

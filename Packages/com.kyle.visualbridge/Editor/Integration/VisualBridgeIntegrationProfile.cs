@@ -31,13 +31,13 @@ namespace VisualBridge.Editor
             string profilePath,
             string authoringProjectPath,
             string compileOutputRoot,
-            IReadOnlyList<VisualBridgeResolvedCatalogExport> catalogExports)
+            IReadOnlyList<VisualBridgeCatalogRegistration> catalogRegistrations)
         {
             ProjectRoot = projectRoot;
             ProfilePath = profilePath;
             AuthoringProjectPath = authoringProjectPath;
             CompileOutputRoot = compileOutputRoot;
-            CatalogExports = catalogExports;
+            CatalogExports = catalogRegistrations;
         }
 
         public string ProjectRoot { get; }
@@ -48,12 +48,12 @@ namespace VisualBridge.Editor
 
         public string CompileOutputRoot { get; }
 
-        public IReadOnlyList<VisualBridgeResolvedCatalogExport> CatalogExports { get; }
+        public IReadOnlyList<VisualBridgeCatalogRegistration> CatalogExports { get; }
     }
 
-    public sealed class VisualBridgeResolvedCatalogExport
+    public sealed class VisualBridgeCatalogRegistration
     {
-        internal VisualBridgeResolvedCatalogExport(string catalogId, string title, string outputPath, IReadOnlyList<string> types)
+        internal VisualBridgeCatalogRegistration(string catalogId, string title, string outputPath, IReadOnlyList<string> types)
         {
             CatalogId = catalogId;
             Title = title;
@@ -125,7 +125,7 @@ namespace VisualBridge.Editor
             var catalogIds = new HashSet<string>(StringComparer.Ordinal);
             var outputPaths = new HashSet<string>(PathComparer);
             var physicalOutputs = new HashSet<string>(StringComparer.Ordinal);
-            var exports = new List<VisualBridgeResolvedCatalogExport>(exportsArray.Count);
+            var registrations = new List<VisualBridgeCatalogRegistration>(exportsArray.Count);
             for (var index = 0; index < exportsArray.Count; index++)
             {
                 var path = $"$.catalogExports[{index}]";
@@ -164,7 +164,7 @@ namespace VisualBridge.Editor
                 }
 
                 var types = ReadTypes(exportObject["types"], path + ".types");
-                exports.Add(new VisualBridgeResolvedCatalogExport(catalogId, title, outputPath, types));
+                registrations.Add(new VisualBridgeCatalogRegistration(catalogId, title, outputPath, types));
             }
 
             return new VisualBridgeResolvedProfile(
@@ -172,7 +172,7 @@ namespace VisualBridge.Editor
                 profilePath,
                 authoringProjectPath,
                 compileOutputRoot,
-                exports);
+                registrations);
         }
 
         internal static JObject ReadStrictObject(string path, string errorCode)

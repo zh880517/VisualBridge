@@ -46,7 +46,7 @@ node_modules/
 # Modules bundle outputs：只锚定 `Modules/` 根与 `build.targets.json` 的 7 个分发目标。
 # 不要写成无锚点的 `*.vbmodule.js`：那会连 `TestData/**/Modules/` 下将来新增的 fixture bundle
 # 一起静默忽略。新增分发目标时必须在这里逐个补一行，不允许回退成全局规则。
-/Modules/*.vbmodule.js
+/Modules/BuiltIn/*.vbmodule.js
 /TestData/EntitySemanticProject/Modules/*.vbmodule.js
 /TestData/GraphSemanticProject/Modules/*.vbmodule.js
 /TestData/ProviderSemanticProject/Modules/*.vbmodule.js
@@ -56,6 +56,7 @@ node_modules/
 /UnityProject/VisualBridgeAuthoring/Modules/*.vbmodule.js
 /.playwright-cli/
 /output/
+/Products/
 
 # Test coverage and OS metadata
 /coverage/

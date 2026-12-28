@@ -57,7 +57,7 @@ namespace VisualBridge.Editor
 
     /// <summary>
     /// Table Compiler：把 CSV family 文档按 Document Type 聚合编译成确定性产物、source mapping 与独立
-    /// manifest（manifest.table.json）。Table Catalog 由 Unity Editor Exporter 生成，Compiler 只消费已生成产物；
+    /// manifest（manifest.table.json）。Table Catalog 由项目侧提供，Compiler 只消费已生成产物；
     /// 消费语义（nameKey 列映射、cell encoding、key column、跨分区去重）镜像 VS Code 侧权威实现。
     /// 序列化、Hash 与原子提交复用 Structured Compiler。
     /// </summary>
@@ -267,12 +267,12 @@ namespace VisualBridge.Editor
                     "Authoring Project must declare the tableLayout option of the 'visualbridge.table' module for Table Document Types.");
             }
 
-            var catalogExports = profile.CatalogExports
+            var catalogRegistrations = profile.CatalogExports
                 .Where(value => value.OutputPath.EndsWith(".vbtablecatalog", StringComparison.Ordinal))
                 .ToDictionary(value => value.OutputPath, value => value, VisualBridgeStructuredCompiler.FilePathComparer);
-            var requireGeneratedCatalogs = catalogExports.Count != 0;
+            var requireRegisteredCatalogs = catalogRegistrations.Count != 0;
 
-            // Table Catalog 必须来自 Unity Profile 注册的 C# Exporter 输出。
+            // Table Catalog 必须来自 Unity Profile 登记的项目输入。
             var catalogByPath = new Dictionary<string, CatalogDescriptor>(VisualBridgeStructuredCompiler.FilePathComparer);
             foreach (var documentType in tableDocumentTypes)
             {
@@ -284,10 +284,10 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Table Catalog does not exist.");
                     }
 
-                    VisualBridgeResolvedCatalogExport catalogExport = null;
-                    if (requireGeneratedCatalogs && !catalogExports.TryGetValue(catalogPath, out catalogExport))
+                    VisualBridgeCatalogRegistration catalogRegistration = null;
+                    if (requireRegisteredCatalogs && !catalogRegistrations.TryGetValue(catalogPath, out catalogRegistration))
                     {
-                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Table Catalog is not an output registered by the Unity Integration Profile.");
+                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Table Catalog is not registered by the Unity Integration Profile.");
                     }
 
                     if (!catalogByPath.ContainsKey(catalogPath))
@@ -296,7 +296,7 @@ namespace VisualBridge.Editor
                         var hash = VisualBridgeStructuredCompiler.HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.tableCatalogInvalidJson");
                         VisualBridgeTableCatalogValidator.Validate(catalog);
-                        if (requireGeneratedCatalogs && !string.Equals(catalog.Value<string>("catalogId"), catalogExport.CatalogId, StringComparison.Ordinal))
+                        if (requireRegisteredCatalogs && !string.Equals(catalog.Value<string>("catalogId"), catalogRegistration.CatalogId, StringComparison.Ordinal))
                         {
                             throw Error("compile.catalogMetadataMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
                         }

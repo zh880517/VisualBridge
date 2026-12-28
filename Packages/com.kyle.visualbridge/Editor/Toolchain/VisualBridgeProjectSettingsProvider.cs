@@ -47,14 +47,13 @@ namespace VisualBridge.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("SDK 管理", EditorStyles.boldLabel);
-            settings.SdkSourceDirectory = EditorGUILayout.TextField("SDK 源码目录", settings.SdkSourceDirectory);
             settings.SdkOutputDirectory = EditorGUILayout.TextField("SDK 产物目录", settings.SdkOutputDirectory);
             settings.SdkVersion = EditorGUILayout.TextField("SDK 版本", settings.SdkVersion);
             if (GUILayout.Button("导入 SDK tgz")) ImportSdk();
+            if (GUILayout.Button("导入 SDK 与内置模块产品")) ImportTools();
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("模块管理", EditorStyles.boldLabel);
-            settings.ModuleSourceDirectory = EditorGUILayout.TextField("模块源码目录", settings.ModuleSourceDirectory);
             settings.ModuleOutputDirectory = EditorGUILayout.TextField("模块 bundle 产物目录", settings.ModuleOutputDirectory);
             settings.ModuleApiVersion = EditorGUILayout.TextField("Module API 版本", settings.ModuleApiVersion);
             if (GUILayout.Button("导入模块 bundle")) ImportModule();
@@ -140,6 +139,23 @@ namespace VisualBridge.Editor
                 status = "SDK 已导入。";
             }
             catch (Exception exception) { status = "SDK 导入失败，已回滚：" + exception.Message; }
+        }
+
+        private void ImportTools()
+        {
+            var path = EditorUtility.OpenFilePanel("选择 VisualBridge SDK 与内置模块产品", string.Empty, "zip");
+            if (string.IsNullOrEmpty(path)) return;
+            try
+            {
+                using (var transaction = new VisualBridgeUpdateTransaction(ProjectRoot()))
+                {
+                    new VisualBridgeToolsInstaller().Import(path, settings, transaction);
+                    transaction.Commit();
+                }
+                status = "SDK 与内置模块产品已导入。";
+                AssetDatabase.Refresh();
+            }
+            catch (Exception exception) { status = "SDK 与内置模块产品导入失败，已回滚：" + exception.Message; }
         }
 
         private void ImportModule()

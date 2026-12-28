@@ -12,7 +12,7 @@ import type { HostModuleRegistry } from "../modules/hostModuleRegistry";
 import type { ModuleEditorAvailability } from "../modules/moduleRegistration";
 import type { DocumentMatch, ProjectRegistry } from "../project/projectRegistry";
 import { createReadonlyShellHtml, readonlyShellTitle } from "./readonlyShell";
-import { TABLE_EDITOR_VIEW_TYPE, type TableCustomDocument, type TableEditorProvider } from "./tableEditorProvider";
+import { SOURCES_EDITOR_VIEW_TYPE, type ModuleSourcesCustomDocument, type ModuleSourcesEditorProvider } from "../document/moduleSourcesEditorProvider";
 
 type Unavailable = Extract<ModuleEditorAvailability, { readonly kind: "unavailable" }>;
 
@@ -27,7 +27,7 @@ class ReadonlyShellDocument implements vscode.CustomDocument {
   public dispose(): void {}
 }
 
-type GatedTableDocument = TableCustomDocument | ReadonlyShellDocument;
+type GatedTableDocument = ModuleSourcesCustomDocument | ReadonlyShellDocument;
 
 /** 只读 Shell 的写入语义：四个 CustomDocument 写入口一律明确拒绝，不做静默 no-op。 */
 const READONLY_SHELL_WRITE_MESSAGE = "A read-only VisualBridge shell cannot be saved, reverted, or backed up.";
@@ -44,7 +44,7 @@ interface ShellPanel {
 interface TablePanelOwner {
   readonly uri: vscode.Uri;
   readonly match: DocumentMatch;
-  readonly document: TableCustomDocument;
+  readonly document: ModuleSourcesCustomDocument;
 }
 
 export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDocument>, vscode.Disposable {
@@ -58,7 +58,7 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
   public readonly onDidChangeCustomDocument = this.changeEmitter.event;
 
   public constructor(
-    private readonly delegate: TableEditorProvider,
+    private readonly delegate: ModuleSourcesEditorProvider,
     private readonly projects: ProjectRegistry,
     private readonly modules: HostModuleRegistry,
     private readonly output: vscode.OutputChannel,
@@ -287,7 +287,7 @@ export class TableEditorGate implements vscode.CustomEditorProvider<GatedTableDo
       const match = this.projects.resolveDocument(uri);
       if (match?.project.markerUri.toString() !== original.project.markerUri.toString()) return;
       const storage = documentFacetFor(match.project, match.documentType.editor)?.facet.storage;
-      const viewType = storage === "text" ? "visualbridge.documentEditor.option" : TABLE_EDITOR_VIEW_TYPE;
+      const viewType = storage === "text" ? "visualbridge.documentEditor.option" : SOURCES_EDITOR_VIEW_TYPE;
       void vscode.commands.executeCommand("vscode.openWith", uri, viewType, { viewColumn: column, preview: false }).then(
         undefined,
         (errorValue: unknown) => {

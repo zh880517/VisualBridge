@@ -1,6 +1,6 @@
 # VisualBridge VS Code Extension
 
-本包是 VisualBridge 的 VS Code Host Adapter。扩展只在本地工作区发现并验证 `Config/VisualBridge.vbproject` 后建立 Project 功能；Graph、Entity、Structured 和 Table 的 Parser、Catalog、Operation、Validator、Reference 与 Serializer 来自共享 Core 与各领域模块（`Modules/*.vbmodule.js`），不在 Extension Host 中复制领域规则。
+本包是 VisualBridge 的 VS Code Host Adapter。扩展只在本地工作区发现并验证 `Config/VisualBridge.vbproject` 后建立 Project 功能；Graph、Entity、Structured 和 Table 的 Parser、Catalog、Operation、Validator、Reference 与 Serializer 来自共享 Core 与各领域模块（`Modules/BuiltIn/*.vbmodule.js`），不在 Extension Host 中复制领域规则。
 
 当前 VSIX 是私有 `UNLICENSED` 产物，不通过 Marketplace 分发。Unity 侧读取项目提供的 Catalog 并执行 Structured/Entity/Graph/Table 编译；最小 Editor Bridge 与 Runtime Bridge 服务器已在 Unity Package 中实现。本扩展宿主承载 Editor Bridge 服务器（本机 NDJSON，open/reveal），并通过 Runtime Bridge 协议枚举/连接 Runtime 实例（快照、租约、Source 映射），Graph 执行观察经同一条连接的统一调试通道（ch1）。Debug 面为 `visualbridge-runtime` DAP 只检查适配器（attach 型：单伪线程、文档快照变量树与漂移信息），能力声明如实为空：不支持断点/单步/求值——这是 VB-UX-11 冻结的设计边界，项目方已明确不做断点，Graph 执行过程只观察不中断；执行实例的实时跟踪与时间轴回放在 Graph 编辑器页内完成，不经 DAP。
 
