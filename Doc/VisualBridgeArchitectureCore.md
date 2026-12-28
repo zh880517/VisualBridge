@@ -50,7 +50,7 @@
 - 用一个通用 VS Code 基础插件承载多种游戏语义文档。
 - Authoring Project 能同时包含编辑文件、描述文件、项目扩展和工具入口。
 - VisualBridge 原生文档采用适合 Git、代码评审和 AI 修改的文本格式；`.xlsx` 和 `.csv` 等 Table Document 载体通过 Codec 与 MCP 访问。
-- C#、游戏配置或外部数据能够生成编辑器所需的 Catalog 和引用描述。
+- 项目 C#、游戏配置或外部数据能够提供编辑器所需的 Catalog 和引用描述。
 - 项目业务扩展不需要修改基础插件。
 - VS Code 和 MCP 使用同一套核心编辑与校验能力。
 - Unity Editor 已通过独立设计的上层检查契约接入（Editor Bridge + Runtime Bridge）；Player 接入时继续沿用同一契约，不另建第二套语义。
@@ -93,7 +93,7 @@ Catalog 和 Schema 描述“可以编辑什么”；Authoring Document 描述“
     -> Authoring Document
 ```
 
-Catalog 可以由 Unity C#、外部配置或项目扩展生成。Document 不复制能够从 Catalog 推导的内容。
+Catalog 可以由项目 C#、外部配置或项目扩展提供。Document 不复制能够从 Catalog 推导的内容。
 
 ### 稳定身份与显示信息分离
 

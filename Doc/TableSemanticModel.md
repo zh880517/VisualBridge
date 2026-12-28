@@ -10,7 +10,7 @@ Table V1 编辑由 UTF-8 CSV 兼容文本文件或 `.xlsx` 工作簿承载的受
 
 ## 2. C# 拥有数据定义
 
-游戏运行时使用的普通 C# 结构是以下内容的权威来源。Unity Editor 使用 `VisualBridgeTableCatalog`、`VisualBridgeTableType`、`VisualBridgeTableColumn` 和共享 `VisualBridgeField` metadata 生成 `.vbtablecatalog`。VS Code、MCP 和 Unity Compiler 不解析业务源程序集，只读取生成后的 Catalog。Catalog 必须声明：
+项目提供的 `.vbtablecatalog` 是以下内容的权威来源。VS Code、MCP 和 Unity Compiler 不解析业务源程序集，只读取 Catalog。Catalog 必须声明：
 
 - 稳定的 Table Type、Sheet 和 Column ID 及别名；
 - 普通运行时 `class` / `struct` 源类型名；
@@ -20,7 +20,7 @@ Table V1 编辑由 UTF-8 CSV 兼容文本文件或 `.xlsx` 工作簿承载的受
 - 标量、JSON 与基于分隔符的单元格编码；
 - 逻辑 Sheet 与分区规则。
 
-Catalog 载体是一个生成的 `.vbtablecatalog` JSON 文件。Authoring 数据不依赖 `ScriptableObject`、Unity 子资产或仅编辑器可用的包装类型。Catalog 生产流程不应执行构造函数、静态初始化或玩法业务代码来获取默认值。
+Catalog 载体是一个项目提供的 `.vbtablecatalog` JSON 文件。Authoring 数据不依赖 `ScriptableObject`、Unity 子资产或仅编辑器可用的包装类型。Catalog 生产流程不应执行构造函数、静态初始化或玩法业务代码来获取默认值。
 
 表格列复用全项目共享的 Core Field 模型和共享 Form Editor。因此数值、布尔、文本、颜色、下拉选择、List 和递归嵌套的普通结构在 Entity、Structured、Table 和 Graph 编辑器中行为一致。
 
