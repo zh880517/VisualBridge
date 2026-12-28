@@ -10,25 +10,25 @@ VisualBridge 的领域能力（Graph、Entity、Structured、Table）以**领域
 
 ```mermaid
 flowchart LR
-  Core["Core/"] --> SDK["ModuleSdk/<br/>@visualbridge/module-sdk"]
-  SDK --> Graph["Modules/Graph"]
-  SDK --> Entity["Modules/Entity"]
-  SDK --> Structured["Modules/Structured"]
-  SDK --> Table["Modules/Table"]
+  Core["Src/Common/Core/"] --> SDK["Extensions/Sdk/<br/>@visualbridge/module-sdk"]
+  SDK --> Graph["Extensions/Modules/Graph"]
+  SDK --> Entity["Extensions/Modules/Entity"]
+  SDK --> Structured["Extensions/Modules/Structured"]
+  SDK --> Table["Extensions/Modules/Table"]
   Graph --> Bundle["测试工程 Modules/*.vbmodule.js"]
   Entity --> Bundle
   Structured --> Bundle
   Table --> Bundle
-  Bundle --> NodeHost["Tools/NodeHost<br/>ModuleLoader + ProjectModuleRegistry"]
+  Bundle --> NodeHost["Src/Common/NodeHost<br/>ModuleLoader + ProjectModuleRegistry"]
   NodeHost --> Host["VS Code 每个工程的模块与 Webview 资产"]
   NodeHost --> MCP["MCP 按请求固定的工程模块"]
 ```
 
-- `Core/`：与宿主无关的领域契约与公共类型；不得引用 VS Code、Webview DOM 或 Unity API。
-- `ModuleSdk/`：模块作者使用的只读 SDK（`@visualbridge/module-sdk`），打包成 `.tgz` 放进 `Modules/Sdk/`；模块工程不反向依赖主仓库源码。
-- `Modules/`：一个**独立的 npm root**（自己的 lockfile 与 workspaces），含四个领域包与 `Shared/Ui`、`Shared/Form`；`Modules/scripts/build.mjs` 把各领域打成临时 bundle 并分发到测试工程的 `Modules/*.vbmodule.js`。
-- `Tools/NodeHost/`：`ModuleLoader`（装载、校验、facet 注册）与 Project Transaction。VS Code 扩展与 MCP 共用它。
-- `Editors/`：仍留在宿主侧的编辑器代码，只有 `Editors/Ui`（`@visualbridge/editor-ui` 共享视觉层）与 `Editors/Project`（Project 文件编辑逻辑）；`Editors/Shared/` 只是保留的空占位（`.gitkeep`）；领域编辑器已随领域实现搬到 `Modules/`。
+- `Src/Common/Core/`：与宿主无关的领域契约与公共类型；不得引用 VS Code、Webview DOM 或 Unity API。
+- `Extensions/Sdk/`：模块作者使用的只读 SDK（`@visualbridge/module-sdk`），打包成 `.tgz` 放进 `Products/Extensions/Sdk/`；模块工程不反向依赖主仓库源码。
+- `Extensions/Modules/`：一个**独立的 npm root**（自己的 lockfile 与 workspaces），含四个领域包与 `Shared/Ui`、`Shared/Form`；`Extensions/Modules/scripts/build.mjs` 把各领域打成临时 bundle 并分发到测试工程的 `Modules/*.vbmodule.js`。
+- `Src/Common/NodeHost/`：`ModuleLoader`（装载、校验、facet 注册）与 Project Transaction。VS Code 扩展与 MCP 共用它。
+- `Src/Common/` or `Src/VSCodePlugin/`：仍留在宿主侧的编辑器代码，只有 `Src/Common/Ui`（`@visualbridge/editor-ui` 共享视觉层）与 `Src/Common/Project`（Project 文件编辑逻辑）；`Src/Common/` 只是保留的空占位（`.gitkeep`）；领域编辑器已随领域实现搬到 `Extensions/Modules/`。
 
 依赖方向不可破坏：`Protocol → Core → 模块 / 宿主适配器`；Unity 只消费生成的协议契约，不引用 TypeScript Core。
 
@@ -80,7 +80,7 @@ Project File 的 `modules` 是必填数组，每项声明稳定 `id`、`.vbmodul
 
 `documentTypes[].editor` 只是稳定 Adapter ID。未注册的 ID 仍是合法声明：宿主用通用只读 Document Shell 显示 Project、Document Type、Adapter ID、路径与源码，不提供领域编辑、Catalog 语义、Reference 或 Lifecycle。模块未加载（`untrusted` / `failed` / `disabled`）时，其 editor 回退到只读 Shell，并给出原因。只有能确认是文本时才预览源码。
 
-内置四域的 Project 声明与 bundle 产物在 `Modules/`；模块 `options` 的领域含义（例如 Table 的 `tableLayout`）由各模块自己的文档说明。
+内置四域的 Project 声明与 bundle 产物在 `Extensions/Modules/`；模块 `options` 的领域含义（例如 Table 的 `tableLayout`）由各模块自己的文档说明。
 
 ## 5. 授权与装载
 
@@ -102,19 +102,19 @@ MCP 的启用开关为 `VISUALBRIDGE_MODULES_ENABLED`。进程启动后，工具
 ## 6. 构建与 SDK 升级
 
 ```powershell
-npm run build:modules      # npm ci --prefix Modules && npm run build --prefix Modules
+npm run build:modules      # npm ci --prefix Extensions/Modules && npm run build --prefix Extensions/Modules
 npm run prepare:modules    # 确保测试工程的 Modules/*.vbmodule.js 存在（门禁与宿主都依赖）
 npm run build:bundles      # 重新打包所有领域 bundle
 npm run check:targets      # 校验 bundle 与源码一致（drift 即失败）
-npm run build:sdk          # 生成并更新 Modules/Sdk/*.tgz
+npm run build:sdk          # 生成并更新 Products/Extensions/Sdk/*.tgz
 npm run check:sdk          # 校验 SDK tgz 与声明一致
-npm run check:dependencies --prefix Modules  # 校验 Modules 可独立拷出仓库的依赖策略
+npm run check:dependencies --prefix Extensions/Modules  # 校验 Modules 可独立拷出仓库的依赖策略
 ```
 
-- `build:sdk` 用仓库自带的确定性打包器（最小 ustar writer + gzip stored 块，**不使用 `npm pack`**）产出 `.tgz`，字节只由仓库内容决定，因此 `check:sdk` 的字节基线**跨 Node/npm/zlib 版本稳定**；`check:sdk` 重新打包后与已提交的 `Modules/Sdk/*.tgz` 逐字节比较。
+- `build:sdk` 用仓库自带的确定性打包器（最小 ustar writer + gzip stored 块，**不使用 `npm pack`**）产出 `.tgz`，字节只由仓库内容决定，因此 `check:sdk` 的字节基线**跨 Node/npm/zlib 版本稳定**；`check:sdk` 重新打包后与已提交的 `Products/Extensions/Sdk/*.tgz` 逐字节比较。
 - SDK 0.2.0 由构建工具注入 `sdkVersion`，模块自行管理 `version`。旧包可以缺省 `sdkVersion`。模块 manifest 的 `apiVersion` 必须等于宿主 `MODULE_API_VERSION`（当前 1）。不匹配会被 `module.apiVersionMismatch` 停用（`disabled`）；`sdkVersion` 只产生 warning 诊断、不参与门禁。
-- 模块工程只依赖 `Modules/Sdk/*.tgz` 与自己的构建依赖（React、React Flow 等由 `buildModule` 打进 bundle/Webview IIFE）；**bundle 运行期**只允许 `require` Node 内置模块，打包产物必须可求值、manifest 合法。
-- 根级 `npm run check` 会在类型检查前调用 `npm run check:dependencies --prefix Modules`，因此模块依赖策略与主仓库依赖策略同时作为发布门禁。
+- 模块工程只依赖 `Products/Extensions/Sdk/*.tgz` 与自己的构建依赖（React、React Flow 等由 `buildModule` 打进 bundle/Webview IIFE）；**bundle 运行期**只允许 `require` Node 内置模块，打包产物必须可求值、manifest 合法。
+- 根级 `npm run check` 会在类型检查前调用 `npm run check:dependencies --prefix Extensions/Modules`，因此模块依赖策略与主仓库依赖策略同时作为发布门禁。
 
 ## 7. 故障定位
 
@@ -162,11 +162,11 @@ npm run check:dependencies --prefix Modules  # 校验 Modules 可独立拷出仓
 本节条目都是模块平台的**既定边界**（归属：模块平台设计本身，不是待办任务）；每条给出边界、原因与用户可见后果。模块级故障的定位与错误码见 §7。
 
 1. **模块不做沙箱**：模块在扩展宿主进程内执行，与宿主同特权；`require` 只放行 Node 内置模块是**打包约定**，不是安全边界（`process`、`global`、动态 `import()` 仍按 Node 语义可用）。宿主不把原始字节交给模块是接口约定，不是隔离。只能装载已经审查的工程模块。
-2. **共享 UI** 以 `Editors/Ui` 为发布源。`npm run build:sdk` 同步模块侧入口、源码和测试，保留两套清单与 tsconfig。`npm run check:sdk` 检查双向文件集合和字节，防止仓外模块使用过期副本。
+2. **共享 UI** 以 `Src/Common/Ui` 为发布源。`npm run build:sdk` 同步模块侧入口、源码和测试，保留两套清单与 tsconfig。`npm run check:sdk` 检查双向文件集合和字节，防止仓外模块使用过期副本。
 3. **只读与授权** 在 Restricted Mode 下只显示静态信息。授予 Trust 后宿主重新解析工程，已打开的只读壳可切换为领域编辑器。
 4. **editor 归属按状态优先级**：同一 editor 被多个**已加载**模块声明时，loader 把后声明者判 `disabled` 并报 `module.editorConflict`，同一 editor 只有一个可用 owner；宿主组装归属时**已加载模块优先**于 failed/disabled/untrusted 的同名声明，因此先声明但失败的模块不会遮蔽后面真正可用的模块，失败的那一方回退只读 Shell 并给出原因。
 5. **模块 options 的校验归模块**：宿主只保证它是 JSON 对象并转发给 `validateOptions`；没有 `validateOptions` 的模块，`options` 写错不会报错，只会在运行期表现为默认行为。
-6. **仓外构建** 使用已发布的 SDK tgz、独立 lockfile 和声明依赖。运行 `node ModuleSdk/scripts/check-external.mjs` 可复验四域。第五领域的独立示例见 [Dialogue 构建入口](../Tools/TestSupport/fixtures/ProjectModuleIsolation/Dialogue/build.mjs)。
+6. **仓外构建** 使用已发布的 SDK tgz、独立 lockfile 和声明依赖。运行 `node Extensions/Sdk/scripts/check-external.mjs` 可复验四域。第五领域的独立示例见 [Dialogue 构建入口](../Tools/TestSupport/fixtures/ProjectModuleIsolation/Dialogue/build.mjs)。
 7. **发行边界** 目前使用本地单文件 bundle。更新同路径的 bundle 时，若 Project 固定了 `hash`，需同步更新声明。分离资源与延迟解包的实测见 [性能评估](WorkspaceIndexPerformance.md#13-模块分发与延迟解包评估)。
 
 ## Runtime Config CLI 迁移状态

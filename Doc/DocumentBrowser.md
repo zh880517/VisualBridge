@@ -19,7 +19,7 @@ Browser V1 已提供浏览、搜索、创建、校验、引用、稳定 ID 重�
 
 ## 2. 共享文档索引
 
-`Core/Document/documentIndex.ts` 定义宿主无关的 `IndexedDocument`、`IndexedDocumentReference`、稳定排序、搜索和汇总规则。索引项包含 Project ID、Document Type ID、编辑器大类、逻辑主路径、全部物理源路径、标题、可选 Document ID、语义诊断和引用解析结果。
+`Src/Common/Core/Document/documentIndex.ts` 定义宿主无关的 `IndexedDocument`、`IndexedDocumentReference`、稳定排序、搜索和汇总规则。索引项包含 Project ID、Document Type ID、编辑器大类、逻辑主路径、全部物理源路径、标题、可选 Document ID、语义诊断和引用解析结果。
 
 VS Code 的 `WorkspaceDocumentIndex` 负责宿主适配：
 

@@ -6,10 +6,10 @@
       "type": "extensionHost",
       "request": "launch",
       "args": [
-        "--extensionDevelopmentPath=${workspaceFolder}/Tools/VSCodeExtension"
+        "--extensionDevelopmentPath=${workspaceFolder}/Src/VSCodePlugin"
       ],
       "outFiles": [
-        "${workspaceFolder}/Tools/VSCodeExtension/dist/**/*.js"
+        "${workspaceFolder}/Src/VSCodePlugin/dist/**/*.js"
       ],
       "preLaunchTask": "VisualBridge: Build VS Code Extension"
     }

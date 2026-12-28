@@ -25,17 +25,17 @@ const targets = [
   {
     name: "core",
     workspace: "@visualbridge/core",
-    directory: "Core",
+    directory: "Src/Common/Core",
   },
   {
     name: "node-host",
     workspace: "@visualbridge/node-host",
-    directory: "Tools/NodeHost",
+    directory: "Src/Common/NodeHost",
   },
   {
     name: "mcp",
-    workspace: "@visualbridge/mcp",
-    directory: "Tools/VisualBridgeMcp",
+    workspace: "@visualbridge/cli",
+    directory: "Src/CLI",
   },
 ];
 

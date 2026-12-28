@@ -133,3 +133,10 @@ InitTestScene*.unity*
 # ZCode session state (auto-saved plans, session artifacts)
 .zcode/
 /.tmpfiles
+
+# SDK and bundle products are generated under the release product root.
+!/Products/
+!/Products/Extensions/
+!/Products/Extensions/Sdk/
+!/Products/Extensions/Sdk/*.tgz
+/Products/Extensions/Modules/

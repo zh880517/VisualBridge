@@ -5,7 +5,7 @@
       "label": "VisualBridge: Build VS Code Extension",
       "type": "npm",
       "script": "build",
-      "path": "Tools/VSCodeExtension",
+      "path": "Src/VSCodePlugin",
       "problemMatcher": "$tsc",
       "group": "build"
     }

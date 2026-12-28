@@ -36,11 +36,11 @@
 - **未实施原因/决策日期**：当前 `VisualBridge.Runtime` 是数据运行时（加载编译产物快照），不存在可打断点的执行引擎；按“不以占位 Schema 伪装成已完成能力”原则不落占位协议。2026-08-31 裁定；同日项目方确认 Graph 执行**观察**可进入协议，但断点/调用栈/变量求值仍不进入。
 - **相关文档**：[调试语义与权限模型](UnityIntegrationArchitectureRuntime.md#183-调试语义与权限模型vb-ux-10-增补2026-08-31)、[DAP 检查适配器](UnityIntegrationArchitectureRuntime.md#185-vs-code-dap-检查适配器vb-ux-112026-08-31)、[Graph 执行过程可视化的范围与定位](UnityIntegrationArchitectureRuntime.md#191-范围与定位)、[Debug 边界：已冻结的答复](VisualBridgeArchitectureIntegration.md#debug-边界已冻结的答复)。
 
-## 5. 独立产品 CLI
+## 5. 统一 CLI/MCP 产品入口
 
-仓库的私有工作区 [@visualbridge/cli](../Tools/VisualBridgeCli/README.md) 已提供 Node 命令 `visualbridge export`，用于执行模块定义的配置导出。其输入和输出见 [Node CLI 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)。
+仓库的私有工作区 [@visualbridge/cli](../Src/CLI/README.md) 已提供 Node 命令 `visualbridge export`，用于执行模块定义的配置导出。其输入和输出见 [Node CLI 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)。
 
-待定范围是面向用户独立发布、安装和维护的通用 CLI，包括工程发现、校验、诊断、预演与操作命令。这些命令需要复用 Core、Lifecycle 和 Project Transaction 的业务规则，并验证结构化输出、退出码与安装方式。现有模块导出命令和 [Unity 编译命令](UnityIntegrationArchitectureEditorBridge.md#14-命令与验证层级) 可分别使用。
+待定范围是统一 `visualbridge` 产品入口的完整命令面，包括工程发现、校验、诊断、预演与操作命令。当前 `visualbridge export` 和独立 MCP stdio Server 已落地，但入口仍分属两个 workspace。后续应复用 Core、Lifecycle、Project Transaction 和 NodeHost 服务，CLI 负责 argv/退出码/JSON 输出，MCP 负责 JSON-RPC Tool Schema，并合并为 `visualbridge export` 与 `visualbridge mcp` 两个子命令。不得维护两套业务实现。
 
 ## 6. Unity 侧 XLSX 载体编译
 

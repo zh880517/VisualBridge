@@ -137,7 +137,7 @@ namespace VisualBridge.Editor
     {
         internal const string ModuleEntrySuffix = ".vbmodule.js";
 
-        // 与 Core/Protocol Schema 同构：sha256 后接 64 位小写十六进制。
+        // 与 Src/Common/Core/Protocol Schema 同构：sha256 后接 64 位小写十六进制。
         // 用 \A...\z 而不是 ^...$：.NET 的 '$' 允许末尾换行，会让 "sha256:<hex>\n" 通过。
         private static readonly Regex ModuleHashPattern = new Regex(
             @"\Asha256:[0-9a-f]{64}\z",

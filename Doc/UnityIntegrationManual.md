@@ -30,7 +30,7 @@ nvm use 26.13.1
 npm ci
 npm run package:vscode
 npm run test:vscode:cli
-code --install-extension .\Tools\VSCodeExtension\artifacts\visualbridge.vsix --force
+code --install-extension .\Src/VSCodePlugin\artifacts\visualbridge.vsix --force
 ```
 
 2. Unity 侧：本仓库开发宿主即 `UnityProject/`，Package Manager 直接解析本地 `Packages/com.kyle.visualbridge`。第三方工程以嵌入方式安装（复制整个 `Packages/com.kyle.visualbridge` 目录），并按第 4 节配置 Profile。

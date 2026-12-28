@@ -2,7 +2,7 @@
 
 Project Provider V2 允许工程在不修改 VisualBridge Core 的情况下增加自定义 Reference kind 和项目校验。Provider 是由 Project File 显式声明、由共享 Node Host 作为独立进程运行的工程代码；VS Code 与 MCP 复用同一协议、候选约束、诊断约束和源文件保护逻辑。
 
-V2 不提供 Document Operation、导入、转换、通用命令、Unity Runtime 或 Debug 能力。Provider 返回语义结果，不能通过协议写入 Authoring 文件。完整 JSON-RPC 结构由 [`visualbridge-project-provider.schema.json`](../Protocol/Schema/visualbridge-project-provider.schema.json) 固定，Project 声明由 [`visualbridge-project.schema.json`](../Protocol/Schema/visualbridge-project.schema.json) 固定。
+V2 不提供 Document Operation、导入、转换、通用命令、Unity Runtime 或 Debug 能力。Provider 返回语义结果，不能通过协议写入 Authoring 文件。完整 JSON-RPC 结构由 [`visualbridge-project-provider.schema.json`](../Src/Protocol/Schema/visualbridge-project-provider.schema.json) 固定，Project 声明由 [`visualbridge-project.schema.json`](../Src/Protocol/Schema/visualbridge-project.schema.json) 固定。
 
 ## 1. 架构与职责
 
@@ -27,7 +27,7 @@ flowchart LR
 
 - Project 声明授权的 Provider ID、构建后 `.mjs` 入口、逐项参数和能力上限。
 - Core 定义严格的 Project File、JSON-RPC、Reference Candidate 和 Diagnostic 契约。
-- `Tools/NodeHost` 负责路径校验、进程生命周期、超时、取消、退避、响应解析、候选/诊断作用域检查和源文件变更检测。
+- `Src/Common/NodeHost` 负责路径校验、进程生命周期、超时、取消、退避、响应解析、候选/诊断作用域检查和源文件变更检测。
 - VS Code 只补充 Workspace Trust、Project 文件发现、Authoring source manifest 和 Output 日志。
 - MCP 只补充进程启动时的显式授权与入口 allowlist；Tool 参数不能启用 Provider。
 - Provider 只解释业务 target、返回候选和读取宿主传入的不可变语义快照。它不直接接收 VS Code API、文件句柄或写入事务。
@@ -140,7 +140,7 @@ $entry = (Resolve-Path '.\Tools\TestSupport\fixtures\ProviderSemanticProject\Pro
 $env:VISUALBRIDGE_PROVIDER_ENABLED = '1'
 $env:VISUALBRIDGE_PROVIDER_ALLOWLIST = ConvertTo-Json -Compress @($entry)
 $env:VISUALBRIDGE_WORKSPACE = (Resolve-Path '.\Tools\TestSupport\fixtures\ProviderSemanticProject').Path
-node .\Tools\VisualBridgeMcp\dist\server.js
+node .\Src/CLI\dist\server.js
 ```
 
 `VISUALBRIDGE_PROVIDER_ENABLED` 只接受 `0`/未设置或 `1`。启用时 allowlist 必须是非空 JSON 数组，元素必须是无冗余段的规范化绝对路径。授权在 Server 启动时读取；`visualbridge_project` 或其他 Tool 的输入均没有提升权限字段。
@@ -155,7 +155,7 @@ node .\Tools\VisualBridgeMcp\dist\server.js
 4. Reference target 必须是稳定结构化 JSON；候选 value 只用 string/number 稳定键，显示名放 `title`，导航信息放 `location`。搜索要实现 V2 continuation/snapshot 配对、稳定排序和三个固定 cursor business status。
 5. Validator 只读取请求的 `content`，不要自行按扩展名重读或修改文件。诊断 `path` 使用领域语义路径，`documentPath` 必须原样来自请求快照。
 6. stdout 仅用于协议，调试输出写 stderr。处理 `$/cancelRequest`，收到 `shutdown` 后尽快返回 `{}` 并退出。
-7. 在完整 Project File 的 `providers` 数组声明入口和能力，运行 Core/Node Host/MCP/VS Code Host 自动化验证。
+7. 在完整 Project File 的 `providers` 数组声明入口和能力，运行 Src/Common/Core/Node Host/MCP/VS Code Host 自动化验证。
 
 VS Code 使用步骤：
 

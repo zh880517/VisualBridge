@@ -14,7 +14,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const modulesRoot = path.join(root, "Modules");
+const modulesRoot = path.join(root, "Extensions", "Modules");
 const marker = "VisualBridge.vbproject";
 const projects = ["A", "B", "C", "D"];
 const rounds = 5;
@@ -26,7 +26,7 @@ if (process.argv[2] === "--serve") {
     process.send({ rss, heapUsed });
   });
   process.on("disconnect", () => process.exit(0));
-  await import("../../VisualBridgeMcp/dist/server.js");
+  await import("../../../Src/CLI/dist/mcp.js");
 } else {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "vb-module-cost-"));
   try {

@@ -26,7 +26,7 @@ namespace VisualBridge.GraphDebug
     /// </summary>
     public sealed class VisualBridgeGraphDebugEmitter : IVisualBridgeGraphExecutionObserver
     {
-        /// <summary>调试分类：Graph 模块 facet 按它认领（<c>Modules/Graph/src/graphDebugFacet.ts</c>）。</summary>
+        /// <summary>调试分类：Graph 模块 facet 按它认领（<c>Extensions/Modules/Graph/src/graphDebugFacet.ts</c>）。</summary>
         public const string Category = "graph";
 
         /// <summary>单例：采集门面只接受一个观察者。</summary>

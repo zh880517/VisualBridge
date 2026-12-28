@@ -135,36 +135,36 @@ for (const [packagePath, manifest] of gitWorkTree ? workspaceManifests : []) {
 
 // `test:unit` 走的是扩展自己的 `build:host-dependencies`；"干净 clone 上先构建运行期
 // 依赖与 module-sdk 类型"这条约束在 extension manifest 里又写了一遍，一并守住。
-const extensionManifest = workspaceManifests.get("Tools/VSCodeExtension");
+const extensionManifest = workspaceManifests.get("Src/VSCodePlugin");
 if (extensionManifest !== undefined) {
   const unitScripts = extensionManifest.scripts ?? {};
   const unitScript = unitScripts["test:unit"] ?? "";
   const unitSegments = unitScript.split("&&").map((segment) => segment.trim());
   if (!unitSegments.includes("npm run build:host-dependencies")) {
     errors.push(
-      "Tools/VSCodeExtension/package.json test:unit must run 'npm run build:host-dependencies' "
+      "Src/VSCodePlugin/package.json test:unit must run 'npm run build:host-dependencies' "
       + "(a clean clone has no host runtime dist).",
     );
   }
   const unitChain = expandScript(unitScripts, "test:unit").split("&&").map((segment) => segment.trim());
   if (!unitChain.some((segment) => isWorkspaceCommand(segment, "build", "@visualbridge/module-sdk"))) {
     errors.push(
-      "Tools/VSCodeExtension/package.json test:unit must build @visualbridge/module-sdk "
-      + "(its types resolve to the gitignored ModuleSdk/dist).",
+      "Src/VSCodePlugin/package.json test:unit must build @visualbridge/module-sdk "
+      + "(its types resolve to the gitignored Extensions/Sdk/dist).",
     );
   }
 }
 
-const editorUi = await readJson("Editors/Ui/package.json");
+const editorUi = await readJson("Src/Common/Ui/package.json");
 for (const section of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
   for (const name of Object.keys(editorUi[section] ?? {})) {
     if (name.startsWith("@visualbridge/")) {
-      errors.push(`Editors/Ui/package.json ${section}.${name} violates the host- and domain-independent UI boundary.`);
+      errors.push(`Src/Common/Ui/package.json ${section}.${name} violates the host- and domain-independent UI boundary.`);
     }
   }
 }
 for (const packagePath of [
-  "Editors/Project",
+  "Src/Common/Project",
 ]) {
   const manifest = await readJson(`${packagePath}/package.json`);
   checkEqual(
@@ -174,14 +174,14 @@ for (const packagePath of [
   );
 }
 
-const extension = await readJson("Tools/VSCodeExtension/package.json");
+const extension = await readJson("Src/VSCodePlugin/package.json");
 checkEqual("VS Code test-electron", extension.devDependencies?.["@vscode/test-electron"], versions.vscodeTestElectron);
 checkEqual("VS Code types", extension.devDependencies?.["@types/vscode"], versions.vscodeTypes);
 checkEqual("VS Code engine", extension.engines?.vscode, `^${versions.vscodeTest}`);
 checkEqual("VSIX virtual workspaces", extension.capabilities?.virtualWorkspaces?.supported, false);
 for (const runner of [
-  "Tools/VSCodeExtension/test/runTest.mjs",
-  "Tools/VSCodeExtension/test/runRestrictedTest.mjs",
+  "Src/VSCodePlugin/test/runTest.mjs",
+  "Src/VSCodePlugin/test/runRestrictedTest.mjs",
 ]) {
   const source = await readFile(path.join(repositoryRoot, runner), "utf8");
   if (!source.includes(`?? "${versions.vscodeTest}"`)) {
@@ -256,7 +256,7 @@ function declaredTypePaths(manifest) {
 // 把 `npm run <script>` 段递归展开成实际命令，这样 `check` 里的 `check:sdk`
 // 也能被看到（它内部就是 `build --workspace @visualbridge/module-sdk`）。
 // 只展开「整段就是 npm run <name>」的写法：带 `--workspace` 的段是叶子命令，
-// `build:modules` 的 `--prefix Modules` 因此永远不会被误认成 workspace 构建。
+// `build:modules` 的 `--prefix Extensions/Modules` 因此永远不会被误认成 workspace 构建。
 function expandScript(scripts, name, stack = []) {
   const script = scripts?.[name];
   if (typeof script !== "string") return "";

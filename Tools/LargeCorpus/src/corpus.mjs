@@ -119,7 +119,7 @@ export async function loadCorpusValidation(rootPath, manifest) {
   await verifyCorpusManifest(rootPath, manifest);
   await installCorpusModules(rootPath);
   const modules = await loadCorpusModules(rootPath);
-  const core = require("../../../Core/dist/index.js");
+  const core = require("../../../Src/Common/Core/dist/index.js");
   const documentTypes = new Map(
     modules.project.documentTypes.map((documentType) => [documentType.editor, documentType]),
   );
@@ -171,7 +171,7 @@ export async function verifyCorpusManifest(rootPath, manifest) {
 }
 
 /**
- * 把Unity 工程 `UnityProject/VisualBridgeAuthoring/Modules/` 里的四个 bundle 放进生成语料的 `Modules/`。
+ * 把Unity 工程 `UnityProject/VisualBridgeAuthoring/Extensions/Modules/` 里的四个 bundle 放进生成语料的 `Extensions/Modules/`。
  *
  * 语料生成器只产出数据（不依赖构建产物），而 Project File 已声明
  * `Modules/<editor>.vbmodule.js`；`npm run prepare:modules` / `build:bundles` 负责从样例工程分发它们。
@@ -196,8 +196,8 @@ export async function installCorpusModules(rootPath) {
 
 /** 经 `ModuleLoader` 装载生成语料的模块（C2）；`loadCorpusValidation` 的装载核心。 */
 export async function loadCorpusModules(rootPath) {
-  const core = require("../../../Core/dist/index.js");
-  const nodeHost = require("../../../Tools/NodeHost/dist/index.js");
+  const core = require("../../../Src/Common/Core/dist/index.js");
+  const nodeHost = require("../../../Src/Common/NodeHost/dist/index.js");
   const projectResult = core.parseProjectFile(
     await readFile(join(rootPath, "VisualBridge.vbproject"), "utf8"),
   );

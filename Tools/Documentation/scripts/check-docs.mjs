@@ -64,7 +64,7 @@ if (errors.length > 0) {
   throw new Error(`Documentation contract check failed with ${errors.length} issue(s):\n${errors.map((error) => `- ${error}`).join("\n")}`);
 }
 
-const vsCodeManifest = readJsonSync(path.join(repositoryRoot, "Tools", "VSCodeExtension", "package.json"));
+const vsCodeManifest = readJsonSync(path.join(repositoryRoot, "Src", "VSCodePlugin", "package.json"));
 const contributedCommandCount = vsCodeManifest.contributes?.commands?.length ?? 0;
 const contributedEditorCount = vsCodeManifest.contributes?.customEditors?.length ?? 0;
 const contributedViewCount = Object.values(vsCodeManifest.contributes?.views ?? {}).flat().length;
@@ -73,7 +73,7 @@ console.log(`Checked ${documents.size} Markdown files, relative links/GitHub anc
 function checkRequiredEntrypoints(allDocuments) {
   for (const entrypoint of [
     "README.md",
-    "Tools/VSCodeExtension/README.md",
+    "Src/VSCodePlugin/README.md",
   ]) {
     if (!allDocuments.has(entrypoint)) fail(`Required documentation entrypoint '${entrypoint}' is missing.`);
   }
@@ -359,9 +359,17 @@ function parseFenceMetadata(meta, document, line) {
 }
 
 async function createSchemaCompiler() {
-  const schemaRoot = path.join(repositoryRoot, "Protocol", "Schema");
-  const schemaFiles = (await readdir(schemaRoot)).filter((name) => name.endsWith(".schema.json")).sort(compareOrdinal);
-  const schemas = await Promise.all(schemaFiles.map(async (name) => ({
+  const schemaRoots = [
+    path.join(repositoryRoot, "Src", "Protocol", "Schema"),
+    path.join(repositoryRoot, "Extensions", "Modules", "Graph", "schema"),
+    path.join(repositoryRoot, "Extensions", "Modules", "Entity", "schema"),
+    path.join(repositoryRoot, "Extensions", "Modules", "Structured", "schema"),
+    path.join(repositoryRoot, "Extensions", "Modules", "Table", "schema"),
+  ];
+  const schemaFiles = (await Promise.all(schemaRoots.map(async (schemaRoot) => (
+    (await readdir(schemaRoot)).filter((name) => name.endsWith(".schema.json")).map((name) => ({ name, schemaRoot }))
+  )))).flat().sort((left, right) => compareOrdinal(left.name, right.name));
+  const schemas = await Promise.all(schemaFiles.map(async ({ name, schemaRoot }) => ({
     name,
     schema: JSON.parse(await readFile(path.join(schemaRoot, name), "utf8")),
   })));
@@ -432,7 +440,7 @@ async function runProductionParser(definition, text, document) {
   if (definition.target === "core") {
     let module = parserModules.get("core");
     if (module === undefined) {
-      module = await import(pathToFileURL(path.join(repositoryRoot, "Core", "dist", "index.js")).href);
+      module = await import(pathToFileURL(path.join(repositoryRoot, "Src", "Common", "Core", "dist", "index.js")).href);
       parserModules.set("core", module);
     }
     return module[definition.exportName](definition.inputKind === "json-value" ? JSON.parse(text) : text);
@@ -472,7 +480,7 @@ function parserFacetContext(editor, document) {
  */
 async function editorFacets() {
   if (moduleFacets !== undefined) return moduleFacets;
-  const nodeHost = require(path.join(repositoryRoot, "Tools", "NodeHost", "dist", "index.js"));
+  const nodeHost = require(path.join(repositoryRoot, "Src", "Common", "NodeHost", "dist", "index.js"));
   const modules = EDITOR_MODULES.map(([editor, id, entry]) => ({ id, entry }));
   let loader;
   try {
@@ -511,7 +519,7 @@ function formatDiagnosticsSummary(diagnostics) {
 }
 
 async function checkVsCodeSurface(allDocuments) {
-  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Tools", "VSCodeExtension", "package.json"), "utf8"));
+  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Src", "VSCodePlugin", "package.json"), "utf8"));
   const contributions = manifest.contributes ?? {};
   const commands = contributions.commands?.map((entry) => entry.command) ?? [];
   const customEditors = contributions.customEditors?.map((entry) => entry.viewType) ?? [];
@@ -527,7 +535,7 @@ async function checkVsCodeSurface(allDocuments) {
   assertUnique(customEditors, "VS Code custom editors");
   assertUnique(views, "VS Code views");
 
-  const sourceRoot = path.join(repositoryRoot, "Tools", "VSCodeExtension", "src");
+  const sourceRoot = path.join(repositoryRoot, "Src", "VSCodePlugin", "src");
   const sourceFiles = [];
   await walk(sourceRoot, async (absolutePath, _relativePath, entry) => {
     if (entry.isFile() && entry.name.endsWith(".ts")) sourceFiles.push(absolutePath);
@@ -542,7 +550,7 @@ async function checkVsCodeSurface(allDocuments) {
   }
   assertSameSet(runtimeCommands, commands, `VS Code manifest/runtime commands (${commandCount} declared)`);
 
-  const extensionGuide = allDocuments.get("Tools/VSCodeExtension/README.md");
+  const extensionGuide = allDocuments.get("Src/VSCodePlugin/README.md");
   if (extensionGuide !== undefined) {
     const commandTables = [...nodes(extensionGuide.tree)].filter((node) => (
       node.type === "table"
@@ -550,14 +558,14 @@ async function checkVsCodeSurface(allDocuments) {
       && nodeText(node.children[0].children[0]).trim() === "Command ID"
     ));
     if (commandTables.length !== 1) {
-      fail(`Tools/VSCodeExtension/README.md must contain exactly one Command ID table; found ${commandTables.length}.`);
+      fail(`Src/VSCodePlugin/README.md must contain exactly one Command ID table; found ${commandTables.length}.`);
     } else {
       const documentedCommands = commandTables[0].children.slice(1).map((row) => (
         nodeText(row.children?.[0] ?? {}).trim()
       ));
       for (const command of documentedCommands) {
         if (!/^visualbridge\.[A-Za-z0-9.]+$/u.test(command)) {
-          fail(`Tools/VSCodeExtension/README.md Command ID table contains invalid entry '${command}'.`);
+          fail(`Src/VSCodePlugin/README.md Command ID table contains invalid entry '${command}'.`);
         }
       }
       assertUnique(documentedCommands, "VS Code Extension README commands");
@@ -571,7 +579,7 @@ async function checkVsCodeSurface(allDocuments) {
     .map((match) => resolveStaticToken(match[1], constants));
   assertSameSet(runtimeViews, views, "VS Code manifest/runtime views");
 
-  const projectSource = await readFile(path.join(repositoryRoot, "Core", "Project", "projectFile.ts"), "utf8");
+  const projectSource = await readFile(path.join(repositoryRoot, "Src", "Common", "Core", "Project", "projectFile.ts"), "utf8");
   const projectFileName = /PROJECT_FILE_NAME\s*=\s*"([^"]+)"/u.exec(projectSource)?.[1];
   const expectedActivation = `workspaceContains:**/${projectFileName}`;
   if (JSON.stringify(manifest.activationEvents) !== JSON.stringify([expectedActivation])) {
@@ -593,11 +601,19 @@ async function checkVsCodeSurface(allDocuments) {
   assertSameSet(validationSchemas, expectedValidationSchemas, "VS Code jsonValidation schemas");
   for (const entry of validationEntries) {
     if (!entry.url.startsWith("./dist/schemas/")) fail(`VS Code jsonValidation URL '${entry.url}' is not packaged under dist/schemas.`);
-    if (!await existsExact(path.join(repositoryRoot, "Protocol", "Schema", path.basename(entry.url)))) {
-      fail(`VS Code jsonValidation source '${entry.url}' is missing from Protocol/Schema.`);
+    const schemaName = path.basename(entry.url);
+    const schemaLocations = [
+      path.join(repositoryRoot, "Src", "Protocol", "Schema", schemaName),
+      path.join(repositoryRoot, "Extensions", "Modules", "Graph", "schema", schemaName),
+      path.join(repositoryRoot, "Extensions", "Modules", "Entity", "schema", schemaName),
+      path.join(repositoryRoot, "Extensions", "Modules", "Structured", "schema", schemaName),
+      path.join(repositoryRoot, "Extensions", "Modules", "Table", "schema", schemaName),
+    ];
+    if (!(await Promise.all(schemaLocations.map((location) => existsExact(location)))).some(Boolean)) {
+      fail(`VS Code jsonValidation source '${entry.url}' is missing from the platform or extension schema roots.`);
     }
   }
-  const syncScript = await readFile(path.join(repositoryRoot, "Tools", "VSCodeExtension", "scripts", "sync-protocol-assets.mjs"), "utf8");
+  const syncScript = await readFile(path.join(repositoryRoot, "Src", "VSCodePlugin", "scripts", "sync-protocol-assets.mjs"), "utf8");
   const synchronizedSchemas = [...syncScript.matchAll(/"(visualbridge-[^"]+\.schema\.json)"/gu)].map((match) => match[1]);
   for (const schema of validationSchemas) {
     if (!synchronizedSchemas.includes(schema)) fail(`VS Code jsonValidation schema '${schema}' is not synchronized into the VSIX.`);
@@ -616,9 +632,9 @@ async function checkVsCodeSurface(allDocuments) {
 }
 
 async function checkMcpSurface(allDocuments) {
-  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Protocol", "contract-manifest.json"), "utf8"));
-  const schema = JSON.parse(await readFile(path.join(repositoryRoot, "Protocol", "Schema", "visualbridge-mcp-tools.schema.json"), "utf8"));
-  const serverSource = await readFile(path.join(repositoryRoot, "Tools", "VisualBridgeMcp", "src", "server.ts"), "utf8");
+  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Src", "Protocol", "contract-manifest.json"), "utf8"));
+  const schema = JSON.parse(await readFile(path.join(repositoryRoot, "Src", "Protocol", "Schema", "visualbridge-mcp-tools.schema.json"), "utf8"));
+  const serverSource = await readFile(path.join(repositoryRoot, "Src", "CLI", "src", "server.ts"), "utf8");
   const registered = [...serverSource.matchAll(/registerTool\(\s*["'](visualbridge_[a-z_]+)["']/gsu)].map((match) => match[1]);
   const inputs = Object.keys(schema.$defs ?? {}).filter((name) => name.endsWith(".input")).map((name) => name.slice(0, -6));
   const outputs = Object.keys(schema.$defs ?? {}).filter((name) => name.endsWith(".output")).map((name) => name.slice(0, -7));

@@ -14,9 +14,9 @@ if (!version || !tag) throw new Error("Usage: node Tools/Release/generate-manife
 await mkdir(output, { recursive: true });
 
 const candidates = [];
-await addIfFile(path.join(repositoryRoot, "Tools/VSCodeExtension/artifacts/visualbridge.vsix"), "vsix", `VisualBridge-${version}.vsix`);
+await addIfFile(path.join(repositoryRoot, "Src/VSCodePlugin/artifacts/visualbridge.vsix"), "vsix", `VisualBridge-${version}.vsix`);
 await addIfFile(path.join(repositoryRoot, "Products", `VisualBridge-UnityPackage-${version}.zip`), "unityPackage", `VisualBridge-UnityPackage-${version}.zip`);
-const productRoot = path.join(repositoryRoot, "Products", "VisualBridge");
+const productRoot = path.join(repositoryRoot, "Products", "Extensions");
 const productSdkDirectory = path.join(productRoot, "Sdk");
 const productModulesDirectory = path.join(productRoot, "Modules");
 for (const file of await safeReadDir(productSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productSdkDirectory, file), "sdk", file);

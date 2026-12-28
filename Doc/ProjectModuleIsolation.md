@@ -4,7 +4,7 @@
 
 ## 工程与运行边界
 
-[NodeHost 注册表](../Tools/NodeHost/src/projectModuleRegistry.ts) 依据装载结果建立只读查询视图。VS Code 以 Project File URI 为键，MCP 使用已核验的工程文件路径。每个进程自行维护装载代次。`projectId` 用于业务定位，模块 ID 和 editor 只在所属工程内解析。授权和故障恢复见 [模块系统](ModuleSystem.md) 与 [宿主说明](VSCodeHost.md)。
+[NodeHost 注册表](../Src/Common/NodeHost/src/projectModuleRegistry.ts) 依据装载结果建立只读查询视图。VS Code 以 Project File URI 为键，MCP 使用已核验的工程文件路径。每个进程自行维护装载代次。`projectId` 用于业务定位，模块 ID 和 editor 只在所属工程内解析。授权和故障恢复见 [模块系统](ModuleSystem.md) 与 [宿主说明](VSCodeHost.md)。
 
 [夹具生成器](../Tools/TestSupport/fixtures/ProjectModuleIsolation/fixture.mjs) 在临时目录建立两份工程，使用相同模块 ID、editor、文档路径和原始内容。`IsolationA` 与 `IsolationB` 都加载 `isolation.probe`，分别提供 A1 和 B2 两种实现，每个实现有 `probe` 和 `second` 两个 editor。B 另有 `isolation.dialogue`。A2 与 A1 的模块版本均为 1.0.0。打开和写入验证都使用临时副本。
 
@@ -26,7 +26,7 @@
 | R12 | PM-10 | 模拟同分类的两个工程，A 的记录只更新 A，重载 A 时 B 保留历史。未识别归属进入通用观察者。独立回看与在线窗口互不覆盖。 |
 | R13 | PM-11 | Dialogue 在仓外构建，通过真实 Webview 完成创建、编辑、撤销、重做、保存、重开、引用定位与改名。MCP 验证相同输入、非法写入和重构预览及提交，关闭 B 后 A 仍可编辑。 |
 
-[装载器回归](../Tools/NodeHost/test/moduleLoader.test.mjs)、[VS Code 注册与代次](../Tools/VSCodeExtension/test/unit/projectFacets.test.ts)、[调试归属与重放](../Tools/VSCodeExtension/test/unit/projectDebugFacets.test.ts)、[双工程真实宿主](../Tools/VSCodeExtension/test/host/projectIsolation.cjs)、[多源分栏与定位](../Tools/VSCodeExtension/test/host/sourceReload.cjs) 和 [真实 stdio](../Tools/VisualBridgeMcp/test/stdio.test.mjs) 保存可复验的断言。
+[装载器回归](../Src/Common/NodeHost/test/moduleLoader.test.mjs)、[VS Code 注册与代次](../Src/VSCodePlugin/test/unit/projectFacets.test.ts)、[调试归属与重放](../Src/VSCodePlugin/test/unit/projectDebugFacets.test.ts)、[双工程真实宿主](../Src/VSCodePlugin/test/host/projectIsolation.cjs)、[多源分栏与定位](../Src/VSCodePlugin/test/host/sourceReload.cjs) 和 [真实 stdio](../Src/CLI/test/stdio.test.mjs) 保存可复验的断言。
 
 ## 仓外模块与两端结果
 
@@ -51,14 +51,14 @@ PM-12 覆盖下表。首次全量测试暴露了候选 Document Type 的 Catalog
 | 验证组 | 执行内容 | 结果 |
 | --- | --- | --- |
 | V1 | `npm run prepare:modules`，Core、NodeHost 和扩展单测 | 退出 0。分别通过 58、88 和 468 项 |
-| V2 | `npm run test --workspace @visualbridge/mcp` | 退出 0。63 项通过，1 项文件符号链接测试受 Windows `EPERM` 限制跳过。目录别名和越界测试通过 |
-| V3 | `npm run check:sdk`，SDK 类型与测试，Modules 依赖、类型与测试，`npm run build:bundles`、`npm run check:targets` 及 `node ModuleSdk/scripts/check-external.mjs` | 退出 0。SDK 7 项，Modules 135 项，四域仓外构建与分发哈希一致 |
+| V2 | `npm run test --workspace @visualbridge/cli` | 退出 0。63 项通过，1 项文件符号链接测试受 Windows `EPERM` 限制跳过。目录别名和越界测试通过 |
+| V3 | `npm run check:sdk`，SDK 类型与测试，Modules 依赖、类型与测试，`npm run build:bundles`、`npm run check:targets` 及 `node Extensions/Sdk/scripts/check-external.mjs` | 退出 0。SDK 7 项，Modules 135 项，四域仓外构建与分发哈希一致 |
 | V4 | `npm run test:vscode:host` 与全量测试中的真实宿主 | 退出 0。扩展开发宿主 104 项，Restricted Mode 11 项 |
 | V5 | `npm run check`、`npm run build`、`npm test`、`npm run test:vscode:cli` | 退出 0。VSIX 已在隔离目录安装、检查和激活。119 个构建输入未包含领域实现。协议检查覆盖 16 个 Schema、4 份生成产物和 8 个 MCP 工具 |
 | V5 收尾 | `codegraph sync .`、`npm run check:docs`、`git diff --check`、`git status --short` | 退出 0。文档门禁验证 59 份 Markdown、32 个公开命令、4 个自定义编辑器、4 个视图和 8 个实时 MCP 工具契约 |
 | V6 | 条件未触发 | 宿主调试测试使用模拟记录。没有修改 Bridge 传输、Protocol 和 Unity 源码，也未启动 Unity |
 
-PM-13 以 `Editors/Ui` 为单一发布源，`build:sdk` 同步入口、源码和测试，`check:sdk` 对比 10 份文件及双向集合。保留漂移检查来保护独立 npm 工程中的副本。PM-15 尚无第二个复用需求，触发条件见[自定义 UI](VisualBridgeArchitectureAuthoring.md#自定义-ui)。PM-16 已完成[五轮分发对照](WorkspaceIndexPerformance.md#13-模块分发与延迟解包评估)，保持单文件格式。
+PM-13 以 `Src/Common/Ui` 为单一发布源，`build:sdk` 同步入口、源码和测试，`check:sdk` 对比 10 份文件及双向集合。保留漂移检查来保护独立 npm 工程中的副本。PM-15 尚无第二个复用需求，触发条件见[自定义 UI](VisualBridgeArchitectureAuthoring.md#自定义-ui)。PM-16 已完成[五轮分发对照](WorkspaceIndexPerformance.md#13-模块分发与延迟解包评估)，保持单文件格式。
 
 仓外安装沿用既有依赖，npm 报告 1 项中危和 3 项高危告警。本次只升级模块 SDK，未执行依赖自动修复。
 

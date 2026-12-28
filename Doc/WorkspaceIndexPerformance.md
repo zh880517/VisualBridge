@@ -225,7 +225,7 @@ git diff --check
 ```powershell
 npm run prepare:modules
 npm run build:bundles
-npm run build --workspace @visualbridge/mcp
+npm run build --workspace @visualbridge/cli
 node Tools/LargeCorpus/scripts/module-cost.mjs
 ```
 

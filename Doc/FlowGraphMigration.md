@@ -94,6 +94,6 @@ Catalog 属性的 `valueType: "number"` 只表示 JSON 数值和数值编辑器�
 7. 已完成 `Packages/com.kyle.visualbridge` 中的 Graph Catalog 校验与离线 Compiler（Generate/Check 菜单与 batchmode 入口，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)）。旧 FlowGraph 资产的导入诊断仍未实现。
 8. 已完成 Graph 执行观察与 VS Code 侧「执行调试」页面（现行链路经统一调试数据面，只观察、不做断点；旧的 Runtime Bridge `graphExecution` 订阅通道已删除）；游戏侧执行引擎与产物导入器归游戏侧，VisualBridge 不实现执行器，见 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md) 与 [`DebugArchitecture.md`](DebugArchitecture.md)。
 
-项目侧 Catalog 流程只依赖 Protocol/Catalog 契约并输出确定性 JSON；VS Code、MCP 与 Unity Compiler 共享同一套稳定 ID、连接和属性规则。
+项目侧 Catalog 流程只依赖 Src/Protocol/Catalog 契约并输出确定性 JSON；VS Code、MCP 与 Unity Compiler 共享同一套稳定 ID、连接和属性规则。
 
 Unity 侧 Catalog 约束（下列 ActionEditor 概念需由迁移中的游戏工程改用对应的 VisualBridge 属性声明）：Graph/Node Type 都必须使用显式且 Registry 全局无歧义的稳定 ID，C# 全名只进入 `source`；每个节点写入其业务 Catalog，Catalog 导出稳定 `catalogId` 和显示根 `title`；Graph Type 导出 `supportedCatalogIds`、`portConnectionRules`，并将 `[FlowGraphTags]` 导出为范围内的 `allowedNodeSelectors`；`IFlowEntry` 导出 trait、数量约束和初始节点；`TSubGraphNode<TData,TGraph>` 导出为带 `subgraph.graphTypeIds` 的调用节点类型。不得执行 `OnCreate()` 取默认值，且新流程不得覆盖更高版本 Catalog。Unity Compiler 代码与 EditMode 测试已落地；旧 FlowGraph 资产的导入器与 Unity Player 产物接线仍未实现。

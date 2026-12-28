@@ -25,7 +25,7 @@ Project Refactoring 只处理稳定语义身份重命名。物理文件或 Table
 
 ## 3. Core 与 Document Type 适配
 
-`Core/Reference/referenceRefactor.ts` 输出稳定排序的 `ReferenceValueRenamePlan`。计划包含目标、旧值、新值以及每个受影响文档的语义 occurrence path，不包含 VS Code URI、文件锁或 UI 状态。
+`Src/Common/Core/Reference/referenceRefactor.ts` 输出稳定排序的 `ReferenceValueRenamePlan`。计划包含目标、旧值、新值以及每个受影响文档的语义 occurrence path，不包含 VS Code URI、文件锁或 UI 状态。
 
 共享 Field 模型提供递归 reference value 替换，覆盖对象、数组和 Catalog 默认值物化。Entity、Structured 与 Table 直接复用该能力；Graph 适配 Graph 属性和动态端口。四类文档适配都通过各自既有语义变换并重新校验，不能绕过 Document Type 规则直接做文本或未知 JSON 对象替换。Entity Component 使用 `entity.renameComponent` Operation；Graph Element 使用 `graph.renameElement` Operation；Document ID 使用对应 Document Core 的 rename 语义；Table Row 使用 `table.setCell`。
 
@@ -71,7 +71,7 @@ VS Code 用户从 Document Browser 的 `References` / `Referenced By` 项或编�
 提交遵守以下顺序：
 
 1. 拒绝 Project 内任何未保存的 VisualBridge Text Document，并要求关闭该 Project 的全部 Table Custom Editor，避免尚未进入 Workspace Index 的引用变化被遗漏或覆盖宿主内存状态；确认预览后提交前再次检查。
-2. VS Code Host 与 MCP 都通过 `Tools/NodeHost` 取得同一个 Project Transaction lock；同一 Project 的所有协作写者共享物理锁、journal 与恢复协议。
+2. VS Code Host 与 MCP 都通过 `Src/Common/NodeHost` 取得同一个 Project Transaction lock；同一 Project 的所有协作写者共享物理锁、journal 与恢复协议。
 3. 对所有载体再次比较基线哈希，并在原目录写入、同步临时文件。
 4. 每次替换前再次检查源哈希，将旧文件移动为 rollback 副本，再将临时文件原子改名为目标文件。
 5. 校验全部落盘哈希；任何失败都按逆序恢复已经替换的源文件。VS Code 与 MCP 共用 prepared/committed journal，并在下次写入前恢复死亡持锁进程留下的事务。

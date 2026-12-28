@@ -15,7 +15,7 @@
 - 平台仓库的现状和游戏工程的建议目录结构。
 - 分阶段开发路径。
 
-本文不约束具体游戏项目。当前已实现的 JSON Schema、协议、编辑器和 Host 行为以 `Protocol/Schema`、源码及对应正式文档为准；Editor Bridge 与 Runtime Bridge 的字段以 `visualbridge-editor-bridge.schema.json` 与 `visualbridge-runtime-bridge.schema.json` 为权威，本文的概念图不得被用来臆造字段。仍待设计的边界（Unity Player 产物接线、远程/设备连接）继续在各自实施阶段单独冻结。
+本文不约束具体游戏项目。当前已实现的 JSON Schema、协议、编辑器和 Host 行为以 `Src/Protocol/Schema`、源码及对应正式文档为准；Editor Bridge 与 Runtime Bridge 的字段以 `visualbridge-editor-bridge.schema.json` 与 `visualbridge-runtime-bridge.schema.json` 为权威，本文的概念图不得被用来臆造字段。仍待设计的边界（Unity Player 产物接线、远程/设备连接）继续在各自实施阶段单独冻结。
 
 ## 产品定位
 
@@ -109,7 +109,7 @@ Catalog 可以由项目 C#、外部配置或项目扩展提供。Document 不复
 
 ### AI 与人工使用同一核心
 
-VS Code 和 MCP 都依赖 VisualBridgeCore 与领域模块（`Modules/`），不分别实现 Parser、Catalog、Operation、Validator、Reference 或 Serializer。普通 VS Code 文本文档编辑使用 TextDocument / WorkspaceEdit 以保留 Undo/Redo；VS Code Lifecycle、Reference Refactor、Table 多来源保存与所有 MCP 写入通过 `Tools/NodeHost` 共用可恢复 Project Transaction。完整锁、Hash、journal 和恢复契约见 [`ProjectTransaction.md`](ProjectTransaction.md)。
+VS Code 和 MCP 都依赖 VisualBridgeCore 与领域模块（`Extensions/Modules/`），不分别实现 Parser、Catalog、Operation、Validator、Reference 或 Serializer。普通 VS Code 文本文档编辑使用 TextDocument / WorkspaceEdit 以保留 Undo/Redo；VS Code Lifecycle、Reference Refactor、Table 多来源保存与所有 MCP 写入通过 `Src/Common/NodeHost` 共用可恢复 Project Transaction。完整锁、Hash、journal 和恢复契约见 [`ProjectTransaction.md`](ProjectTransaction.md)。
 
 ## 总体架构
 
@@ -120,13 +120,13 @@ flowchart TB
         Catalogs["Project file / Catalog / Schema"]
         Provider["optional Project Provider V2"]
     end
-    Protocol["Protocol/Schema\nfrozen public transport contracts"]
+    Protocol["Src/Protocol/Schema\nfrozen public transport contracts"]
     Core["Core + Modules\nparse · operation · validate · reference"]
-    Ui["Editors/Ui · Modules/Shared/Ui\ntheme · shell · layout"]
-    Form["Modules/Shared/Form\nfield semantics"]
-    NodeHost["Tools/NodeHost\nProject Transaction"]
-    VSCode["Tools/VSCodeExtension\nhuman authoring"]
-    MCP["Tools/VisualBridgeMcp\nAI authoring"]
+    Ui["Src/Common/Ui · Extensions/Modules/Shared/Ui\ntheme · shell · layout"]
+    Form["Extensions/Modules/Shared/Form\nfield semantics"]
+    NodeHost["Src/Common/NodeHost\nProject Transaction"]
+    VSCode["Src/VSCodePlugin\nhuman authoring"]
+    MCP["Src/CLI\nAI authoring"]
     UnityOffline["Unity Package\nStructured / Entity / Graph / Table offline export and compile"]
     Bridge["Editor Bridge / Runtime Bridge\ndiscovery, snapshot, lease; debug channel for graph execution"]
     Future["Future Player build wiring\nremote / device connection"]
