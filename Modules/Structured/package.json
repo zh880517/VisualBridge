@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.webview.json --noEmit",
-    "test": "npm run build && node --test dist/test/structuredSemantics.test.js dist/test/structuredSession.test.js dist/test/structuredEditorLogic.test.js"
+    "test": "npm run build && node --test \"dist/test/*.test.js\""
   },
   "dependencies": {
     "@visualbridge/editor-ui": "*",

@@ -12,7 +12,7 @@
 | npm | `11.20.0` | 与 Node 版本一起锁定。 |
 | VS Code | `^1.105.1` | 扩展 `engines.vscode` 声明的是最低版本而非固定值；测试宿主 `@vscode/test-electron` 默认下载 `1.105.1`（可用 `VISUALBRIDGE_VSCODE_TEST_VERSION` 覆盖）。 |
 | VisualBridge VSIX | `0.1.0` | 身份 `kyl.visualbridge`，私有 `UNLICENSED`，不经 Marketplace 分发。 |
-| Unity Editor | `6000.3.10f1` | 由 `UnityProject/ProjectSettings/ProjectVersion.txt` 固定；Package 声明 `unity: 6000.3`。 |
+| Unity Editor | `6000.7.1f1` | 由 `UnityProject/ProjectSettings/ProjectVersion.txt` 固定；Package 声明最低兼容版本 `unity: 6000.7`。 |
 | `com.kyle.visualbridge` | `0.1.0` | Unity 集成包；依赖 `com.unity.nuget.newtonsoft-json` `3.2.2`。 |
 | Protocol 契约 | `manifestVersion 1` | `protocolContracts 1`、`graphDocument 3`、`graphCatalog 4`、`entityDocument/Catalog 1`、`structuredDocument/Catalog 1`、`tableCatalog 1`、`unityIntegrationProfile 1`、`editorBridge 2`、`runtimeBridge 1`、`documentLifecyclePlan 1`。 |
 | Editor Bridge 协议 | `protocolVersion 4` | 能力集固定 `open` / `reveal`；统一连接层使用 6 字节帧头与 CRC16，Schema 为 `visualbridge-editor-bridge.schema.json`。 |
@@ -199,8 +199,17 @@ Unity 侧操作：
 以下 PowerShell 命令逐条执行刷新/导入、Structured/Entity/Graph 的 Catalog Generate 与 Check、Structured/Entity/Table/Graph 的 Compile Generate 与 Check，以及 EditMode tests（与仓库 README 的 Unity 门槛命令一致）；日志与测试结果写入临时目录，不进入产品 diff：
 
 ```powershell
-$unityEditor = 'C:\Program Files\Unity 6000.3.10f1\Editor\Unity.exe'
 $unityProject = (Resolve-Path .\UnityProject).Path
+$unityVersionMatch = Get-Content (Join-Path $unityProject 'ProjectSettings/ProjectVersion.txt') |
+  Select-String '^m_EditorVersion:\s*(\S+)' | Select-Object -First 1
+if ($null -eq $unityVersionMatch) { throw 'ProjectVersion.txt does not declare m_EditorVersion.' }
+$unityVersion = $unityVersionMatch.Matches.Groups[1].Value
+$unityEditor = if ($env:VISUALBRIDGE_UNITY_EDITOR) {
+  $env:VISUALBRIDGE_UNITY_EDITOR
+} else {
+  "C:\Program Files\Unity $unityVersion\Editor\Unity.exe"
+}
+if (!(Test-Path -LiteralPath $unityEditor)) { throw "Unity Editor not found at $unityEditor" }
 
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -logFile "$env:TEMP\visualbridge-refresh.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCatalogBatch.Generate -logFile "$env:TEMP\visualbridge-catalog-generate.log"

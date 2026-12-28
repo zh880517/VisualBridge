@@ -26,7 +26,7 @@
 | R12 | PM-10 | 模拟同分类的两个工程，A 的记录只更新 A，重载 A 时 B 保留历史。未识别归属进入通用观察者。独立回看与在线窗口互不覆盖。 |
 | R13 | PM-11 | Dialogue 在仓外构建，通过真实 Webview 完成创建、编辑、撤销、重做、保存、重开、引用定位与改名。MCP 验证相同输入、非法写入和重构预览及提交，关闭 B 后 A 仍可编辑。 |
 
-[装载器回归](../Tools/NodeHost/test/moduleLoader.test.mjs)、[VS Code 注册与代次](../Tools/VSCodeExtension/test/unit/projectFacets.test.ts)、[调试归属与重放](../Tools/VSCodeExtension/test/unit/projectDebugFacets.test.ts)、[双工程真实宿主](../Tools/VSCodeExtension/test/suite/projectIsolation.cjs)、[多源分栏与定位](../Tools/VSCodeExtension/test/suite/sourceReload.cjs) 和 [真实 stdio](../Tools/VisualBridgeMcp/test/stdio.test.mjs) 保存可复验的断言。
+[装载器回归](../Tools/NodeHost/test/moduleLoader.test.mjs)、[VS Code 注册与代次](../Tools/VSCodeExtension/test/unit/projectFacets.test.ts)、[调试归属与重放](../Tools/VSCodeExtension/test/unit/projectDebugFacets.test.ts)、[双工程真实宿主](../Tools/VSCodeExtension/test/host/projectIsolation.cjs)、[多源分栏与定位](../Tools/VSCodeExtension/test/host/sourceReload.cjs) 和 [真实 stdio](../Tools/VisualBridgeMcp/test/stdio.test.mjs) 保存可复验的断言。
 
 ## 仓外模块与两端结果
 

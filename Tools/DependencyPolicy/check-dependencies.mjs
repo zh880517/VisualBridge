@@ -15,6 +15,13 @@ checkEqual("root engines.node", rootManifest.engines?.node, versions.node);
 checkEqual("root packageManager", rootManifest.packageManager, `npm@${versions.npm}`);
 checkEqual(".nvmrc", (await readFile(path.join(repositoryRoot, ".nvmrc"), "utf8")).trim(), versions.node);
 checkEqual("package-lock lockfileVersion", lock.lockfileVersion, 3);
+const unityProjectVersion = (await readFile(
+  path.join(repositoryRoot, "UnityProject", "ProjectSettings", "ProjectVersion.txt"),
+  "utf8",
+)).match(/^m_EditorVersion:\s*(\S+)/mu)?.[1];
+checkEqual("UnityProject ProjectVersion", unityProjectVersion, versions.unity);
+const unityPackage = await readJson("Packages/com.kyle.visualbridge/package.json");
+checkEqual("Unity Package minimum", unityPackage.unity, versions.unity.split(".").slice(0, 2).join("."));
 checkExactOverrides(rootManifest.overrides, "package.json overrides");
 checkOverrideLock(rootManifest.overrides);
 
@@ -186,7 +193,7 @@ if (errors.length > 0) {
   throw new Error(`Dependency policy failed:\n${errors.map((error) => `- ${error}`).join("\n")}`);
 }
 console.log(
-  `[dependency-policy] Node ${versions.node}, npm ${versions.npm}, VS Code ${versions.vscodeTest}; ${packagePaths.length} private UNLICENSED packages use exact external dependency versions.`,
+    `[dependency-policy] Node ${versions.node}, npm ${versions.npm}, VS Code ${versions.vscodeTest}, Unity ${versions.unity}; ${packagePaths.length} private UNLICENSED packages use exact external dependency versions.`,
 );
 
 function isExactVersion(value) {

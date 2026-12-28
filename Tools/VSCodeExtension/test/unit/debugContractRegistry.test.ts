@@ -117,21 +117,6 @@ test("a non-Unity Project root with no supplemental directory loads no contract 
   assert.equal(set.warnings.length, 0);
 });
 
-test("a contract directory with another schemaVersion is not loaded at all", async () => {
-  const set = await new DebugContractRegistry().load({
-    projectRoots: [path.join(fixtures, "LegacyProject", "Assets")],
-  });
-
-  assert.equal(set.hashes.length, 0);
-  const snapshot = set.snapshots[0];
-  assert.ok(snapshot !== undefined);
-  assert.equal(snapshot.primary, undefined);
-  assert.equal(snapshot.empty, true);
-  assert.deepEqual(snapshot.skipped.map((skip) => [skip.reason, skip.directory]), [
-    ["schemaVersion", path.join(fixtures, "LegacyProject", "Assets", "VisualBridgeGenerated", "Debug")],
-  ]);
-});
-
 test("a supplemental directory adds interfaces but never overrides the conventional artifact", async () => {
   const set = await new DebugContractRegistry().load({
     projectRoots: [unityProject],
@@ -248,13 +233,21 @@ test("malformed contracts are skipped with an explicit reason", async () => {
   try {
     const directory = path.join(temporaryRoot, "Assets", "VisualBridgeGenerated", "Debug");
     await fs.mkdir(path.join(temporaryRoot, "ProjectSettings"), { recursive: true });
-    await fs.writeFile(path.join(temporaryRoot, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.3.10f1\n");
+    await fs.writeFile(path.join(temporaryRoot, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.7.1f1\n");
     await fs.mkdir(directory, { recursive: true });
 
     await fs.writeFile(path.join(directory, "debug-contracts.json"), "{ not json");
     const broken = await new DebugContractRegistry().load({ projectRoots: [temporaryRoot] });
     assert.equal(broken.hashes.length, 0);
     assert.equal(broken.snapshots[0]?.skipped[0]?.reason, "malformed");
+
+    await fs.writeFile(
+      path.join(directory, "debug-contracts.json"),
+      JSON.stringify({ manifest: { schemaVersion: 1 }, contractHash: "9f1c2d3e4a5b6c7d", categories: [], enums: [] }),
+    );
+    const oldSchema = await new DebugContractRegistry().load({ projectRoots: [temporaryRoot] });
+    assert.equal(oldSchema.hashes.length, 0);
+    assert.equal(oldSchema.snapshots[0]?.skipped[0]?.reason, "schemaVersion");
 
     await fs.writeFile(
       path.join(directory, "debug-contracts.json"),
@@ -425,7 +418,7 @@ async function writeUnityProject(
 ): Promise<void> {
   const directory = path.join(root, "Assets", "VisualBridgeGenerated", "Debug");
   await fs.mkdir(path.join(root, "ProjectSettings"), { recursive: true });
-  await fs.writeFile(path.join(root, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.3.10f1\n");
+  await fs.writeFile(path.join(root, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.7.1f1\n");
   await fs.mkdir(directory, { recursive: true });
   await fs.writeFile(
     path.join(directory, "debug-contracts.json"),
@@ -482,7 +475,7 @@ function graphInterface(spec: ContractMethodSpec, methodId = 10): Record<string,
 
 async function writeUnityProjectRoot(root: string): Promise<void> {
   await fs.mkdir(path.join(root, "ProjectSettings"), { recursive: true });
-  await fs.writeFile(path.join(root, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.3.10f1\n");
+  await fs.writeFile(path.join(root, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.7.1f1\n");
 }
 
 async function writeDebugContract(

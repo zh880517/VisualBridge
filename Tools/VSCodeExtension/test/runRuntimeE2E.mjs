@@ -8,16 +8,27 @@ import { fileURLToPath } from "node:url";
 import { runTests } from "@vscode/test-electron";
 
 const TEST_VERSION = process.env.VISUALBRIDGE_VSCODE_TEST_VERSION ?? "1.105.1";
-const UNITY_EDITOR = process.env.VISUALBRIDGE_UNITY_EDITOR ?? "C:\\Program Files\\Unity 6000.3.10f1\\Editor\\Unity.exe";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const extensionPath = path.resolve(testDirectory, "..");
 const repositoryPath = path.resolve(extensionPath, "..", "..");
 const unityProjectPath = path.join(repositoryPath, "UnityProject");
 const cachePath = path.join(repositoryPath, ".utmp", "vscode-test");
+const unityVersion = readUnityProjectVersion(unityProjectPath);
+const UNITY_EDITOR = process.env.VISUALBRIDGE_UNITY_EDITOR
+  ?? path.join("C:\\Program Files", `Unity ${unityVersion}`, "Editor", "Unity.exe");
 
 await stat(unityProjectPath);
 await stat(UNITY_EDITOR);
+
+function readUnityProjectVersion(projectPath) {
+  const projectVersionPath = path.join(projectPath, "ProjectSettings", "ProjectVersion.txt");
+  const projectVersion = readFileSync(projectVersionPath, "utf8").match(/^m_EditorVersion:\s*(\S+)/mu)?.[1];
+  if (!projectVersion) {
+    throw new Error(`Unity project version is missing from ${projectVersionPath}.`);
+  }
+  return projectVersion;
+}
 
 const temporaryPath = await mkdtemp(path.join(tmpdir(), "visualbridge-runtime-e2e-"));
 const userDataPath = path.join(temporaryPath, "user-data");
@@ -83,7 +94,7 @@ try {
     version: TEST_VERSION,
     cachePath,
     extensionDevelopmentPath: extensionPath,
-    extensionTestsPath: path.join(testDirectory, "runtimeE2ESuite.cjs"),
+    extensionTestsPath: path.join(testDirectory, "e2e", "runtimeE2ESuite.cjs"),
     extensionTestsEnv: {
       VISUALBRIDGE_REPOSITORY_ROOT: repositoryPath,
       VISUALBRIDGE_RUNTIME_E2E_CONTROL: controlPath,

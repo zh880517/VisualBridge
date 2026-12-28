@@ -4,7 +4,7 @@
 
 ## 12. Editor Bridge
 
-Editor Bridge 不是 Structured offline slice 的前置，也不能成为 Export/Compile 的隐式依赖。2026-08-30 完成的 discovery/transport spike 与威胁模型在真实 Unity 6000.3.10f1 编辑器进程、隔离 VS Code 1.105.1 扩展宿主与本机进程间实测了候选传输，以下设计据此冻结。
+Editor Bridge 不是 Structured offline slice 的前置，也不能成为 Export/Compile 的隐式依赖。2026-08-30 完成的 discovery/transport spike 与威胁模型在真实 Unity 6000.7.1f1 编辑器进程、隔离 VS Code 1.105.1 扩展宿主与本机进程间实测了候选传输，以下设计据此冻结。
 
 ### 12.1 Spike 证据
 
@@ -42,7 +42,7 @@ Runtime、Debug 和 Player 仍需各自独立架构、身份模型、权限与�
 
 - **Unity 侧**：`Packages/com.kyle.visualbridge/Editor/Bridge/` 提供严格校验器、discovery 枚举器、同步请求/响应客户端与服务门面；`Tools/VisualBridge/Editor Bridge/Open in VS Code…` 菜单提供显式窗口选择的最小 UI；`VisualBridge.Editor.VisualBridgeBridgeBatch.RunE2E` 供真实编辑器 E2E 使用。
 - **VS Code 侧**：扩展激活并完成项目/文档索引后启动 `EditorBridgeServer`（named pipe + loopback TCP 双端点、per-window discovery 记录与心跳、token 握手）；open 经 Project Registry 唯一解析，reveal 经文档索引唯一解析后复用 `revealReference` 命令；多候选一律显式拒绝（`bridge.documentAmbiguous`），不做最近连接猜测。
-- **验证**：24 例三方 parity fixture（AJV / Unity strict validator / 扩展宿主解析）一致；Unity EditMode 覆盖握手、generation、能力、非法 JSON、断开、discovery 过滤与多窗口显式选择；扩展宿主集成测试覆盖无效 token、非 JSON、非 hello 首消息、unresolved/ambiguous open 与 reveal 全链路；真实 Unity Editor 6000.3.10f1 与隔离 VS Code 1.105.1 Extension Host 完成 open/reveal E2E（`npm run test:bridge-e2e`）；Bridge 关闭时 Catalog Check 与 Structured Compile Generate/Check 独立通过。
+- **验证**：24 例三方 parity fixture（AJV / Unity strict validator / 扩展宿主解析）一致；Unity EditMode 覆盖握手、generation、能力、非法 JSON、断开、discovery 过滤与多窗口显式选择；扩展宿主集成测试覆盖无效 token、非 JSON、非 hello 首消息、unresolved/ambiguous open 与 reveal 全链路；真实 Unity Editor 6000.7.1f1 与隔离 VS Code 1.105.1 Extension Host 完成 open/reveal E2E（`npm run test:bridge-e2e`）；Bridge 关闭时 Catalog Check 与 Structured Compile Generate/Check 独立通过。
 
 ### 13.3 Unity Adapter API 复核决策（VB-UX-03，2026-08-31）
 
@@ -93,7 +93,7 @@ Runtime、Debug 和 Player 仍需各自独立架构、身份模型、权限与�
 - `VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Generate` / `.Check`：Compiled artifact Generate/Check；Compiler batch 以 `0` 表示成功、`1` 表示 drift、`2` 表示失败；
 - Unity Test Framework `-runTests -testPlatform EditMode`：运行 Package Editor tests。
 
-所有 Unity 调用都必须显式提供 `-projectPath`、独立 `-logFile`，测试还需 `-testResults`；仅检查进程退出码不够，还要审计日志与 XML。根 README 给出固定 Unity `6000.3.10f1` 的可直接运行 PowerShell 命令。
+所有 Unity 调用都必须显式提供 `-projectPath`、独立 `-logFile`，测试还需 `-testResults`；仅检查进程退出码不够，还要审计日志与 XML。根 README 给出从 `ProjectVersion.txt` 解析当前 Unity `6000.7.1f1` 的可直接运行 PowerShell 命令。
 
 验证分为五层：
 
@@ -103,7 +103,7 @@ Runtime、Debug 和 Player 仍需各自独立架构、身份模型、权限与�
 4. **Unity EditMode 与 batch command**：运行 EditMode tests，并以 batch entry point 实际执行 Catalog Export 和 Structured Compile，检查 test results、日志、退出码和输出 Hash。
 5. **Bridge E2E**：已于 2026-08-31 在真实 Unity Editor 与隔离 VS Code Extension Host 之间完成 open/reveal 验证，命令为 `npm run test:bridge-e2e`（见 [`ReleaseQuality.md`](ReleaseQuality.md)）；仅有协议单元测试或 batchmode 不能替代此证明。
 
-当前开发宿主固定记录为 Unity `6000.3.10f1`。改变验证版本或声明更低最低版本前，必须重新执行 Package import、编译、EditMode 和垂直切片验证。完整版本兼容矩阵与使用者操作手册见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
+当前开发宿主固定记录为 Unity `6000.7.1f1`。改变验证版本或声明更低最低版本前，必须重新执行 Package import、编译、EditMode 和垂直切片验证。完整版本兼容矩阵与使用者操作手册见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
 
 完整 Unity 历史任务顺序、每项 exit criteria 和发布门槛见已归档的 [`Archive/UnityIntegrationRoadmap.md`](Archive/UnityIntegrationRoadmap.md)；当前未实现能力见 [`Backlog.md`](Backlog.md)。
 

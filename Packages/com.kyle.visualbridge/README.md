@@ -3,7 +3,7 @@
 `com.kyle.visualbridge` 是 VisualBridge 的 Unity 集成包。它把 Unity 工程中的普通 C# 类型导出为 Structured / Entity / Graph Catalog，把 VS Code 编辑后的 Authoring 文档确定性编译回 Unity 派生产物（Structured / Entity / Table / Graph 四域），并提供两条连接 VS Code 的本机通道：Editor Bridge（open/reveal）与 Play 模式 Runtime Bridge（编译产物快照、产物变更事件、调试租约与 Source 映射），以及统一调试通道提供的 Graph 执行观察。当前版本仍是离线、本机优先的运行切片：Runtime Bridge 由 Editor 侧的 Play 模式宿主或 Player 侧 Runtime 引导拉起，包内不含独立 Player 构建的产物拷贝与构建隔离、不含远程/设备连接，也不提供断点式 Debug（VS Code 的 `visualbridge-runtime` 调试会话是只读检查适配器）。
 
 - 版本：`0.1.0`（私有 `UNLICENSED`，不通过 Unity Asset Store 或任何公共源分发）
-- Unity：`6000.3`（验证宿主固定为 `6000.3.10f1`）
+- Unity：`6000.7`（验证宿主固定为 `6000.7.1f1`）
 - 依赖：`com.unity.nuget.newtonsoft-json` `3.2.2`
 
 ## 程序集边界
@@ -11,8 +11,8 @@
 | 程序集 | 平台 | 职责 |
 | --- | --- | --- |
 | `VisualBridge.Runtime` | 全平台、noEngineReferences | 两类职责。Metadata 面（`Runtime/Metadata/`）：Structured 的 `VisualBridgeStructuredCatalog` / `VisualBridgeStructuredConfig` / `VisualBridgeField`，Entity 的 `VisualBridgeEntityCatalog` / `VisualBridgeEntityComponentGroup` / `VisualBridgeEntityType` / `VisualBridgeEntityComponent`，Graph 的 `VisualBridgeGraphCatalog` / `VisualBridgeGraphType` / `VisualBridgeNodeType` / `VisualBridgePort` / `VisualBridgeDynamicPortGroup` / `VisualBridgeGraphDataType` / `VisualBridgeGraphInitialNode` / `VisualBridgeGraphNodeConstraint` attribute，以及 `VisualBridgeEditorKind`、`VisualBridgePortDirection` / `VisualBridgePortKind` / `VisualBridgePortConnectionMode`、`VisualBridgeListPortMode`、`VisualBridgeGraphUsage` 枚举。Runtime Bridge 面（`Runtime/Bridge/`）：`VisualBridgeRuntimeBridgeServer`（统一 6 字节帧协议服务端：token 握手、快照、单控制者租约、Source 映射、产物目录轮询推送）、`VisualBridgeRuntimeBridgeDiscovery`（发现记录枚举与心跳/pid 陈旧判定）、`VisualBridgeRuntimeBridgeValidator`（严格 wire 校验与消息模型）、`VisualBridgeRuntimeArtifactStore`（编译产物与 Source 映射加载）、`VisualBridgeGraphExecutionCapture`（游戏侧 Graph 执行采集门面）。不引用任何 Unity API（只预编译引用 `Newtonsoft.Json.dll`），可进 Player 构建；Player 的运行时引导和产物根解析已存在，构建期产物拷贝仍属后续工作（见「边界」）。 |
-| `VisualBridge.Editor` | Editor only | Integration Profile 加载、Structured / Entity / Graph 外置 metadata 与 CLI 导出er、Structured / Entity / Table / Graph Compiler 与各域 Validator、生成的 Schema 契约哈希注册表与消息模型（`Generated/VisualBridgeProtocolContracts.g.cs`）、Editor Bridge 客户端/服务/窗口、Runtime Bridge 的 Play 模式宿主与 E2E batch 入口，以及全部菜单。 |
-| `VisualBridge.Editor.Tests` | Editor only | EditMode 测试（`Tests/Editor/`）：三域 外置 metadata 与 CLI 导出er、四域 Compiler、Editor Bridge 客户端/服务/发现、Runtime Bridge 服务端（握手、并发客户端、租约、产物加载、`artifactsChanged` 推送、发现陈旧判定）与 Graph 执行采集；两条 Bridge 各有与 AJV 生成器共享的 parity fixture（`Tests/Fixtures/`）。引用 `Newtonsoft.Json.dll`。 |
+| `VisualBridge.Editor` | Editor only | Integration Profile 加载、Structured / Entity / Table / Graph Compiler 与各域 Validator、生成的 Schema 契约哈希注册表与消息模型（`Generated/VisualBridgeProtocolContracts.g.cs`）、Editor Bridge 客户端/服务/窗口、Runtime Bridge 的 Play 模式宿主与 E2E batch 入口，以及全部菜单。 |
+| `VisualBridge.Editor.Tests` | Editor only | EditMode 测试（`Tests/Editor/`）：四域 Compiler、Editor Bridge 客户端/服务/发现、Runtime Bridge 服务端（握手、并发客户端、租约、产物加载、`artifactsChanged` 推送、发现陈旧判定）与 Graph 执行采集；测试文件按 `Compiler/`、`Bridge/`、`Debug/`、`Toolchain/`、`Support/` 分组；两条 Bridge 各有与 AJV 生成器共享的 parity fixture（`Tests/Fixtures/`）。引用 `Newtonsoft.Json.dll`。 |
 
 ## 使用
 

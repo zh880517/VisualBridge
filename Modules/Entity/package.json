@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.webview.json --noEmit",
-    "test": "npm run build && node --test dist/test/entitySemantics.test.js dist/test/entitySession.test.js dist/test/entityReveal.test.js"
+    "test": "npm run build && node --test \"dist/test/*.test.js\""
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, open, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import { runTests } from "@vscode/test-electron";
 
 const TEST_VERSION = process.env.VISUALBRIDGE_VSCODE_TEST_VERSION ?? "1.105.1";
-const UNITY_EDITOR = process.env.VISUALBRIDGE_UNITY_EDITOR ?? "C:\\Program Files\\Unity 6000.3.10f1\\Editor\\Unity.exe";
 const DOCUMENT_PATH = "Config/Game.gamesettings";
 const REFERENCE_VALUE = "sample.unity.game.settings.default";
 
@@ -16,9 +16,21 @@ const extensionPath = path.resolve(testDirectory, "..");
 const repositoryPath = path.resolve(extensionPath, "..", "..");
 const unityProjectPath = path.join(repositoryPath, "UnityProject");
 const cachePath = path.join(repositoryPath, ".utmp", "vscode-test");
+const unityVersion = readUnityProjectVersion(unityProjectPath);
+const UNITY_EDITOR = process.env.VISUALBRIDGE_UNITY_EDITOR
+  ?? path.join("C:\\Program Files", `Unity ${unityVersion}`, "Editor", "Unity.exe");
 
 await stat(unityProjectPath);
 await stat(UNITY_EDITOR);
+
+function readUnityProjectVersion(projectPath) {
+  const projectVersionPath = path.join(projectPath, "ProjectSettings", "ProjectVersion.txt");
+  const projectVersion = readFileSync(projectVersionPath, "utf8").match(/^m_EditorVersion:\s*(\S+)/mu)?.[1];
+  if (!projectVersion) {
+    throw new Error(`Unity project version is missing from ${projectVersionPath}.`);
+  }
+  return projectVersion;
+}
 
 /**
  * 上一次 batchmode 运行（`test:runtime-e2e` 结束时 kill 掉自己的 Editor）可能留下崩溃恢复数据：
@@ -157,7 +169,7 @@ try {
     version: TEST_VERSION,
     cachePath,
     extensionDevelopmentPath: extensionPath,
-    extensionTestsPath: path.join(testDirectory, "bridgeE2ESuite.cjs"),
+    extensionTestsPath: path.join(testDirectory, "e2e", "bridgeE2ESuite.cjs"),
     extensionTestsEnv: {
       VISUALBRIDGE_TEST_WORKSPACE: unityProjectPath,
       VISUALBRIDGE_BRIDGE_E2E_RESULT: resultPath,

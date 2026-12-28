@@ -57,7 +57,7 @@ try {
       version: TEST_VERSION,
       cachePath,
       extensionDevelopmentPath: extensionPath,
-      extensionTestsPath: path.join(testDirectory, "suite", "index.cjs"),
+      extensionTestsPath: path.join(testDirectory, "host", "index.cjs"),
       extensionTestsEnv: {
         VISUALBRIDGE_TEST_EXTENSION_VERSION: extensionManifest.version,
         VISUALBRIDGE_TEST_WORKSPACE: workspacePath,

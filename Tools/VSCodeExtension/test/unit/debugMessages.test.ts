@@ -20,7 +20,7 @@ import {
 import { DebugQueryTracker } from "../../src/bridge/debugQueryTracker";
 import { BridgePayloadKind } from "../../src/bridge/framing";
 
-// 与 C# 侧 `Tests/Editor/VisualBridgeDebugTransportTests.cs` 共用同一组 fixture（同一批字符串与十六进制）。
+// 与 C# 侧 `Tests/Editor/Debug/VisualBridgeDebugTransportTests.cs` 共用同一组 fixture（同一批字符串与十六进制）。
 const CREATE_JSON =
   '{"type":"debugCreate","category":"graph","instance":"hero","instanceSlot":1,"resName":"R","debugInfo":""}';
 const CREATE_BINARY = "00010001" + "00000800056772617068" + "0001080004" + "6865726f" + "0002080001" + "52";

@@ -1,6 +1,6 @@
 # VisualBridge Unity Package
 
-`com.kyle.visualbridge` 为 Unity 6000.3 及兼容版本提供 VisualBridge 的 C# Metadata、Catalog、离线 Compile、Editor Bridge 与 Play 模式 Runtime Bridge。工具链页面位于 `Project Settings / VisualBridge`。
+`com.kyle.visualbridge` 为 Unity 6000.7 及兼容版本提供 VisualBridge 的 C# Metadata、Catalog、离线 Compile、Editor Bridge 与 Play 模式 Runtime Bridge。开发宿主固定为 Unity 6000.7.1f1。工具链页面位于 `Project Settings / VisualBridge`。
 
 ## 快速入口
 

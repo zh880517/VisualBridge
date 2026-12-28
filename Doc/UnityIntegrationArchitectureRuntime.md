@@ -324,7 +324,7 @@ flowchart TD
 
 ## 17. Runtime 实例发现（冻结设计，VB-UX-08，2026-08-31）
 
-本节由 spike 实测冻结，是阶段 B 各任务（含已关闭的 VB-UX-09）实现 Runtime 通道的发现层契约；实测证据为本机 Windows 10 + Unity 6000.3.10f1 batchmode 驱动。
+本节由 spike 实测冻结，是阶段 B 各任务（含已关闭的 VB-UX-09）实现 Runtime 通道的发现层契约；实测证据为本机 Windows 10 + Unity 6000.7.1f1 batchmode 驱动。
 
 ### 17.1 注册记录
 

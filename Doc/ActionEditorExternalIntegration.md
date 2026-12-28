@@ -122,7 +122,7 @@ VS Code 扩展打包时，TypeScript Core 会作为扩展构建依赖被打入�
   "unityPackageVersion": "0.1.0",
   "protocolContractHash": "<contract-hash>",
   "extensionVersion": "0.1.0",
-  "unityVersion": "6000.3.10f1"
+  "unityVersion": "6000.7.1f1"
 }
 ```
 

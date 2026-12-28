@@ -13,8 +13,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test test/cli.test.mjs",
-    "test:e2e": "npm run test"
+    "test": "npm run build && node --test test/cli.test.mjs"
   },
   "dependencies": {
     "@visualbridge/node-host": "*"

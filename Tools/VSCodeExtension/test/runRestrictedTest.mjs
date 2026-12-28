@@ -85,7 +85,7 @@ async function runRestrictedTests(executablePath, paths) {
     "--no-cached-data",
     "--disable-extensions",
     `--extensionDevelopmentPath=${extensionPath}`,
-    `--extensionTestsPath=${path.join(testDirectory, "suite", "restrictedMode.cjs")}`,
+    `--extensionTestsPath=${path.join(testDirectory, "host", "restrictedMode.cjs")}`,
     `--user-data-dir=${paths.userDataPath}`,
     `--extensions-dir=${paths.extensionsPath}`,
   ];

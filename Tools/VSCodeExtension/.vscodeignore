@@ -4,6 +4,7 @@ artifacts/**
 assets/visualbridge-icon-source.png
 node_modules/**
 scripts/**
+diagnostics/**
 src/**
 test/**
 .test-dist/**

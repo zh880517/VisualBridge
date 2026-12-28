@@ -14,7 +14,7 @@ VisualBridge 是一个基于 VS Code 的游戏语义内容创作平台。当前�
 - 预览并执行 Document Copy、Path Rename、Move、Safe Delete，以及项目级稳定引用重构。
 - 通过 Project 锁、SHA-256 前置条件、阶段化写入、journal 和条件回滚保护 VS Code 与 MCP 的并发修改。
 - 通过八个稳定的 stdio MCP V2 工具读取、校验和修改同一套 Authoring 数据；其中 `visualbridge_runtime` 是只读的 Runtime 检查入口（实例枚举、快照与文档 Source 漂移）。
-- 在 Unity `6000.3.10f1` 中按 `ProjectSettings/VisualBridgeIntegration.json` 显式登记普通 C# 类型，通过 **Tools / VisualBridge / Generate Structured Catalogs**、**Generate Entity Catalogs**、**Generate Graph Catalogs** 菜单或 `VisualBridge*CatalogBatch.Generate/.Check` batchmode 入口确定性导出三域 Catalog；首期 Profile V1 只关联 Unity Project 内的一个 Authoring Project。
+- 在 Unity `6000.7.1f1` 中按 `ProjectSettings/VisualBridgeIntegration.json` 显式登记普通 C# 类型，通过 **Tools / VisualBridge / Generate Structured Catalogs**、**Generate Entity Catalogs**、**Generate Graph Catalogs** 菜单或 `VisualBridge*CatalogBatch.Generate/.Check` batchmode 入口确定性导出三域 Catalog；首期 Profile V1 只关联 Unity Project 内的一个 Authoring Project。
 - 将 Structured、Entity、Table（CSV family）与 Graph 四类文档离线编译到 `Library/VisualBridge/Compiled`：四域均提供 Generate/Check 编译菜单与 `VisualBridge*CompilerBatch.Generate/.Check` batchmode 入口（退出码 `0`/`1`/`2`），失败不破坏上次有效产物；Table 为纯消费方，`.vbtablecatalog` 由 VS Code 侧创作，XLSX 载体编译不在 V1 范围。
 - Unity Editor 可以通过 Editor Bridge（**Tools / VisualBridge / Editor Bridge / Open in VS Code…**）请求 VS Code 打开或定位 Authoring Document。Bridge 使用统一 6 字节帧协议。进入 Play 模式后，Runtime Bridge（**Tools / VisualBridge / Runtime Bridge / Start in Play Mode**、**Status**）提供本机实例发现、编译产物快照、产物变更事件、单控制者租约与 Source 映射（漂移由 VS Code / MCP 侧对照工作区字节计算）。Graph 执行观察经统一调试通道提供。VS Code 侧配套 `visualbridge-runtime` DAP 只检查会话与 Graph 编辑器「执行调试」页面（实例选择、实时高亮与时间轴回放）；执行事件需由游戏侧引擎经采集门面主动上报，VisualBridge 不实现执行器，接入方式见 [Unity Graph 执行过程调试接入指南](Doc/UnityGraphExecutionDebug.md)。
 
@@ -89,11 +89,20 @@ npm run test:vscode:cli
 git diff --check
 ```
 
-Unity 开发宿主固定为 `UnityProject/ProjectSettings/ProjectVersion.txt` 记录的 `6000.3.10f1`。以下 PowerShell 命令分别执行刷新/编译、Structured/Entity/Graph Catalog Generate/Check、Structured/Entity/Table/Graph Compile Generate/Check 与 EditMode tests；日志和结果写入临时目录，不进入产品 diff：
+Unity 开发宿主固定为 `UnityProject/ProjectSettings/ProjectVersion.txt` 记录的 `6000.7.1f1`。以下 PowerShell 命令从该文件读取版本并解析默认 Editor 路径，分别执行刷新/编译、Structured/Entity/Graph Catalog Generate/Check、Structured/Entity/Table/Graph Compile Generate/Check 与 EditMode tests；日志和结果写入临时目录，不进入产品 diff：
 
 ```powershell
-$unityEditor = 'C:\Program Files\Unity 6000.3.10f1\Editor\Unity.exe'
 $unityProject = (Resolve-Path .\UnityProject).Path
+$unityVersionMatch = Get-Content (Join-Path $unityProject 'ProjectSettings/ProjectVersion.txt') |
+  Select-String '^m_EditorVersion:\s*(\S+)' | Select-Object -First 1
+if ($null -eq $unityVersionMatch) { throw 'ProjectVersion.txt does not declare m_EditorVersion.' }
+$unityVersion = $unityVersionMatch.Matches.Groups[1].Value
+$unityEditor = if ($env:VISUALBRIDGE_UNITY_EDITOR) {
+  $env:VISUALBRIDGE_UNITY_EDITOR
+} else {
+  "C:\Program Files\Unity $unityVersion\Editor\Unity.exe"
+}
+if (!(Test-Path -LiteralPath $unityEditor)) { throw "Unity Editor not found at $unityEditor" }
 
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -logFile "$env:TEMP\visualbridge-refresh.log"
 & $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCatalogBatch.Generate -logFile "$env:TEMP\visualbridge-catalog-generate.log"

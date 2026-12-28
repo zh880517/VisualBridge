@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "displayName": "VisualBridge",
   "description": "Unity integration package for VisualBridge authoring contracts and metadata.",
-  "unity": "6000.3",
+  "unity": "6000.7",
   "dependencies": {
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     "com.unity.pipeline": "1.0.1"

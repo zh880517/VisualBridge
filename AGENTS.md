@@ -28,7 +28,7 @@ VisualBridge 是平台实现的 monorepo。`Core/` 存放与宿主无关的 Type
 - `npm run test:vscode:host` — 单独运行扩展的隔离 Extension Host 集成测试。它内部会先 `clean`（递归删除 `dist/` **和 `artifacts/`**）再重建，因此绝不能排在 `package:vscode` 与 `test:vscode:cli` 之间，否则刚生成的 VSIX 会被删掉。
 - `npm run test:vscode:cli` — 打包 VSIX、安装进隔离的 VS Code 用户/扩展目录并验证打包后的运行时资产。
 - `npm run test:bridge-e2e` — Editor Bridge 端到端门槛：真实 Unity Editor（非 batchmode）与隔离 Extension Host 之间跑 open/reveal 往返。
-- `npm run test:runtime-e2e` — Runtime Bridge 端到端门槛：batchmode 托管 Play 模式与隔离 Extension Host 之间跑发现/快照/事件往返。两者都要求本机存在 `UnityProject/` 与 Unity `6000.3.10f1` 可执行文件，默认路径可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖。
+- `npm run test:runtime-e2e` — Runtime Bridge 端到端门槛：batchmode 托管 Play 模式与隔离 Extension Host 之间跑发现/快照/事件往返。两者都要求本机存在 `UnityProject/` 与项目 `ProjectVersion.txt` 声明的 Unity Editor，默认路径按该版本解析，可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖。
 - `npm run generate:protocol` / `npm run check:protocol` — 重新生成 / 校验 Protocol 的 TypeScript 与 C# 产物（两份 C# 输出必须字节一致）。
 - `npm run check:docs` — 校验正式文档覆盖、链接、锚点、Mermaid 图、命令/编辑器 manifest 与绑定 Schema 的 JSON 示例。
 - `dotnet build .\UnityProject\Assembly-CSharp.csproj` — 不打开 Unity Editor 快速编译检查运行时 C#（传递引用 `VisualBridge.Runtime.csproj`）。
@@ -45,7 +45,7 @@ VisualBridge 是平台实现的 monorepo。`Core/` 存放与宿主无关的 Type
 
 ## Unity Editor 控制（Unity CLI）
 
-本机装有 Unity CLI（beta），配合 UnityProject 的 `com.unity.pipeline` 包（Unity 6000.3.10f1）驱动运行中的 Editor，用于 Unity 侧开发与桥接通信调试。
+本机装有 Unity CLI（beta），配合 UnityProject 的 `com.unity.pipeline` 包（Unity 6000.7.1f1）驱动运行中的 Editor，用于 Unity 侧开发与桥接通信调试。Unity 精确版本以根 `package.json` 的 `config.visualbridgeVersions.unity` 与 `UnityProject/ProjectSettings/ProjectVersion.txt` 共同校验，Unity Package manifest 的最低兼容版本为 `6000.7`。
 
 - CLI 位于 `%LOCALAPPDATA%\Unity\bin\unity.exe`，不在 shell PATH 上，用全路径调用。
 - `unity.exe open <UnityProject 路径>` 启动 Editor；执行命令前设置 `UNITY_PROJECT_PATH`。`unity command` 列出并调用 Editor 暴露的全部命令。

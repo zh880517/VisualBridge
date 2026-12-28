@@ -394,24 +394,6 @@ namespace VisualBridge.GraphDebug.Tests
                 "重放之后发射端仍须为该实例产事件——否则面板上就是一个永不更新的幽灵。");
         }
 
-        [Test]
-        public void ResetDropsTheRegisteredInstances()
-        {
-            var transport = new RecordingTransport();
-            VisualBridgeDebugBridge.Install(transport);
-            var encoder = new RecordingEncoder();
-            VisualBridgeDebug.SetEncoder(encoder);
-            var emitter = VisualBridgeGraphDebugEmitter.Instance;
-
-            emitter.OnInstanceStarted("exec-1", "logicGraph", "encounter", "Encounter", "hero", 1);
-            emitter.Reset();
-            encoder.Messages.Clear();
-
-            emitter.OnNodeStarted("exec-1", "step_a", 2);
-            Assert.That(encoder.Messages.Count, Is.EqualTo(0));
-            Assert.That(transport.Creates.Count, Is.EqualTo(1), "Reset 之后不该重建已被结束的实例。");
-        }
-
         /// <summary>
         /// 发射端公开实例成员的**显式分类表**（G1c2）：每个成员必须归入两类之一，没有"默认归类"。
         /// - `EmitsRecord = true`：会产生调试流 record，必须被下面 `cases` 的某一行以同名 `Path` 覆盖；

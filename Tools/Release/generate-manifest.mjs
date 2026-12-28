@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const rootManifest = JSON.parse(await readFile(path.join(repositoryRoot, "package.json"), "utf8"));
 const args = new Map();
 for (let index = 2; index < process.argv.length; index += 2) args.set(process.argv[index], process.argv[index + 1]);
 const version = args.get("--version") ?? process.env.RELEASE_VERSION;
@@ -39,7 +40,7 @@ const manifest = {
   formatVersion: 1,
   version,
   tag,
-  unityVersion: process.env.VISUALBRIDGE_UNITY_VERSION ?? "6000.3",
+  unityVersion: process.env.VISUALBRIDGE_UNITY_VERSION ?? rootManifest.config.visualbridgeVersions.unity,
   protocolContractVersion: process.env.VISUALBRIDGE_PROTOCOL_VERSION ?? version,
   moduleApiVersion: process.env.VISUALBRIDGE_MODULE_API_VERSION ?? version,
   sdkVersion: process.env.VISUALBRIDGE_SDK_VERSION ?? version,

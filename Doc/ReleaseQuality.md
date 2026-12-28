@@ -73,11 +73,11 @@ npm run test:runtime-e2e
 - `npm run test:bridge-e2e` 先构建 Extension Host 依赖与扩展（`dist/`，不产出 VSIX），再同时启动真实 Unity Editor（非 batchmode）与隔离 VS Code Extension Host，完成 Editor Bridge 的 open/reveal 往返。
 - `npm run test:runtime-e2e` 先构建扩展（`dist/`，不构建 Extension Host 依赖），再同时启动 batchmode Play 模式的 Unity Editor 与隔离 Extension Host，完成 Runtime Bridge 的发现/快照/事件往返。
 
-两者都要求 `UnityProject/` 与 Unity Editor 可执行文件同时存在，缺失即失败；Editor 路径按固定默认值 `C:\Program Files\Unity 6000.3.10f1\Editor\Unity.exe` 查找，不做自动探测，可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖。两者都会先 clean 并重建 `dist/` 与 `artifacts/`，因此不能插入上面的干净复现序列。Unity 侧的 batchmode Catalog/Compiler 门槛与 EditMode tests 见 [验证门槛命令](UnityIntegrationManual.md#10-验证门槛命令)。
+两者都要求 `UnityProject/` 与项目 `ProjectVersion.txt` 对应的 Unity Editor 可执行文件同时存在，缺失即失败；Editor 路径从 `ProjectVersion.txt` 的 `m_EditorVersion` 解析为 `C:\Program Files\Unity <version>\Editor\Unity.exe`，可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖。两者都会先 clean 并重建 `dist/` 与 `artifacts/`，因此不能插入上面的干净复现序列。Unity 侧的 batchmode Catalog/Compiler 门槛与 EditMode tests 见 [验证门槛命令](UnityIntegrationManual.md#10-验证门槛命令)。当前开发宿主版本为 `6000.7.1f1`。
 
 ### 非规范的手工诊断客户端
 
-`Tools/VSCodeExtension/test/manual/bridge-test.mjs` 是零依赖的 Runtime Bridge 手工诊断客户端，提供 `discover` / `comm` / `watch` 三个子命令。它**不是发布门槛**：不被任何 npm script、CI 或测试引用，需要活体 Unity Editor 手工驱动，因此无法进入自动化。
+`Tools/VSCodeExtension/diagnostics/bridge-test.mjs` 是零依赖的 Runtime Bridge 手工诊断客户端，提供 `discover` / `comm` / `watch` 三个子命令。它**不是发布门槛**：不被任何 npm script、CI 或测试引用，需要活体 Unity Editor 手工驱动，因此无法进入自动化。
 
 它的唯一不可替代价值是 `watch`：观测**真实 domain reload** 下的连接行为（generation 递增、端口重绑、旧 token 失效、活体重连）。现有自动化都覆盖不到这一场景——EditMode 测试在进程内无法产生真实 reload，`test:runtime-e2e` 的 batchmode Play 不触发 reload，宿主测试使用假实例。其余覆盖与正式门槛重叠：`discover` 的心跳/pid 双信号陈旧判定由 EditMode 的 Runtime Bridge 测试覆盖，`comm` 的握手与错误码负路径同样由 EditMode 逐条覆盖，快照/租约/事件正路径由 `test:runtime-e2e` 覆盖。
 
