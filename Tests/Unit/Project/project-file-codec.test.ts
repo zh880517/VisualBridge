@@ -1,0 +1,42 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { parseProjectFile, serializeProjectFile } from "../../../Source/Adapters/dist/index.js";
+
+const validProject = {
+  formatVersion: 2,
+  projectId: "example.project",
+  externRoot: ".",
+  documentRoots: ["Documents"],
+  modules: [
+    {
+      id: "example.graph",
+      entry: "Modules/example.vbmodule.js",
+      typeMetadata: [],
+      export: { formatId: "example.bytes", outputRoot: "Compiled/Example", extension: ".bytes" },
+    },
+  ],
+  documentTypes: [
+    { id: "example.graph", editor: "graph", include: ["Documents/*.vbgraph"], exclude: [], catalogs: [] },
+  ],
+};
+
+test("project codec produces a strict domain definition", () => {
+  const result = parseProjectFile(JSON.stringify(validProject));
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(result.value.projectId, "example.project");
+    assert.equal(result.value.documentTypes[0]?.editor, "graph");
+  }
+});
+
+test("project codec reports unknown properties at the boundary", () => {
+  const result = parseProjectFile(JSON.stringify({ ...validProject, legacy: true }));
+  assert.equal(result.success, false);
+  if (!result.success) assert.equal(result.issues.some((item) => item.path === "$.legacy"), true);
+});
+
+test("project codec serializes a parsed definition deterministically", () => {
+  const result = parseProjectFile(JSON.stringify(validProject));
+  assert.equal(result.success, true);
+  if (result.success) assert.equal(serializeProjectFile(result.value).endsWith("\n"), true);
+});

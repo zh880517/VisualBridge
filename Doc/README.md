@@ -16,6 +16,8 @@
 
 ## 总体架构与共享平台
 
+- [Architecture V2 破坏性重构目标架构](ArchitectureV2.md)：新实现的六边形分层、契约边界、目录布局、参数约束、测试与发布规则。
+- [V2 与现有架构对比](ArchitectureV2Comparison.md)：旧目录职责、结构问题、V2 变化和保留/重写边界。
 - [VisualBridge 架构设计](VisualBridgeArchitecture.md)：索引与总览；平台定位、模块边界、数据所有权、Authoring/Unity 分工和长期演进边界。
   - [核心领域模型与事务](VisualBridgeArchitectureCore.md)：产品定位、核心原则、总体架构、Authoring Project、Document System、Catalog 与 Reference System。
   - [Authoring、编辑器与扩展机制](VisualBridgeArchitectureAuthoring.md)：编辑器原语、VS Code 基础插件、Extension System 与安全边界。

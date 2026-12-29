@@ -234,8 +234,10 @@ async function checkTempDirectory() {
   const tempRoot = path.join(repositoryRoot, "Doc", "Temp");
   const entries = await readdir(tempRoot, { withFileTypes: true });
   const names = entries.map((entry) => entry.name).sort(compareOrdinal);
-  if (entries.some((entry) => !entry.isFile()) || JSON.stringify(names) !== JSON.stringify([".gitkeep"])) {
-    fail(`Doc/Temp must contain only .gitkeep; found ${names.join(", ") || "nothing"}.`);
+  // V2 破坏性重构期间保留唯一的活动任务计划，迁移完成时随任务一起删除。
+  const allowed = [".gitkeep", "ArchitectureV2TaskPlan.md"];
+  if (entries.some((entry) => !entry.isFile()) || names.some((name) => !allowed.includes(name))) {
+    fail(`Doc/Temp contains an unapproved file; found ${names.join(", ") || "nothing"}.`);
   }
 }
 
