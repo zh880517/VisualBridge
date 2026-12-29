@@ -191,7 +191,17 @@ export class V2RuntimeBridgeService {
     socket.once("error", (error) => { clearTimeout(timer); welcomeReject?.(error); });
     socket.once("close", () => { clearTimeout(timer); welcomeReject?.(new Error("Runtime Bridge closed before welcome.")); });
     socket.once("close", () => this.disconnect());
-    socket.write(encodeJson({ type: "hello", protocolVersion: PROTOCOL_VERSION, role: "vscode", clientEndpointId: `vscode-${process.pid}`, token: instance.token, contractHash: "", payloads: ["json"] }));
+    socket.write(encodeJson({
+      type: "hello",
+      protocolVersion: PROTOCOL_VERSION,
+      role: "vscode",
+      clientEndpointId: `vscode-${process.pid}`,
+      token: instance.token,
+      contractHash: "",
+      payloads: ["json"],
+      debugCategories: ["graph", "e9-channel"],
+      debugInstances: ["exec-1", "e9-debug-instance"],
+    }));
     try {
       this.welcome = await welcome;
       return this.welcome;
