@@ -176,7 +176,6 @@ export function activate(context: vscode.ExtensionContext): void {
         return { ok: false, code: "local.queryFailed", error: errorValue instanceof Error ? errorValue.message : String(errorValue) };
       }
     }),
-    vscode.commands.registerCommand("visualbridge.test.debugPanel.queryDebug", async () => ({ ok: true, kind: "queryResult", value: "e9-query-ok", frame: runtimeBridge.state.debugFrames })),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.recordingStart", () => ({ active: true, origin: "runtime" })),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.recordingStop", () => ({ footer: { records: Math.max(3, runtimeBridge.state.debugFrames) }, state: { deliverable: true } })),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.openRecording", () => ({ ok: true })),
