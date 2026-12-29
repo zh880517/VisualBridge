@@ -35,11 +35,12 @@
     "Source/Hosts/Composition",
     "Tools/Documentation",
     "Tools/ModulePackaging",
-    "Tools/ProtocolContract"
+    "Tools/ProtocolContract",
+    "Tools/LargeCorpus"
   ],
   "scripts": {
     "build": "npm run build:v2",
-    "check": "npm run check:v2 && npm run check:dependencies && npm run check:docs",
+    "check": "npm run check:v2 && npm run check:dependencies && npm run check:large-corpus && npm run check:docs",
     "test": "npm run test:v2 && npm run test:bridge-e2e && npm run test:runtime-e2e",
     "test:node": "npm run test:v2",
     "test:coverage": "node Tools/Coverage/run-coverage.mjs",
@@ -69,8 +70,9 @@
     "build:release:v2": "npm run build:v2 && node Tools/Release/build-v2-release.mjs",
     "build:v2": "npm run generate:protocol && npm run build --workspace @visualbridge/contracts-v2 && npm run build --workspace @visualbridge/kernel-v2 && npm run build --workspace @visualbridge/domain-v2 && npm run build --workspace @visualbridge/application-v2 && npm run build --workspace @visualbridge/adapters-v2 && npm run build --workspace @visualbridge/form-module-v2 && npm run build --workspace @visualbridge/graph-module-v2 && npm run build --workspace @visualbridge/entity-module-v2 && npm run build --workspace @visualbridge/structured-module-v2 && npm run build --workspace @visualbridge/table-module-v2 && npm run build --workspace @visualbridge/ui-v2 && npm run build --workspace @visualbridge/host-composition-v2 && npm run build --workspace @visualbridge/vscode-host-v2 && npm run build --workspace @visualbridge/mcp-host-v2 && npm run build --workspace @visualbridge/cli-host-v2 && npm run build:v2:modules",
     "check:v2": "npm run check --workspace @visualbridge/contracts-v2 && npm run check --workspace @visualbridge/kernel-v2 && npm run check --workspace @visualbridge/domain-v2 && npm run check --workspace @visualbridge/application-v2 && npm run check --workspace @visualbridge/adapters-v2 && npm run check --workspace @visualbridge/form-module-v2 && npm run check --workspace @visualbridge/graph-module-v2 && npm run check --workspace @visualbridge/entity-module-v2 && npm run check --workspace @visualbridge/structured-module-v2 && npm run check --workspace @visualbridge/table-module-v2 && npm run check --workspace @visualbridge/ui-v2 && npm run check --workspace @visualbridge/host-composition-v2 && npm run check --workspace @visualbridge/vscode-host-v2 && npm run check --workspace @visualbridge/mcp-host-v2 && npm run check --workspace @visualbridge/cli-host-v2 && npm run check:v2:modules && npm run check:architecture",
-    "test:v2": "npm run build:v2 && node --test Tests/Unit/Kernel/identity.test.ts Tests/Unit/Project/project-file-codec.test.ts Tests/Unit/Document/document-session.test.ts Tests/Unit/Application/document-commands.test.ts Tests/Unit/Graph/graph-domain.test.ts Tests/Unit/Modules/domain-modules.test.ts Tests/Unit/Lifecycle/lifecycle.test.ts Tests/Host/host-boundaries.test.ts Tests/Integration/file-project-runtime.test.ts",
-    "check:architecture": "node Tools/Architecture/check-dependencies.mjs"
+    "test:v2": "npm run build:v2 && node --test Tests/Unit/Kernel/identity.test.ts Tests/Unit/Project/project-file-codec.test.ts Tests/Unit/Document/document-session.test.ts Tests/Unit/Application/document-commands.test.ts Tests/Unit/Graph/graph-domain.test.ts Tests/Unit/Modules/domain-modules.test.ts Tests/Unit/Lifecycle/lifecycle.test.ts Tests/Host/host-boundaries.test.ts Tests/Integration/file-project-runtime.test.ts && npm run test --workspace @visualbridge/large-corpus",
+    "check:architecture": "node Tools/Architecture/check-dependencies.mjs",
+    "check:large-corpus": "npm run check --workspace @visualbridge/large-corpus"
   },
   "devDependencies": {
     "@types/node": "22.20.1",
