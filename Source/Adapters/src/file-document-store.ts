@@ -4,6 +4,13 @@ import path from "node:path";
 import type { DocumentBytes, DocumentSourceReader, DocumentSourceWriter } from "@visualbridge/application-v2";
 import { parseContentHash, type ContentHash, type ProjectId, type SourcePath } from "@visualbridge/kernel-v2";
 
+export class SourceConflictError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = "SourceConflictError";
+  }
+}
+
 export class FileDocumentStore implements DocumentSourceReader, DocumentSourceWriter {
   public constructor(private readonly projectRoots: ReadonlyMap<ProjectId, string>) {}
 
@@ -26,7 +33,7 @@ export class FileDocumentStore implements DocumentSourceReader, DocumentSourceWr
     const filePath = this.resolve(input.projectId, input.sourcePath);
     const current = await readFile(filePath);
     const currentHash = this.hash(current);
-    if (currentHash !== input.expectedHash) throw new Error("Document source changed since it was opened");
+    if (currentHash !== input.expectedHash) throw new SourceConflictError("Document source changed since it was opened");
     const next = Buffer.from(input.text, "utf8");
     const temporaryPath = `${filePath}.${process.pid}.tmp`;
     await writeFile(temporaryPath, next);

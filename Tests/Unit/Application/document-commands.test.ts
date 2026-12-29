@@ -47,3 +47,20 @@ test("save command sends the session snapshot to the writer port", async () => {
   const result = await handler.execute({ projectId: projectId.value, session });
   assert.equal(result.ok, true);
 });
+
+test("open command maps a source read failure to a stable application result", async () => {
+  const runtimeValue = runtime({ contentHash: contentHash.value });
+  runtimeValue.reader.read = async () => { throw new Error("disk unavailable"); };
+  const result = await new OpenDocumentHandler(runtimeValue).execute({ projectId: projectId.value, documentId: documentId.value, documentTypeId: documentTypeId.value, sourcePath: sourcePath.value });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.error.code, "sourceReadFailed");
+});
+
+test("save command maps a source conflict to a retryable application result", async () => {
+  const runtimeValue = runtime({ contentHash: contentHash.value });
+  runtimeValue.writer.write = async () => { const error = new Error("changed"); error.name = "SourceConflictError"; throw error; };
+  const session = DocumentSession.open({ type, documentId: documentId.value, sourcePath: sourcePath.value, baseHash: contentHash.value, document: "document" });
+  const result = await new SaveDocumentHandler(runtimeValue).execute({ projectId: projectId.value, session });
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.error.code, "sourceConflict");
+});

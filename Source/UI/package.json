@@ -3,9 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "@visualbridge/domain-v2": "*"
-  },
   "exports": {
     ".": {
       "types": "./src/index.ts",

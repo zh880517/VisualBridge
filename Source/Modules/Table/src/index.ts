@@ -1,12 +1,13 @@
 import type { DocumentCodec, DocumentType } from "@visualbridge/domain-v2";
+import type { JsonValue } from "@visualbridge/contracts-v2";
 import { err, ok, parseDocumentTypeId, parseStableId, type Result, type StableId } from "@visualbridge/kernel-v2";
 
 export interface TableColumn { readonly id: StableId; readonly title: string }
-export interface TableRow { readonly key: string; readonly values: Readonly<Record<string, string>> }
+export interface TableRow { readonly key: string; readonly values: Readonly<Record<string, JsonValue>> }
 export interface TableDocument { readonly id: StableId; readonly columns: readonly TableColumn[]; readonly rows: readonly TableRow[] }
 
 export type TableOperation =
-  | { readonly kind: "setCell"; readonly rowKey: string; readonly columnId: StableId; readonly value: string }
+  | { readonly kind: "setCell"; readonly rowKey: string; readonly columnId: StableId; readonly value: JsonValue }
   | { readonly kind: "addRow"; readonly row: TableRow }
   | { readonly kind: "removeRow"; readonly rowKey: string };
 
@@ -35,7 +36,7 @@ export const tableDocumentCodec: DocumentCodec<TableDocument> = {
       const columnId = parseStableId(entry.id);
       return columnId.ok ? [{ id: columnId.value, title: entry.title }] : [];
     });
-    const rows = value.rows.flatMap((entry) => isRecord(entry) && typeof entry.key === "string" && isRecord(entry.values) ? [{ key: entry.key, values: Object.fromEntries(Object.entries(entry.values).map(([key, value]) => [key, String(value)])) }] : []);
+    const rows = value.rows.flatMap((entry) => isRecord(entry) && typeof entry.key === "string" && isRecord(entry.values) ? [{ key: entry.key, values: entry.values as TableRow["values"] }] : []);
     return ok({ id: id.value, columns, rows });
   },
   encode: (document) => `${JSON.stringify(document, undefined, 2)}\n`,
@@ -44,7 +45,7 @@ export const tableDocumentCodec: DocumentCodec<TableDocument> = {
 export function encodeTableCsv(document: TableDocument): string {
   const escape = (value: string): string => /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
   const header = document.columns.map((column) => escape(column.title));
-  const rows = document.rows.map((rowValue) => document.columns.map((column) => escape(rowValue.values[column.id] ?? "")));
+  const rows = document.rows.map((rowValue) => document.columns.map((column) => escape(String(rowValue.values[column.id] ?? ""))));
   return [header, ...rows].map((line) => line.join(",")).join("\n") + "\n";
 }
 

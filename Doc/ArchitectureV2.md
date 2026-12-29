@@ -137,6 +137,8 @@ VisualBridge/
 
 `Source/` 是唯一运行时源码根。`Source/Modules` 存领域扩展源码和 bundle 入口，`Extensions/Sdk` 只存 SDK 构建入口。`Tests/` 只存测试，workspace 的 `files` 与发布打包规则不得包含它。`Products/`、各 workspace 的 `dist/`、VSIX、bundle、tgz 和 Unity 编译产物均由构建生成，不能作为源码依赖。
 
+迁移阶段的 Schema 现状是旧 `Src/Protocol/Schema` 仍由现有工程门禁使用，`Source/Contracts/Schema` 目前只是 V2 的目标位置和空目录。Schema 迁移属于阶段 B，完成前不能宣称 V2 已替换旧协议生成闭包。
+
 ## 4. 包与层职责
 
 ### 4.1 Contracts
@@ -254,7 +256,7 @@ Packages/com.kyle.visualbridge -> UPM package archive
 
 当前分支已经建立以下可独立构建的 V2 包：
 
-- `@visualbridge/contracts-v2`：契约架构版本、Schema 来源模型和 JSON 类型。
+- `@visualbridge/contracts-v2`：契约架构版本、Schema 来源模型和 JSON 类型。完整 Schema 迁移仍待阶段 B。
 - `@visualbridge/kernel-v2`：branded identity、SourcePath、ContentHash、Result、Diagnostic 和前置条件结果。
 - `@visualbridge/domain-v2`：ProjectDefinition、DocumentCodec、DocumentType、DocumentSession、DocumentTypeRegistry。
 - `@visualbridge/application-v2`：打开/保存 Document command 和文件读写端口。

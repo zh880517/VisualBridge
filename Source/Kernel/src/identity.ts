@@ -24,7 +24,10 @@ const parseNonEmptyString = (field: string, value: string): Result<string, Inval
 
 const parseIdentifier = <T extends string>(field: string, value: string): Result<Brand<string, T>, InvalidValue> => {
   const parsed = parseNonEmptyString(field, value);
-  return parsed.ok ? ok(parsed.value as Brand<string, T>) : parsed;
+  if (!parsed.ok) return parsed;
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(parsed.value)
+    ? ok(parsed.value as Brand<string, T>)
+    : err({ kind: "invalidValue", field, message: `${field} must match the VisualBridge identifier contract` });
 };
 
 export const parseProjectId = (value: string): Result<ProjectId, InvalidValue> => parseIdentifier("projectId", value);
@@ -36,8 +39,8 @@ export const parseCursor = (value: string): Result<Cursor, InvalidValue> => pars
 export const parseSourcePath = (value: string): Result<SourcePath, InvalidValue> => {
   const parsed = parseNonEmptyString("sourcePath", value);
   if (!parsed.ok) return parsed;
-  if (parsed.value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(parsed.value)) {
-    return err({ kind: "invalidValue", field: "sourcePath", message: "sourcePath must be project-relative" });
+  if (parsed.value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(parsed.value) || parsed.value.includes("\\") || parsed.value.includes("//") || /[\u0000-\u001f\u007f-\u009f]/u.test(parsed.value) || parsed.value.split("/").some((segment) => segment === ".." || segment === "." && parsed.value !== ".") || parsed.value.endsWith("/")) {
+    return err({ kind: "invalidValue", field: "sourcePath", message: "sourcePath must be a normalized project-relative path" });
   }
   return ok(parsed.value as SourcePath);
 };

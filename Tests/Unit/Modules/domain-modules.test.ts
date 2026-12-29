@@ -4,7 +4,7 @@ import { validateFields } from "../../../Source/Modules/Shared/Form/dist/index.j
 import { createEntityDocumentType } from "../../../Source/Modules/Entity/dist/index.js";
 import { createStructuredDocumentType } from "../../../Source/Modules/Structured/dist/index.js";
 import { createTableDocumentType, encodeTableCsv } from "../../../Source/Modules/Table/dist/index.js";
-import { parseStableId } from "../../../Source/Kernel/dist/index.js";
+import { parseSourcePath, parseStableId } from "../../../Source/Kernel/dist/index.js";
 
 const id = (value: string) => {
   const parsed = parseStableId(value);
@@ -39,4 +39,14 @@ test("table codec emits a stable CSV header and rows", () => {
   const result = type.codec.encode(document);
   assert.match(result, /\"columns\"/);
   assert.equal(encodeTableCsv(document), "Name\nAlice\n");
+});
+
+test("table JSON codec preserves typed cell values", () => {
+  const type = createTableDocumentType("example.table");
+  const document = { id: id("table-2"), columns: [{ id: id("count"), title: "Count" }], rows: [{ key: "row-1", values: { count: 3 } }] };
+  const sourcePath = parseSourcePath("Documents/table.json");
+  if (!sourcePath.ok) throw new Error(sourcePath.error.message);
+  const decoded = type.codec.decode({ sourcePath: sourcePath.value, text: type.codec.encode(document) });
+  assert.equal(decoded.ok, true);
+  if (decoded.ok) assert.equal(decoded.value.rows[0]?.values.count, 3);
 });

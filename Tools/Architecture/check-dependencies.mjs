@@ -4,11 +4,13 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const sourceRoot = path.join(root, "Source");
+const packageRoots = new Map();
 
 const layerFor = (file) => {
   const relative = path.relative(sourceRoot, file).replaceAll(path.sep, "/");
-  const [layer] = relative.split("/");
-  return layer ?? "";
+  const parts = relative.split("/");
+  if (parts[0] === "Modules") return "Modules";
+  return parts[0] ?? "";
 };
 
 const rank = new Map([
@@ -29,20 +31,26 @@ const allowed = new Map([
   ["Adapters", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters"])],
   ["UI", new Set(["Contracts", "Kernel", "Application", "UI"])],
   ["Hosts", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters", "UI", "Hosts"])],
+  ["Modules", new Set(["Contracts", "Kernel", "Domain", "Application", "Modules"])]
 ]);
 
 const sourceFiles = async (directory) => {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = [];
   for (const entry of entries) {
+    if (entry.isDirectory() && ["dist", "node_modules", ".test-dist"].includes(entry.name)) continue;
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) files.push(...await sourceFiles(fullPath));
-    else if (/\.(?:ts|tsx|js|mjs)$/.test(entry.name)) files.push(fullPath);
+    else if (/\.(?:ts|tsx|js|mjs|json)$/.test(entry.name)) files.push(fullPath);
   }
   return files;
 };
 
 const files = await sourceFiles(sourceRoot);
+for (const file of files.filter((candidate) => path.basename(candidate) === "package.json")) {
+  const record = JSON.parse(await readFile(file, "utf8"));
+  if (typeof record.name === "string") packageRoots.set(record.name, path.dirname(file));
+}
 const violations = [];
 for (const file of files) {
   const layer = layerFor(file);
@@ -51,8 +59,14 @@ for (const file of files) {
   const text = await readFile(file, "utf8");
   const imports = [...text.matchAll(/from\s+["']([^"']+)["']|import\s+["']([^"']+)["']/g)].map((match) => match[1] ?? match[2]);
   for (const specifier of imports) {
-    if (!specifier.startsWith("../")) continue;
-    const resolved = path.resolve(path.dirname(file), specifier);
+    if (!specifier.startsWith("../") && !specifier.startsWith("@visualbridge/")) continue;
+    const resolved = specifier.startsWith("@visualbridge/")
+      ? packageRoots.get(specifier)
+      : path.resolve(path.dirname(file), specifier);
+    if (resolved === undefined) {
+      violations.push(`${path.relative(root, file)} imports unknown package ${specifier}`);
+      continue;
+    }
     const targetLayer = layerFor(resolved);
     if (targetLayer && !policy.has(targetLayer)) {
       violations.push(`${path.relative(root, file)} imports ${targetLayer} from ${layer}`);

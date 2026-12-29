@@ -25,6 +25,11 @@ type RecordValue = Record<string, unknown>;
 const isRecord = (value: unknown): value is RecordValue => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const issue = (path: string, message: string, code?: string): ProjectFileIssue => code === undefined ? { path, message } : { code, path, message };
+const rejectUnknownKeys = (value: RecordValue, allowed: readonly string[], path: string, issues: ProjectFileIssue[]): void => {
+  const allowedSet = new Set(allowed);
+  for (const key of Object.keys(value)) if (!allowedSet.has(key)) issues.push(issue(`${path}.${key}`, "Unknown property"));
+};
+const SAFE_GLOB = /^(?!\/)(?![A-Za-z]:\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))(?!.*\\)(?!.*\/\/)(?!.*[?\[\]{}()!])(?!.*(?:^|\/)(?!\*\*(?:\/|$))[^/]*\*[^/]*\*)(?:[^/]+\/)*[^/]+$/u;
 
 const readIdentifier = (value: unknown, path: string, issues: ProjectFileIssue[]): string | undefined => {
   if (typeof value !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value)) {
@@ -47,6 +52,14 @@ const readProjectPath = (value: unknown, path: string, issues: ProjectFileIssue[
   return parsed.value;
 };
 
+const readExternRoot = (value: unknown, path: string, issues: ProjectFileIssue[]): SourcePath | undefined => {
+  if (typeof value !== "string" || value.length === 0 || value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value) || value.includes("\\") || value.includes("//") || /[\u0000-\u001f\u007f-\u009f]/u.test(value) || value.split("/").some((segment) => segment.length === 0 || segment === "." && value !== ".")) {
+    issues.push(issue(path, "Expected a normalized relative externRoot"));
+    return undefined;
+  }
+  return value as SourcePath;
+};
+
 const readStringArray = (value: unknown, path: string, issues: ProjectFileIssue[], minItems = 0): readonly string[] | undefined => {
   if (!Array.isArray(value) || value.length < minItems || value.some((item) => typeof item !== "string")) {
     issues.push(issue(path, `Expected an array of strings with at least ${minItems} item(s)`));
@@ -57,15 +70,20 @@ const readStringArray = (value: unknown, path: string, issues: ProjectFileIssue[
   return value as string[];
 };
 
-const readMetadata = (value: unknown, path: string, issues: ProjectFileIssue[]): readonly TypeMetadataReference[] => {
+const readMetadata = (value: unknown, path: string, issues: ProjectFileIssue[], required: boolean): readonly TypeMetadataReference[] => {
+  if (value === undefined) {
+    if (required) issues.push(issue(path, "Expected an array of metadata references"));
+    return [];
+  }
   const entries = Array.isArray(value) ? value : [];
-  if (!Array.isArray(value) && value !== undefined) issues.push(issue(path, "Expected an array of metadata references"));
+  if (!Array.isArray(value)) issues.push(issue(path, "Expected an array of metadata references"));
   return entries.flatMap((entry, index) => {
     const itemPath = `${path}[${index}]`;
     if (!isRecord(entry)) {
       issues.push(issue(itemPath, "Expected an object"));
       return [];
     }
+    rejectUnknownKeys(entry, ["namespace", "path"], itemPath, issues);
     const namespace = readIdentifier(entry.namespace, `${itemPath}.namespace`, issues);
     const metadataPath = readProjectPath(entry.path, `${itemPath}.path`, issues);
     return namespace !== undefined && metadataPath !== undefined ? [{ namespace, path: metadataPath }] : [];
@@ -78,24 +96,27 @@ const readModule = (value: unknown, index: number, issues: ProjectFileIssue[]): 
     issues.push(issue(path, "Expected an object"));
     return undefined;
   }
+  rejectUnknownKeys(value, ["id", "entry", "typeMetadata", "export", "options", "hash"], path, issues);
   const id = readIdentifier(value.id, `${path}.id`, issues);
   const entry = readProjectPath(value.entry, `${path}.entry`, issues);
   if (entry !== undefined && !entry.endsWith(PROJECT_MODULE_ENTRY_SUFFIX)) issues.push(issue(`${path}.entry`, `Expected an entry ending in ${PROJECT_MODULE_ENTRY_SUFFIX}`));
   const exportValue = isRecord(value.export) ? value.export : undefined;
   if (exportValue === undefined) issues.push(issue(`${path}.export`, "Expected a module export object"));
+  else rejectUnknownKeys(exportValue, ["formatId", "outputRoot", "extension"], `${path}.export`, issues);
   const formatId = exportValue === undefined ? undefined : readIdentifier(exportValue.formatId, `${path}.export.formatId`, issues);
   const outputRoot = exportValue === undefined ? undefined : readProjectPath(exportValue.outputRoot, `${path}.export.outputRoot`, issues);
   const extension = exportValue === undefined || typeof exportValue.extension !== "string" || !/^\.[A-Za-z0-9][A-Za-z0-9._-]*$/.test(exportValue.extension)
     ? undefined
     : exportValue.extension;
   if (extension === undefined) issues.push(issue(`${path}.export.extension`, "Expected a file extension"));
-  const hashResult = value.hash === undefined ? undefined : typeof value.hash === "string" ? parseContentHash(value.hash.replace(/^sha256:/, "")) : undefined;
+  const hashResult = value.hash === undefined ? undefined : typeof value.hash === "string" && /^sha256:[0-9a-f]{64}$/u.test(value.hash) ? parseContentHash(value.hash.slice("sha256:".length)) : undefined;
   if (value.hash !== undefined && (!hashResult || !hashResult.ok)) issues.push(issue(`${path}.hash`, "Expected sha256:<64 lowercase hexadecimal characters>"));
+  if (value.options !== undefined && !isRecord(value.options)) issues.push(issue(`${path}.options`, "Expected an object"));
   if (id === undefined || entry === undefined || formatId === undefined || outputRoot === undefined || extension === undefined) return undefined;
   return {
     id,
     entry,
-    typeMetadata: readMetadata(value.typeMetadata, `${path}.typeMetadata`, issues),
+    typeMetadata: readMetadata(value.typeMetadata, `${path}.typeMetadata`, issues, true),
     export: { formatId, outputRoot, extension },
     ...(isRecord(value.options) ? { options: value.options } : {}),
     ...(hashResult?.ok ? { hash: hashResult.value } : {}),
@@ -108,12 +129,16 @@ const readDocumentType = (value: unknown, index: number, issues: ProjectFileIssu
     issues.push(issue(path, "Expected an object"));
     return undefined;
   }
+  rejectUnknownKeys(value, ["id", "editor", "include", "exclude", "catalogs"], path, issues);
   const id = typeof value.id === "string" ? parseDocumentTypeId(value.id) : undefined;
   if (!id || !id.ok) issues.push(issue(`${path}.id`, "Expected an identifier"));
   const editor = readIdentifier(value.editor, `${path}.editor`, issues);
   const include = readStringArray(value.include, `${path}.include`, issues, 1);
   const exclude = value.exclude === undefined ? [] : readStringArray(value.exclude, `${path}.exclude`, issues);
   const catalogs = value.catalogs === undefined ? [] : readStringArray(value.catalogs, `${path}.catalogs`, issues);
+  for (const [name, patterns] of [["include", include], ["exclude", exclude]] as const) {
+    if (patterns !== undefined) for (const [patternIndex, pattern] of patterns.entries()) if (!SAFE_GLOB.test(pattern)) issues.push(issue(`${path}.${name}[${patternIndex}]`, "Expected a safe project-relative glob"));
+  }
   if (!id?.ok || editor === undefined || include === undefined || exclude === undefined || catalogs === undefined) return undefined;
   return {
     id: id.value,
@@ -133,20 +158,22 @@ const readProvider = (value: unknown, index: number, issues: ProjectFileIssue[])
     issues.push(issue(path, "Expected an object"));
     return undefined;
   }
+  rejectUnknownKeys(value, ["id", "entry", "args", "capabilities"], path, issues);
   const id = readIdentifier(value.id, `${path}.id`, issues);
   const entry = readProjectPath(value.entry, `${path}.entry`, issues);
   if (entry !== undefined && !entry.endsWith(".mjs")) issues.push(issue(`${path}.entry`, "Expected an ESM .mjs entry"));
   const args = readStringArray(value.args, `${path}.args`, issues);
   if (!isRecord(value.capabilities)) issues.push(issue(`${path}.capabilities`, "Expected provider capabilities"));
+  else rejectUnknownKeys(value.capabilities, ["reference", "validator"], `${path}.capabilities`, issues);
   if (id === undefined || entry === undefined || args === undefined || !isRecord(value.capabilities)) return undefined;
   const reference = isRecord(value.capabilities.reference) && Array.isArray(value.capabilities.reference.kinds)
-    ? { kinds: value.capabilities.reference.kinds.filter((item): item is string => typeof item === "string") }
+    ? (rejectUnknownKeys(value.capabilities.reference, ["kinds"], `${path}.capabilities.reference`, issues), { kinds: value.capabilities.reference.kinds.filter((item): item is string => typeof item === "string") })
     : undefined;
   const validator = isRecord(value.capabilities.validator) && Array.isArray(value.capabilities.validator.documentTypes)
-    ? { documentTypes: value.capabilities.validator.documentTypes.flatMap((item) => {
+    ? (rejectUnknownKeys(value.capabilities.validator, ["documentTypes"], `${path}.capabilities.validator`, issues), { documentTypes: value.capabilities.validator.documentTypes.flatMap((item) => {
       const parsed = typeof item === "string" ? parseDocumentTypeId(item) : undefined;
       return parsed?.ok ? [parsed.value] : [];
-    }) }
+    }) })
     : undefined;
   if (reference === undefined && validator === undefined) issues.push(issue(`${path}.capabilities`, "Provider must declare reference or validator capability"));
   return { id, entry, args, capabilities: { ...(reference ? { reference } : {}), ...(validator ? { validator } : {}) } };
@@ -167,7 +194,7 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
   if (value.formatVersion !== PROJECT_FORMAT_VERSION) issues.push(issue("formatVersion", `Expected ${PROJECT_FORMAT_VERSION}`, "project.formatVersionUnsupported"));
   const projectId = typeof value.projectId === "string" ? parseProjectId(value.projectId) : undefined;
   if (!projectId?.ok) issues.push(issue("projectId", "Expected a project identifier"));
-  const externRoot = readProjectPath(value.externRoot, "externRoot", issues);
+  const externRoot = readExternRoot(value.externRoot, "externRoot", issues);
   const documentRoots = readStringArray(value.documentRoots, "documentRoots", issues, 1)?.flatMap((entry, index) => {
     const parsed = readProjectPath(entry, `documentRoots[${index}]`, issues);
     return parsed === undefined ? [] : [parsed];
@@ -184,7 +211,7 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
     const parsed = readProvider(entry, index, issues);
     return parsed === undefined ? [] : [parsed];
   }) : (issues.push(issue("providers", "Expected an array")), []);
-  const typeMetadata = readMetadata(value.typeMetadata, "typeMetadata", issues);
+  const typeMetadata = readMetadata(value.typeMetadata, "typeMetadata", issues, false);
   if (issues.length > 0 || !projectId?.ok || externRoot === undefined || documentRoots === undefined) return { success: false, issues };
   const definition: ProjectDefinition = {
     formatVersion: PROJECT_FORMAT_VERSION,
@@ -196,6 +223,22 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
     documentTypes,
     providers,
   };
+  const ids = new Set<string>();
+  for (const [index, module] of definition.modules.entries()) {
+    if (ids.has(module.id)) issues.push(issue(`modules[${index}].id`, `Duplicate module '${module.id}'`));
+    ids.add(module.id);
+  }
+  ids.clear();
+  for (const [index, documentType] of definition.documentTypes.entries()) {
+    if (ids.has(documentType.id)) issues.push(issue(`documentTypes[${index}].id`, `Duplicate document type '${documentType.id}'`));
+    ids.add(documentType.id);
+  }
+  ids.clear();
+  for (const [index, provider] of definition.providers.entries()) {
+    if (ids.has(provider.id)) issues.push(issue(`providers[${index}].id`, `Duplicate provider '${provider.id}'`));
+    ids.add(provider.id);
+  }
+  if (issues.length > 0) return { success: false, issues };
   return { success: true, value: definition };
 }
 

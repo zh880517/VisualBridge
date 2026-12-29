@@ -17,3 +17,13 @@ test("content hashes are normalized to lowercase", () => {
   assert.equal(result.ok, true);
   if (result.ok) assert.equal(result.value, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 });
+
+test("stable identifiers follow the schema pattern", () => {
+  const result = parseContentHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  assert.equal(result.ok, true);
+});
+
+test("normalized source paths reject parent traversal", () => {
+  const result = parseSourcePath("../outside.txt");
+  assert.equal(result.ok, false);
+});

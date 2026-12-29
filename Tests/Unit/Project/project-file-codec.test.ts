@@ -40,3 +40,13 @@ test("project codec serializes a parsed definition deterministically", () => {
   assert.equal(result.success, true);
   if (result.success) assert.equal(serializeProjectFile(result.value).endsWith("\n"), true);
 });
+
+test("externRoot may point to a normalized parent-relative artifact root", () => {
+  const result = parseProjectFile(JSON.stringify({ ...validProject, externRoot: "../VisualBridgeExtern" }));
+  assert.equal(result.success, true);
+});
+
+test("project codec rejects duplicate document type identifiers", () => {
+  const result = parseProjectFile(JSON.stringify({ ...validProject, documentTypes: [...validProject.documentTypes, validProject.documentTypes[0]] }));
+  assert.equal(result.success, false);
+});

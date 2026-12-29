@@ -1,4 +1,12 @@
-import type { DocumentSnapshot } from "@visualbridge/domain-v2";
+import type { ContentHash, DocumentId, DocumentTypeId, SourcePath } from "@visualbridge/kernel-v2";
+
+export interface EditorDocumentSnapshot<TDocument> {
+  readonly documentId: DocumentId;
+  readonly documentTypeId: DocumentTypeId;
+  readonly sourcePath: SourcePath;
+  readonly baseHash: ContentHash;
+  readonly document: TDocument;
+}
 
 export interface EditorDiagnosticView {
   readonly code: string;
@@ -8,7 +16,7 @@ export interface EditorDiagnosticView {
 
 export interface EditorViewModel<TDocument> {
   readonly epoch: number;
-  readonly document: DocumentSnapshot<TDocument>;
+  readonly document: EditorDocumentSnapshot<TDocument>;
   readonly dirty: boolean;
   readonly diagnostics: readonly EditorDiagnosticView[];
   readonly conflict: "none" | "externalChange";
@@ -22,7 +30,7 @@ export type EditorIntent<TOperation> =
 
 export const createEditorViewModel = <TDocument>(input: {
   readonly epoch: number;
-  readonly document: DocumentSnapshot<TDocument>;
+  readonly document: EditorDocumentSnapshot<TDocument>;
   readonly dirty: boolean;
   readonly diagnostics: readonly EditorDiagnosticView[];
   readonly conflict?: "none" | "externalChange";
