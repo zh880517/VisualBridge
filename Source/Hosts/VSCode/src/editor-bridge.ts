@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import * as net from "node:net";
 import * as os from "node:os";
@@ -100,7 +100,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
   }
 
   private async handleMessage(socket: net.Socket, message: Record<string, unknown>): Promise<void> {
-    console.log(`[v2-editor-bridge] ${String(message.type ?? "unknown")}`);
+    this.trace(`[v2-editor-bridge] ${String(message.type ?? "unknown")}`);
     if (message.type === "hello") {
       if (message.protocolVersion !== PROTOCOL_VERSION || message.role !== "editor" || message.token !== this.token) {
         socket.end(encodeJson({ type: "error", code: "runtime.invalidToken" }));
@@ -150,6 +150,11 @@ export class V2EditorBridgeServer implements vscode.Disposable {
     const temporary = `${this.recordPath}.${process.pid}.tmp`;
     await writeFile(temporary, `${JSON.stringify({ formatVersion: 2, protocolVersion: PROTOCOL_VERSION, role: "vscode", tcpPort: this.port, token: this.token, pid: process.pid, generation: this.generation, windowId: this.windowId, projectRoots: this.state.projectRoots })}\n`, "utf8");
     await rename(temporary, this.recordPath);
+  }
+
+  private trace(message: string): void {
+    if (process.env.VISUALBRIDGE_BRIDGE_TRACE === undefined) return;
+    try { appendFileSync(process.env.VISUALBRIDGE_BRIDGE_TRACE, `${new Date().toISOString()} ${message}\n`, "utf8"); } catch { /* 诊断输出不得影响桥接。 */ }
   }
 }
 
