@@ -70,7 +70,7 @@ VS Code 在工作区发现名为 `Config/VisualBridge.vbproject` 的文件时自
 - [正式文档目录](Doc/README.md)：架构、协议、MCP、Provider、事务、性能和发布设计。
 - [外部工程目录布局](Doc/ExternalProjectLayout.md)：工具目录、配置工程、GitHub Release VSIX 和 `externRoot` 配置。
 - [Backlog](Doc/Backlog.md)：八项未完成、待方案冻结或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。
-- [VS Code Extension](Src/VSCodePlugin/README.md)：扩展清单、公开命令、View ID、Custom Editor viewType 和开发验证。
+- [VS Code Extension](Source/Hosts/VSCode/README.md)：V2 扩展清单、公开命令、View ID、Custom Editor viewType 和开发验证。
 - [Unity Authoring Project](UnityProject/VisualBridgeAuthoring/README.md)：覆盖四类文档和可选 Project Provider V2 的维护样例。
 
 ## 开发与验证

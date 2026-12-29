@@ -11,13 +11,13 @@ const domainBoundaryHits = new Map();
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.resolve(packageRoot, "../..");
-const schemaPath = path.join(repositoryRoot, "Src", "Protocol", "Schema", "visualbridge-mcp-tools.schema.json");
-const authoringSchemaPath = path.join(repositoryRoot, "Src", "Protocol", "Schema", "visualbridge-authoring-contracts.schema.json");
+const schemaPath = path.join(repositoryRoot, "Source", "Contracts", "Schema", "visualbridge-mcp-tools.schema.json");
+const authoringSchemaPath = path.join(repositoryRoot, "Source", "Contracts", "Schema", "visualbridge-authoring-contracts.schema.json");
 const serverPath = path.join(repositoryRoot, "Src", "CLI", "dist", "mcp.js");
 const protocol = JSON.parse(await readFile(schemaPath, "utf8"));
 const authoring = JSON.parse(await readFile(authoringSchemaPath, "utf8"));
 const primitives = JSON.parse(await readFile(
-  path.join(repositoryRoot, "Src", "Protocol", "Schema", "visualbridge-primitives.schema.json"),
+  path.join(repositoryRoot, "Source", "Contracts", "Schema", "visualbridge-primitives.schema.json"),
   "utf8",
 ));
 await readFile(serverPath);

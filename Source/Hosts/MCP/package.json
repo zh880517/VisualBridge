@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@visualbridge/application-v2": "*",
+    "@visualbridge/contracts-v2": "*",
     "@visualbridge/kernel-v2": "*"
   },
   "exports": {

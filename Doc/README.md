@@ -7,7 +7,7 @@
 - [安装与快速开始](GettingStarted.md)：固定工具链、VSIX 构建、隔离安装验证、样例、Project 发现、激活和任意扩展名路由。
 - [Authoring 使用手册](AuthoringUserGuide.md)：Graph、Entity、Structured、Table、Document Browser、Lifecycle、Reference/Refactor、Project Settings、Catalog Browser、冲突恢复和 Restricted Mode。
 - [项目接入与运维手册](IntegrationGuide.md)：Catalog、Document Type、任意扩展名、Provider、MCP、锁与 Hash、日志、授权和故障恢复。
-- [VS Code Extension README](../Src/VSCodePlugin/README.md)：生产 Command ID（以 `contributes.commands` 为准）、4 个 Custom Editor viewType、4 个 View ID、安装和 Host 自动化。
+- [VS Code Extension README](../Source/Hosts/VSCode/README.md)：V2 生产 Command ID、4 个 Custom Editor viewType、4 个 View ID、安装和 Host 自动化。
 - [Unity 接入手册](UnityIntegrationManual.md)：环境与兼容矩阵、Integration Profile 配置、三领域 外置 metadata 与 CLI Export Facet、四领域 Compile、Runtime Bridge、日志、冲突恢复和 Editor Bridge 使用。
 - [外部工程目录布局](ExternalProjectLayout.md)：工具源码/产物与项目配置分离、`externRoot` 配置和 CLI 的 Node.js 运行边界。
 - [Unity Package README](../Packages/com.kyle.visualbridge/README.md)：`com.kyle.visualbridge` 的程序集边界、metadata 标注、外置 metadata 与 CLI Export Facet 与四领域 Compile、Editor Bridge 与 Runtime Bridge、菜单/batch 入口和边界说明。
@@ -18,6 +18,10 @@
 
 - [Architecture V2 破坏性重构目标架构](ArchitectureV2.md)：新实现的六边形分层、契约边界、目录布局、参数约束、测试与发布规则。
 - [V2 与现有架构对比](ArchitectureV2Comparison.md)：旧目录职责、结构问题、V2 变化和保留/重写边界。
+- [V2 契约与生成闭环](ArchitectureV2Contracts.md)：Schema 唯一源、跨语言生成物、版本和边界校验。
+- [V2 宿主组合根](ArchitectureV2Hosts.md)：VS Code、CLI、MCP 的组合根、会话、权限和 Application 接线。
+- [V2 Unity 契约适配](ArchitectureV2Unity.md)：UPM Runtime/Editor 分层、Bridge、Compiler 与生成契约消费。
+- [V2 发布目录与旧实现退场](ArchitectureV2Release.md)：Products 输出、发布门禁和旧源码删除条件。
 - [VisualBridge 架构设计](VisualBridgeArchitecture.md)：索引与总览；平台定位、模块边界、数据所有权、Authoring/Unity 分工和长期演进边界。
   - [核心领域模型与事务](VisualBridgeArchitectureCore.md)：产品定位、核心原则、总体架构、Authoring Project、Document System、Catalog 与 Reference System。
   - [Authoring、编辑器与扩展机制](VisualBridgeArchitectureAuthoring.md)：编辑器原语、VS Code 基础插件、Extension System 与安全边界。

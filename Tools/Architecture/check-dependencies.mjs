@@ -30,7 +30,7 @@ const allowed = new Map([
   ["Application", new Set(["Contracts", "Kernel", "Domain", "Application"])],
   ["Adapters", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters"])],
   ["UI", new Set(["Contracts", "Kernel", "Application", "UI"])],
-  ["Hosts", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters", "UI", "Hosts"])],
+  ["Hosts", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters", "UI", "Modules", "Hosts"])],
   ["Modules", new Set(["Contracts", "Kernel", "Domain", "Application", "Modules"])]
 ]);
 

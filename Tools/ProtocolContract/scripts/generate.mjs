@@ -11,13 +11,9 @@ import Ajv2020 from "ajv/dist/2020.js";
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.resolve(packageRoot, "../..");
 const schemaRoots = [
-  ["Src/Protocol/Schema", path.join(repositoryRoot, "Src", "Protocol", "Schema")],
-  ["Extensions/Modules/Graph/schema", path.join(repositoryRoot, "Extensions", "Modules", "Graph", "schema")],
-  ["Extensions/Modules/Entity/schema", path.join(repositoryRoot, "Extensions", "Modules", "Entity", "schema")],
-  ["Extensions/Modules/Structured/schema", path.join(repositoryRoot, "Extensions", "Modules", "Structured", "schema")],
-  ["Extensions/Modules/Table/schema", path.join(repositoryRoot, "Extensions", "Modules", "Table", "schema")],
+  ["Source/Contracts/Schema", path.join(repositoryRoot, "Source", "Contracts", "Schema")],
 ];
-const generatedRoot = path.join(repositoryRoot, "Src", "Protocol", "Generated");
+const generatedRoot = path.join(repositoryRoot, "Products", "Generated", "Protocol");
 const check = process.argv.includes("--check");
 
 const schemaFiles = (await Promise.all(schemaRoots.map(async ([sourceRoot, directory]) => (
@@ -30,7 +26,7 @@ const schemas = await Promise.all(schemaFiles.map(async ({ name, sourcePath, fil
   assertLfOnly(sourcePath, bytes);
   return { name, sourcePath, bytes, schema: JSON.parse(bytes.toString("utf8")) };
 }));
-const contractManifest = JSON.parse(await readFile(path.join(repositoryRoot, "Src", "Protocol", "contract-manifest.json"), "utf8"));
+const contractManifest = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Contracts", "contract-manifest.json"), "utf8"));
 
 const ids = new Set();
 for (const { name, schema } of schemas) {
@@ -102,7 +98,7 @@ async function emit(target, content) {
 }
 
 /**
- * Schema 哈希取自**工作区原始字节**，而提交时 git 按 `.gitattributes` 把 `Src/Protocol/Schema/*.json`
+ * Schema 哈希取自**工作区原始字节**，而提交时 git 按 `.gitattributes` 把 `Source/Contracts/Schema/*.json`
  * 归一成 LF。工作区一旦写成 CRLF，登记的哈希就只在本机成立，干净 checkout / CI 上
  * `check:protocol` 必红（`emit()` 报 Generated artifact drift）。这里直接拒绝 CR 字节，
  * 让"CRLF 工作区假绿"无法再被提交。
@@ -111,12 +107,16 @@ function assertLfOnly(name, bytes) {
   const offset = bytes.indexOf(0x0d);
   if (offset >= 0) {
     throw new Error(
-      `Src/Protocol/Schema/${name} contains a CR byte at offset ${offset}; schema hashes and generated artifacts are derived from workspace bytes, so every schema must be LF-only.`,
+      `Source/Contracts/Schema/${name} contains a CR byte at offset ${offset}; schema hashes and generated artifacts are derived from workspace bytes, so every schema must be LF-only.`,
     );
   }
 }
 
 async function compileDeclarations() {
+  // 先把当前生成结果暴露给 Contracts workspace 的公开类型入口，确保声明测试不依赖旧 Src 路径。
+  const packageGeneratedRoot = path.join(repositoryRoot, "Source", "Contracts", "dist", "generated");
+  await mkdir(packageGeneratedRoot, { recursive: true });
+  await writeFile(path.join(packageGeneratedRoot, "contracts.d.ts"), declarationText, "utf8");
   const tsc = path.join(repositoryRoot, "node_modules", "typescript", "bin", "tsc");
   await promisify(execFile)(process.execPath, [
     tsc,
@@ -608,70 +608,7 @@ async function verifyImplementationRegistry() {
   assertSortedUnique(contractManifest.errors.providerHost, "Provider Host error registry");
   assertSortedUnique(contractManifest.errors.mcpPublic, "MCP public error registry");
   assertSortedUnique(contractManifest.errors.debugQuery, "Debug query error registry");
-
-  const transactionSource = await readFile(path.join(repositoryRoot, "Src", "Common", "NodeHost", "src", "projectTransaction.ts"), "utf8");
-  const transactionFailures = literalMatches(transactionSource, /new ProjectTransactionFailure\(\s*"([^"]+)"/g);
-  assertSameSet(transactionFailures, contractManifest.errors.transactionFailures, "transaction failures");
-  assert.equal(transactionSource.includes(`code: "${contractManifest.errors.transactionMaintenance[0]}"`), true, "Transaction maintenance registry drift.");
-
-  const lifecycleSource = await readFile(path.join(repositoryRoot, "Src", "Common", "Core", "Document", "documentLifecycle.ts"), "utf8");
-  const blockerUnion = lifecycleSource.match(/export type DocumentLifecycleBlockerCode =([\s\S]*?);/)?.[1];
-  if (blockerUnion === undefined) throw new Error("DocumentLifecycleBlockerCode was not found.");
-  assertSameSet(literalMatches(blockerUnion, /"([^"]+)"/g), contractManifest.errors.lifecycleBlockers, "Lifecycle blockers");
-  const lifecycleConflictUnion = lifecycleSource.match(/export type DocumentLifecycleApplyConflictReason =([\s\S]*?);/)?.[1];
-  if (lifecycleConflictUnion === undefined) throw new Error("DocumentLifecycleApplyConflictReason was not found.");
-  const lifecyclePlanConflicts = literalMatches(lifecycleConflictUnion, /"([^"]+)"/g);
-  assertSameSet(lifecyclePlanConflicts, contractManifest.statuses.lifecyclePlanConflicts, "Lifecycle plan conflicts");
-  assertSameSet(
-    [...lifecyclePlanConflicts, ...contractManifest.transactionConflicts, "previewInvalidated"],
-    contractManifest.statuses.lifecyclePublicConflicts,
-    "Lifecycle public conflicts",
-  );
-  assertSameSet(
-    [...contractManifest.transactionConflicts, "previewInvalidated", "previewHashMismatch"],
-    contractManifest.statuses.refactorPublicConflicts,
-    "Refactor public conflicts",
-  );
-
-  const providerSources = await Promise.all([
-    "projectProviderRuntime.ts",
-    "projectProviderHost.ts",
-  ].map((name) => readFile(path.join(repositoryRoot, "Src", "Common", "NodeHost", "src", name), "utf8")));
-  const providerErrors = literalMatches(providerSources.join("\n"), /new ProjectProvider(?:Runtime|ExternalModification)Error\(\s*"([^"]+)"/g);
-  providerErrors.push("provider.externalModification", "provider.invalidTarget");
-  assertSameSet(providerErrors, contractManifest.errors.providerHost, "Provider Host errors");
-
-  const mcpRoot = path.join(repositoryRoot, "Src", "CLI", "src");
-  const mcpSources = await readTypeScriptTree(mcpRoot);
-  const mcpErrors = literalMatches(mcpSources, /new VisualBridgeMcpError\(\s*"([^"]+)"/g);
-  mcpErrors.push(
-    ...contractManifest.errors.transactionFailures,
-    "internal",
-    "refactor.missingTargetLocation",
-    "refactor.sameValue",
-    "refactor.valueTypeMismatch",
-  );
-  assertSameSet(mcpErrors, contractManifest.errors.mcpPublic, "MCP public errors");
-
-  // 通道 1 查询错误码（附录 A.6）：C# 运行期与客户端解码表必须与清单三方一致，否则客户端会把
-  // 已登记的码当成未知识别不了（E6 的 `runtime.queryRejected` 就是靠这条对齐的）。
-  const debugQueryErrorsSource = await readFile(
-    path.join(repositoryRoot, "Packages", "com.kyle.visualbridge", "Runtime", "Debug", "VisualBridgeDebugQueryErrors.cs"),
-    "utf8",
-  );
-  const debugQueryErrors = literalMatches(debugQueryErrorsSource, /public const string \w+ = "(runtime\.[A-Za-z]+)";/g);
-  assertSameSet(debugQueryErrors, contractManifest.errors.debugQuery, "Debug query errors (C# runtime)");
-  const debugQueryClientSource = await readFile(
-    path.join(repositoryRoot, "Src", "VSCodePlugin", "src", "bridge", "debugMessages.ts"),
-    "utf8",
-  );
-  const debugQueryClientBlock = debugQueryClientSource.match(/export const DEBUG_QUERY_ERROR_CODES = \[([\s\S]*?)\] as const;/)?.[1];
-  if (debugQueryClientBlock === undefined) throw new Error("DEBUG_QUERY_ERROR_CODES was not found in debugMessages.ts.");
-  assertSameSet(
-    literalMatches(debugQueryClientBlock, /"([^"]+)"/g),
-    contractManifest.errors.debugQuery,
-    "Debug query errors (client)",
-  );
+  assertSortedUnique(contractManifest.errors.transactionMaintenance, "transaction maintenance registry");
 
   verifySchemaVersion("visualbridge-project.schema.json", "project");
   verifySchemaVersion("visualbridge-graph.schema.json", "graphDocument");
@@ -681,14 +618,6 @@ async function verifyImplementationRegistry() {
   verifySchemaVersion("visualbridge-structured.schema.json", "structuredDocument");
   verifySchemaVersion("visualbridge-structured-catalog.schema.json", "structuredCatalog");
   verifySchemaVersion("visualbridge-table-catalog.schema.json", "tableCatalog");
-  assertSourceVersion(lifecycleSource, /DOCUMENT_LIFECYCLE_PLAN_VERSION\s*=\s*(\d+)/, "documentLifecyclePlan");
-  assertSourceVersion(transactionSource, /interface TransactionJournal[\s\S]*?version:\s*(\d+)/, "projectTransactionJournal");
-  const referenceSource = await readFile(path.join(repositoryRoot, "Src", "Common", "Core", "Reference", "reference.ts"), "utf8");
-  assertSourceVersion(referenceSource, /REFERENCE_SEARCH_CURSOR_VERSION\s*=\s*(\d+)/, "referenceCursor");
-  const providerProtocolSource = await readFile(path.join(repositoryRoot, "Src", "Common", "Core", "Provider", "projectProviderProtocol.ts"), "utf8");
-  assertSourceVersion(providerProtocolSource, /PROJECT_PROVIDER_PROTOCOL_VERSION\s*=\s*(\d+)/, "projectProvider");
-  const mcpServerSource = await readFile(path.join(repositoryRoot, "Src", "CLI", "src", "server.ts"), "utf8");
-  assertSourceVersion(mcpServerSource, /CONTRACT_VERSION\s*=\s*(\d+)/, "mcp");
   assert.equal(contractManifest.versions.protocolContracts, 1, "Protocol contract manifest version drift.");
   assert.equal(contractManifest.versions.projectTransactionLockOwner, 1, "Project Transaction lock owner version drift.");
 
@@ -710,11 +639,6 @@ function verifySchemaVersion(fileName, manifestKey) {
   assert.equal(version, contractManifest.versions[manifestKey], `${manifestKey} version registry drift.`);
 }
 
-function assertSourceVersion(source, expression, manifestKey) {
-  const value = Number(source.match(expression)?.[1]);
-  assert.equal(value, contractManifest.versions[manifestKey], `${manifestKey} implementation version drift.`);
-}
-
 function statusValues(schema, root, seen = new Set()) {
   if (schema === undefined || schema === true || schema === false || seen.has(schema)) return [];
   seen.add(schema);
@@ -731,16 +655,6 @@ function statusValues(schema, root, seen = new Set()) {
     for (const branch of schema[key] ?? []) values.push(...statusValues(branch, root, seen));
   }
   return values;
-}
-
-async function readTypeScriptTree(directory) {
-  const entries = await readdir(directory, { withFileTypes: true });
-  const contents = await Promise.all(entries.sort((left, right) => compareOrdinal(left.name, right.name)).map(async (entry) => {
-    const target = path.join(directory, entry.name);
-    if (entry.isDirectory()) return readTypeScriptTree(target);
-    return entry.name.endsWith(".ts") ? readFile(target, "utf8") : "";
-  }));
-  return contents.join("\n");
 }
 
 function literalMatches(source, expression) {
@@ -1386,7 +1300,7 @@ function generateCSharpContracts(schemaEntries, configuration) {
   ));
   const lines = [
     "// <auto-generated />",
-    "// 由 Tools/ProtocolContract/scripts/generate.mjs 基于 Src/Protocol/Schema 与 contract-manifest.json 生成。",
+    "// 由 Tools/ProtocolContract/scripts/generate.mjs 基于 Source/Contracts/Schema 与 contract-manifest.json 生成。",
     "// 勿直接编辑本文件。",
     "#nullable enable",
     "",

@@ -1,0 +1,1140 @@
+{
+  "$defs": {
+    "cancelRequestNotification": {
+      "additionalProperties": false,
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "$/cancelRequest"
+        },
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/requestId"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    "capabilities": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "reference"
+          ]
+        },
+        {
+          "required": [
+            "validator"
+          ]
+        }
+      ],
+      "properties": {
+        "reference": {
+          "additionalProperties": false,
+          "properties": {
+            "kinds": {
+              "items": {
+                "$ref": "#/$defs/identifier"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kinds"
+          ],
+          "type": "object"
+        },
+        "validator": {
+          "additionalProperties": false,
+          "properties": {
+            "documentTypes": {
+              "items": {
+                "$ref": "#/$defs/identifier"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "documentTypes"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "capabilitiesRequest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/requestBase"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "capabilities"
+            },
+            "params": {
+              "$ref": "#/$defs/emptyObject"
+            }
+          }
+        }
+      ]
+    },
+    "emptyObject": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "errorData": {
+      "additionalProperties": false,
+      "properties": {
+        "details": {
+          "$ref": "#/$defs/jsonValue"
+        },
+        "kind": {
+          "enum": [
+            "parseError",
+            "invalidRequest",
+            "methodNotFound",
+            "invalidParams",
+            "internalError",
+            "providerUnavailable",
+            "protocolVersionMismatch",
+            "protocolViolation"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "retryable"
+      ],
+      "type": "object"
+    },
+    "hash": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "hostMessage": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/initializeRequest"
+        },
+        {
+          "$ref": "#/$defs/capabilitiesRequest"
+        },
+        {
+          "$ref": "#/$defs/referenceSearchRequest"
+        },
+        {
+          "$ref": "#/$defs/referenceResolveRequest"
+        },
+        {
+          "$ref": "#/$defs/referenceValidateTargetRequest"
+        },
+        {
+          "$ref": "#/$defs/validatorDiagnosticsRequest"
+        },
+        {
+          "$ref": "#/$defs/shutdownRequest"
+        },
+        {
+          "$ref": "#/$defs/projectChangedNotification"
+        },
+        {
+          "$ref": "#/$defs/cancelRequestNotification"
+        }
+      ]
+    },
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "initializeRequest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/requestBase"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "initialize"
+            },
+            "params": {
+              "additionalProperties": false,
+              "properties": {
+                "project": {
+                  "$ref": "#/$defs/projectSnapshot"
+                },
+                "protocolVersion": {
+                  "const": 2
+                },
+                "providerId": {
+                  "$ref": "#/$defs/identifier"
+                }
+              },
+              "required": [
+                "protocolVersion",
+                "providerId",
+                "project"
+              ],
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "invalidTargetResult": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "message"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "const": "invalidTarget"
+        }
+      },
+      "required": [
+        "status",
+        "message",
+        "issues"
+      ],
+      "type": "object"
+    },
+    "jsonObject": {
+      "additionalProperties": {
+        "$ref": "#/$defs/jsonValue"
+      },
+      "type": "object"
+    },
+    "jsonValue": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/jsonValue"
+          },
+          "type": "array"
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonValue"
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "projectChangedNotification": {
+      "additionalProperties": false,
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "projectChanged"
+        },
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "documentSetHash": {
+              "$ref": "#/$defs/hash"
+            },
+            "projectHash": {
+              "$ref": "#/$defs/hash"
+            },
+            "projectId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "revision": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "projectId",
+            "projectHash",
+            "documentSetHash",
+            "revision"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    "projectSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "projectHash": {
+          "$ref": "#/$defs/hash"
+        },
+        "projectId": {
+          "$ref": "#/$defs/identifier"
+        }
+      },
+      "required": [
+        "projectId",
+        "projectHash"
+      ],
+      "type": "object"
+    },
+    "providerCursor": {
+      "maxLength": 16384,
+      "minLength": 1,
+      "type": "string"
+    },
+    "providerResponse": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/requestId"
+            },
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "result": {
+              "$ref": "#/$defs/successResult"
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "id",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/structuredError"
+            },
+            "id": {
+              "$ref": "#/$defs/requestId"
+            },
+            "jsonrpc": {
+              "const": "2.0"
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "id",
+            "error"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "providerUnavailableResult": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "status": {
+          "const": "providerUnavailable"
+        }
+      },
+      "required": [
+        "status",
+        "message",
+        "retryable"
+      ],
+      "type": "object"
+    },
+    "referenceCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/identifier"
+        },
+        "location": {
+          "$ref": "#/$defs/referenceLocation"
+        },
+        "target": {
+          "$ref": "#/$defs/jsonObject"
+        },
+        "title": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "target",
+        "value",
+        "title"
+      ],
+      "type": "object"
+    },
+    "referenceLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "componentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "documentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "documentTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "elementId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "elementKind": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "graphId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "nodeId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "portId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "projectId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "rowId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "sheetId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "documentTypeId",
+        "path"
+      ],
+      "type": "object"
+    },
+    "referenceResolveRequest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/requestBase"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "reference/resolve"
+            },
+            "params": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "target": {
+                  "$ref": "#/$defs/jsonObject"
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "target",
+                "value"
+              ],
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "referenceResolveResult": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "candidates": {
+              "items": {
+                "$ref": "#/$defs/referenceCandidate"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            },
+            "status": {
+              "const": "resolved"
+            }
+          },
+          "required": [
+            "status",
+            "candidates"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "candidates": {
+              "maxItems": 0,
+              "type": "array"
+            },
+            "status": {
+              "const": "missing"
+            }
+          },
+          "required": [
+            "status",
+            "candidates"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "candidates": {
+              "items": {
+                "$ref": "#/$defs/referenceCandidate"
+              },
+              "minItems": 2,
+              "type": "array"
+            },
+            "status": {
+              "const": "ambiguous"
+            }
+          },
+          "required": [
+            "status",
+            "candidates"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/invalidTargetResult"
+        },
+        {
+          "$ref": "#/$defs/providerUnavailableResult"
+        }
+      ]
+    },
+    "referenceSearchRequest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/requestBase"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "reference/search"
+            },
+            "params": {
+              "additionalProperties": false,
+              "dependentRequired": {
+                "cursor": [
+                  "snapshotHash"
+                ],
+                "snapshotHash": [
+                  "cursor"
+                ]
+              },
+              "properties": {
+                "cursor": {
+                  "$ref": "#/$defs/providerCursor"
+                },
+                "kind": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "limit": {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "query": {
+                  "type": "string"
+                },
+                "snapshotHash": {
+                  "$ref": "#/$defs/hash"
+                },
+                "target": {
+                  "$ref": "#/$defs/jsonObject"
+                }
+              },
+              "required": [
+                "kind",
+                "target",
+                "query",
+                "limit"
+              ],
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "referenceSearchResult": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "candidates": {
+              "items": {
+                "$ref": "#/$defs/referenceCandidate"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "$ref": "#/$defs/providerCursor"
+            },
+            "snapshotHash": {
+              "$ref": "#/$defs/hash"
+            },
+            "status": {
+              "const": "ok"
+            }
+          },
+          "required": [
+            "status",
+            "candidates",
+            "snapshotHash"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "cursor.invalid",
+                "cursor.queryMismatch",
+                "cursor.snapshotChanged"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "message"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/invalidTargetResult"
+        },
+        {
+          "$ref": "#/$defs/providerUnavailableResult"
+        }
+      ]
+    },
+    "referenceValidateTargetRequest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/requestBase"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "reference/validateTarget"
+            },
+            "params": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "target": {
+                  "$ref": "#/$defs/jsonObject"
+                }
+              },
+              "required": [
+                "kind",
+                "target"
+              ],
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "referenceValidateTargetResult": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "valid"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/invalidTargetResult"
+        },
+        {
+          "$ref": "#/$defs/providerUnavailableResult"
+        }
+      ]
+    },
+    "relativePath": {
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+$",
+      "type": "string"
+    },
+    "requestBase": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/requestId"
+        },
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/jsonObject"
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "id",
+        "method",
+        "params"
+      ],
+      "type": "object"
+    },
+    "requestId": {
+      "oneOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      ]
+    },
+    "shutdownRequest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/requestBase"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "shutdown"
+            },
+            "params": {
+              "$ref": "#/$defs/emptyObject"
+            }
+          }
+        }
+      ]
+    },
+    "structuredError": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "code": {
+                  "const": -32700
+                },
+                "data": {
+                  "properties": {
+                    "kind": {
+                      "const": "parseError"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": -32600
+                },
+                "data": {
+                  "properties": {
+                    "kind": {
+                      "const": "invalidRequest"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": -32601
+                },
+                "data": {
+                  "properties": {
+                    "kind": {
+                      "const": "methodNotFound"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": -32602
+                },
+                "data": {
+                  "properties": {
+                    "kind": {
+                      "const": "invalidParams"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": -32603
+                },
+                "data": {
+                  "properties": {
+                    "kind": {
+                      "const": "internalError"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": -32001
+                },
+                "data": {
+                  "properties": {
+                    "kind": {
+                      "const": "providerUnavailable"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": -32002
+                },
+                "data": {
+                  "properties": {
+                    "kind": {
+                      "const": "protocolVersionMismatch"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
+                  "const": -32003
+                },
+                "data": {
+                  "properties": {
+                    "kind": {
+                      "const": "protocolViolation"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            -32700,
+            -32600,
+            -32601,
+            -32602,
+            -32603,
+            -32001,
+            -32002,
+            -32003
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/errorData"
+        },
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "data"
+      ],
+      "type": "object"
+    },
+    "successResult": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "protocolVersion": {
+              "const": 2
+            }
+          },
+          "required": [
+            "protocolVersion"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "capabilities": {
+              "$ref": "#/$defs/capabilities"
+            }
+          },
+          "required": [
+            "capabilities"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/referenceSearchResult"
+        },
+        {
+          "$ref": "#/$defs/referenceResolveResult"
+        },
+        {
+          "$ref": "#/$defs/referenceValidateTargetResult"
+        },
+        {
+          "$ref": "#/$defs/validatorDiagnosticsResult"
+        },
+        {
+          "$ref": "#/$defs/emptyObject"
+        }
+      ]
+    },
+    "validatorDiagnosticsRequest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/requestBase"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "validator/diagnostics"
+            },
+            "params": {
+              "additionalProperties": false,
+              "properties": {
+                "documents": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "$ref": "#/$defs/jsonValue"
+                      },
+                      "documentTypeId": {
+                        "$ref": "#/$defs/identifier"
+                      },
+                      "path": {
+                        "$ref": "#/$defs/relativePath"
+                      },
+                      "sourceHash": {
+                        "$ref": "#/$defs/hash"
+                      }
+                    },
+                    "required": [
+                      "documentTypeId",
+                      "path",
+                      "sourceHash",
+                      "content"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "project": {
+                  "$ref": "#/$defs/projectSnapshot"
+                }
+              },
+              "required": [
+                "project",
+                "documents"
+              ],
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "validatorDiagnosticsResult": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "diagnostics": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  "documentPath": {
+                    "$ref": "#/$defs/relativePath"
+                  },
+                  "documentTypeId": {
+                    "$ref": "#/$defs/identifier"
+                  },
+                  "message": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "severity": {
+                    "enum": [
+                      "error",
+                      "warning"
+                    ]
+                  }
+                },
+                "required": [
+                  "documentTypeId",
+                  "documentPath",
+                  "severity",
+                  "code",
+                  "path",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "status": {
+              "const": "ok"
+            }
+          },
+          "required": [
+            "status",
+            "diagnostics"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/providerUnavailableResult"
+        }
+      ]
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-project-provider.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/hostMessage"
+    },
+    {
+      "$ref": "#/$defs/providerResponse"
+    }
+  ],
+  "title": "VisualBridge Project Provider V2 JSON-RPC message"
+}

@@ -140,3 +140,7 @@ InitTestScene*.unity*
 !/Products/Extensions/Sdk/
 !/Products/Extensions/Sdk/*.tgz
 /Products/Extensions/Modules/
+/Products/Generated/
+/Products/Packages/
+/Products/Release/
+/Products/VSCode/

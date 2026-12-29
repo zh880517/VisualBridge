@@ -1,0 +1,303 @@
+{
+  "$defs": {
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "module": {
+      "additionalProperties": false,
+      "description": "A single Authoring module declared by the Project. The optional 'options' object belongs to that module.",
+      "properties": {
+        "entry": {
+          "description": "Normalized project-relative built module bundle using '/' separators; the suffix must be '.vbmodule.js'. Drive prefixes and control characters are rejected.",
+          "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*[\\u0000-\\u001f\\u007f-\\u009f])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+\\.vbmodule\\.js$",
+          "type": "string"
+        },
+        "export": {
+          "$ref": "#/$defs/moduleExport"
+        },
+        "hash": {
+          "description": "Optional lowercase-hex SHA-256 of the module bundle bytes. Declared values are compared at load time.",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "options": {
+          "description": "Module-owned JSON object. Core only requires an object; the module's validateOptions validates the content.",
+          "type": "object"
+        },
+        "typeMetadata": {
+          "items": {
+            "$ref": "#/$defs/typeMetadata"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "entry",
+        "typeMetadata",
+        "export"
+      ],
+      "type": "object"
+    },
+    "moduleExport": {
+      "additionalProperties": false,
+      "properties": {
+        "extension": {
+          "pattern": "^\\.[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "type": "string"
+        },
+        "formatId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "outputRoot": {
+          "pattern": "^(?:\\.|(?!/)(?![A-Za-z]:/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "formatId",
+        "outputRoot",
+        "extension"
+      ],
+      "type": "object"
+    },
+    "provider": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/providerCapabilities"
+        },
+        "entry": {
+          "description": "Normalized project-relative built ESM entry launched with the current Node executable.",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+\\.mjs$",
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        }
+      },
+      "required": [
+        "id",
+        "entry",
+        "args",
+        "capabilities"
+      ],
+      "type": "object"
+    },
+    "providerCapabilities": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "reference"
+          ]
+        },
+        {
+          "required": [
+            "validator"
+          ]
+        }
+      ],
+      "properties": {
+        "reference": {
+          "additionalProperties": false,
+          "properties": {
+            "kinds": {
+              "items": {
+                "$ref": "#/$defs/identifier"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "kinds"
+          ],
+          "type": "object"
+        },
+        "validator": {
+          "additionalProperties": false,
+          "properties": {
+            "documentTypes": {
+              "items": {
+                "$ref": "#/$defs/identifier"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "documentTypes"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "safeGlob": {
+      "description": "Project-relative safe glob. Supports literal segments, one '*' per segment, and a whole '**' segment; excludes brace, extglob, character-class and '?' syntax.",
+      "pattern": "^(?!/)(?![A-Za-z]:/)(?!!)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//)(?!.*[?\\[\\]{}()!])(?!.*(?:^|/)(?!\\*\\*(?:/|$))[^/]*\\*[^/]*\\*)(?:[^/]+/)*[^/]+$",
+      "type": "string"
+    },
+    "tableLayout": {
+      "additionalProperties": false,
+      "description": "Shape of the 'options.tableLayout' object declared by the 'visualbridge.table' module: 1-based rows for every CSV and XLSX table sheet.",
+      "properties": {
+        "dataStartRow": {
+          "minimum": 2,
+          "type": "integer"
+        },
+        "nameKeyRow": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "nameKeyRow",
+        "dataStartRow"
+      ],
+      "type": "object"
+    },
+    "typeMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "namespace": {
+          "$ref": "#/$defs/identifier"
+        },
+        "path": {
+          "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace",
+        "path"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-project.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "not": {
+    "required": [
+      "provider"
+    ]
+  },
+  "properties": {
+    "documentRoots": {
+      "items": {
+        "description": "A forward-slash relative path inside the editable root. Use '.' for the root itself.",
+        "pattern": "^(?:\\.|(?!/)(?![A-Za-z]:/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+)$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "documentTypes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "catalogs": {
+            "description": "Project-relative Catalog paths consumed by this document type's editor category.",
+            "items": {
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "editor": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "type": "string"
+          },
+          "exclude": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/safeGlob",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "type": "string"
+          },
+          "include": {
+            "items": {
+              "$ref": "#/$defs/safeGlob",
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "editor",
+          "include"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "externRoot": {
+      "description": "Config 目录相对于工程根目录的 externRoot，可使用 .. 但解析后必须位于工程根内。",
+      "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*[\\\\])(?!.*//)(?!.*[\\u0000-\\u001f\\u007f-\\u009f]).+$",
+      "type": "string"
+    },
+    "formatVersion": {
+      "const": 2
+    },
+    "modules": {
+      "description": "Authoring modules this Project declares. Empty is allowed; each entry is loaded from a single '.vbmodule.js' bundle.",
+      "items": {
+        "$ref": "#/$defs/module"
+      },
+      "type": "array"
+    },
+    "projectId": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "providers": {
+      "items": {
+        "$ref": "#/$defs/provider"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "typeMetadata": {
+      "items": {
+        "$ref": "#/$defs/typeMetadata"
+      },
+      "type": "array",
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "formatVersion",
+    "projectId",
+    "externRoot",
+    "documentRoots",
+    "modules",
+    "documentTypes"
+  ],
+  "title": "VisualBridge Project File",
+  "type": "object"
+}

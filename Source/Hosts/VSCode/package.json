@@ -3,10 +3,48 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "./dist/extension.js",
+  "files": ["dist/**", "assets/**", "package.json"],
+  "publisher": "kyl",
+  "displayName": "VisualBridge",
+  "description": "VisualBridge V2 document authoring host",
+  "engines": { "vscode": "^1.105.1" },
+  "activationEvents": ["workspaceContains:**/VisualBridge.vbproject"],
+  "contributes": {
+    "commands": [
+      { "command": "visualbridge.refreshProjects", "title": "VisualBridge: Refresh Projects" },
+      { "command": "visualbridge.openDocument", "title": "VisualBridge: Open Document" },
+      { "command": "visualbridge.openProjectSettings", "title": "VisualBridge: Open Project Settings" },
+      { "command": "visualbridge.createDocument", "title": "VisualBridge: Create Document" },
+      { "command": "visualbridge.documentBrowser.refresh", "title": "Refresh Documents" },
+      { "command": "visualbridge.documentBrowser.open", "title": "Open Document" },
+      { "command": "visualbridge.unsavedDocuments.saveAll", "title": "Save All Unsaved Documents" },
+      { "command": "visualbridge.unsavedDocuments.discardAll", "title": "Discard All Unsaved Changes" }
+    ],
+    "viewsContainers": { "activitybar": [{ "id": "visualbridge", "title": "VisualBridge", "icon": "assets/visualbridge-view.svg" }] },
+    "views": { "visualbridge": [
+      { "id": "visualbridge.documents", "name": "Documents" },
+      { "id": "visualbridge.catalogs", "name": "Catalogs" },
+      { "id": "visualbridge.documentDetails", "name": "Problems / References" },
+      { "id": "visualbridge.unsavedDocuments", "name": "Unsaved Documents" }
+    ] },
+    "customEditors": [
+      { "viewType": "visualbridge.projectSettingsEditor", "displayName": "VisualBridge Project Settings", "selector": [{ "filenamePattern": "VisualBridge.vbproject" }], "priority": "default" },
+      { "viewType": "visualbridge.documentEditor", "displayName": "VisualBridge Editor", "selector": [{ "filenamePattern": "*.vbgraph" }, { "filenamePattern": "*.vbentity" }, { "filenamePattern": "*.vbconfig" }], "priority": "default" },
+      { "viewType": "visualbridge.documentEditor.option", "displayName": "VisualBridge Editor", "selector": [{ "filenamePattern": "*" }], "priority": "option" },
+      { "viewType": "visualbridge.tableEditor", "displayName": "VisualBridge Table Editor", "selector": [{ "filenamePattern": "*" }], "priority": "option" }
+    ]
+  },
   "dependencies": {
     "@visualbridge/application-v2": "*",
     "@visualbridge/domain-v2": "*",
+    "@visualbridge/kernel-v2": "*",
     "@visualbridge/ui-v2": "*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "@types/vscode": "1.105.0",
+    "esbuild": "0.28.2"
   },
   "exports": {
     ".": {
@@ -16,7 +54,7 @@
   },
   "types": "./src/index.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --sourcemap",
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "license": "UNLICENSED"

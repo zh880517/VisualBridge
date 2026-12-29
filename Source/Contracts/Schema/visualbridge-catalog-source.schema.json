@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-catalog-source.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Source snapshot state embedded in every Catalog. Catalog contentHash is computed from the actual UTF-8 file bytes and is not persisted here.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "unknown"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "providerId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "sourceHash": {
+          "$ref": "#/$defs/hash"
+        },
+        "status": {
+          "const": "current"
+        }
+      },
+      "required": [
+        "status",
+        "providerId",
+        "sourceHash"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "currentSourceHash": {
+          "$ref": "#/$defs/hash",
+          "description": "The current external source Hash. It must differ from sourceHash; the runtime Parser enforces this cross-field rule."
+        },
+        "providerId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "sourceHash": {
+          "$ref": "#/$defs/hash"
+        },
+        "status": {
+          "const": "stale"
+        }
+      },
+      "required": [
+        "status",
+        "providerId",
+        "sourceHash",
+        "currentSourceHash"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "VisualBridge Catalog Source State"
+}

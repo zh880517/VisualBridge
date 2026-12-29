@@ -18,12 +18,12 @@
 - [x] 建立 `Source/`、`Source/Modules`、`Tests/`、`Products/Generated` 目录及 workspace 边界。
 - [x] 建立 `@visualbridge/contracts-v2`、`kernel-v2`、`domain-v2`、`application-v2`、`adapters-v2` 的最小 package。
 - [x] 增加依赖矩阵、架构测试和禁止跨层 import 的策略脚本。
-- [ ] 把 Schema 生成器改为只接受 `Source/Contracts/Schema`，生成物写入 Products 临时区。
+- [x] 把 Schema 生成器改为只接受 `Source/Contracts/Schema`，生成物写入 Products 临时区。迁移期间仍阶段性输出 Unity 包和旧路径兼容副本，宿主迁移结束后删除。
 - [x] 形成 V2 build/check/test 入口，未迁移能力明确失败而不是静默回退。
 
 ### B. Contracts 和 Kernel
 
-- [ ] 迁移协议 Schema、消息、错误码、版本和 C#/TypeScript 生成契约。
+- [x] 迁移协议 Schema、消息、错误码、版本和 C#/TypeScript 生成契约。唯一 Schema 源为 `Source/Contracts/Schema`，登记清单为 `Source/Contracts/contract-manifest.json`，生成物以 `Products/Generated/Protocol` 为规范输出。
 - [x] 实现 branded identity、SourcePath、ContentHash、Generation、Cursor、Diagnostic、Result 和前置条件类型。
 - [x] 为每个公共类型写参数约束和序列化契约测试。
 - [ ] Unity Package 只消费生成的 wire/data bags，禁止引用 TypeScript 实现。
