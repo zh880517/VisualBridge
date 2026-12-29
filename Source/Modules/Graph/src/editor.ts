@@ -1,5 +1,5 @@
-import type { DocumentSnapshot } from "@visualbridge/domain-v2";
-import { createEditorViewModel, type EditorIntent, type EditorViewModel } from "@visualbridge/ui-v2";
+import type { DocumentSnapshot } from "@visualbridge/domain";
+import { createEditorViewModel, type EditorIntent, type EditorViewModel } from "@visualbridge/ui";
 import type { GraphDocument } from "./model.js";
 import type { GraphOperation } from "./operations.js";
 

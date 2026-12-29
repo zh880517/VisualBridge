@@ -1,4 +1,4 @@
-export const createEditorWebviewHtml = (epoch: number, webviewToken = `v2-${epoch}`, nonce = webviewToken): string => `<!doctype html>
+export const createEditorWebviewHtml = (epoch: number, webviewToken = `current-${epoch}`, nonce = webviewToken): string => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">

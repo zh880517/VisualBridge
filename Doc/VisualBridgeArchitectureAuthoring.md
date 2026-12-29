@@ -113,12 +113,12 @@ Custom Editor resolver 只负责建立 DocumentSession、设置 HTML 与注册�
 
 ### 当前扩展层级与未来候选
 
-现有工程可以组合声明式配置、Project Provider V2 与领域模块。VS Code 伴生扩展 API 仍处于候选阶段。
+现有工程可以组合声明式配置、Project Provider 与领域模块。VS Code 伴生扩展 API 仍处于候选阶段。
 
 | 类型 | 运行代码 | 主要用途 |
 | --- | --- | --- |
 | 声明式扩展 | 否 | Schema、类型、属性、节点、菜单、连接规则 |
-| 项目 Provider | 是 | V2 的引用查询与复杂校验；领域操作和数据转换属于后续候选能力 |
+| 项目 Provider | 是 | 的引用查询与复杂校验；领域操作和数据转换属于后续候选能力 |
 | 领域模块 | 是 | 单文件 bundle 提供领域语义、会话、Webview、创建、引用与调试能力 |
 | VS Code 伴生扩展 API（未实现） | 是 | 未来深度 VS Code API、跨项目通用能力候选 |
 
@@ -128,14 +128,14 @@ Custom Editor resolver 只负责建立 DocumentSession、设置 HTML 与注册�
 
 ### 项目 Provider
 
-项目 Provider 作为独立进程运行，通过固定的 NDJSON JSON-RPC 2.0 V2 协议与基础插件通信。Provider V2 只提供：
+项目 Provider 作为独立进程运行，通过固定的 NDJSON JSON-RPC 2.0 协议与基础插件通信。Provider 只提供：
 
 - Reference Provider。
 - 自定义 Validator。
 
-Provider V2 不提供 Document Operation、导入、转换或辅助命令。只有出现第二个真实修改用例并证明可复用边界后，才设计返回既有领域 Operation 的后续能力。
+Provider 不提供 Document Operation、导入、转换或辅助命令。只有出现第二个真实修改用例并证明可复用边界后，才设计返回既有领域 Operation 的后续能力。
 
-Provider 不直接访问 VS Code API，V2 协议也不提供文件写入接口；但独立进程仍以当前用户权限运行，不是操作系统沙箱，因此它在技术上能够绕过协议直接访问文件。Provider 必须被视为受信任工程代码，宿主通过源文件 Hash、外部变更检测和写入冲突拒绝防止静默覆盖。
+Provider 不直接访问 VS Code API，协议也不提供文件写入接口；但独立进程仍以当前用户权限运行，不是操作系统沙箱，因此它在技术上能够绕过协议直接访问文件。Provider 必须被视为受信任工程代码，宿主通过源文件 Hash、外部变更检测和写入冲突拒绝防止静默覆盖。
 
 ### Project Provider 运行策略
 
@@ -145,7 +145,7 @@ Project File 声明构建后的规范化 `.mjs` 入口和逐项字符串参数�
 
 独立领域可以使用 [Module SDK](ModuleSystem.md) 构建自己的编辑器和 Webview。宿主按工程文件 URI 和 editor 取得同一代注册项，再按 `semantic.storage` 选择文本或多源编辑器。旧命令和静态关联继续有效，通用创建列表按工程、Document Type 与创建能力生成。工程无需在 VSIX 里增加后缀或领域专用命令。
 
-领域内的自定义 Inspector 和节点控件仍待实际用例。能用 Catalog 描述的字段先用现有表单。跨文档查询或校验可使用 Provider V2。需要另一种文档语义时采用独立领域模块。当前没有第二个可复用的项目控件需求，暂缓控件级 API。后续如有两个项目需要相同交互，应在仓外对照现有能力实现最小原型，记录可复用逻辑、API 兼容与版本维护成本，并验证 Trust、CSP、键盘操作和主题。
+领域内的自定义 Inspector 和节点控件仍待实际用例。能用 Catalog 描述的字段先用现有表单。跨文档查询或校验可使用 Provider。需要另一种文档语义时采用独立领域模块。当前没有第二个可复用的项目控件需求，暂缓控件级 API。后续如有两个项目需要相同交互，应在仓外对照现有能力实现最小原型，记录可复用逻辑、API 兼容与版本维护成本，并验证 Trust、CSP、键盘操作和主题。
 
 ### VS Code 伴生扩展
 

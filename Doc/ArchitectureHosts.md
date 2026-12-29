@@ -1,6 +1,6 @@
-# V2 宿主组合根
+# 宿主组合根
 
-关键词 `@visualbridge/vscode-host-v2`、`@visualbridge/cli-host-v2`、`@visualbridge/mcp-host-v2`、`EditorSession`、`WebviewEpoch`、`WorkspaceTrust`、`McpToolName`
+关键词 `@visualbridge/vscode-host`、`@visualbridge/cli-host`、`@visualbridge/mcp-host`、`EditorSession`、`WebviewEpoch`、`WorkspaceTrust`、`McpToolName`
 
 入口分别是 `Source/Hosts/VSCode/src/index.ts`、`Source/Hosts/CLI/src/index.ts` 和 `Source/Hosts/MCP/src/index.ts`。
 
@@ -8,7 +8,7 @@
 
 产物是 VS Code extension bundle、CLI executable 和 MCP tool adapter。三个宿主使用同一组 Application command/query，错误在宿主边界映射为稳定错误信封。
 
-验证使用 `npm run check:v2`、`npm run test:v2`，以及可用时的 `npm run test:vscode:host`、`npm run test:vscode:cli`。
+验证使用 `npm run check`、`npm run test`，以及可用时的 `npm run test:vscode:host`、`npm run test:vscode:cli`。
 
 ## VS Code 会话
 

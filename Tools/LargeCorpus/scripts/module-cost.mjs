@@ -54,7 +54,7 @@ if (process.argv[2] === "--serve") {
 
 async function prepare(temporary) {
   const require = createRequire(path.join(modulesRoot, "package.json"));
-  const { buildModule } = require("@visualbridge/module-packaging-v2");
+  const { buildModule } = require("@visualbridge/module-packaging");
   const { modules } = JSON.parse(await readFile(path.join(modulesRoot, "build.targets.json"), "utf8"));
   const source = path.join(root, "UnityProject", "VisualBridgeAuthoring");
   const definition = JSON.parse(await readFile(path.join(source, marker), "utf8"));

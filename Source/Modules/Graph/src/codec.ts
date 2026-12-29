@@ -1,16 +1,16 @@
-import type { DocumentCodec } from "@visualbridge/domain-v2";
-import { err, ok, parseStableId, type Result, type SourcePath, type StableId } from "@visualbridge/kernel-v2";
+import type { DocumentCodec } from "@visualbridge/domain";
+import { err, ok, parseStableId, type Result, type SourcePath, type StableId } from "@visualbridge/kernel";
 import type { GraphConnection, GraphDocument, GraphNode } from "./model.js";
-import { schemaIssues } from "@visualbridge/form-module-v2";
+import { schemaIssues } from "@visualbridge/form-module";
 
 type RecordValue = Record<string, unknown>;
 const isRecord = (value: unknown): value is RecordValue => typeof value === "object" && value !== null && !Array.isArray(value);
-const isJsonValue = (value: unknown): value is import("@visualbridge/contracts-v2").JsonValue => {
+const isJsonValue = (value: unknown): value is import("@visualbridge/contracts").JsonValue => {
   if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") return true;
   if (Array.isArray(value)) return value.every(isJsonValue);
   return isRecord(value) && Object.values(value).every(isJsonValue);
 };
-const isJsonObject = (value: unknown): value is import("@visualbridge/contracts-v2").JsonObject => isRecord(value) && Object.values(value).every(isJsonValue);
+const isJsonObject = (value: unknown): value is import("@visualbridge/contracts").JsonObject => isRecord(value) && Object.values(value).every(isJsonValue);
 const issue = (path: string, message: string) => ({ path, message });
 const readId = (value: unknown, path: string, issues: { path: string; message: string }[]): StableId | undefined => {
   const parsed = typeof value === "string" ? parseStableId(value) : undefined;

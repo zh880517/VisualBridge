@@ -1,7 +1,7 @@
 import { open, readFile, stat, type FileHandle } from "node:fs/promises";
 import { crc32, deflate, inflateSync } from "node:zlib";
 import { promisify } from "node:util";
-import { RuntimeFrames, decodeRuntimeMessage, type RuntimeFrame, type RuntimeWelcome } from "@visualbridge/adapters-v2";
+import { RuntimeFrames, decodeRuntimeMessage, type RuntimeFrame, type RuntimeWelcome } from "@visualbridge/adapters";
 import { RuntimeTimeline, type DebugContracts } from "./runtime-timeline.js";
 
 const compress = promisify(deflate);

@@ -1,13 +1,13 @@
 {
-  "name": "@visualbridge/structured-module-v2",
+  "name": "@visualbridge/structured-module",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@visualbridge/contracts-v2": "*",
-    "@visualbridge/domain-v2": "*",
-    "@visualbridge/kernel-v2": "*",
-    "@visualbridge/form-module-v2": "*"
+    "@visualbridge/contracts": "*",
+    "@visualbridge/domain": "*",
+    "@visualbridge/kernel": "*",
+    "@visualbridge/form-module": "*"
   },
   "exports": {
     ".": {

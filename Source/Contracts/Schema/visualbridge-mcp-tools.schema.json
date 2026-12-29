@@ -506,5 +506,5 @@
   },
   "$id": "https://visualbridge.dev/schema/visualbridge-mcp-tools.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "VisualBridge MCP V2 Tool Contracts"
+  "title": "VisualBridge MCP Current Tool Contracts"
 }

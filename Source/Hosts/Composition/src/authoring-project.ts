@@ -1,8 +1,8 @@
 import path from "node:path";
 import { readFile } from "node:fs/promises";
-import { declaredDocuments, projectEntry, projectFilePath, sha256, sourcePath, type Change } from "@visualbridge/adapters-v2";
-import { inspectModel, PROJECT_FILE_NAME, resolveCandidates, type Identity, type Model, type Occurrence, type Selector, type TableModel } from "@visualbridge/domain-v2";
-import { parseCatalog, requireSchema, type Catalogs } from "@visualbridge/form-module-v2";
+import { declaredDocuments, projectEntry, projectFilePath, sha256, sourcePath, type Change } from "@visualbridge/adapters";
+import { inspectModel, PROJECT_FILE_NAME, resolveCandidates, type Identity, type Model, type Occurrence, type Selector, type TableModel } from "@visualbridge/domain";
+import { parseCatalog, requireSchema, type Catalogs } from "@visualbridge/form-module";
 import { openFileProjectRuntime, type FileProjectRuntime } from "./file-project-runtime.js";
 
 export type Diagnostic = { path: string; message: string; code?: string };

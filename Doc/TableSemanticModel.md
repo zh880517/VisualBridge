@@ -2,7 +2,7 @@
 
 ## 1. 范围
 
-Table V1 编辑由 UTF-8 CSV 兼容文本文件或 `.xlsx` 工作簿承载的受约束游戏数据表。编辑器、校验与当前 MCP V2 适配器共享同一套语义模型和同一个 Table Operation API；Unity 侧的离线 Table Compiler 也必须消费同一套有效逻辑行与编码规则。它们不为 CSV 和 Excel 实现各自独立的业务规则。
+Table V1 编辑由 UTF-8 CSV 兼容文本文件或 `.xlsx` 工作簿承载的受约束游戏数据表。编辑器、校验与当前 MCP 适配器共享同一套语义模型和同一个 Table Operation API；Unity 侧的离线 Table Compiler 也必须消费同一套有效逻辑行与编码规则。它们不为 CSV 和 Excel 实现各自独立的业务规则。
 
 当前实现包含 Table Catalog V1、项目提供的 Catalog、CSV 与 XLSX 编解码器、原子 Table Operation 批处理、面向记录的 VS Code 表格编辑器、项目级文件关联、分区逻辑表、固定语义 fixtures，以及用于语义查询/搜索/校验/编辑的 stdio MCP 适配器。VS Code、MCP 和 Table Compiler 只读取 `.vbtablecatalog`。Unity Package 严格校验 Catalog，并把 CSV family 离线编译到 `Library/VisualBridge/Compiled`（菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**）；XLSX 载体编译不在 V1 范围，编译器以 `table.xlsxUnsupported` 拒绝。接入与门槛见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
 
@@ -248,6 +248,6 @@ Lifecycle 预览/应用要求每个相关的 Table Custom Editor 都处于干净
 
 Unity 侧已落地的是 Table Catalog 校验、严格校验与 CSV family 的离线编译。项目流程提供 `.vbtablecatalog`，VS Code、MCP 和 Compiler 继续消费与本文档相同的有效逻辑行与编码规则。Unity 侧没有 Table Authoring 导入器、`ScriptableObject` 层，也没有 Table 专属的运行时或调试功能；XLSX 载体编译不在 V1 范围。生成的 Catalog 是跨宿主稳定契约，不建立第二套 Table 语义来源。
 
-stdio MCP V2 适配器使用与其他文档类型相同的统一工具：`visualbridge_catalog` 读取/搜索 Table Type、Sheet 和 Column 定义；`visualbridge_document` 读取/搜索/校验语义表格；`visualbridge_apply_operations` 使用读取返回的 `baseHash` 应用一个非空的 TableOperation 批处理。表格读取使用 `selector.sheetId`；搜索使用 `selector.sheetDefinitionId` 和 `selector.effectiveOnly`。它返回带类型的单元格，而不是原始 CSV 行或工作簿对象。Search Cursor 绑定规范查询、selector、物理来源 Manifest Hash 和相关 Catalog Hash；任一来源或 Catalog 在页间变化都返回 `cursor.snapshotChanged`，不能在新表上继续旧分页位置。
+stdio MCP 适配器使用与其他文档类型相同的统一工具：`visualbridge_catalog` 读取/搜索 Table Type、Sheet 和 Column 定义；`visualbridge_document` 读取/搜索/校验语义表格；`visualbridge_apply_operations` 使用读取返回的 `baseHash` 应用一个非空的 TableOperation 批处理。表格读取使用 `selector.sheetId`；搜索使用 `selector.sheetDefinitionId` 和 `selector.effectiveOnly`。它返回带类型的单元格，而不是原始 CSV 行或工作簿对象。Search Cursor 绑定规范查询、selector、物理来源 Manifest Hash 和相关 Catalog Hash；任一来源或 Catalog 在页间变化都返回 `cursor.snapshotChanged`，不能在新表上继续旧分页位置。
 
 分区 CSV 家族对排序后的成员路径和来源 hash 使用一个合并的 `baseHash`；XLSX 使用工作簿 hash。任何被改动的来源、新增/移除的分区、进行中的 Project Transaction 或新引入的 Reference 错误都会拒绝整个修改请求。所有 Graph、Entity、Structured、Table 与 Refactor 写入共享一个 Project Transaction 锁。被改动的来源在替换前先暂存、记录进可恢复的 journal，并在持久化后校验。失败的 prepared 事务会按相反顺序恢复备份；如果恢复过程中遇到未知的外部字节，会保留它们并返回 Tool Error，而不是覆盖它们。公开的结果是 `applied`、`unchanged`、`invalid` 和 `conflict`；I/O、校验或恢复的不确定性属于错误。AI 不得通过直接编辑工作簿字节或原始 CSV 单元格来绕过这个语义层。

@@ -211,7 +211,7 @@ flowchart TD
 
 ## 10. Reference 与项目级 Refactor
 
-当前内置 Reference kind 为 `document`、`entity.component`、`graph.element` 和 `table.row`；Project Provider V2 可以增加只读自定义 kind。共享字段只保存 string/number 稳定键，显示标题和导航位置来自 Provider。
+当前内置 Reference kind 为 `document`、`entity.component`、`graph.element` 和 `table.row`；Project Provider 可以增加只读自定义 kind。共享字段只保存 string/number 稳定键，显示标题和导航位置来自 Provider。
 
 使用方式：
 
@@ -250,4 +250,4 @@ Refactor 不做字符串搜索替换，也不按扩展名猜测文件。目标�
 - **Validate All Documents** 用于完整工程检查；后台增量刷新只重建受影响的语义单元，取消或被新 generation 取代的结果不会发布。
 - Restricted Mode 允许扩展激活和声明式 Authoring 能力，但不启动 Project Provider。需要自定义 Reference/Validator 时先审查 `.mjs`，再信任工作区并刷新 Project。
 
-若 Provider 报告 `externalModification`，停止写入并审查版本控制 diff；VisualBridge 不会自动回滚 Provider 绕过协议直接写入的文件。Provider Trust、授权和错误表见 [Project Provider V2](ProjectProvider.md)，索引刷新与大表行为见 [Workspace Index 与大工程编辑性能](WorkspaceIndexPerformance.md)。
+若 Provider 报告 `externalModification`，停止写入并审查版本控制 diff；VisualBridge 不会自动回滚 Provider 绕过协议直接写入的文件。Provider Trust、授权和错误表见 [Project Provider](ProjectProvider.md)，索引刷新与大表行为见 [Workspace Index 与大工程编辑性能](WorkspaceIndexPerformance.md)。

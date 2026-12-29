@@ -2,7 +2,7 @@
 
 ## 1. 适用范围
 
-本文面向把现有游戏配置工程接入 VisualBridge 的开发者，说明本地 Authoring 能力：Project、任意扩展名 Document Type、外部 Catalog、共享字段、Project Provider V2、stdio MCP、并发保护、日志与故障恢复。
+本文面向把现有游戏配置工程接入 VisualBridge 的开发者，说明本地 Authoring 能力：Project、任意扩展名 Document Type、外部 Catalog、共享字段、Project Provider、stdio MCP、并发保护、日志与故障恢复。
 
 Authoring 源文件是唯一权威数据。当前 Unity Package 读取 Profile 显式登记的外部 Catalog，并在 Editor 中离线校验、物化与编译 Structured、Entity、Table（CSV family）与 Graph 四域文档；它不引入 `ScriptableObject`。最小 Editor Bridge（Unity 侧请求 VS Code 打开/定位文档）与本机 Runtime 检查链路（Runtime 实例发现、Runtime Bridge 协议、`visualbridge-runtime` DAP 只读检查适配器、MCP `visualbridge_runtime` 工具）均已落地，两条通道都不跨网络边界（TCP 端点只绑定 `127.0.0.1`）。仍为未来工作的是 Unity Player 产物接线、远程/设备连接（WebSocket 等跨网络传输），统一 CLI/MCP 入口已经落地。Unity Profile、batch 入口与 Runtime 接入见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 与 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
 
@@ -21,7 +21,7 @@ flowchart TD
   G --> H[对已注册领域执行 Validate All + Reference 检查]
   H --> I{需要工程自定义语义?}
   I -->|否| J[接入完成]
-  I -->|是| K[实现并声明 Provider V2]
+  I -->|是| K[实现并声明 Provider]
   K --> L[分别验证 VS Code Trust 与 MCP allowlist]
   L --> J
 ```
@@ -45,7 +45,7 @@ Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core 
 | `documentRoots` | Project 内规范化相对目录；用于限制 Authoring 来源范围。 |
 | `modules` | 必填的模块声明数组；每项声明稳定 `id`、`.vbmodule.js` 入口、可选 `options` 与可选 `hash`。 |
 | `documentTypes` | 业务子类清单；每项声明稳定 `id`、`editor`、`include`、`exclude` 和 Catalog。 |
-| `providers` | 可选的受信任 Provider V2 入口、参数与能力上限。 |
+| `providers` | 可选的受信任 Provider 入口、参数与能力上限。 |
 
 工程级 Table 行布局不再位于顶层，而是 `id` 为 `visualbridge.table` 的模块的 1-based `options.tableLayout.nameKeyRow` 与 `options.tableLayout.dataStartRow`。
 
@@ -73,7 +73,7 @@ Entity、Structured、Graph 属性与 Table 单元格共享 [`Form Field`](FormF
 
 共享 Form 只负责字段值、递归布局、验证和一次字段提交。Document 稳定 ID、组件顺序、Graph 连接、Table 行身份和多文件保存仍由各领域 Operation 负责。List 的交互顺序统一为拖拽手柄、在后添加、删除；宿主收到的是一次完整 Operation，而不是 DOM 直接写文件。
 
-## 6. Project Provider V2
+## 6. Project Provider
 
 只有内置 Reference / Validator 无法表达的工程语义才需要 Provider。详细协议见 [`ProjectProvider.md`](ProjectProvider.md)，JSON-RPC Schema 见 [`visualbridge-project-provider.schema.json`](../Source/Contracts/Schema/visualbridge-project-provider.schema.json)。
 

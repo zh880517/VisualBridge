@@ -1,7 +1,7 @@
 import path from "node:path";
 import { lstat, readdir, realpath } from "node:fs/promises";
-import { documentTypesForPath, PROJECT_FILE_NAME, type ProjectDefinition } from "@visualbridge/domain-v2";
-import { parseSourcePath, type SourcePath } from "@visualbridge/kernel-v2";
+import { documentTypesForPath, PROJECT_FILE_NAME, type ProjectDefinition } from "@visualbridge/domain";
+import { parseSourcePath, type SourcePath } from "@visualbridge/kernel";
 
 export function sourcePath(value: string): SourcePath {
   const parsed = parseSourcePath(value);

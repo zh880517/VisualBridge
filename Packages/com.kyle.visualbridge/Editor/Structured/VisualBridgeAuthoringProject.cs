@@ -73,7 +73,7 @@ namespace VisualBridge.Editor
         public string Extension { get; }
     }
 
-    // Project File v2 的模块条目。options 归模块所有，域配置（如 Table 行布局）从这里读取。
+        // Project File 的模块条目。options 归模块所有，域配置（如 Table 行布局）从这里读取。
     internal sealed class VisualBridgeAuthoringModule
     {
         public VisualBridgeAuthoringModule(

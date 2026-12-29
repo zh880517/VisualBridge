@@ -83,9 +83,9 @@ for (const file of files) {
 }
 
 if (violations.length > 0) {
-  console.error("V2 architecture dependency violations:");
+  console.error("Current architecture dependency violations:");
   for (const violation of violations) console.error(`- ${violation}`);
   process.exitCode = 1;
 } else {
-  console.log(`V2 architecture dependencies valid (${files.length} source files)`);
+  console.log(`Current architecture dependencies valid (${files.length} source files)`);
 }

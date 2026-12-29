@@ -20,7 +20,7 @@
 
 ```powershell
 nvm use 26.13.1
-node --version  # v26.13.1
+node --version  #6.13.1
 npm --version   # 11.20.0
 npm ci
 npm run check
@@ -30,7 +30,7 @@ npm run build
 npm run check:docs
 npm run package:vscode
 npm run test:vscode:cli
-npm run build:release:v2 -- --version 0.1.0
+npm run build:release -- --version 0.1.0
 git diff --check
 git status --short --untracked-files=all
 ```
@@ -56,7 +56,7 @@ npm ci --cache $releaseCache
 3. 用已提交的 lockfile 运行 `npm ci`；
 4. 运行依赖策略检查、中等级及以上的依赖审计、monorepo 类型检查、全部测试和完整构建；
 5. 在产品解析器与 MCP 运行时构建完成之后校验正式文档；
-6. 运行 `npm run build:release:v2 -- --version <version>`，生成 V2 VSIX、Unity UPM 包和 Release manifest；
+6. 运行 `npm run build:release -- --version <version>`，生成 VSIX、Unity UPM 包和 Release manifest；
 7. 拒绝空白错误、已跟踪文件改动，以及由生成/构建/测试/打包产生的意外未跟踪文件；
 8. 只上传 `Products/Release/<version>` 下由 manifest 列出的最终资产。
 
@@ -86,16 +86,16 @@ npm run test:runtime-e2e
 
 ## VSIX 证据与分发边界
 
-正式发布入口是 `npm run build:release:v2 -- --version <version>`。它只从 `Source/Hosts/VSCode/dist`、`Packages/com.kyle.visualbridge`、`Products/SDK` 和 `Products/Modules` 取发布输入，输出目录为 `Products/VSCode`、`Products/Packages` 与 `Products/Release/<version>`。`Products/.staging/VSCode` 只作为开发期 staged extension，发布清单使用 `Products/VSCode`。
+正式发布入口是 `npm run build:release -- --version <version>`。它只从 `Source/Hosts/VSCode/dist`、`Packages/com.kyle.visualbridge`、`Products/SDK` 和 `Products/Modules` 取发布输入，输出目录为 `Products/VSCode`、`Products/Packages` 与 `Products/Release/<version>`。`Products/.staging/VSCode` 只作为开发期 staged extension，发布清单使用 `Products/VSCode`。
 
 常规 Extension Host 套件使用固定的官方 VS Code 运行时，基于复制的夹具覆盖受信任与 Restricted Mode 两种激活。打包测试随后把产出的 VSIX 安装到隔离的扩展目录，核对其确切的 `kyl.visualbridge` 身份与必需的打包文件，启动固定的 VS Code 运行时，等待 `workspaceContains` 激活，调用一个已注册命令，并通过已安装的自定义编辑器打开一个 Graph。仅 CLI 安装成功不视为激活证明。
 
-开发者把 VSIX 装进自己日常使用的 VS Code 配置时用 `npm run build:release:v2`：它先执行 `npm run package:vscode`，再由 `Source/Hosts/VSCode/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装，依赖 `code` CLI 位于 `PATH`，可用 `CODE_CLI` 环境变量指向其它可执行文件。这是本地安装便利，不是发布门槛；发布证据仍来自上述隔离 Extension Host 套件与打包 CLI 测试。
+开发者把 VSIX 装进自己日常使用的 VS Code 配置时用 `npm run build:release`：它先执行 `npm run package:vscode`，再由 `Source/Hosts/VSCode/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装，依赖 `code` CLI 位于 `PATH`，可用 `CODE_CLI` 环境变量指向其它可执行文件。这是本地安装便利，不是发布门槛；发布证据仍来自上述隔离 Extension Host 套件与打包 CLI 测试。
 
 扩展 manifest 为 `private: true` 与 `license: "UNLICENSED"`。`Source/Hosts/VSCode/LICENSE` 是随 VSIX 附带的显式专有声明；它不授予公共使用权。`virtualWorkspaces.supported` 显式为 `false`：Project 发现、本地 Catalog/源码访问、原子写入和 Project Provider 子进程都需要本地文件系统工作区。Restricted Mode 仍受支持，但 Provider 进程不会在那里启动。
 
 ## 维护中的示例项目
 
-`UnityProject/VisualBridgeAuthoring` 是 Unity 接入前使用的正式、可文本审查的项目。它包含一个 Project 文件、自定义 Graph/Entity/Structured 文档扩展、全部四个内置 Catalog/文档家族、一个与分区兼容的 UTF-8 制表符分隔 CSV Table，以及一个可选的 Project Provider V2 示例。这个最小示例有意省略 XLSX；其二进制往返覆盖由 Table 测试套件负责。
+`UnityProject/VisualBridgeAuthoring` 是 Unity 接入前使用的正式、可文本审查的项目。它包含一个 Project 文件、自定义 Graph/Entity/Structured 文档扩展、全部四个内置 Catalog/文档家族、一个与分区兼容的 UTF-8 制表符分隔 CSV Table，以及一个可选的 Project Provider 示例。这个最小示例有意省略 XLSX；其二进制往返覆盖由 Table 测试套件负责。
 
 运行 `npm run check:docs`，针对该示例运行生产版 Project 解析器与匹配器、Graph/Entity/Structured/Table 的 Catalog 注册表与校验器、类型化 CSV 解析器以及 Project Provider 宿主。运行 `npm run check:docs`，把其文档化的入口和绑定 schema/parser 的示例与正式手册一起校验。示例 README 说明了如何从已安装的 VSIX 打开它，以及如何移除可选的可信 Provider 声明。

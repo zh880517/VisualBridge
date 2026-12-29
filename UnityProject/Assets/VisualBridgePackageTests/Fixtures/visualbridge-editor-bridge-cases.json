@@ -102,7 +102,7 @@
       }
     },
     {
-      "label": "discovery record v2 identifies a VS Code listener",
+    "label": "discovery record identifies a VS Code listener",
       "target": "discoveryRecord",
       "valid": true,
       "value": {

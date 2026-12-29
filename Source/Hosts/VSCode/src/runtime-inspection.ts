@@ -1,5 +1,5 @@
-import { checkRuntimeDrift, type RuntimeDocument, type CheckedSource, RuntimeFailure } from "@visualbridge/adapters-v2";
-import type { V2RuntimeBridgeService } from "./runtime-bridge.js";
+import { checkRuntimeDrift, type RuntimeDocument, type CheckedSource, RuntimeFailure } from "@visualbridge/adapters";
+import type { RuntimeBridgeService } from "./runtime-bridge.js";
 
 interface Variable {
   name: string;
@@ -69,7 +69,7 @@ export class RuntimeInspection {
   private ending: Promise<void> | undefined;
 
   public constructor(
-    private readonly bridge: V2RuntimeBridgeService,
+    private readonly bridge: RuntimeBridgeService,
     private readonly roots: () => Promise<readonly string[]>,
   ) {}
 

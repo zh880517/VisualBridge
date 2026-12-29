@@ -7,11 +7,11 @@ import { tmpdir } from "node:os";
 import {
   FileDocumentStore, ProjectConflict, SourceConflictError, checkRuntimeDrift, declaredDocuments, discoverProjects,
   parseProjectFile, projectEntry, projectFilePath, relativeFile, sha256, sourceMappings, sourcePath, withProjectLock,
-} from "@visualbridge/adapters-v2";
+} from "@visualbridge/adapters";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { createMcpServer } from "@visualbridge/mcp-host-v2/stdio";
-import { createV2McpPorts } from "../../Source/Hosts/CLI/dist/v2-runtime.js";
+import { createMcpServer } from "@visualbridge/mcp-host/stdio";
+import { createMcpPorts } from "../../Source/Hosts/CLI/dist/runtime.js";
 
 async function sandbox(context) {
   const root = await mkdtemp(join(tmpdir(), "visualbridge-host-adapters-"));
@@ -133,7 +133,7 @@ test("文件存储保存必须持有最新哈希，源映射区分相同、漂�
 test("MCP 注册的真实路由校验工程选择器，拒绝缺少操作判别字段的写请求", async context => {
   const root = await sandbox(context);
   await cp("Tools/TestSupport/fixtures/StructuredSemanticProject", root, { recursive: true });
-  const server = createMcpServer(await createV2McpPorts({ projectRoot: root }));
+  const server = createMcpServer(await createMcpPorts({ projectRoot: root }));
   const client = new Client({ name: "test-client", version: "1" });
   const [left, right] = InMemoryTransport.createLinkedPair();
   context.after(async () => { await client.close(); await server.close(); });

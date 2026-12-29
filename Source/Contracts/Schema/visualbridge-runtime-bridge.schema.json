@@ -578,5 +578,5 @@
       "$ref": "#/$defs/errorMessage"
     }
   ],
-  "title": "VisualBridge Runtime Bridge V2"
+  "title": "VisualBridge Runtime Bridge Current"
 }

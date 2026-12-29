@@ -1,5 +1,5 @@
-import { DocumentSession, type DocumentType } from "@visualbridge/domain-v2";
-import { err, ok, type Result } from "@visualbridge/kernel-v2";
+import { DocumentSession, type DocumentType } from "@visualbridge/domain";
+import { err, ok, type Result } from "@visualbridge/kernel";
 import type { DocumentBytes, DocumentRuntime, OpenDocumentCommand, SaveDocumentCommand } from "./ports.js";
 
 export interface OpenDocumentFailure {
@@ -41,9 +41,9 @@ export class OpenDocumentHandler {
 export class SaveDocumentHandler {
   public constructor(private readonly runtime: DocumentRuntime) {}
 
-  public async execute(command: SaveDocumentCommand): Promise<Result<{ readonly contentHash: import("@visualbridge/kernel-v2").ContentHash }, SaveDocumentFailure>> {
+  public async execute(command: SaveDocumentCommand): Promise<Result<{ readonly contentHash: import("@visualbridge/kernel").ContentHash }, SaveDocumentFailure>> {
     const snapshot = command.session.snapshot;
-    let written: { readonly contentHash: import("@visualbridge/kernel-v2").ContentHash };
+    let written: { readonly contentHash: import("@visualbridge/kernel").ContentHash };
     try {
       written = await this.runtime.writer.write({
         projectId: command.projectId,

@@ -1,7 +1,7 @@
 "use strict";
 
-// 测试与工具共用的 Project File v2 构造器：避免每个用例各写一遍 formatVersion、modules 与
-// tableLayout 的位置细节。源码侧解析与序列化仍以 @visualbridge/domain-v2 为准。
+// 测试与工具共用的 Project File current 构造器：避免每个用例各写一遍 formatVersion、modules 与
+// tableLayout 的位置细节。源码侧解析与序列化仍以 @visualbridge/domain 为准。
 
 const { mkdir, writeFile } = require("node:fs/promises");
 const path = require("node:path");

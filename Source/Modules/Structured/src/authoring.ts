@@ -1,5 +1,5 @@
-import type { VisualBridgeAuthoringContracts as Wire, VisualBridgeStructured as Model, VisualBridgeStructuredCatalog as Catalog } from "@visualbridge/contracts-v2/generated";
-import { aliasIndex, authoringType, defaults, requireDefinition, setField, strictParameters, validateProperties } from "@visualbridge/form-module-v2";
+import type { VisualBridgeAuthoringContracts as Wire, VisualBridgeStructured as Model, VisualBridgeStructuredCatalog as Catalog } from "@visualbridge/contracts/generated";
+import { aliasIndex, authoringType, defaults, requireDefinition, setField, strictParameters, validateProperties } from "@visualbridge/form-module";
 
 export function structuredAuthoring(id: string, catalogs: readonly Catalog.Root[]) {
   const types = aliasIndex(catalogs.flatMap((catalog) => catalog.configTypes));

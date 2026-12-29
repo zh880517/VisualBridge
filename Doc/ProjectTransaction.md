@@ -85,7 +85,7 @@ Project 根目录保留以下名称：
 - 它们的临时或过期变体；
 - `<source>.visualbridge-<transactionId>.tmp` 和 `.rollback` 文件。
 
-文档发现与宽泛的 Project glob 必须忽略这些名称。Journal V2 记录 UUID 事务 ID、`prepared` 或 `committed` 阶段，以及每个条目的规范化路径、绝对路径、临时路径、回滚路径、可选的 `beforeHash` 和可选的 `afterHash`。恢复会校验完整形状，并在触碰任何业务来源之前确保生成的文件名、物理路径与 Project 边界全部一致。
+文档发现与宽泛的 Project glob 必须忽略这些名称。Journal 记录 UUID 事务 ID、`prepared` 或 `committed` 阶段，以及每个条目的规范化路径、绝对路径、临时路径、回滚路径、可选的 `beforeHash` 和可选的 `afterHash`。恢复会校验完整形状，并在触碰任何业务来源之前确保生成的文件名、物理路径与 Project 边界全部一致。
 
 ```mermaid
 flowchart TD
@@ -173,7 +173,7 @@ Host/MCP 接入方应把结构化 conflict 与不确定 failure 分开处理，�
 
 ```text
 npm test --workspace @visualbridge/node-host
-npm run test:v2
+npm run test
 npm run test:vscode:host
 npm run check:docs
 ```

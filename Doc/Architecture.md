@@ -1,12 +1,12 @@
-# VisualBridge Architecture V2
+# VisualBridge Architecture
 
 > 本文是破坏性重构的目标架构。它描述新实现的边界、依赖规则、目录布局、契约规则和发布规则。旧实现只作为行为与 UX 参考，不作为代码模板。
 
 ## 1. 重构目标
 
-VisualBridge V2 重新实现现有功能，保留已确认的用户交互和协议行为，同时消除历史迁移形成的跨层依赖、重复模型和宿主逻辑泄漏。
+VisualBridge 重新实现现有功能，保留已确认的用户交互和协议行为，同时消除历史迁移形成的跨层依赖、重复模型和宿主逻辑泄漏。
 
-V2 必须满足以下目标：
+必须满足以下目标：
 
 - 领域规则可以在不启动 VS Code、Webview、Unity 或文件系统的情况下测试。
 - 一个功能的业务规则只存在于一个领域或用例层，适配器不得复制规则。
@@ -55,13 +55,13 @@ V2 必须满足以下目标：
 
 ## 3. 顶层目录
 
-V2 运行时源码根是 `Source/`，旧 `Src/` 根已删除。目录边界以模块、SDK、生成物和发布产品的消费关系为准。
+运行时源码根是 `Source/`，旧 `Src/` 根已删除。目录边界以模块、SDK、生成物和发布产品的消费关系为准。
 
 ```text
 VisualBridge/
 ├─ Doc/                         # 正式知识库
-│  ├─ ArchitectureV2.md
-│  ├─ V2-*.md                   # V2 领域、宿主和发布文档
+│  ├─ Architecture.md
+│  ├─-*.md                   # 领域、宿主和发布文档
 │  └─ Temp/                     # 任务计划和迁移记录，完成后删除
 ├─ Source/
 │  ├─ Contracts/
@@ -210,7 +210,7 @@ Source/Modules/Graph/
 - MCP 的工具名称、查询/操作语义、`baseHash`、事务结果和错误码。
 - Unity Profile、Catalog、Compile、Editor Bridge 和 Runtime Bridge 的已冻结 wire contract。
 
-UX 保留只意味着用户可观察行为和契约稳定，不允许把旧 Host 或 Webview 内部实现复制到 V2。
+UX 保留只意味着用户可观察行为和契约稳定，不允许把旧 Host 或 Webview 内部实现复制到。
 
 ## 8. 测试与发布
 
@@ -238,14 +238,14 @@ Packages/com.kyle.visualbridge -> UPM package archive
 
 ## 9. 迁移和删除规则
 
-迁移采用纵向切片，每个切片同时交付领域、用例、适配器、Host 接线和测试。旧实现只允许通过行为对照工具访问，不允许被 V2 import。
+迁移采用纵向切片，每个切片同时交付领域、用例、适配器、Host 接线和测试。旧实现只允许通过行为对照工具访问，不允许被 import。
 
 完成一个切片需要满足：
 
 1. 新目录中的功能通过契约测试和行为回归。
 2. VS Code/MCP/Unity 的用户可见交互保持一致。
 3. 依赖检查证明没有向旧 `Src` 反向依赖。
-4. 发布包只引用 V2 构建产物。
+4. 发布包只引用 构建产物。
 5. 文档补充关键词、入口、调用关系和验证命令。
 
 所有切片完成后，删除旧源码、旧 workspace、旧生成副本和只为兼容旧结构保留的脚本。删除动作必须在一次独立迁移任务中进行，并通过全量构建、测试、打包和文档门禁。
@@ -256,16 +256,16 @@ Packages/com.kyle.visualbridge -> UPM package archive
 
 文档索引由 `Doc/README.md` 维护，文档门禁检查链接、锚点、Schema 示例和命令。CodeGraph 以 `Source/` 为索引根，文档中的入口符号必须与实际公开导出保持同名。
 
-## 11. 当前 V2 实现状态
+## 11. 当前 实现状态
 
-当前分支已经建立以下可独立构建的 V2 包：
+当前分支已经建立以下可独立构建的 包：
 
-- `@visualbridge/contracts-v2`：契约架构版本、Schema 来源模型和 JSON 类型。Schema 源与生成入口已完成阶段 B 的第一步，宿主兼容副本仍待删除。
-- `@visualbridge/kernel-v2`：branded identity、SourcePath、ContentHash、Result、Diagnostic 和前置条件结果。
-- `@visualbridge/domain-v2`：ProjectDefinition、DocumentCodec、DocumentType、DocumentSession、DocumentTypeRegistry。
-- `@visualbridge/application-v2`：打开/保存 Document command 和文件读写端口。
-- `@visualbridge/adapters-v2`：Project File codec、文件文档存储和 SHA-256 前置校验。
-- `@visualbridge/graph-module-v2`、`@visualbridge/entity-module-v2`、`@visualbridge/structured-module-v2`、`@visualbridge/table-module-v2`：四域核心语义与 codec 的第一版纵向切片。
-- `@visualbridge/form-module-v2`、`@visualbridge/ui-v2`、`@visualbridge/vscode-host-v2`、`@visualbridge/mcp-host-v2`、`@visualbridge/cli-host-v2`：共享字段校验、UX Interaction Contract 和宿主组合根骨架。
+- `@visualbridge/contracts`：契约架构版本、Schema 来源模型和 JSON 类型。Schema 源与生成入口已完成阶段 B 的第一步，宿主兼容副本仍待删除。
+- `@visualbridge/kernel`：branded identity、SourcePath、ContentHash、Result、Diagnostic 和前置条件结果。
+- `@visualbridge/domain`：ProjectDefinition、DocumentCodec、DocumentType、DocumentSession、DocumentTypeRegistry。
+- `@visualbridge/application`：打开/保存 Document command 和文件读写端口。
+- `@visualbridge/adapters`：Project File codec、文件文档存储和 SHA-256 前置校验。
+- `@visualbridge/graph-module`、`@visualbridge/entity-module`、`@visualbridge/structured-module`、`@visualbridge/table-module`：四域核心语义与 codec 的第一版纵向切片。
+- `@visualbridge/form-module`、`@visualbridge/ui`、`@visualbridge/vscode-host`、`@visualbridge/mcp-host`、`@visualbridge/cli-host`：共享字段校验、UX Interaction Contract 和宿主组合根骨架。
 
-这些包已经接入 `npm run build:v2`、`npm run check:v2`、`npm run test:v2`。它们尚未替换现有 VS Code、MCP、Unity 和发布入口，后续阶段必须继续完成宿主接线、契约迁移、UX 回归和旧实现删除。
+这些包已经接入 `npm run build`、`npm run check`、`npm run test`。它们尚未替换现有 VS Code、MCP、Unity 和发布入口，后续阶段必须继续完成宿主接线、契约迁移、UX 回归和旧实现删除。

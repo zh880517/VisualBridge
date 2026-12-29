@@ -1,5 +1,5 @@
-import type { ProjectDefinition, DocumentSession, DocumentTypeRegistry } from "@visualbridge/domain-v2";
-import type { ContentHash, DocumentId, DocumentTypeId, ProjectId, SourcePath } from "@visualbridge/kernel-v2";
+import type { ProjectDefinition, DocumentSession, DocumentTypeRegistry } from "@visualbridge/domain";
+import type { ContentHash, DocumentId, DocumentTypeId, ProjectId, SourcePath } from "@visualbridge/kernel";
 
 export interface ProjectCatalog {
   readonly get: (projectId: ProjectId) => ProjectDefinition;

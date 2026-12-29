@@ -1,13 +1,13 @@
 {
-  "name": "@visualbridge/table-module-v2",
+  "name": "@visualbridge/table-module",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@visualbridge/contracts-v2": "*",
-    "@visualbridge/domain-v2": "*",
-    "@visualbridge/kernel-v2": "*",
-    "@visualbridge/form-module-v2": "*",
+    "@visualbridge/contracts": "*",
+    "@visualbridge/domain": "*",
+    "@visualbridge/kernel": "*",
+    "@visualbridge/form-module": "*",
     "exceljs": "4.4.0"
   },
   "exports": {

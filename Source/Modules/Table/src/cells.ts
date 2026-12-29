@@ -1,6 +1,6 @@
-import type { JsonObject, JsonValue } from "@visualbridge/contracts-v2";
-import type { VisualBridgeTableCatalog as Catalog } from "@visualbridge/contracts-v2/generated";
-import { AuthoringError, type ValueRule } from "@visualbridge/form-module-v2";
+import type { JsonObject, JsonValue } from "@visualbridge/contracts";
+import type { VisualBridgeTableCatalog as Catalog } from "@visualbridge/contracts/generated";
+import { AuthoringError, type ValueRule } from "@visualbridge/form-module";
 
 export type PhysicalCell = { readonly text: string; readonly raw: string };
 export type Grid = readonly (readonly PhysicalCell[])[];

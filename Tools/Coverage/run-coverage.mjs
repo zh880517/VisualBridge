@@ -14,17 +14,17 @@ const MINIMUM_LINE_COVERAGE = {
 const targets = [
   {
     name: "kernel",
-    workspace: "@visualbridge/kernel-v2",
+    workspace: "@visualbridge/kernel",
     directory: "Source/Kernel",
   },
   {
     name: "adapters",
-    workspace: "@visualbridge/adapters-v2",
+    workspace: "@visualbridge/adapters",
     directory: "Source/Adapters",
   },
   {
     name: "mcp",
-    workspace: "@visualbridge/mcp-host-v2",
+    workspace: "@visualbridge/mcp-host",
     directory: "Source/Hosts/MCP",
   },
 ];

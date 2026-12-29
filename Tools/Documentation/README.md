@@ -1,6 +1,6 @@
 # 文档门禁
 
-`npm run check:docs` 在不打开 VS Code 或 Unity 的前提下校验受维护的 Markdown、VS Code 扩展面、MCP 注册表与可执行示例。它先运行产品构建，再运行 `npm run build --workspace @visualbridge/cli-host-v2` 自行生成 MCP 构建产物，随后复用 Protocol Contract 工作区真实的 stdio `check:mcp`，因此无需依赖此前偶然留下的 `dist` 状态。
+`npm run check:docs` 在不打开 VS Code 或 Unity 的前提下校验受维护的 Markdown、VS Code 扩展面、MCP 注册表与可执行示例。它先运行产品构建，再运行 `npm run build --workspace @visualbridge/cli-host` 自行生成 MCP 构建产物，随后复用 Protocol Contract 工作区真实的 stdio `check:mcp`，因此无需依赖此前偶然留下的 `dist` 状态。
 
 ## JSON 围栏元数据
 

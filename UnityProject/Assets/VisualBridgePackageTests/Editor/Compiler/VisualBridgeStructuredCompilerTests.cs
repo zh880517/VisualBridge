@@ -326,7 +326,7 @@ namespace VisualBridge.Editor.Tests
         }
 
         [Test]
-        public void ProjectV2RequiresModulesAndNoTopLevelTableLayout()
+        public void ProjectRequiresModulesAndNoTopLevelTableLayout()
         {
             using (var fixture = new CompilerFixture())
             {

@@ -1,6 +1,6 @@
-import type { DocumentCodec, DocumentType } from "@visualbridge/domain-v2";
-import type { JsonValue } from "@visualbridge/contracts-v2";
-import { err, ok, parseDocumentTypeId, parseStableId, type Result, type StableId } from "@visualbridge/kernel-v2";
+import type { DocumentCodec, DocumentType } from "@visualbridge/domain";
+import type { JsonValue } from "@visualbridge/contracts";
+import { err, ok, parseDocumentTypeId, parseStableId, type Result, type StableId } from "@visualbridge/kernel";
 
 export interface TableColumn { readonly id: StableId; readonly title: string }
 export interface TableRow { readonly key: string; readonly values: Readonly<Record<string, JsonValue>> }
@@ -146,7 +146,7 @@ export const createTableDocumentType = (typeId: string): DocumentType<TableDocum
   return { id: parsed.value, editor: "table", codec: tableDocumentCodec, operations: { apply: ({ document, operation }) => applyTableOperation(document, operation) } };
 };
 
-import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain-v2";
+import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain";
 
 const baseTableModule: DomainModule = {
   manifest: { id: "visualbridge.table", editor: "table", apiVersion: 2 },

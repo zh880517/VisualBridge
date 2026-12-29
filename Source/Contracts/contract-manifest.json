@@ -226,7 +226,7 @@
     "visualbridge_runtime"
   ],
   "persistenceBoundaries": {
-    "projectTransactionJournalV2": "host-private-recovery-format-not-a-cross-language-public-transport",
+    "projectTransactionJournal": "host-private-recovery-format-not-a-cross-language-public-transport",
     "projectTransactionLockOwnerV1": "host-private-lock-file-observed-only-by-node-host"
   },
   "providerRpcErrors": {

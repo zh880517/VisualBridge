@@ -13,7 +13,7 @@ VisualBridge 是一个基于 VS Code 的游戏语义内容创作平台。当前�
 - 使用共享 Authoring UI、Form Field、Reference Picker、Document Browser、Project Settings 和只读 Catalog Browser；Webview 跟随 VS Code 亮色、暗色和高对比度主题运行时更新。
 - 预览并执行 Document Copy、Path Rename、Move、Safe Delete，以及项目级稳定引用重构。
 - 通过 Project 锁、SHA-256 前置条件、阶段化写入、journal 和条件回滚保护 VS Code 与 MCP 的并发修改。
-- 通过八个稳定的 stdio MCP V2 工具读取、校验和修改同一套 Authoring 数据；其中 `visualbridge_runtime` 是只读的 Runtime 检查入口（实例枚举、快照与文档 Source 漂移）。
+- 通过八个稳定的 stdio MCP 工具读取、校验和修改同一套 Authoring 数据；其中 `visualbridge_runtime` 是只读的 Runtime 检查入口（实例枚举、快照与文档 Source 漂移）。
 - 在 Unity `6000.7.1f1` 中按 `ProjectSettings/VisualBridgeIntegration.json` 登记项目提供的 Catalog 与普通 C# 类型绑定；Unity 只读取和校验 Catalog，不再生成 Catalog。首期 Profile V1 只关联 Unity Project 内的一个 Authoring Project。
 - 将 Structured、Entity、Table（CSV family）与 Graph 四类文档离线编译到 `Library/VisualBridge/Compiled`：四域均提供 Generate/Check 编译菜单与 `VisualBridge*CompilerBatch.Generate/.Check` batchmode 入口（退出码 `0`/`1`/`2`），失败不破坏上次有效产物；Table 为纯消费方，`.vbtablecatalog` 由项目侧提供，XLSX 载体编译不在 V1 范围。
 - Unity Editor 可以通过 Editor Bridge（**Tools / VisualBridge / Editor Bridge / Open in VS Code…**）请求 VS Code 打开或定位 Authoring Document。Bridge 使用统一 6 字节帧协议。进入 Play 模式后，Runtime Bridge（**Tools / VisualBridge / Runtime Bridge / Start in Play Mode**、**Status**）提供本机实例发现、编译产物快照、产物变更事件、单控制者租约与 Source 映射（漂移由 VS Code / MCP 侧对照工作区字节计算）。Graph 执行观察经统一调试通道提供。VS Code 侧配套 `visualbridge-runtime` DAP 只检查会话与 Graph 编辑器「执行调试」页面（实例选择、实时高亮与时间轴回放）；执行事件需由游戏侧引擎经采集门面主动上报，VisualBridge 不实现执行器，接入方式见 [Unity Graph 执行过程调试接入指南](Doc/UnityGraphExecutionDebug.md)。
@@ -30,10 +30,10 @@ npm ci
 npm run package:vscode
 ```
 
-正式发布资产使用 V2 流程生成。它不会把测试文件或旧宿主构建目录写入 VSIX：
+正式发布资产使用 流程生成。它不会把测试文件或旧宿主构建目录写入 VSIX：
 
 ```powershell
-npm run build:release:v2 -- --version 0.1.0
+npm run build:release -- --version 0.1.0
 ```
 
 该命令把 VSIX 写入 `Products/VSCode`，把 Unity UPM 包写入 `Products/Packages`，并把带 SHA-256 的清单写入 `Products/Release/0.1.0`。
@@ -59,7 +59,7 @@ code --install-extension .\Downloads\VisualBridge-<version>.vsix --force
 也可以一步完成打包并安装到本地 VS Code（依赖 `code` CLI 在 PATH 中，可用 `CODE_CLI` 环境变量指定其它可执行文件）：
 
 ```powershell
-npm run build:release:v2
+npm run build:release
 ```
 
 打开维护中的完整样例：
@@ -78,8 +78,8 @@ VS Code 在工作区发现名为 `Config/VisualBridge.vbproject` 的文件时自
 - [正式文档目录](Doc/README.md)：架构、协议、MCP、Provider、事务、性能和发布设计。
 - [外部工程目录布局](Doc/ExternalProjectLayout.md)：工具目录、配置工程、GitHub Release VSIX 和 `externRoot` 配置。
 - [Backlog](Doc/Backlog.md)：八项未完成、待方案冻结或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。
-- [VS Code Extension](Source/Hosts/VSCode/README.md)：V2 扩展清单、公开命令、View ID、Custom Editor viewType 和开发验证。
-- [Unity Authoring Project](UnityProject/VisualBridgeAuthoring/README.md)：覆盖四类文档和可选 Project Provider V2 的维护样例。
+- [VS Code Extension](Source/Hosts/VSCode/README.md)：扩展清单、公开命令、View ID、Custom Editor viewType 和开发验证。
+- [Unity Authoring Project](UnityProject/VisualBridgeAuthoring/README.md)：覆盖四类文档和可选 Project Provider 的维护样例。
 
 ## 开发与验证
 

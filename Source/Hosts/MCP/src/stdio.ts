@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";
-import type { JsonObject } from "@visualbridge/contracts-v2";
+import type { JsonObject } from "@visualbridge/contracts";
 import {
   mcpToolNames,
   type McpApplicationPorts,
@@ -45,7 +45,7 @@ export function createMcpServer(ports: McpApplicationPorts, options: McpStdioOpt
     { name: options.name ?? "visualbridge", version: options.version ?? "2.0.0" },
     {
       instructions:
-        "VisualBridge V2 MCP tools route through the Application ports. Use exact selectors, baseHash values, and transaction preview values returned by the corresponding read operation.",
+        "VisualBridge Current MCP tools route through the Application ports. Use exact selectors, baseHash values, and transaction preview values returned by the corresponding read operation.",
     },
   );
   for (const name of mcpToolNames) {
@@ -57,7 +57,7 @@ export function createMcpServer(ports: McpApplicationPorts, options: McpStdioOpt
       name,
       {
         title: `VisualBridge ${name}`,
-        description: `VisualBridge V2 ${name} application operation.`,
+        description: `VisualBridge Current ${name} application operation.`,
         inputSchema: withJsonSchema(inputValidation, inputJson, (value) => applyInputDefaults(name, value)) as never,
         outputSchema: withJsonSchema(z.any(), outputJson) as never,
         annotations: { readOnlyHint: readOnly, destructiveHint: !readOnly, idempotentHint: readOnly },

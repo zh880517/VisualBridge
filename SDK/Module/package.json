@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@visualbridge/contracts-v2": "*",
-    "@visualbridge/domain-v2": "*",
-    "@visualbridge/kernel-v2": "*"
+    "@visualbridge/contracts": "*",
+    "@visualbridge/domain": "*",
+    "@visualbridge/kernel": "*"
   },
   "exports": {
     ".": {

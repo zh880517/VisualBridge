@@ -56,8 +56,8 @@ VisualBridge/
 ## 构建与发布
 
 - `Source/Modules` 维护独立 lockfile，bundle 输入只来自该目录及其本地依赖。
-- `Tools/Release/build-sdk-v2.mjs` 把 SDK tgz 生成到 `Products/SDK`。
-- `npm run build:v2:modules` 把四个领域 bundle 生成到 `Products/Modules`，并按目标工程 Project File 分发到工程外部模块目录。
+- `Tools/Release/build-sdk.mjs` 把 SDK tgz 生成到 `Products/SDK`。
+- `npm run build:modules` 把四个领域 bundle 生成到 `Products/Modules`，并按目标工程 Project File 分发到工程外部模块目录。
 - Release workflow 只从 `Products/SDK` 与 `Products/Modules` 打包。
 - `Source/Hosts/VSCode`、Unity 安装器和测试夹具只消费生成的 bundle，不引用领域源码。
 

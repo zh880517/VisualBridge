@@ -1,5 +1,5 @@
 {
-  "name": "@visualbridge/module-packaging-v2",
+  "name": "@visualbridge/module-packaging",
   "version": "0.1.0",
   "private": true,
   "type": "module",

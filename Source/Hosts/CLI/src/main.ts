@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 
 import path from "node:path";
-import { createV2McpPorts, runV2ModuleExport } from "./v2-runtime.js";
+import { createMcpPorts, runModuleExport } from "./runtime.js";
 import { runCliProcess, type CliProcessPorts } from "./process.js";
 
 const projectRoot = path.resolve(process.env.VISUALBRIDGE_WORKSPACE ?? process.cwd());
-const mcp = await createV2McpPorts({
+const mcp = await createMcpPorts({
   projectRoot,
   ...(process.env.VISUALBRIDGE_PROJECT_FILE === undefined ? {} : { projectFileName: process.env.VISUALBRIDGE_PROJECT_FILE }),
 });
 
 const ports: CliProcessPorts = {
   mcp,
-  exportModule: runV2ModuleExport,
+  exportModule: runModuleExport,
 };
 
 try {

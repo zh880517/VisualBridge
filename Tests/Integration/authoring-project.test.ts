@@ -3,7 +3,7 @@ import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { openFileProjectRuntime, runLifecycle } from "@visualbridge/host-composition-v2";
+import { openFileProjectRuntime, runLifecycle } from "@visualbridge/host-composition";
 
 const fixture = path.resolve("Tools/TestSupport/fixtures/EntitySemanticProject");
 

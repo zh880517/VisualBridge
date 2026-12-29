@@ -5,7 +5,7 @@ using System.Linq;
 namespace VisualBridge.Editor.Tests
 {
     /// <summary>
-    /// Project File v2 的测试构造器：集中 formatVersion、externRoot、modules 与 tableLayout 的新位置，避免每个
+    /// Project File 的测试构造器：集中 formatVersion、externRoot、modules 与 tableLayout 的位置，避免每个
     /// EditMode fixture 各写一份容易漂移的内联字符串。
     /// </summary>
     internal static class VisualBridgeProjectFixture

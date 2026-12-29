@@ -1,10 +1,10 @@
 import { structuredAuthoring } from "./authoring.js";
 export { structuredAuthoring };
-import type { JsonObject, JsonValue } from "@visualbridge/contracts-v2";
-import type { DocumentCodec, DocumentType } from "@visualbridge/domain-v2";
-import { err, ok, parseDocumentTypeId, parseStableId, type Result, type StableId } from "@visualbridge/kernel-v2";
-import type { FieldDefinition, FieldValues } from "@visualbridge/form-module-v2";
-import { schemaIssues } from "@visualbridge/form-module-v2";
+import type { JsonObject, JsonValue } from "@visualbridge/contracts";
+import type { DocumentCodec, DocumentType } from "@visualbridge/domain";
+import { err, ok, parseDocumentTypeId, parseStableId, type Result, type StableId } from "@visualbridge/kernel";
+import type { FieldDefinition, FieldValues } from "@visualbridge/form-module";
+import { schemaIssues } from "@visualbridge/form-module";
 
 export interface StructuredDocument {
   readonly id: StableId;
@@ -65,7 +65,7 @@ export const createStructuredDocumentType = (typeId: string): DocumentType<Struc
 export type StructuredFieldCatalog = readonly FieldDefinition[];
 export * from "./editor.js";
 
-import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain-v2";
+import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain";
 
 const baseStructuredModule: DomainModule = {
   manifest: { id: "visualbridge.structured", editor: "structured", apiVersion: 2 },

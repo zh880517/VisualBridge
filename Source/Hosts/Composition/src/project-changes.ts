@@ -1,9 +1,9 @@
 import path from "node:path";
 import { readFile, stat } from "node:fs/promises";
-import type { VisualBridgeAuthoringContracts as Wire } from "@visualbridge/contracts-v2/generated";
-import { inspectModel, matchesReference, resolveCandidates, rewriteModel, type Identity, type Occurrence, type Scalar, type Selector, type Model } from "@visualbridge/domain-v2";
-import { missing, projectFilePath, sha256, withProjectLock, ProjectConflict, type Change } from "@visualbridge/adapters-v2";
-import { requireSchema } from "@visualbridge/form-module-v2";
+import type { VisualBridgeAuthoringContracts as Wire } from "@visualbridge/contracts/generated";
+import { inspectModel, matchesReference, resolveCandidates, rewriteModel, type Identity, type Occurrence, type Scalar, type Selector, type Model } from "@visualbridge/domain";
+import { missing, projectFilePath, sha256, withProjectLock, ProjectConflict, type Change } from "@visualbridge/adapters";
+import { requireSchema } from "@visualbridge/form-module";
 import { canonical, dependencies, editModel, indexProject, InvalidEdit, openAuthoringProject, readCatalogs, select,
   type ProjectIndex, type IndexedSource, type Diagnostic } from "./authoring-project.js";
 

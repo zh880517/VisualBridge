@@ -1,5 +1,5 @@
-import type { JsonObject } from "@visualbridge/contracts-v2";
-import type { StableId } from "@visualbridge/kernel-v2";
+import type { JsonObject } from "@visualbridge/contracts";
+import type { StableId } from "@visualbridge/kernel";
 
 export interface GraphPosition {
   readonly x: number;

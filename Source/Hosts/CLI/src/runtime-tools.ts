@@ -1,9 +1,9 @@
 import path from "node:path";
-import type { JsonObject } from "@visualbridge/contracts-v2";
-import type { McpToolResponse } from "@visualbridge/mcp-host-v2";
+import type { JsonObject } from "@visualbridge/contracts";
+import type { McpToolResponse } from "@visualbridge/mcp-host";
 import {
   checkRuntimeDrift, discoverProjects, discoverRuntimes, RuntimeConnection, RuntimeFailure, sourceMappings,
-} from "@visualbridge/adapters-v2";
+} from "@visualbridge/adapters";
 
 export interface RuntimeToolsOptions {
   readonly discoveryDirectory?: string;

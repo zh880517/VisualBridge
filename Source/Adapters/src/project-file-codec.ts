@@ -8,7 +8,7 @@ import {
   type ProjectFileParseResult,
   type ProviderDefinition,
   type TypeMetadataReference,
-} from "@visualbridge/domain-v2";
+} from "@visualbridge/domain";
 import {
   parseContentHash,
   parseDocumentTypeId,
@@ -18,7 +18,7 @@ import {
   type DocumentTypeId,
   type ProjectId,
   type SourcePath,
-} from "@visualbridge/kernel-v2";
+} from "@visualbridge/kernel";
 
 type RecordValue = Record<string, unknown>;
 

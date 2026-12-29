@@ -1,4 +1,4 @@
-# V2 Unity 契约适配
+# Unity 契约适配
 
 关键词 `VisualBridge.Runtime`、`VisualBridge.Editor`、`VisualBridgeProtocolContracts`、`Editor Bridge`、`Runtime Bridge`、`Integration Profile`、`Catalog Compiler`
 

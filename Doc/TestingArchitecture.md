@@ -6,14 +6,14 @@
 
 | 目录 | 作用 | 运行入口 |
 | --- | --- | --- |
-| `Tests/Unit` | Kernel、Domain、Application、模块语义和 Project codec 测试 | `npm run test:v2` |
-| `Tests/Integration` | Authoring Project、文件适配器和跨层事务测试 | `npm run test:v2` |
-| `Tests/Host` | Host 边界、MCP、CLI、VS Code 和运行时宿主测试 | `npm run test:v2` |
+| `Tests/Unit` | Kernel、Domain、Application、模块语义和 Project codec 测试 | `npm run test` |
+| `Tests/Integration` | Authoring Project、文件适配器和跨层事务测试 | `npm run test` |
+| `Tests/Host` | Host 边界、MCP、CLI、VS Code 和运行时宿主测试 | `npm run test` |
 | `Tests/Host/VSCode/host` | Trusted、Restricted 和 installed Extension Host 测试 | `npm run test:vscode:host`、`npm run test:vscode:cli` |
 | `Tests/Host/VSCode/e2e` | 真实 Unity Editor、Editor Bridge 和 Runtime Bridge Extension Host 套件 | `npm run test:bridge-e2e`、`npm run test:runtime-e2e` |
 | `Tests/Host/VSCode/support` | VS Code E2E 运行器共享辅助代码 | 由对应测试入口间接调用 |
-| `Tools/LargeCorpus/test` | 确定性大工程语料和增量构建测试 | `npm run test:v2` |
-| `Tools/ModulePackaging/test` | 模块 bundle 打包和加载测试 | `npm run test:v2` |
+| `Tools/LargeCorpus/test` | 确定性大工程语料和增量构建测试 | `npm run test` |
+| `Tools/ModulePackaging/test` | 模块 bundle 打包和加载测试 | `npm run test` |
 | `Tools/ProtocolContract/test` | 协议契约分配与生成校验输入 | `npm run test:protocol` |
 | `Tools/TestSupport/fixtures` | 跨工作区共享的自动化输入夹具 | 由各测试入口复制或读取 |
 | `UnityProject/Assets/VisualBridgePackageTests/Editor` | Unity Package EditMode 测试 | Unity batchmode EditMode |

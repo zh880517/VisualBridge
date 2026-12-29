@@ -124,7 +124,7 @@ export async function verifyCorpusManifest(rootPath, manifest) {
  */
 export async function loadCorpusValidation(rootPath, manifest) {
   await verifyCorpusManifest(rootPath, manifest);
-  const { openFileProjectRuntime } = await import("@visualbridge/host-composition-v2");
+  const { openFileProjectRuntime } = await import("@visualbridge/host-composition");
   const runtime = await openFileProjectRuntime({ projectRoot: rootPath });
   const documentTypes = new Map(runtime.project.documentTypes.map((documentType) => [classifyDocumentType(documentType.editor), documentType]));
   return Object.freeze({

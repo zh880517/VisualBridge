@@ -1,4 +1,4 @@
-import type { ContentHash, DocumentId, DocumentTypeId, SourcePath } from "@visualbridge/kernel-v2";
+import type { ContentHash, DocumentId, DocumentTypeId, SourcePath } from "@visualbridge/kernel";
 
 export interface EditorDocumentSnapshot<TDocument> {
   readonly documentId: DocumentId;

@@ -77,15 +77,15 @@ function parseArgs(values) {
 
 function createSourcePackagePlugin(root) {
   const packages = new Map([
-    ["@visualbridge/contracts-v2", ["Source", "Contracts"]],
-    ["@visualbridge/kernel-v2", ["Source", "Kernel"]],
-    ["@visualbridge/domain-v2", ["Source", "Domain"]],
-    ["@visualbridge/ui-v2", ["Source", "UI"]],
-    ["@visualbridge/form-module-v2", ["Source", "Modules", "Shared", "Form"]],
-    ["@visualbridge/graph-module-v2", ["Source", "Modules", "Graph"]],
-    ["@visualbridge/entity-module-v2", ["Source", "Modules", "Entity"]],
-    ["@visualbridge/structured-module-v2", ["Source", "Modules", "Structured"]],
-    ["@visualbridge/table-module-v2", ["Source", "Modules", "Table"]],
+    ["@visualbridge/contracts", ["Source", "Contracts"]],
+    ["@visualbridge/kernel", ["Source", "Kernel"]],
+    ["@visualbridge/domain", ["Source", "Domain"]],
+    ["@visualbridge/ui", ["Source", "UI"]],
+    ["@visualbridge/form-module", ["Source", "Modules", "Shared", "Form"]],
+    ["@visualbridge/graph-module", ["Source", "Modules", "Graph"]],
+    ["@visualbridge/entity-module", ["Source", "Modules", "Entity"]],
+    ["@visualbridge/structured-module", ["Source", "Modules", "Structured"]],
+    ["@visualbridge/table-module", ["Source", "Modules", "Table"]],
   ]);
   return {
     name: "visualbridge-source-packages",

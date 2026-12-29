@@ -3,7 +3,7 @@ import type { DocumentType } from "./document.js";
 export type ModuleEditor = "graph" | "entity" | "structured" | "table";
 
 /**
- * V2 领域模块的稳定导出契约。
+ * Current 领域模块的稳定导出契约。
  *
  * 模块只暴露 manifest 和 DocumentType 工厂。宿主不依赖模块内部的 codec、Operation 或 UI 实现，
  * 也不通过动态 require 发现模块。发布包可以把同一份模块导出编译成 bundle，而组合根仍然只消费此接口。

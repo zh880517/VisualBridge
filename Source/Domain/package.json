@@ -1,10 +1,10 @@
 {
-  "name": "@visualbridge/domain-v2",
+  "name": "@visualbridge/domain",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@visualbridge/kernel-v2": "*"
+    "@visualbridge/kernel": "*"
   },
   "exports": {
     ".": {

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import ExcelJS from "exceljs";
-import type { VisualBridgeTableCatalog as Catalog } from "@visualbridge/contracts-v2/generated";
-import { aliasIndex, AuthoringError, rejectNewIssues, rejectOperation, requireItem, requireSchema } from "@visualbridge/form-module-v2";
-import { ok } from "@visualbridge/kernel-v2";
+import type { VisualBridgeTableCatalog as Catalog } from "@visualbridge/contracts/generated";
+import { aliasIndex, AuthoringError, rejectNewIssues, rejectOperation, requireItem, requireSchema } from "@visualbridge/form-module";
+import { ok } from "@visualbridge/kernel";
 import { csvGrid, encodeCell, quoteCell, type Grid } from "./cells.js";
 import { mutateSheet, resolveRows, sheetData, sheetType, type SemanticTable, type TableLayout, type TableSheet } from "./sheets.js";
 

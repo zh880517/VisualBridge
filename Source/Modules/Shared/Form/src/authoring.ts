@@ -1,7 +1,7 @@
-import type { JsonObject, JsonValue } from "@visualbridge/contracts-v2";
-import type { VisualBridgeEntityCatalog as Catalog } from "@visualbridge/contracts-v2/generated";
-import type { DocumentType, OperationRejection } from "@visualbridge/domain-v2";
-import { err, ok, parseDocumentTypeId } from "@visualbridge/kernel-v2";
+import type { JsonObject, JsonValue } from "@visualbridge/contracts";
+import type { VisualBridgeEntityCatalog as Catalog } from "@visualbridge/contracts/generated";
+import type { DocumentType, OperationRejection } from "@visualbridge/domain";
+import { err, ok, parseDocumentTypeId } from "@visualbridge/kernel";
 import { AuthoringError, requireSchema, schemaIssues, type SemanticIssue } from "./schema.js";
 
 export type Field = Catalog.Field;

@@ -1,23 +1,23 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { McpApplicationPorts, McpToolResponse } from "@visualbridge/mcp-host-v2";
-import type { JsonObject } from "@visualbridge/contracts-v2";
+import type { McpApplicationPorts, McpToolResponse } from "@visualbridge/mcp-host";
+import type { JsonObject } from "@visualbridge/contracts";
 import type { CliExportRequest, CliExportResult } from "./process.js";
-import { LifecycleCommandHandler } from "@visualbridge/application-v2";
-import { openFileProjectRuntime } from "@visualbridge/host-composition-v2";
-import { indexProject, runLifecycle, runRefactor } from "@visualbridge/host-composition-v2";
-import { FileLifecycleStore } from "@visualbridge/adapters-v2";
-import { parseDocumentId, parseDocumentTypeId, parseProjectId, parseSourcePath } from "@visualbridge/kernel-v2";
-import { OpenDocumentHandler, SaveDocumentHandler } from "@visualbridge/application-v2";
+import { LifecycleCommandHandler } from "@visualbridge/application";
+import { openFileProjectRuntime } from "@visualbridge/host-composition";
+import { indexProject, runLifecycle, runRefactor } from "@visualbridge/host-composition";
+import { FileLifecycleStore } from "@visualbridge/adapters";
+import { parseDocumentId, parseDocumentTypeId, parseProjectId, parseSourcePath } from "@visualbridge/kernel";
+import { OpenDocumentHandler, SaveDocumentHandler } from "@visualbridge/application";
 import { executeRuntime as executeRuntimeTool } from "./runtime-tools.js";
 
-export interface V2McpRuntimeOptions {
+export interface McpRuntimeOptions {
   readonly projectRoot: string;
   readonly projectFileName?: string;
 }
 
-export async function runV2ModuleExport(request: CliExportRequest): Promise<CliExportResult> {
+export async function runModuleExport(request: CliExportRequest): Promise<CliExportResult> {
   const projectRoot = path.dirname(path.resolve(request.projectFilePath));
   const runtime = await openFileProjectRuntime({ projectRoot, projectFileName: path.basename(request.projectFilePath) });
   const definition = runtime.project.modules.find((entry) => entry.id === request.moduleId);
@@ -45,12 +45,12 @@ export async function runV2ModuleExport(request: CliExportRequest): Promise<CliE
 }
 
 /**
- * 组合 V2 Application 端口。
+ * 组合 Application 端口。
  *
- * 这里故意只处理已经进入 V2 契约的 Project、Document 和 Lifecycle 请求。Catalog、Reference、
- * Refactor 与 Runtime 端口必须由对应 Application 服务接入后才会暴露，避免把旧宿主实现偷偷带入 V2。
+ * 这里故意只处理已经进入 正式契约的 Project、Document 和 Lifecycle 请求。Catalog、Reference、
+ * Refactor 与 Runtime 端口必须由对应 Application 服务接入后才会暴露，避免把旧宿主实现偷偷带入 Current。
  */
-export async function createV2McpPorts(options: V2McpRuntimeOptions): Promise<McpApplicationPorts> {
+export async function createMcpPorts(options: McpRuntimeOptions): Promise<McpApplicationPorts> {
   const runtimes = new Map<string, Awaited<ReturnType<typeof openFileProjectRuntime>>>();
   const runtimeFor = async (input: JsonObject): Promise<Awaited<ReturnType<typeof openFileProjectRuntime>>> => {
     const projectFile = typeof input.projectFile === "string" ? input.projectFile : options.projectFileName ?? "VisualBridge.vbproject";
@@ -372,10 +372,10 @@ async function executeElementLifecycle(input: JsonObject, runtime: Awaited<Retur
   return success({ projectFile: input.projectFile as never, previewHash, operation: rawOperation as never, mutations: [{ kind: "replace", source: sourcePath.value, target: sourcePath.value }] as never }, "applied");
 }
 
-function normalizeLifecycleOperation(input: object, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): import("@visualbridge/domain-v2").LifecycleOperation | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } } {
+function normalizeLifecycleOperation(input: object, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): import("@visualbridge/domain").LifecycleOperation | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } } {
   const value = input as Record<string, unknown>;
   const kind = value.kind;
-  const selector = (entry: unknown): import("@visualbridge/domain-v2").LifecycleTarget => {
+  const selector = (entry: unknown): import("@visualbridge/domain").LifecycleTarget => {
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error("Lifecycle selector must be an object.");
     const item = entry as Record<string, unknown>;
     const projectId = parseProjectId(stringValue(item.projectId, "operation.projectId"));
@@ -410,7 +410,7 @@ function normalizeLifecycleOperation(input: object, runtime: Awaited<ReturnType<
   }
 }
 
-async function lifecycleEnvelope(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, plan: import("@visualbridge/domain-v2").LifecyclePlan): Promise<Record<string, unknown>> {
+async function lifecycleEnvelope(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, plan: import("@visualbridge/domain").LifecyclePlan): Promise<Record<string, unknown>> {
   const baseHashes = await lifecycleBaseHashes(runtime, plan.operation);
   const dependencies = await lifecycleDependencies(runtime, baseHashes);
   const planPayload = JSON.stringify({ operation: plan.operation, mutations: plan.mutations, baseHashes, dependencies });
@@ -424,7 +424,7 @@ async function lifecycleEnvelope(input: JsonObject, runtime: Awaited<ReturnType<
   };
 }
 
-async function lifecycleBaseHashes(runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, operation: import("@visualbridge/domain-v2").LifecycleOperation): Promise<Record<string, string>> {
+async function lifecycleBaseHashes(runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, operation: import("@visualbridge/domain").LifecycleOperation): Promise<Record<string, string>> {
   if (operation.kind === "create") return {};
   const source = resolveWithin(runtime.projectRoot, operation.source.path);
   return { [operation.source.path]: hashBytes(await readFile(source)) };

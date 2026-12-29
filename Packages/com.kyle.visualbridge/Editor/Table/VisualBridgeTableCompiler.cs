@@ -68,7 +68,7 @@ namespace VisualBridge.Editor
         private const string ManifestKind = "visualbridge.table.compileManifest";
         // 独立于 Structured/Entity 的 manifest，各编译器不得互相覆盖托管清单。
         private const string ManifestFileName = "manifest.table.json";
-        // Project File v2 把工程级行布局放在该模块的 options 里，Table Compiler 是它的唯一读者。
+            // Project File 把工程级行布局放在该模块的 options 里，Table Compiler 是它的唯一读者。
         private const string TableModuleId = "visualbridge.table";
         private const string TableLayoutOption = "tableLayout";
 

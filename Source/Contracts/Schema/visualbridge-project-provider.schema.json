@@ -1136,5 +1136,5 @@
       "$ref": "#/$defs/providerResponse"
     }
   ],
-  "title": "VisualBridge Project Provider V2 JSON-RPC message"
+  "title": "VisualBridge Project Provider Current JSON-RPC message"
 }

@@ -315,7 +315,7 @@ Entity 的完整生命周期使用共享 [`DocumentLifecycle.md`](DocumentLifecy
 
 Component Safe Delete 的 target 固定为 `{ "kind": "entity.component", "componentId": "..." }`，并与完整 source selector 一起提交；Document Delete 使用 `{ "kind": "document" }`。`componentId` 必须来自当前语义文档，不能传 Component Type ID、标题或菜单路径。
 
-## MCP V2 映射
+## MCP 映射
 
 Entity 不定义专用顶层 Tool。`visualbridge_catalog` 读取或搜索 Component Group、Entity Type 和 Component Type；Component Type 搜索可通过 `selector.entityTypeId` 应用当前 Entity Type 的 Group 限制。`visualbridge_document` 读取、搜索或校验由 Project Registry 声明的任意扩展名 Entity 文件；搜索结果包含 Entity、Component 和递归字段路径。`visualbridge_apply_operations` 接收有序非空 Entity Operation 数组以及读取返回的精确 `baseHash`。
 

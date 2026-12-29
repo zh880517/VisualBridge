@@ -385,7 +385,7 @@ ActionEditor 扩展不应复制 VisualBridge monorepo 或 `node_modules`，也�
 
 ```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
-  "@visualbridge/module-sdk": "git+https://example.com/Products/SDK/Module.git#v2.0.0"
+  "@visualbridge/module-sdk": "git+https://example.com/Products/SDK/Module.git#2.0.0"
 }
 ```
 

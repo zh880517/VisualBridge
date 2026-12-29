@@ -10,7 +10,7 @@ import { createEditorWebviewHtml } from "../../Source/UI/dist/index.js";
 
 const okResponse = (name: string) => ({ contractVersion: 2 as const, status: "ok" as const, data: { name } });
 
-test("MCP router exposes the eight stable V2 tools and rejects unknown names", async () => {
+test("MCP router exposes the eight stable Current tools and rejects unknown names", async () => {
   const ports = Object.fromEntries(mcpToolNames.map((name) => [name, { execute: async () => okResponse(name) }])) as McpApplicationPorts;
   const router = new McpToolRouter(ports);
   const accepted = await router.execute({ name: "visualbridge_document", input: { action: "read" } });
@@ -71,7 +71,7 @@ test("VS Code host rejects stale message sources and changed editor routes", () 
   assert.equal(isCurrentEditorRoute(before, after), false);
 });
 
-test("V2 editor Webview keeps the message token and uses the editable shell without textarea", () => {
+test("Current editor Webview keeps the message token and uses the editable shell without textarea", () => {
   const html = createEditorWebviewHtml(7, "token-7", "nonce-7");
   assert.doesNotMatch(html, /<textarea/u);
   assert.match(html, /contenteditable="true"/u);

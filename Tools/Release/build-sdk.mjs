@@ -21,7 +21,7 @@ for (const name of ["Kernel/index", "Kernel/identity", "Kernel/diagnostic", "Ker
   const [folder, stem] = name.split("/");
   for (const extension of [".js", ".d.ts"]) {
     const source = await readFile(path.join(root, "Source", folder, "dist", stem + extension), "utf8");
-    const content = source.replaceAll("@visualbridge/kernel-v2", "../Kernel/index.js").replace(/\/\/# sourceMappingURL=.*/g, "");
+    const content = source.replaceAll("@visualbridge/kernel", "../Kernel/index.js").replace(/\/\/# sourceMappingURL=.*/g, "");
     if (content.includes("@visualbridge/")) throw new Error("SDK 存在未打包依赖 " + name);
     files[name + extension] = content.trimEnd() + "\n";
   }

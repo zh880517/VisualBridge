@@ -1,5 +1,5 @@
-import type { VisualBridgeGraph as Model, VisualBridgeGraphCatalog as Catalog } from "@visualbridge/contracts-v2/generated";
-import { aliasIndex, validateProperties, validateValue, type SemanticIssue } from "@visualbridge/form-module-v2";
+import type { VisualBridgeGraph as Model, VisualBridgeGraphCatalog as Catalog } from "@visualbridge/contracts/generated";
+import { aliasIndex, validateProperties, validateValue, type SemanticIssue } from "@visualbridge/form-module";
 
 type Port = (Catalog.DynamicPortTemplate | Model.InterfacePort) & { readonly lock?: string };
 

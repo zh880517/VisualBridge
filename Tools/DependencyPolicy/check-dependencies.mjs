@@ -42,7 +42,7 @@ for (const legacyPath of ["Src", "Extensions"]) {
 }
 
 if (errors.length > 0) throw new Error(`Dependency policy failed:\n${errors.map((error) => `- ${error}`).join("\n")}`);
-console.log(`[dependency-policy] V2 workspace graph is valid (${workspacePaths.length} private packages).`);
+console.log(`[dependency-policy] Current workspace graph is valid (${workspacePaths.length} private packages).`);
 
 function assertEqual(label, actual, expected) {
   if (actual !== expected) errors.push(`${label} expected '${String(expected)}', found '${String(actual)}'.`);

@@ -1,5 +1,5 @@
-import type { McpApplicationPorts } from "@visualbridge/mcp-host-v2";
-import { serveMcpStdio } from "@visualbridge/mcp-host-v2/stdio";
+import type { McpApplicationPorts } from "@visualbridge/mcp-host";
+import { serveMcpStdio } from "@visualbridge/mcp-host/stdio";
 
 export interface CliExportRequest {
   readonly projectFilePath: string;

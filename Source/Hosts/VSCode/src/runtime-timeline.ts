@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { decodeRuntimeMessage, type RuntimeFrame, type RuntimeMessage } from "@visualbridge/adapters-v2";
+import { decodeRuntimeMessage, type RuntimeFrame, type RuntimeMessage } from "@visualbridge/adapters";
 
 interface Argument { readonly tag: number; readonly value: unknown; readonly type: string; readonly name?: string }
 interface Parameter { tag: number; name: string; declaredType: string; wireType: string; optional: boolean }

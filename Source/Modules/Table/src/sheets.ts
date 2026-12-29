@@ -1,9 +1,9 @@
-import type { JsonObject, JsonValue } from "@visualbridge/contracts-v2";
-import type { VisualBridgeTableCatalog as Catalog, VisualBridgeAuthoringContracts as Wire } from "@visualbridge/contracts-v2/generated";
+import type { JsonObject, JsonValue } from "@visualbridge/contracts";
+import type { VisualBridgeTableCatalog as Catalog, VisualBridgeAuthoringContracts as Wire } from "@visualbridge/contracts/generated";
 import {
   aliasIndex, AuthoringError, checkedIndex, defaults, requireItem, requireSchema,
   validateProperties, setField, type SemanticIssue,
-} from "@visualbridge/form-module-v2";
+} from "@visualbridge/form-module";
 import { decodeCell, type Grid } from "./cells.js";
 
 export interface TableLayout { readonly nameKeyRow: number; readonly dataStartRow: number }

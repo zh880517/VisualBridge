@@ -2,17 +2,17 @@ import { EventEmitter } from "node:events";
 import {
   RuntimeConnection, RuntimeFailure, discoverRuntimes, snapshotDocuments, sourceMappings,
   type RuntimeInstance, type RuntimeFrame, type RuntimeWelcome, type RuntimeDocument,
-} from "@visualbridge/adapters-v2";
+} from "@visualbridge/adapters";
 import { RuntimeRecording, readRecording } from "./runtime-recording.js";
 import { RuntimeTimeline, type DebugContracts, type DebugQuery } from "./runtime-timeline.js";
 
-export type { RuntimeInstance, RuntimeWelcome as RuntimeBridgeWelcome } from "@visualbridge/adapters-v2";
+export type { RuntimeInstance, RuntimeWelcome as RuntimeBridgeWelcome } from "@visualbridge/adapters";
 export type { RuntimeRecordingFooter } from "./runtime-recording.js";
 export type { RuntimeDebugTimelineRecord } from "./runtime-timeline.js";
 
 const detail = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export class V2RuntimeBridgeService {
+export class RuntimeBridgeService {
   private connection: RuntimeConnection | undefined;
   private sdk: DebugContracts | null = null;
   private live = new RuntimeTimeline();

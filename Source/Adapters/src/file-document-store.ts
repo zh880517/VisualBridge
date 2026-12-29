@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { DocumentBytes, DocumentSourceReader, DocumentSourceWriter } from "@visualbridge/application-v2";
-import { parseContentHash, type ContentHash, type ProjectId, type SourcePath } from "@visualbridge/kernel-v2";
+import type { DocumentBytes, DocumentSourceReader, DocumentSourceWriter } from "@visualbridge/application";
+import { parseContentHash, type ContentHash, type ProjectId, type SourcePath } from "@visualbridge/kernel";
 
 export class SourceConflictError extends Error {
   public constructor(message: string) {

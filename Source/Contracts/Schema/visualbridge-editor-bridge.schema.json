@@ -442,5 +442,5 @@
       "$ref": "#/$defs/debugEnabledMessage"
     }
   ],
-  "title": "VisualBridge Editor Bridge V2"
+  "title": "VisualBridge Editor Bridge Current"
 }

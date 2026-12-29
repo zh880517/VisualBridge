@@ -419,7 +419,7 @@ function parserDefinition(marker) {
 
 async function runProductionParser(definition, text, document) {
   if (definition.target === "catalog" || definition.target === "source") {
-    const { parseCatalog, requireSchema } = await import("@visualbridge/form-module-v2");
+    const { parseCatalog, requireSchema } = await import("@visualbridge/form-module");
     const parsed = definition.target === "catalog"
       ? parseCatalog(definition.editor, text)
       : requireSchema("catalog-source", JSON.parse(text));
@@ -439,7 +439,7 @@ async function runProductionParser(definition, text, document) {
     parserModules.set("bundles", module);
   }
   const bundlePath = path.join(repositoryRoot, "Products", "Modules", `${definition.editor}.vbmodule.js`);
-  const bundle = await module.loadV2ModuleBundle(bundlePath);
+  const bundle = await module.loadModuleBundle(bundlePath);
   const type = bundle.createDocumentType(`documentation.${definition.editor}`);
   const decoded = type.codec.decode({ sourcePath: document.replaceAll("\\", "/"), text });
   return decoded.ok ? { success: true, diagnostics: [] } : { success: false, issues: decoded.error };

@@ -193,7 +193,7 @@ namespace VisualBridge.Editor
                 new[] { "formatVersion", "documentId", "rootGraphId", "graphs" });
             if (root["formatVersion"].Type != JTokenType.Integer || root["formatVersion"].Value<long>() != 3)
             {
-                // 编译器 V1 只接受 Graph V3；V2 文档报 unsupportedVersion。
+            // 编译器只接受 Graph V3，其它文档版本报 unsupportedVersion。
                 throw Error("compile.documentUnsupportedVersion", routed.RelativePath + ".formatVersion", "Expected integer formatVersion 3.");
             }
 

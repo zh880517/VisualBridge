@@ -1,6 +1,6 @@
-# V2 契约与生成闭环
+# 契约与生成闭环
 
-关键词 `@visualbridge/contracts-v2`、`Source/Contracts/Schema`、`visualbridge-editor-bridge`、`visualbridge-runtime-bridge`、`contracts.d.ts`、`VisualBridgeProtocolContracts.g.cs`
+关键词 `@visualbridge/contracts`、`Source/Contracts/Schema`、`visualbridge-editor-bridge`、`visualbridge-runtime-bridge`、`contracts.d.ts`、`VisualBridgeProtocolContracts.g.cs`
 
 入口是 `Source/Contracts/src/index.ts` 与 `Tools/ProtocolContract/scripts/generate.mjs`。
 
@@ -8,7 +8,7 @@
 
 产物分为 TypeScript declarations、C# wire/data bags、Schema index 和校验元数据。生成物进入 `Products/Generated`，包发布前再由发布脚本选择性打包到宿主与 UPM 包。
 
-验证使用 `npm run generate:protocol`、`npm run check:protocol`、`npm run check:v2` 和 `npm run test:v2`。Schema 字节、生成结果和跨语言字段必须保持确定性。
+验证使用 `npm run generate:protocol`、`npm run check:protocol`、`npm run check` 和 `npm run test`。Schema 字节、生成结果和跨语言字段必须保持确定性。
 
 ## 所有权
 

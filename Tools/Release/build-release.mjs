@@ -30,16 +30,16 @@ try {
   }, null, 2) + "\n", "utf8");
 
   await runNode(path.join(repositoryRoot, "Tools", "Release", "generate-manifest.mjs"), ["--version", version, "--output", outputRoot], repositoryRoot);
-  console.log(`[release:v2] VSIX ${path.relative(repositoryRoot, vsixPath)}`);
-  console.log(`[release:v2] Unity package ${path.relative(repositoryRoot, unityPackagePath)}`);
-  console.log(`[release:v2] manifest ${path.relative(repositoryRoot, path.join(outputRoot, "visualbridge-release.json"))}`);
+  console.log(`[release] VSIX ${path.relative(repositoryRoot, vsixPath)}`);
+  console.log(`[release] Unity package ${path.relative(repositoryRoot, unityPackagePath)}`);
+  console.log(`[release] manifest ${path.relative(repositoryRoot, path.join(outputRoot, "visualbridge-release.json"))}`);
 } finally {
   await rm(temporaryRoot, { recursive: true, force: true });
 }
 
 async function packageVscodeExtension(releaseVersion, temporaryDirectory) {
   const sourceRoot = path.join(repositoryRoot, "Source", "Hosts", "VSCode");
-  await assertFile(path.join(sourceRoot, "dist", "extension.cjs"), "V2 VS Code host is not built. Run npm run build:v2 first.");
+  await assertFile(path.join(sourceRoot, "dist", "extension.cjs"), "VS Code host is not built. Run the platform build first.");
   const stagingRoot = path.join(temporaryDirectory, "visualbridge-vscode");
   await mkdir(stagingRoot, { recursive: true });
   await stageExtension(stagingRoot, releaseVersion);

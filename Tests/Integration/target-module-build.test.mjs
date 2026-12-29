@@ -24,7 +24,7 @@ test("目标项目从源码包和 Builder 编译内置模块并合入项目扩�
   const entries = path.join(sourceRoot, "entries");
   await cp(path.join(sourceRoot, "Tools", "ModulePackaging", "entries"), entries, { recursive: true });
   await writeFile(path.join(entries, "graph.ts"), `
-import { createGraphModule } from "@visualbridge/graph-module-v2";
+import { createGraphModule } from "@visualbridge/graph-module";
 const extension = { id: "target.graph.extension", editor: "graph", apply: (base) => ({ ...base }) };
 const module = createGraphModule([extension]);
 export const manifest = module.manifest;

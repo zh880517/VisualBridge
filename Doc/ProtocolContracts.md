@@ -4,7 +4,7 @@
 
 本文冻结公开 Authoring 协议、Unity 四领域 offline Export/Compile 使用的 Integration Profile 契约、Editor Bridge 的本机消息与 discovery 契约，以及 Runtime Bridge 连接层 v4 的本机发现记录、消息与调试租约契约。平台 `Source/Contracts/Schema` 与领域模块 `Source/Modules/*/schema` 中的 17 份 JSON Schema 是跨进程、跨语言传输结构的单一事实来源；`Source/Contracts/contract-manifest.json` 是版本、C# 生成闭包、Hash 域、游标上限、状态和错误码的机器可检查登记表。
 
-当前冻结范围包括：通用 primitive、Project/Catalog/Document、Graph/Entity/Structured/Table Operation、Reference、Reference Refactor、Document Lifecycle、Project Transaction 的公开输入/结果、Project Provider V2、八个 MCP Tool 的输入/输出、Unity Integration Profile V1、Editor Bridge 的统一 v4 hello/welcome 握手、open/reveal 请求、response/error 消息与 per-window discovery 记录，以及 Runtime Bridge v4 的本机发现记录与消息契约。Unity Compiler 派生产物和 mapping/manifest 当前是 Editor 内部格式，不是公开跨语言 Schema；WebSocket 不在本协议中，断点/调用栈/变量求值等执行级 Debug 语义经项目方裁定不进入协议（只观察、不做断点），重开条件见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) §18.3。Editor Bridge 不复用 stdio MCP Tool envelope，其传输选型与信任边界见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 12 章。
+当前冻结范围包括：通用 primitive、Project/Catalog/Document、Graph/Entity/Structured/Table Operation、Reference、Reference Refactor、Document Lifecycle、Project Transaction 的公开输入/结果、Project Provider、八个 MCP Tool 的输入/输出、Unity Integration Profile V1、Editor Bridge 的统一 v4 hello/welcome 握手、open/reveal 请求、response/error 消息与 per-window discovery 记录，以及 Runtime Bridge v4 的本机发现记录与消息契约。Unity Compiler 派生产物和 mapping/manifest 当前是 Editor 内部格式，不是公开跨语言 Schema；WebSocket 不在本协议中，断点/调用栈/变量求值等执行级 Debug 语义经项目方裁定不进入协议（只观察、不做断点），重开条件见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) §18.3。Editor Bridge 不复用 stdio MCP Tool envelope，其传输选型与信任边界见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 12 章。
 
 Project Transaction 的 journal 与 lock 文件是 Node Host 私有的持久恢复格式，不是公开跨语言消息。它们仍登记版本并接受实现一致性检查，恢复语义见 [ProjectTransaction.md](ProjectTransaction.md)。当前 C# contract 与 TypeScript contract 由同一 Schema/manifest 确定性生成；Unity 的 Profile、Project、Catalog 和 Document 消费者先读取 `JObject` 并执行严格语义 validator，不能把生成 DTO 当成 validator。
 
@@ -41,8 +41,8 @@ Source/Contracts/contract-manifest.json
 | Schema | 对外契约与权威实现 |
 | --- | --- |
 | `visualbridge-primitives` | Stable ID、路径、Hash、JSON value 等跨域 primitive。 |
-| `visualbridge-project` | Project File v2（`modules`、Document Type 与任意后缀路由）；语义权威在 Core Project Registry。 |
-| `visualbridge-project-provider` | 受信 Project Provider V2 JSON-RPC 请求、响应与分页。 |
+| `visualbridge-project` | Project File（`modules`、Document Type 与任意后缀路由）；语义权威在 Core Project Registry。 |
+| `visualbridge-project-provider` | 受信 Project Provider JSON-RPC 请求、响应与分页。 |
 | `visualbridge-catalog-source` | Catalog Source、source hash 和来源清单。 |
 | `visualbridge-graph-catalog` / `visualbridge-graph` | Graph Catalog V4、Graph Document V3 与 GraphOperation。 |
 | `visualbridge-entity-catalog` / `visualbridge-entity` | Entity Catalog/Document V1 与 EntityOperation。 |
@@ -93,12 +93,12 @@ Apply 必须提交完整 physical target/base manifest 和 dependency manifest�
 
 - 普通 MCP Project/Catalog/Document 游标最长 256 字符。
 - MCP Reference 外层游标最长 262,144 字符，用于安全封装 Provider continuation。
-- Project Provider V2 continuation 最长 16,384 字符。
+- Project Provider continuation 最长 16,384 字符。
 - Reference Search 每页最多 200；Document 搜索每页最多 1,000。
 
 `cursor.invalid` 表示 token 结构或 continuation 非法；`cursor.queryMismatch` 表示 query/kind/target 与签发时不同；`cursor.snapshotChanged` 表示 Project、Catalog、Provider entry、Provider instance/process generation 或 Provider `snapshotHash` 改变；`cursor.outOfRange` 只属于普通 offset 型 MCP 分页，不是 Provider Reference Search 状态。
 
-Provider V2 的 `reference/search` 后续页必须同时携带 `cursor` 与上一页 `snapshotHash`。每个成功页都返回稳定 `snapshotHash`，即使没有 `nextCursor` 也必须合法并与前页一致。候选按统一稳定 comparator 严格递增；下一页的每个候选都必须大于上一页边界。Provider 进程重启、entry bytes 改变、候选快照改变或旧 cursor 重放均返回 `cursor.snapshotChanged`，不能从新快照继续旧分页。
+Provider 的 `reference/search` 后续页必须同时携带 `cursor` 与上一页 `snapshotHash`。每个成功页都返回稳定 `snapshotHash`，即使没有 `nextCursor` 也必须合法并与前页一致。候选按统一稳定 comparator 严格递增；下一页的每个候选都必须大于上一页边界。Provider 进程重启、entry bytes 改变、候选快照改变或旧 cursor 重放均返回 `cursor.snapshotChanged`，不能从新快照继续旧分页。
 
 ## 6. Operation 与 Document transport
 
@@ -132,7 +132,7 @@ Document Lifecycle 的 Core contract 允许领域 Adapter 拥有 create paramete
 
 同一 Project 同时只允许一个 cooperating writer。live owner 绝不被抢占；stale owner 必须先完成安全恢复。`writeInProgress`、`baseHashMismatch`、`dependencyChanged`、`changedBeforeReplace` 都是可预期冲突，均不授权覆盖或就地重试。调用方必须重新读取、重新 preview。
 
-`transaction.finalizationPending` 是已提交但清理待完成的 maintenance 状态，不能重复提交。`transaction.*Failed`、journal/path/recovery 错误的完整集合由 manifest 冻结并从 Node Host 实现提取核对。journal V2 和 lock owner V1 只用于 Node Host 本地恢复；当前及后续 C# generation closure 都不得据此生成公共 Unity API。
+`transaction.finalizationPending` 是已提交但清理待完成的 maintenance 状态，不能重复提交。`transaction.*Failed`、journal/path/recovery 错误的完整集合由 manifest 冻结并从 Node Host 实现提取核对。journal 和 lock owner V1 只用于 Node Host 本地恢复；当前及后续 C# generation closure 都不得据此生成公共 Unity API。
 
 ## 9. 错误与状态登记
 

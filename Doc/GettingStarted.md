@@ -14,16 +14,16 @@ VisualBridge 是私有 `UNLICENSED` 工具，没有 Marketplace 安装入口。�
 
 ```powershell
 nvm use 26.13.1
-node --version   # v26.13.1
+node --version   #6.13.1
 npm --version    # 11.20.0
 npm ci
 npm run package:vscode
 ```
 
-正式发布使用 V2 入口，发布包只从 `Source/Hosts/VSCode`、`Packages/com.kyle.visualbridge`、`Products/SDK` 和 `Products/Modules` 取输入：
+正式发布使用 入口，发布包只从 `Source/Hosts/VSCode`、`Packages/com.kyle.visualbridge`、`Products/SDK` 和 `Products/Modules` 取输入：
 
 ```powershell
-npm run build:release:v2 -- --version 0.1.0
+npm run build:release -- --version 0.1.0
 ```
 
 它生成 `Products/VSCode/visualbridge-0.1.0.vsix`、`Products/Packages/com.kyle.visualbridge-0.1.0.zip` 和 `Products/Release/0.1.0/visualbridge-release.json`。`npm run package:vscode` 仍用于现有完整 UX 回归套件，不是正式 Release manifest 的输入。
@@ -78,7 +78,7 @@ code --install-extension .\Products\VSCode\visualbridge-0.1.0.vsix --force
 重新安装同版本时保留 `--force`。也可以从仓库根目录一步完成重新打包并安装到当前用户配置：
 
 ```powershell
-npm run build:release:v2
+npm run build:release
 ```
 
 该脚本先执行 `npm run package:vscode` 重新生成 VSIX，再由 `Source/Hosts/VSCode/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装。它要求 `code` CLI 位于 `PATH`；若本机 VS Code 可执行文件不在 `PATH` 上，用 `CODE_CLI` 环境变量指向它。
@@ -94,7 +94,7 @@ npm run build:release:v2
 - Structured Config V1：`Config/Game.settingsdata`；
 - Table V1：`Tables/Skills_A.csv`；
 - 四类匹配 Catalog；
-- 一个默认受 Trust/allowlist 限制的 Project Provider V2 示例。
+- 一个默认受 Trust/allowlist 限制的 Project Provider 示例。
 
 安装 VSIX 后打开样例目录：
 
@@ -177,4 +177,4 @@ Project Settings 通过结构化 Operation 修改已经存在的 Project File，
 - **VisualBridge / Catalogs**：检查 Registry、alias、`contentHash` 与 `unknown/current/stale` 来源状态。
 - **VisualBridge / Unsaved Documents**：常驻列出全部已编辑未保存的 VisualBridge 文档（语义文档、Project File 与 Catalog 元数据、Table 编辑器），标题栏可一次性保存或放弃全部改动。
 
-Provider 的声明、Trust、MCP allowlist 和故障处理见 [Project Provider V2](ProjectProvider.md)。四类编辑器与安全修改步骤继续阅读 [Authoring 使用手册](AuthoringUserGuide.md)。
+Provider 的声明、Trust、MCP allowlist 和故障处理见 [Project Provider](ProjectProvider.md)。四类编辑器与安全修改步骤继续阅读 [Authoring 使用手册](AuthoringUserGuide.md)。

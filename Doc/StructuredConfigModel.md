@@ -143,13 +143,13 @@ Structured Delete 的 strict target 只有 `{ "kind": "document" }`；它删除�
 
 ## 8. MCP 工具
 
-Structured 使用 MCP V2 的统一工具，不再暴露类型专用工具：
+Structured 使用 MCP 的统一工具，不再暴露类型专用工具：
 
 - `visualbridge_catalog` 以 `editor: "structured"` 读取或搜索 `configTypes`；
 - `visualbridge_document` 以 `read`、`search` 或 `validate` 访问语义实例；
 - `visualbridge_apply_operations` 用读取返回的 `baseHash` 原子应用非空 `structured.setField` 批次。
 
-请求必须显式带回 Project 发现结果中的 `projectFile`、`documentTypeId` 和 `editor`。最终类型绑定仍由 Project Registry 和 Structured Adapter 决定；MCP 只负责 Project/路径解析、结构化工具 Schema、并发控制和持久化，不复制 Catalog、Field、Operation 或 Reference 规则。完整 V2 信封与使用方式见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)，编辑器操作见 [`AuthoringUserGuide.md`](AuthoringUserGuide.md)。
+请求必须显式带回 Project 发现结果中的 `projectFile`、`documentTypeId` 和 `editor`。最终类型绑定仍由 Project Registry 和 Structured Adapter 决定；MCP 只负责 Project/路径解析、结构化工具 Schema、并发控制和持久化，不复制 Catalog、Field、Operation 或 Reference 规则。完整 信封与使用方式见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)，编辑器操作见 [`AuthoringUserGuide.md`](AuthoringUserGuide.md)。
 
 ## 9. 固定样例与后续 Unity 约束
 

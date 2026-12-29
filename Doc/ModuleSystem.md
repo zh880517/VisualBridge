@@ -26,7 +26,7 @@ flowchart LR
 
 - `Source/Domain/`：与宿主无关的领域契约与公共类型；不得引用 VS Code、Webview DOM 或 Unity API。
 - `SDK/Module/` 是模块 SDK 源码，`Products/SDK/Module/` 是模块作者使用的只读 SDK `.tgz`。`SDK/MCP/` 与 `Products/SDK/MCP/` 提供 MCP 公共 API。模块源码位于 `Source/Modules/`，不反向依赖宿主实现。
-- `Source/Modules/`：一个**独立的 npm root**（自己的 lockfile 与 workspaces），含四个领域包与 `Shared/Ui`、`Shared/Form`；`npm run build:v2:modules` 把各领域打成临时 bundle 并分发到测试工程的 `Modules/*.vbmodule.js`。
+- `Source/Modules/`：一个**独立的 npm root**（自己的 lockfile 与 workspaces），含四个领域包与 `Shared/Ui`、`Shared/Form`；`npm run build:modules` 把各领域打成临时 bundle 并分发到测试工程的 `Modules/*.vbmodule.js`。
 - `Source/Adapters/`：`ModuleLoader`（装载、校验、facet 注册）与 Project Transaction。VS Code 扩展与 MCP 共用它。
 - `Source/` or `Source/Hosts/VSCode/`：仍留在宿主侧的编辑器代码，只有 `Source/UI`（`@visualbridge/editor-ui` 共享视觉层）与 `Source/Hosts/Composition`（Project 文件编辑逻辑）；`Source/` 只是保留的空占位（`.gitkeep`）；领域编辑器已随领域实现搬到 `Source/Modules/`。
 
@@ -97,7 +97,7 @@ VS Code 按工程文件 URI 发布整份注册表，MCP 按已核验的工程文
 
 VS Code 监听声明入口的新增、删除与修改。`stale` 表示磁盘与已装载内容有差异。确认前，现有会话仍绑定原版本。可以选择稍后处理，通过 `visualbridge.reloadModules` 重新加载指定工程。保存失败、仍有编辑或在途写入会延后切换。定义变化期间，新定义不能使用旧选项。成功切换后，干净面板重新绑定，旧预览需要重新生成。宿主在整份注册表可用后才发布，并释放旧 loader。迟到的准备结果只能释放自己的资源。
 
-MCP 的启用开关为 `VISUALBRIDGE_MODULES_ENABLED`。进程启动后，工具参数无法改变授权。请求开始时按工程核验声明、入口和实际字节，同一请求固定一次解析结果。变化时下一次请求建立新实例，最后一个使用旧实例的请求结束后释放它。Provider V2 在独立子进程运行，有独立的授权、可执行入口和生命周期，详见 [Provider 契约](ProjectProvider.md)。
+MCP 的启用开关为 `VISUALBRIDGE_MODULES_ENABLED`。进程启动后，工具参数无法改变授权。请求开始时按工程核验声明、入口和实际字节，同一请求固定一次解析结果。变化时下一次请求建立新实例，最后一个使用旧实例的请求结束后释放它。Provider 在独立子进程运行，有独立的授权、可执行入口和生命周期，详见 [Provider 契约](ProjectProvider.md)。
 
 ## 6. 构建与 SDK 升级
 

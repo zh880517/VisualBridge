@@ -1,6 +1,6 @@
 import path from "node:path";
 import * as vscode from "vscode";
-import { V2RuntimeBridgeService, type RuntimeInstance } from "./runtime-bridge.js";
+import { RuntimeBridgeService, type RuntimeInstance } from "./runtime-bridge.js";
 import { RuntimeInspection } from "./runtime-inspection.js";
 import { RuntimePanel } from "./runtime-panel.js";
 import { loadDebugContracts, type DebugQuery } from "./runtime-timeline.js";
@@ -101,7 +101,7 @@ async function contracts() {
   return loadDebugContracts([...files], primary);
 }
 
-async function pickInstance(bridge: V2RuntimeBridgeService) {
+async function pickInstance(bridge: RuntimeBridgeService) {
   const instances = (await bridge.enumerateInstances()).filter(instance => !instance.staleReason);
   if (!instances.length) return;
   if (instances.length === 1) return instances[0];
@@ -132,7 +132,7 @@ async function startInspection(instance: RuntimeInstance) {
 }
 
 export function registerRuntimeHost(context: vscode.ExtensionContext) {
-  const bridge = new V2RuntimeBridgeService();
+  const bridge = new RuntimeBridgeService();
   const prepare = async () => {
     if (!vscode.workspace.isTrusted) throw new Error("请先信任工作区，再连接运行时。");
     bridge.setContracts(await contracts());

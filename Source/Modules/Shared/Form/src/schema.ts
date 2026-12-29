@@ -1,8 +1,8 @@
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
-import type { VisualBridgeEntityCatalog, VisualBridgeGraphCatalog, VisualBridgeStructuredCatalog, VisualBridgeTableCatalog } from "@visualbridge/contracts-v2/generated";
-import primitives from "@visualbridge/contracts-v2/Schema/visualbridge-primitives.schema.json" with { type: "json" };
-import catalogSource from "@visualbridge/contracts-v2/Schema/visualbridge-catalog-source.schema.json" with { type: "json" };
-import authoringContracts from "@visualbridge/contracts-v2/Schema/visualbridge-authoring-contracts.schema.json" with { type: "json" };
+import type { VisualBridgeEntityCatalog, VisualBridgeGraphCatalog, VisualBridgeStructuredCatalog, VisualBridgeTableCatalog } from "@visualbridge/contracts/generated";
+import primitives from "@visualbridge/contracts/Schema/visualbridge-primitives.schema.json" with { type: "json" };
+import catalogSource from "@visualbridge/contracts/Schema/visualbridge-catalog-source.schema.json" with { type: "json" };
+import authoringContracts from "@visualbridge/contracts/Schema/visualbridge-authoring-contracts.schema.json" with { type: "json" };
 import entitySchema from "../../../Entity/schema/visualbridge-entity.schema.json" with { type: "json" };
 import graphSchema from "../../../Graph/schema/visualbridge-graph.schema.json" with { type: "json" };
 import structuredSchema from "../../../Structured/schema/visualbridge-structured.schema.json" with { type: "json" };

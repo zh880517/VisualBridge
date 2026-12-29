@@ -12,7 +12,7 @@ import {
   verifyCorpusManifest,
 } from "../src/corpus.mjs";
 
-test("V2 large corpus generation is deterministic", async (context) => {
+test("Current large corpus generation is deterministic", async (context) => {
   const firstRoot = await mkdtemp(join(tmpdir(), "visualbridge-corpus-a-"));
   const secondRoot = await mkdtemp(join(tmpdir(), "visualbridge-corpus-b-"));
   context.after(async () => Promise.all([
@@ -30,7 +30,7 @@ test("V2 large corpus generation is deterministic", async (context) => {
   await verifyCorpusManifest(secondRoot, second);
 });
 
-test("V2 corpus manifest rejects source drift", async (context) => {
+test("Current corpus manifest rejects source drift", async (context) => {
   const rootPath = await mkdtemp(join(tmpdir(), "visualbridge-corpus-drift-"));
   context.after(() => rm(rootPath, { recursive: true, force: true }));
   const manifest = await generateCorpus(rootPath, { profile: "correctness", seed: 271828 });

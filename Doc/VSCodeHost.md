@@ -117,7 +117,7 @@ Table 使用 `CustomEditorProvider<TableCustomDocument>`，内存语义模型是
 
 Restricted Mode 允许发现和检查 Project File。领域模块仅在 Workspace Trust 已授予、根目录为本地 `file` URI 且未设置 `VB_SKIP_MODULES=1` 时装载。缺失、未授权或装载失败的 editor 退到禁用脚本的只读 Shell，只显示静态元数据、原因和可确认是纯文本的源码。无法确认的二进制源不作文本预览。授予 Trust 后重新解析工程与模块，已打开的只读 Shell 可切回真实编辑器。
 
-模块是受信任的进程内代码，工程隔离限定实现的归属，无法隔离系统权限。Project Provider 使用独立的授权和生命周期，只在受信任的本地工程用独立 Node 子进程执行声明的 `.mjs`，通过 Provider V2 扩展校验与引用能力。两类授权互不替代。更多说明见[模块系统](ModuleSystem.md)和[项目 Provider](ProjectProvider.md)。
+模块是受信任的进程内代码，工程隔离限定实现的归属，无法隔离系统权限。Project Provider 使用独立的授权和生命周期，只在受信任的本地工程用独立 Node 子进程执行声明的 `.mjs`，通过 Provider 扩展校验与引用能力。两类授权互不替代。更多说明见[模块系统](ModuleSystem.md)和[项目 Provider](ProjectProvider.md)。
 
 扩展明确不支持 virtual workspace。Lifecycle、Table 多来源写入、Project Transaction 和 provider 都以本地文件系统语义为前提；Remote/Web 场景不能从单文件读取成功推断为受支持。
 

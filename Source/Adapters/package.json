@@ -1,12 +1,12 @@
 {
-  "name": "@visualbridge/adapters-v2",
+  "name": "@visualbridge/adapters",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@visualbridge/application-v2": "*",
-    "@visualbridge/domain-v2": "*",
-    "@visualbridge/kernel-v2": "*"
+    "@visualbridge/application": "*",
+    "@visualbridge/domain": "*",
+    "@visualbridge/kernel": "*"
   },
   "exports": {
     ".": {

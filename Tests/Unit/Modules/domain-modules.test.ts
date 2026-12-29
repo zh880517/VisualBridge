@@ -56,7 +56,7 @@ test("table JSON codec preserves typed cell values", () => {
   if (decoded.ok) assert.equal(decoded.value.rows[0]?.values.count, 3);
 });
 
-test("V2 module exports have stable manifests and registry lookup", () => {
+test("Current module exports have stable manifests and registry lookup", () => {
   const registry = new ModuleRegistry();
   registry.register(graphModule);
   registry.register(entityModule);

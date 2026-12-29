@@ -1,10 +1,10 @@
 import { entityAuthoring } from "./authoring.js";
 export { entityAuthoring };
-import type { DocumentCodec, DocumentType } from "@visualbridge/domain-v2";
-import { err, ok, parseDocumentTypeId, parseStableId, type Result, type StableId } from "@visualbridge/kernel-v2";
-import type { JsonObject, JsonValue } from "@visualbridge/contracts-v2";
-import type { FieldDefinition, FieldValues } from "@visualbridge/form-module-v2";
-import { schemaIssues } from "@visualbridge/form-module-v2";
+import type { DocumentCodec, DocumentType } from "@visualbridge/domain";
+import { err, ok, parseDocumentTypeId, parseStableId, type Result, type StableId } from "@visualbridge/kernel";
+import type { JsonObject, JsonValue } from "@visualbridge/contracts";
+import type { FieldDefinition, FieldValues } from "@visualbridge/form-module";
+import { schemaIssues } from "@visualbridge/form-module";
 
 export interface EntityComponent {
   readonly id: StableId;
@@ -129,7 +129,7 @@ export const createEntityDocumentType = (typeId: string): DocumentType<EntityDoc
 export type EntityFieldCatalog = ReadonlyMap<StableId, readonly FieldDefinition[]>;
 export * from "./editor.js";
 
-import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain-v2";
+import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain";
 
 const baseEntityModule: DomainModule = {
   manifest: { id: "visualbridge.entity", editor: "entity", apiVersion: 2 },

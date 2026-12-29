@@ -1,14 +1,14 @@
 import * as vscode from "vscode";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
-import { FileLifecycleStore } from "@visualbridge/adapters-v2";
-import { LifecycleCommandHandler, OpenDocumentHandler, SaveDocumentHandler } from "@visualbridge/application-v2";
-import { documentTypesForPath } from "@visualbridge/domain-v2";
-import { openFileProjectRuntime, runLifecycle } from "@visualbridge/host-composition-v2";
-import { parseDocumentId, parseDocumentTypeId, parseSourcePath, type SourcePath } from "@visualbridge/kernel-v2";
-import { createEditorWebviewHtml } from "@visualbridge/ui-v2";
+import { FileLifecycleStore } from "@visualbridge/adapters";
+import { LifecycleCommandHandler, OpenDocumentHandler, SaveDocumentHandler } from "@visualbridge/application";
+import { documentTypesForPath } from "@visualbridge/domain";
+import { openFileProjectRuntime, runLifecycle } from "@visualbridge/host-composition";
+import { parseDocumentId, parseDocumentTypeId, parseSourcePath, type SourcePath } from "@visualbridge/kernel";
+import { createEditorWebviewHtml } from "@visualbridge/ui";
 import { isWebviewMessage } from "./webview-epoch.js";
-import { V2EditorBridgeServer } from "./editor-bridge.js";
+import { EditorBridgeServer } from "./editor-bridge.js";
 import { registerRuntimeHost } from "./runtime-host.js";
 
 const commandIds = [
@@ -199,9 +199,9 @@ class DetailsTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
     return document === undefined ? [] : [new vscode.TreeItem(`Path ${document.uri.fsPath}`), new vscode.TreeItem(`Dirty ${document.isDirty ? "yes" : "no"}`)];
   }
 }
-class V2TextEditorProvider implements vscode.CustomTextEditorProvider {
+class TextEditorProvider implements vscode.CustomTextEditorProvider {
   private readonly ready = new Set<string>();
-  private readonly sessions = new Map<string, { readonly runtime: OpenProject; readonly editor: string; readonly documentTypeId: string; readonly catalog?: readonly unknown[]; session: import("@visualbridge/domain-v2").DocumentSession<unknown, unknown> }>();
+  private readonly sessions = new Map<string, { readonly runtime: OpenProject; readonly editor: string; readonly documentTypeId: string; readonly catalog?: readonly unknown[]; session: import("@visualbridge/domain").DocumentSession<unknown, unknown> }>();
   public constructor(private readonly onOpen?: () => Promise<void>) {}
   public isReady(uri: vscode.Uri): boolean { return this.ready.has(uri.toString()); }
   public resolveCustomTextEditor(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): Thenable<void> {
@@ -210,7 +210,7 @@ class V2TextEditorProvider implements vscode.CustomTextEditorProvider {
     webviewPanel.onDidDispose(() => this.ready.delete(document.uri.toString()));
     webviewPanel.webview.options = { enableScripts: true };
     const epoch = Date.now();
-    const webviewToken = `v2-${epoch}`;
+    const webviewToken = `current-${epoch}`;
     webviewPanel.webview.html = createEditorWebviewHtml(epoch, webviewToken);
     const publish = (): void => {
       const current = this.sessions.get(document.uri.toString());
@@ -264,7 +264,7 @@ class V2TextEditorProvider implements vscode.CustomTextEditorProvider {
   }
 }
 export function activate(context: vscode.ExtensionContext): void {
-  const editorBridge = new V2EditorBridgeServer();
+  const editorBridge = new EditorBridgeServer();
   void editorBridge.start();
   context.subscriptions.push(editorBridge);
   const runtimeHost = registerRuntimeHost(context);
@@ -273,7 +273,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const unsaved = new UriTreeProvider("unsaved");
   const details = new DetailsTreeProvider();
   context.subscriptions.push(vscode.window.registerTreeDataProvider("visualbridge.documents", documents), vscode.window.registerTreeDataProvider("visualbridge.catalogs", catalogs), vscode.window.registerTreeDataProvider("visualbridge.documentDetails", details), vscode.window.registerTreeDataProvider("visualbridge.unsavedDocuments", unsaved));
-  const provider = new V2TextEditorProvider(runtimeHost.ensureConnected);
+  const provider = new TextEditorProvider(runtimeHost.ensureConnected);
   for (const viewType of ["visualbridge.documentEditor", "visualbridge.documentEditor.option", "visualbridge.tableEditor", "visualbridge.projectSettingsEditor"]) context.subscriptions.push(vscode.window.registerCustomEditorProvider(viewType, provider, { supportsMultipleEditorsPerDocument: false }));
   if (context.extensionMode !== vscode.ExtensionMode.Production) context.subscriptions.push(
     vscode.commands.registerCommand("visualbridge.test.getBridgeServerState", async () => { await editorBridge.waitUntilReady(); return editorBridge.state; }),

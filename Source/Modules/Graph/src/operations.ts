@@ -1,4 +1,4 @@
-import { err, ok, type Result, type StableId } from "@visualbridge/kernel-v2";
+import { err, ok, type Result, type StableId } from "@visualbridge/kernel";
 import type { GraphDocument, GraphNode, GraphConnection } from "./model.js";
 
 export type GraphOperation =

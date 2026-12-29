@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import type { V2RuntimeBridgeService } from "./runtime-bridge.js";
+import type { RuntimeBridgeService } from "./runtime-bridge.js";
 import type { DebugQuery } from "./runtime-timeline.js";
 
 export class RuntimePanel {
@@ -11,7 +11,7 @@ export class RuntimePanel {
   private step: "frame" | "record" = "record";
   private notice = "";
 
-  public constructor(private readonly bridge: V2RuntimeBridgeService, private readonly connect: () => Promise<void>) {
+  public constructor(private readonly bridge: RuntimeBridgeService, private readonly connect: () => Promise<void>) {
     this.subscription = bridge.onChange(() => this.schedule());
   }
 

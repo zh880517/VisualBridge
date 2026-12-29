@@ -1,6 +1,6 @@
-import type { ContentHash, ProjectId, SourcePath } from "@visualbridge/kernel-v2";
-import { err, ok, type Result } from "@visualbridge/kernel-v2";
-import { planLifecycle, type LifecycleFailure, type LifecycleMutation, type LifecycleOperation, type LifecyclePlan } from "@visualbridge/domain-v2";
+import type { ContentHash, ProjectId, SourcePath } from "@visualbridge/kernel";
+import { err, ok, type Result } from "@visualbridge/kernel";
+import { planLifecycle, type LifecycleFailure, type LifecycleMutation, type LifecycleOperation, type LifecyclePlan } from "@visualbridge/domain";
 
 export interface LifecycleFilePort {
   readonly inspect: (input: { readonly projectId: ProjectId }) => Promise<{ readonly existingPaths: ReadonlySet<SourcePath>; readonly snapshotToken: string }>;

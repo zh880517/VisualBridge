@@ -1,6 +1,6 @@
-export type ContractArchitectureVersion = "v2";
+export type ContractArchitectureVersion = "current";
 
-export const CONTRACT_ARCHITECTURE_VERSION: ContractArchitectureVersion = "v2";
+export const CONTRACT_ARCHITECTURE_VERSION: ContractArchitectureVersion = "current";
 
 export type JsonPrimitive = null | boolean | number | string;
 export type JsonValue = JsonPrimitive | readonly JsonValue[] | { readonly [key: string]: JsonValue };

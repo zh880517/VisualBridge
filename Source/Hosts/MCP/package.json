@@ -1,13 +1,13 @@
 {
-  "name": "@visualbridge/mcp-host-v2",
+  "name": "@visualbridge/mcp-host",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
-    "@visualbridge/application-v2": "*",
-    "@visualbridge/contracts-v2": "*",
-    "@visualbridge/kernel-v2": "*",
+    "@visualbridge/application": "*",
+    "@visualbridge/contracts": "*",
+    "@visualbridge/kernel": "*",
     "@visualbridge/mcp-sdk": "*",
     "zod": "4.6.7"
   },

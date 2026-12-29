@@ -75,8 +75,8 @@ verifyCSharpFidelity(csharpText, schemas, csharpConfiguration);
 await emit(path.join(generatedRoot, "schema-index.json"), indexText);
 await emit(path.join(generatedRoot, "contracts.d.ts"), declarationText);
 for (const output of csharpConfiguration.outputs) {
-  const outputText = output.includes("Packages/com.kyle.visualbridge/Runtime/V2/")
-    ? csharpText.replaceAll("VisualBridge.Protocol.Generated", "VisualBridge.Runtime.V2.Protocol.Generated")
+  const outputText = output.includes("Packages/com.kyle.visualbridge/Runtime/Current/")
+    ? csharpText.replaceAll("VisualBridge.Protocol.Generated", "VisualBridge.Runtime.Current.Protocol.Generated")
     : csharpText;
   await emit(path.join(repositoryRoot, ...output.split("/")), outputText);
 }
@@ -264,7 +264,7 @@ async function verifyEditorBridgeExamples(compiler) {
   const bridgeId = "https://visualbridge.dev/schema/visualbridge-editor-bridge.schema.json";
   const messageValidator = requireValidator(compiler, bridgeId);
   const discoveryValidator = requireValidator(compiler, `${bridgeId}#/$defs/discoveryRecord`);
-  // Editor Bridge 版本注册表在 E2 与发现记录 v2 同步（协议版本 4 由 $defs.protocolVersion 表达）。
+  // Editor Bridge 版本注册表在 E2 与发现记录 current 同步（协议版本 4 由 $defs.protocolVersion 表达）。
   assert.equal(contractManifest.versions.editorBridge, 2, "Editor Bridge version registry drift.");
   const bridgeSchema = schemas.find((entry) => entry.name === "visualbridge-editor-bridge.schema.json")?.schema;
   assert.equal(

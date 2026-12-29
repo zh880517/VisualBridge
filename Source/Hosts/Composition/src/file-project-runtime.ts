@@ -1,11 +1,11 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import type { DocumentRuntime, ProjectCatalog } from "@visualbridge/application-v2";
-import { DocumentTypeRegistry, PROJECT_FILE_NAME, type ProjectDefinition } from "@visualbridge/domain-v2";
-import type { DomainModule, DocumentType } from "@visualbridge/domain-v2";
-import { isWorkbook, openTableSources, createTableBytes, tableSettings, partitionMember, resolveRows, type SemanticTable } from "@visualbridge/table-module-v2/workspace";
-import { parseCatalog, type SemanticIssue } from "@visualbridge/form-module-v2";
-import { FileDocumentStore, loadV2ModuleBundle, parseProjectFile, projectFilePath, projectEntry, sourcePath } from "@visualbridge/adapters-v2";
+import type { DocumentRuntime, ProjectCatalog } from "@visualbridge/application";
+import { DocumentTypeRegistry, PROJECT_FILE_NAME, type ProjectDefinition } from "@visualbridge/domain";
+import type { DomainModule, DocumentType } from "@visualbridge/domain";
+import { isWorkbook, openTableSources, createTableBytes, tableSettings, partitionMember, resolveRows, type SemanticTable } from "@visualbridge/table-module/workspace";
+import { parseCatalog, type SemanticIssue } from "@visualbridge/form-module";
+import { FileDocumentStore, loadModuleBundle, parseProjectFile, projectFilePath, projectEntry, sourcePath } from "@visualbridge/adapters";
 
 export interface FileProjectRuntimeOptions {
   readonly projectRoot: string;
@@ -16,7 +16,7 @@ interface AuthoringPolicy {
   readonly validate: (document: unknown) => readonly SemanticIssue[];
   readonly create: (parameters: unknown) => string;
 }
-type TableSettings = ReturnType<typeof import("@visualbridge/table-module-v2/workspace")["tableSettings"]>;
+type TableSettings = ReturnType<typeof import("@visualbridge/table-module/workspace")["tableSettings"]>;
 
 /** 将工程声明的 Catalog 和模块配置绑定到同一组编辑、验证、创建策略。 */
 export class FileProjectRuntime implements DocumentRuntime {
@@ -123,7 +123,7 @@ async function loadProjectModules(projectRoot: string, project: ProjectDefinitio
     const bundle = await projectFilePath(externRoot, definition.entry);
     const relative = path.relative(externRoot, bundle);
     if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error(`模块入口越出 externRoot: ${definition.entry}`);
-    const module = await loadV2ModuleBundle(bundle, definition.hash);
+    const module = await loadModuleBundle(bundle, definition.hash);
     if (module.manifest.id !== definition.id) throw new Error(`模块清单 ID 不匹配: ${definition.id}`);
     if (modules.has(module.manifest.editor)) throw new Error(`模块 editor 冲突: ${module.manifest.editor}`);
     modules.set(module.manifest.editor, module);

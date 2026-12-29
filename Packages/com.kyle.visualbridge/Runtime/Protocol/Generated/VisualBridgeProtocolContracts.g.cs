@@ -26,12 +26,12 @@ namespace VisualBridge.Protocol.Generated
     public static class VisualBridgeSchemaRegistry
     {
         public const string VisualBridgeCatalogSourceSha256 = "60bb1d48be12add6c70e9189cadf0ff16ce9e6740f0c916799ea46578fa87968";
-        public const string VisualBridgeEditorBridgeSha256 = "b4103d32f196d289b9b4b60a26e44a25d36043bd909f5fa4074bc18d5a16d46a";
+        public const string VisualBridgeEditorBridgeSha256 = "09d80e6b6c2970b63ce989b0d3ed0ee00f2e05a95dde3521acae747a731d59ee";
         public const string VisualBridgeEntityCatalogSha256 = "700ac90bf753090f1818c64ab70b3b41c8175fc80a67c06166c204477381c245";
         public const string VisualBridgeGraphCatalogSha256 = "238fcf1fc73db1524b85c7103162599220c2f4bba65d280557bc45c1a12256e9";
         public const string VisualBridgePrimitivesSha256 = "29a97ff757457ea1856a92169ac1aa5ac8ad03d4261ea0cb3bd7cb4a84726064";
         public const string VisualBridgeProjectSha256 = "5b11b7160a553d7ed16b5a493d8d451be099b262779810bd59b950bdf2d545a4";
-        public const string VisualBridgeRuntimeBridgeSha256 = "9e1ca2bbe227a01a4ebd9d8a3165be7f34afee8b7c2cb967161639265394d1e4";
+        public const string VisualBridgeRuntimeBridgeSha256 = "2aa28aed2945035581cfee53b456d559c6a72100aaaf8822c7916b4191dcdae6";
         public const string VisualBridgeStructuredCatalogSha256 = "13a8557df5657a56eb2c0c76a32f615ae23e4c1810e8e8c5801fe8ca78e6215b";
         public const string VisualBridgeStructuredSha256 = "8395a337c5d8691f13e0ddf1555b53f95d4d0523ef9dcb9e609790fe82a23367";
         public const string VisualBridgeTableCatalogSha256 = "4f33ea9a2ebea93fc7c4220d8687feb7e3a19e52816860c389419d705e7c06b9";

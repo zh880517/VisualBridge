@@ -4,7 +4,7 @@ import {
   type DocumentRuntime,
   type OpenDocumentCommand,
   type SaveDocumentCommand,
-} from "@visualbridge/application-v2";
+} from "@visualbridge/application";
 import {
   parseDocumentId,
   parseDocumentTypeId,
@@ -14,8 +14,8 @@ import {
   type DocumentTypeId,
   type ProjectId,
   type SourcePath,
-} from "@visualbridge/kernel-v2";
-import { err, ok, type Result } from "@visualbridge/kernel-v2";
+} from "@visualbridge/kernel";
+import { err, ok, type Result } from "@visualbridge/kernel";
 
 export interface CliRuntime {
   readonly document: DocumentRuntime;
@@ -88,4 +88,4 @@ export const createCliCommandRouter = (runtime: CliRuntime) => ({
 });
 
 export * from "./process.js";
-export * from "./v2-runtime.js";
+export * from "./runtime.js";

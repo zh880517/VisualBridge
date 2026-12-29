@@ -45,7 +45,7 @@
 - `npm run test:vscode:cli` 对刚打包的 VSIX 完成隔离安装验证。
 - 临时目录可安全清理；失败时保留足够的结构化日志。
 
-### VB-PU-02 内置 Document 能力对齐与 MCP V2 — `complete`
+### VB-PU-02 内置 Document 能力对齐与 MCP — `complete`
 
 范围：
 
@@ -80,13 +80,13 @@
 - 同一生命周期请求从 VS Code 与 MCP 得到相同预览、冲突结果和确定性输出。
 - 不通过字符串替换、文件后缀猜测或直接修改未知 JSON 实现。
 
-### VB-PU-04 Project Provider V2 — `complete`
+### VB-PU-04 Project Provider — `complete`
 
 范围：
 
 - 重新设计 Project File 的显式 Provider 声明；当前开发阶段不承担旧格式兼容。
 - Provider 作为独立 stdio JSON-RPC 进程运行，不加载到 Extension Host。
-- V2 只开放自定义 Reference Provider 和 Validator，返回候选、解析结果、稳定分页和诊断；不暴露 Operation 能力。只有出现第二个真实修改用例并证明共享边界后才设计 Provider Operation。
+- 只开放自定义 Reference Provider 和 Validator，返回候选、解析结果、稳定分页和诊断；不暴露 Operation 能力。只有出现第二个真实修改用例并证明共享边界后才设计 Provider Operation。
 - 实现初始化、能力协商、Project 变化、关闭、超时、崩溃隔离、退避重启和结构化日志。
 - 仅在 Workspace Trust 允许时启动，入口和参数按数组传递，不拼接 Shell 命令。
 - VS Code 与 MCP 使用相同 Provider 契约和相同 Reference / Validation 结果。

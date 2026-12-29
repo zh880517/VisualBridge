@@ -1,7 +1,7 @@
-import type { DocumentSession } from "@visualbridge/domain-v2";
-import { err, ok, type Result } from "@visualbridge/kernel-v2";
-import { createEditorViewModel, type EditorIntent, type EditorViewModel } from "@visualbridge/ui-v2";
-import type { SaveDocumentHandler, SaveDocumentCommand } from "@visualbridge/application-v2";
+import type { DocumentSession } from "@visualbridge/domain";
+import { err, ok, type Result } from "@visualbridge/kernel";
+import { createEditorViewModel, type EditorIntent, type EditorViewModel } from "@visualbridge/ui";
+import type { SaveDocumentHandler, SaveDocumentCommand } from "@visualbridge/application";
 
 export interface EditorSession<TDocument, TOperation> {
   readonly epoch: number;
@@ -41,12 +41,12 @@ export interface EditorSessionControllerOptions<TDocument, TOperation> {
   readonly trust: WorkspaceTrust;
   readonly save: SaveDocumentHandler;
   readonly overwrite: EditorOverwritePort;
-  readonly projectId: import("@visualbridge/kernel-v2").ProjectId;
+  readonly projectId: import("@visualbridge/kernel").ProjectId;
   readonly reload: () => Promise<EditorSession<TDocument, TOperation>>;
 }
 
 export interface EditorOverwritePort {
-  readonly execute: (command: SaveDocumentCommand) => Promise<Result<{ readonly contentHash: import("@visualbridge/kernel-v2").ContentHash }, { readonly code: string; readonly message?: string }>>;
+  readonly execute: (command: SaveDocumentCommand) => Promise<Result<{ readonly contentHash: import("@visualbridge/kernel").ContentHash }, { readonly code: string; readonly message?: string }>>;
 }
 
 export class EditorSessionController<TDocument, TOperation> {
@@ -54,7 +54,7 @@ export class EditorSessionController<TDocument, TOperation> {
   private readonly trust: WorkspaceTrust;
   private readonly saveHandler: SaveDocumentHandler;
   private readonly overwriteHandler: EditorOverwritePort;
-  private readonly projectId: import("@visualbridge/kernel-v2").ProjectId;
+  private readonly projectId: import("@visualbridge/kernel").ProjectId;
   private readonly reloadSession: () => Promise<EditorSession<TDocument, TOperation>>;
 
   public constructor(options: EditorSessionControllerOptions<TDocument, TOperation>) {

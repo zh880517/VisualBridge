@@ -70,9 +70,9 @@ AI Host
 
 当前 MCP Server 独立加载 Authoring Project，不要求 VS Code 正在运行；对 Unity 的唯一连接面是只读的 `visualbridge_runtime` 检查工具（Runtime Bridge，本机临时目录发现）。多个 AI Agent 启动各自的 MCP Server，通过 `baseHash`、Project 锁、依赖 Hash 和原子文件事务协调。Unity 调试并发模型属于后续 Unity/Debug 阶段。
 
-当前已落地的 `Source/Hosts/CLI` V2 是仅面向本地 Authoring Project 的 stdio 入口。它从进程工作目录或 `VISUALBRIDGE_WORKSPACE` 环境变量确定发现根目录，只保留 Project、Catalog、Document、Apply Operations、Document Lifecycle、Reference、Refactor 和 Runtime 检查八个稳定工具；旧的 Graph、Entity、Structured、Table 专用工具不保留兼容别名。Project read/listDocuments 会保留所有合法稳定 `editor` ID，并以 `adapterAvailable` 明确当前 MCP 是否注册对应 Adapter。除 Project discover 外，所有工具都按各自 strict Schema 显式携带 `projectFile`；Catalog、Document 与 Apply Operations 还必须携带 `documentTypeId` 和 `editor`，Reference、Refactor 与 Lifecycle 则使用各自的 kind/target 或 source/target 结构。最终领域 Adapter 仍由 Project Registry 解析出的 `DocumentType.editor` 决定；未注册 ID 的语义操作返回不支持，调用方也不能借请求字段绕过文件归属或自定义扩展名规则。
+当前已落地的 `Source/Hosts/CLI` 是仅面向本地 Authoring Project 的 stdio 入口。它从进程工作目录或 `VISUALBRIDGE_WORKSPACE` 环境变量确定发现根目录，只保留 Project、Catalog、Document、Apply Operations、Document Lifecycle、Reference、Refactor 和 Runtime 检查八个稳定工具；旧的 Graph、Entity、Structured、Table 专用工具不保留兼容别名。Project read/listDocuments 会保留所有合法稳定 `editor` ID，并以 `adapterAvailable` 明确当前 MCP 是否注册对应 Adapter。除 Project discover 外，所有工具都按各自 strict Schema 显式携带 `projectFile`；Catalog、Document 与 Apply Operations 还必须携带 `documentTypeId` 和 `editor`，Reference、Refactor 与 Lifecycle 则使用各自的 kind/target 或 source/target 结构。最终领域 Adapter 仍由 Project Registry 解析出的 `DocumentType.editor` 决定；未注册 ID 的语义操作返回不支持，调用方也不能借请求字段绕过文件归属或自定义扩展名规则。
 
-Core 定义宿主无关的 `SemanticDocumentAdapter`、`DocumentCodec` 与 `CatalogAdapter` 契约，四个领域模块只组合各自既有 Parser、Catalog Registry、Validator、Operation、Reference Collector 和 Serializer。MCP Host 的 Document Adapter Registry 负责路由；没有注册项时只在 Project 能力清单中报告 `adapterAvailable: false`，不会提供 Catalog、Document、Operation、Reference、Refactor 或 Lifecycle 语义。文件系统、安全路径、锁、Hash 和持久化仍留在 Host；Table 的 CSV family 与 XLSX 保持多来源/二进制 Codec，不伪装成单文本文件。MCP 支持按来源 `baseHash` 原子执行普通 Operation，并按完整依赖清单预览和提交 Document Lifecycle 与项目级引用重构。Project Provider V2 可在启动时授权后提供自定义 Reference 和 Validator，但不提供写能力。CLI 与 MCP 共享业务服务和源码工作区。CLI 提供 `visualbridge export`，MCP 通过统一的 `visualbridge mcp` 子命令提供 stdio Server 和八个稳定工具，不包含编辑器内 Debug/DAP 会话；Runtime 集成仅限只读的 `visualbridge_runtime` 检查工具。具体工具、结果信封与写入流程见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。
+Core 定义宿主无关的 `SemanticDocumentAdapter`、`DocumentCodec` 与 `CatalogAdapter` 契约，四个领域模块只组合各自既有 Parser、Catalog Registry、Validator、Operation、Reference Collector 和 Serializer。MCP Host 的 Document Adapter Registry 负责路由；没有注册项时只在 Project 能力清单中报告 `adapterAvailable: false`，不会提供 Catalog、Document、Operation、Reference、Refactor 或 Lifecycle 语义。文件系统、安全路径、锁、Hash 和持久化仍留在 Host；Table 的 CSV family 与 XLSX 保持多来源/二进制 Codec，不伪装成单文本文件。MCP 支持按来源 `baseHash` 原子执行普通 Operation，并按完整依赖清单预览和提交 Document Lifecycle 与项目级引用重构。Project Provider 可在启动时授权后提供自定义 Reference 和 Validator，但不提供写能力。CLI 与 MCP 共享业务服务和源码工作区。CLI 提供 `visualbridge export`，MCP 通过统一的 `visualbridge mcp` 子命令提供 stdio Server 和八个稳定工具，不包含编辑器内 Debug/DAP 会话；Runtime 集成仅限只读的 `visualbridge_runtime` 检查工具。具体工具、结果信封与写入流程见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。
 
 ### MCP 能力边界
 
@@ -91,7 +91,7 @@ MCP 提供少量稳定的项目级能力：
 
 不为每个节点或属性操作创建大量顶层 Tool。领域差异通过 Document Operation Schema 表达。
 
-当前统一 V2 工具面固定为 `visualbridge_project`、`visualbridge_catalog`、`visualbridge_document`、`visualbridge_apply_operations`、`visualbridge_document_lifecycle`、`visualbridge_references`、`visualbridge_refactor_reference` 和只读检查本机 Unity Runtime 实例的 `visualbridge_runtime`（消费 Runtime Bridge 契约，每次调用独立连接并在断开时释放调试租约）。Graph、Entity、Structured 与 Table 共用同一 Project selector 和 Adapter 路由。写入必须携带读取时得到的 SHA-256 `baseHash`；所有 MCP 写入共用 Project Transaction 锁、阶段化临时来源、持久化复验与可恢复事务日志。冲突、无效事务和不确定故障使用不同的结构化状态，冲突不会自动重试或覆盖。外部非 VisualBridge 写入不参与协作锁，因此提交仍会在替换前和替换后检查 Hash；若恢复时发现未知外部字节，会保留这些字节并升级为 Tool Error。
+当前统一 工具面固定为 `visualbridge_project`、`visualbridge_catalog`、`visualbridge_document`、`visualbridge_apply_operations`、`visualbridge_document_lifecycle`、`visualbridge_references`、`visualbridge_refactor_reference` 和只读检查本机 Unity Runtime 实例的 `visualbridge_runtime`（消费 Runtime Bridge 契约，每次调用独立连接并在断开时释放调试租约）。Graph、Entity、Structured 与 Table 共用同一 Project selector 和 Adapter 路由。写入必须携带读取时得到的 SHA-256 `baseHash`；所有 MCP 写入共用 Project Transaction 锁、阶段化临时来源、持久化复验与可恢复事务日志。冲突、无效事务和不确定故障使用不同的结构化状态，冲突不会自动重试或覆盖。外部非 VisualBridge 写入不参与协作锁，因此提交仍会在替换前和替换后检查 Hash；若恢复时发现未知外部字节，会保留这些字节并升级为 Tool Error。
 
 ## Unity 连接与 Debug 边界
 
@@ -219,7 +219,7 @@ VS Code 宿主边界使用官方 `@vscode/test-electron` 在最低支持版本 `
 ### 阶段三：Catalog、Reference 与项目扩展
 
 - 完成 Unity 接入前的 Authoring / Catalog 交接契约、Catalog Registry、过期状态和只读 Catalog Browser；Unity 只校验项目提供的固定 Catalog。
-- 已落地 Reference Service、通用 Reference Picker、反向关系、项目重构和 Project Provider V2。
+- 已落地 Reference Service、通用 Reference Picker、反向关系、项目重构和 Project Provider。
 - 已落地 Project Provider 的独立 `.mjs` 进程、重启、诊断、Workspace Trust 与 MCP allowlist 边界。
 - VB-PU-01 至 VB-PU-08 共同构成 Unity 接入前的 Authoring 基线；Project Settings、Catalog 状态、增量索引、Provider 缓存/取消、Table 虚拟化、共享 Form 与 VS Code Host 均属于该基线。其后的 外部 Catalog 校验/Compile 已落地，Discovery 和连接协议仍待独立阶段。
 
@@ -238,7 +238,7 @@ Unity 接入前基线的历史范围与完成门槛见 [`Archive/PreUnityDevelop
 ### 阶段五：Debug 与 MCP
 
 - 以真实调试用例重新设计 Debug Session、运行时身份、Source 对齐和多客户端权限，不继承 Authoring MCP 的字段或传输假设。
-- 决定是否以及如何接入 VS Code DAP、MCP Runtime Attach 和 AI 调试能力；这些都不是当前 stdio MCP V2 的兼容扩展承诺。
+- 决定是否以及如何接入 VS Code DAP、MCP Runtime Attach 和 AI 调试能力；这些都不是当前 stdio MCP 的兼容扩展承诺。
 - 用自动化和实际 Unity/Player 垂直切片验证选定的会话、断线和并发模型。
 
 ### 阶段六：更多 Document Type
@@ -306,7 +306,7 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 - VS Code 和 MCP 共享 VisualBridgeCore。
 - MCP 是 AI 进行受校验语义查询与写入的正式 API；普通文本可作为只读上下文，但直接改写不属于受支持流程，Table 载体必须始终经 MCP。
 - stdio MCP Server 由 AI Host 按会话启动。
-- Project Provider V2 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider、CLI 和 MCP V2 固定使用 Node.js `26.13.1`。MCP 运行 `Source/Hosts/CLI/dist/cli.js mcp`，CLI 导出运行 `Source/Hosts/CLI/dist/cli.js export`。
+- Project Provider 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider、CLI 和 MCP 固定使用 Node.js `26.13.1`。MCP 运行 `Source/Hosts/CLI/dist/cli.js mcp`，CLI 导出运行 `Source/Hosts/CLI/dist/cli.js export`。
 - 内置 Graph、Entity、Structured 和 Table 模块与目标项目扩展都作为源码构建输入，由目标项目的 Module Builder 在构建期合成为每个 editor 的单一最终 `.vbmodule.js`。VS Code、MCP 和 CLI 只装载该最终 Bundle，运行时不编译 TypeScript，也不使用第二个同 editor Bundle 做 overlay。
 - 项目 `.ts` 不直接加载到 VS Code Extension Host。
 - 自定义 Webview TypeScript/TSX 仍需要构建为 JavaScript/CSS。
@@ -322,12 +322,12 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 
 ## 留待实施阶段确定
 
-Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File v2、Project Provider V2、MCP V2、Unity Integration Profile V1、Editor Bridge 和 Runtime Bridge 统一连接层 v4 已由各自正式文档与 Schema 定义。平台与扩展 Schema 根当前冻结 17 份正式 JSON Schema，并确定性生成四个产物：`Products/Generated/Protocol/contracts.d.ts`、`schema-index.json`、`contracts.g.cs`，以及 Package 内的 `VisualBridgeProtocolContracts.g.cs`。两份 C# 输出是 wire/data bags，不是语义 validator；Unity Profile/Project/Catalog/Document consumer 以 strict `JObject` validator 执行 unknown-field、版本、union/value shape、ID/path/hash 与 Registry 约束。以下条目是尚未落地的扩展，不表示现有格式与工具字段未定义：
+Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File、Project Provider、MCP、Unity Integration Profile V1、Editor Bridge 和 Runtime Bridge 统一连接层 v4 已由各自正式文档与 Schema 定义。平台与扩展 Schema 根当前冻结 17 份正式 JSON Schema，并确定性生成四个产物：`Products/Generated/Protocol/contracts.d.ts`、`schema-index.json`、`contracts.g.cs`，以及 Package 内的 `VisualBridgeProtocolContracts.g.cs`。两份 C# 输出是 wire/data bags，不是语义 validator；Unity Profile/Project/Catalog/Document consumer 以 strict `JObject` validator 执行 unknown-field、版本、union/value shape、ID/path/hash 与 Registry 约束。以下条目是尚未落地的扩展，不表示现有格式与工具字段未定义：
 
 - Protocol、C# 生成物、Unity Package 与 Compiler/Bridge 的完整发布兼容矩阵；当前生成闭包、Schema Hash 与 Package `0.1.0` 基线已由 Protocol gate 固定。
 - 新类型的稳定 ID 生成、alias 迁移与旧数据导入策略；当前内置类型的稳定 ID/alias 规则保持由各领域文档定义。
 - Structured、Entity、Graph 与 Table 四域的 Unity offline Export/Compile 均已完成；派生产物仍是 Editor 内部格式（版本化但不公开），当前 JSON/CSV/XLSX Authoring 格式保持有效。
-- 跨网络（远程/设备）传输的错误码、诊断位置与生成契约；当前 Provider JSON-RPC V2、MCP V2 Operation、Editor Bridge 与 Runtime Bridge 的错误信封已经固定。
+- 跨网络（远程/设备）传输的错误码、诊断位置与生成契约；当前 Provider JSON-RPC、MCP Operation、Editor Bridge 与 Runtime Bridge 的错误信封已经固定。
 - 可选 Provider SDK 的发布形态；当前 Provider 直接面向 [`ProjectProvider.md`](ProjectProvider.md) 与 JSON Schema，入口/Node/依赖策略已经固定。
 - 面向项目自定义 Webview 的运行时公开 UI SDK、组件模型、隔离和热重载方式；内置编辑器私有共享 UI 已由 [`AuthoringEditorUi.md`](AuthoringEditorUi.md) 固定。目标项目模块的最小构建期扩展 API 已由 `DomainModuleExtension`/`composeDomainModule` 冻结，细粒度 Webview 扩展仍需单独冻结公开契约。
 - 公开 Unity Adapter 注册 API（Catalog Generator、Importer、Compiler、Debug Mapping）：已裁定不建立（决策 B，维持 per-domain batch 服务加 internal 共享层），重开条件见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) §13.3。

@@ -1,8 +1,8 @@
-import type { VisualBridgeAuthoringContracts as Wire, VisualBridgeEntity as Model, VisualBridgeEntityCatalog as Catalog } from "@visualbridge/contracts-v2/generated";
+import type { VisualBridgeAuthoringContracts as Wire, VisualBridgeEntity as Model, VisualBridgeEntityCatalog as Catalog } from "@visualbridge/contracts/generated";
 import {
   aliasIndex, authoringType, AuthoringError, checkedIndex, defaults, requireDefinition, requireItem,
   setField, strictParameters, validateProperties, type SemanticIssue,
-} from "@visualbridge/form-module-v2";
+} from "@visualbridge/form-module";
 
 export function entityAuthoring(id: string, catalogs: readonly Catalog.Root[]) {
   const entities = aliasIndex(catalogs.flatMap((catalog) => catalog.entityTypes));

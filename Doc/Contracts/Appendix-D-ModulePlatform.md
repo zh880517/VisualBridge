@@ -2,7 +2,7 @@
 
 > 本附录是模块体系（Project 格式、bundle、注册契约、授权、构建）的**唯一依据**。
 
-## D.1 Project File v2
+## D.1 Project File
 
 ```text
 {
@@ -226,7 +226,7 @@ export interface ModuleSessionController {
 
 - 授权只在宿主启动或 Trust 变化时读取；Tool 参数不能提权；模块授权与 Provider 授权相互独立。
 
-`Source/Modules/` 是根 monorepo 的四域模块 workspace，`Source/Modules/Shared/Form` 等包由根工作区直接构建。bundle 由 `npm run build:v2:modules` 生成到 `Products/Modules`。模块 SDK 和 MCP SDK 分别由 `SDK/Module`、`SDK/MCP` 生成到 `Products/SDK/Module`、`Products/SDK/MCP`，`check:sdk` 执行两个归档的字节校验和独立消费者检查。
+`Source/Modules/` 是根 monorepo 的四域模块 workspace，`Source/Modules/Shared/Form` 等包由根工作区直接构建。bundle 由 `npm run build:modules` 生成到 `Products/Modules`。模块 SDK 和 MCP SDK 分别由 `SDK/Module`、`SDK/MCP` 生成到 `Products/SDK/Module`、`Products/SDK/MCP`，`check:sdk` 执行两个归档的字节校验和独立消费者检查。
 
 Webview 资源：解到 `context.globalStorageUri/modules/<sha256>/<key>.js|.css`，设为 `localResourceRoots`；HTML 由宿主统一生成（`<div id="root" data-project-id data-document-type data-relative-path>` + nonce + 样式链接），CSP 固定为四个领域编辑器并集：
 

@@ -1,5 +1,5 @@
-import type { DocumentSnapshot } from "@visualbridge/domain-v2";
-import { createEditorViewModel, type EditorIntent, type EditorViewModel } from "@visualbridge/ui-v2";
+import type { DocumentSnapshot } from "@visualbridge/domain";
+import { createEditorViewModel, type EditorIntent, type EditorViewModel } from "@visualbridge/ui";
 import type { StructuredDocument, StructuredOperation } from "./index.js";
 
 export const presentStructuredEditor = (input: { readonly epoch: number; readonly snapshot: DocumentSnapshot<StructuredDocument>; readonly dirty: boolean }): EditorViewModel<StructuredDocument> => createEditorViewModel({ epoch: input.epoch, document: input.snapshot, dirty: input.dirty, diagnostics: [] });

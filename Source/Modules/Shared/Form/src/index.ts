@@ -1,4 +1,4 @@
-import type { JsonValue } from "@visualbridge/contracts-v2";
+import type { JsonValue } from "@visualbridge/contracts";
 
 export type FieldDataType = "string" | "number" | "boolean" | "json";
 

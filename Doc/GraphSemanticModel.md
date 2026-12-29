@@ -84,7 +84,7 @@ Catalog 的 Data Type 保留运行时区别。C# `System.Int32` 与 `System.Sing
 
 每个 Graph Catalog V4 还声明公共的顶层 `source` 状态。在 Unity 接入之前它可以显式为 `unknown`，或者携带最新/过期的外部源 SHA-256 元数据。Host 根据实际字节计算 Catalog 的 `contentHash`，并通过只读的 Catalog Browser 同时暴露两者；参见 [`ProjectCatalogManagement.md`](ProjectCatalogManagement.md)。
 
-VS Code 与当前 MCP V2 适配器使用相同的解析器、注册表、Operation、校验器与序列化器。Catalog 文件是文本契约；当编辑必须在没有 Unity 的环境下可用时，应当将其提交入库。当前解析器只接受 Graph Catalog V4；V1-V3 以及旧有的属性级 `required` 方言会被拒绝，而不是被静默升级。这个开发基线有意移除不兼容的遗留解释，而不是同时维护两套字段模型。
+VS Code 与当前 MCP 适配器使用相同的解析器、注册表、Operation、校验器与序列化器。Catalog 文件是文本契约；当编辑必须在没有 Unity 的环境下可用时，应当将其提交入库。当前解析器只接受 Graph Catalog V4；V1-V3 以及旧有的属性级 `required` 方言会被拒绝，而不是被静默升级。这个开发基线有意移除不兼容的遗留解释，而不是同时维护两套字段模型。
 
 Catalog 序列化是确定性的：无序的类型集合和身份别名会排序，defaults 中 JSON object 的键会规范化，输出以换行符结尾。端口、动态组和属性数组保留声明顺序，因为该顺序控制编辑器布局。项目侧维护的 Catalog 因此可以在重新生成后保持相同字节并保留 C# 字段与分支顺序。
 
@@ -94,7 +94,7 @@ Catalog 序列化是确定性的：无序的类型集合和身份别名会排序
 
 数量约束有自己的稳定 ID 与非负的 `minInstances`/`maxInstances`。它们只统计直接的类型化节点，绝不递归进子图。入口唯一性用普通的特征约束表达，例如 `traits: ["flow.entry"]` 且上下界都为一。初始模板必须满足所有最小值约束，使新建的根图与内嵌图从一开始就有效。移除、添加或替换节点不得违反边界；节点选择器还会隐藏已达到最大数量的类型。
 
-Graph Type 的指派在当前编辑器中不可变。新文档选择一个与根图兼容的类型，类型化子图选择一个与内嵌兼容的类型。遗留的 V2 文档仍可作为无类型图读取，但任意类型迁移推迟到未来的无损转换工作流。
+Graph Type 的指派在当前编辑器中不可变。新文档选择一个与根图兼容的类型，类型化子图选择一个与内嵌兼容的类型。遗留的 文档仍可作为无类型图读取，但任意类型迁移推迟到未来的无损转换工作流。
 
 ## 带类型的子图调用
 
@@ -151,7 +151,7 @@ Graph Type 的指派在当前编辑器中不可变。新文档选择一个与根
 
 Lifecycle Delete 用 `kind: "graph.element"`、`graphId`、`elementKind` 与 `elementId` 标识 Graph 目标；Dynamic Port 还额外要求其所属的 `nodeId`。这些是来自当前读取结果的完整语义范围，不是显示名。删除完整的 Graph 文档则使用 `target.kind: "document"`。
 
-## MCP V2 映射
+## MCP 映射
 
 Graph 使用统一的 MCP 工具，而不是 Graph 专属的顶层工具。`visualbridge_catalog` 读取/搜索 Data Type、Graph Type 与 Node Type 定义；Node Type 搜索接受 `selector.graphTypeId` 与 `selector.includeSubgraphNodeTypes`。`visualbridge_document` 读取/搜索/校验一个已声明的 Graph；实例搜索接受取值为 `graph`、`node`、`port`、`edge`、`field` 或 `all` 的 `selector.kind`。`visualbridge_apply_operations` 接受一个有序非空的 GraphOperation 数组，以及读取/校验返回的确切 `baseHash`。过期的 hash 或进行中的 Project Transaction 返回 `conflict`；解析器、Operation 或新引入的 Reference 错误返回 `invalid` 且不修改字节。持久化写入使用 `VisualBridgeMcp.md` 所述的共享可恢复 Project Transaction。
 

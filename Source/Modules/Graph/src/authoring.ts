@@ -1,5 +1,5 @@
-import type { VisualBridgeAuthoringContracts as Wire, VisualBridgeGraph as Graph, VisualBridgeGraphCatalog as Catalog } from "@visualbridge/contracts-v2/generated";
-import { authoringType, AuthoringError, defaults, requireDefinition, requireItem, strictParameters } from "@visualbridge/form-module-v2";
+import type { VisualBridgeAuthoringContracts as Wire, VisualBridgeGraph as Graph, VisualBridgeGraphCatalog as Catalog } from "@visualbridge/contracts/generated";
+import { authoringType, AuthoringError, defaults, requireDefinition, requireItem, strictParameters } from "@visualbridge/form-module";
 import { GraphCatalog } from "./validation.js";
 
 type Node = Graph.AtomicNode | Graph.SubgraphNode;

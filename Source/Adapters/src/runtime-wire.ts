@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { parseSourcePath } from "@visualbridge/kernel-v2";
+import { parseSourcePath } from "@visualbridge/kernel";
 
 export class RuntimeFailure extends Error {
   public constructor(public readonly code: string, detail = code) {

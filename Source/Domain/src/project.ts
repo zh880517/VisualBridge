@@ -1,4 +1,4 @@
-import type { ContentHash, DocumentTypeId, ProjectId, SourcePath } from "@visualbridge/kernel-v2";
+import type { ContentHash, DocumentTypeId, ProjectId, SourcePath } from "@visualbridge/kernel";
 
 export const PROJECT_FILE_NAME = "VisualBridge.vbproject";
 export const PROJECT_FORMAT_VERSION = 2 as const;

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { LifecycleFilePort } from "@visualbridge/application-v2";
-import type { LifecycleMutation } from "@visualbridge/domain-v2";
-import { parseContentHash, type ContentHash, type ProjectId, type SourcePath } from "@visualbridge/kernel-v2";
+import type { LifecycleFilePort } from "@visualbridge/application";
+import type { LifecycleMutation } from "@visualbridge/domain";
+import { parseContentHash, type ContentHash, type ProjectId, type SourcePath } from "@visualbridge/kernel";
 
 export class FileLifecycleStore implements LifecycleFilePort {
   public constructor(private readonly projectRoots: ReadonlyMap<ProjectId, string>) {}

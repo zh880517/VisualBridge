@@ -42,11 +42,11 @@ await walk(sourceRoot, (file) => {
 });
 
 if (errors.length > 0) {
-  console.error("V2 directory layout violations:");
+  console.error("Current directory layout violations:");
   for (const error of errors) console.error(`- ${error}`);
   process.exitCode = 1;
 } else {
-  console.log("V2 directory layout is valid");
+  console.log("Current directory layout is valid");
 }
 
 async function walk(directory, visit) {

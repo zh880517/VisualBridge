@@ -1,6 +1,6 @@
 # 工程模块隔离验收
 
-本次在 Windows 10.0.19044、Node.js 22.22.1、npm 10.9.4、VS Code 1.105.1 上验证，基线为 `4466ca3`。工程仍使用 Project File v2 与单文件 `.vbmodule.js`。模块 API 版本保持 1，SDK 为 0.2.0。
+本次在 Windows 10.0.19044、Node.js 22.22.1、npm 10.9.4、VS Code 1.105.1 上验证，基线为 `4466ca3`。工程仍使用 Project File 与单文件 `.vbmodule.js`。模块 API 版本保持 1，SDK 为 0.2.0。
 
 ## 工程与运行边界
 
@@ -51,7 +51,7 @@ PM-12 覆盖下表。首次全量测试暴露了候选 Document Type 的 Catalog
 | 验证组 | 执行内容 | 结果 |
 | --- | --- | --- |
 | V1 | `npm run prepare:modules`，Core、NodeHost 和扩展单测 | 退出 0。分别通过 58、88 和 468 项 |
-| V2 | `npm run test:v2` | 退出 0。63 项通过，1 项文件符号链接测试受 Windows `EPERM` 限制跳过。目录别名和越界测试通过 |
+| | `npm run test` | 退出 0。63 项通过，1 项文件符号链接测试受 Windows `EPERM` 限制跳过。目录别名和越界测试通过 |
 | V3 | `npm run check:sdk`，SDK 类型与测试，Modules 依赖、类型与测试，`npm run build:bundles`、`npm run check:targets` 及 `node Tools/ModulePackaging/scripts/build.mjs --check` | 退出 0。SDK 7 项，Modules 135 项，四域仓外构建与分发哈希一致 |
 | V4 | `npm run test:vscode:host` 与全量测试中的真实宿主 | 退出 0。扩展开发宿主 104 项，Restricted Mode 11 项 |
 | V5 | `npm run check`、`npm run build`、`npm test`、`npm run test:vscode:cli` | 退出 0。VSIX 已在隔离目录安装、检查和激活。119 个构建输入未包含领域实现。协议检查覆盖 16 个 Schema、4 份生成产物和 8 个 MCP 工具 |

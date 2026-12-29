@@ -5,7 +5,7 @@ export * from "./model.js";
 export * from "./operations.js";
 export * from "./editor.js";
 
-import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain-v2";
+import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain";
 
 const baseGraphModule: DomainModule = {
   manifest: { id: "visualbridge.graph", editor: "graph", apiVersion: 2 },
@@ -18,8 +18,8 @@ export function createGraphModule(extensions: readonly DomainModuleExtension[] =
 
 export const graphModule: DomainModule = createGraphModule();
 
-import { parseDocumentTypeId } from "@visualbridge/kernel-v2";
-import type { DocumentType } from "@visualbridge/domain-v2";
+import { parseDocumentTypeId } from "@visualbridge/kernel";
+import type { DocumentType } from "@visualbridge/domain";
 import { graphDocumentCodec } from "./codec.js";
 import { applyGraphOperation, type GraphOperation } from "./operations.js";
 import type { GraphDocument } from "./model.js";

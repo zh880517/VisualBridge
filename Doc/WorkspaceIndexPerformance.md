@@ -134,7 +134,7 @@ Provider Validator 缓存键包含：
 
 相同依赖键的成功诊断可以复用。Project 依赖、Provider Host、信任状态或源 Hash 改变时必须失效。取消、Provider unavailable、超时、协议错误和外部修改结果不写入成功缓存。实际 RPC 继续经过 Node Host 的请求超时、`$/cancelRequest`、能力校验、前后物理 Manifest 检查和候选位置边界检查；缓存不能放宽 Project Provider 的安全模型。
 
-Project Provider V2 没有声明细粒度外部依赖，因此 Validator 缓存的安全默认仍是 Project Snapshot 级依赖，不猜测业务 Provider 只依赖某一个文件。Reference 分页另由外层 Cursor 绑定 Host 实例、入口 Hash、进程 generation 和 Provider `snapshotHash`。
+Project Provider 没有声明细粒度外部依赖，因此 Validator 缓存的安全默认仍是 Project Snapshot 级依赖，不猜测业务 Provider 只依赖某一个文件。Reference 分页另由外层 Cursor 绑定 Host 实例、入口 Hash、进程 generation 和 Provider `snapshotHash`。
 
 ## 8. Table 大列表虚拟化
 
@@ -225,7 +225,7 @@ git diff --check
 ```powershell
 npm run prepare:modules
 npm run build:bundles
-npm run build --workspace @visualbridge/cli-host-v2
+npm run build --workspace @visualbridge/cli-host
 node Tools/LargeCorpus/scripts/module-cost.mjs
 ```
 

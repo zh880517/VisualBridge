@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { loadV2ModuleBundle } from "@visualbridge/adapters-v2";
+import { loadModuleBundle } from "@visualbridge/adapters";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -33,7 +33,7 @@ export async function checkExternalModule(archive) {
       "--module", "NodeNext", "--target", "es2022", "entry.mts"], { cwd, stdio: "inherit" });
     const outfile = path.join(cwd, "probe.vbmodule.js");
     await build({ absWorkingDir: cwd, entryPoints: ["entry.mts"], platform: "node", format: "cjs", bundle: true, outfile });
-    const loaded = await loadV2ModuleBundle(outfile);
+  const loaded = await loadModuleBundle(outfile);
     assert.equal(loaded.manifest.apiVersion, 2);
     const type = loaded.createDocumentType("sample.probe");
     const decoded = type.codec.decode({ sourcePath: "probe.cfg", text: '{"value":1}' });

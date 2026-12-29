@@ -1,6 +1,6 @@
 import type { VisualBridgeAuthoringContracts as Wire, VisualBridgeGraph as Graph, VisualBridgeEntity as Entity,
   VisualBridgeStructured as Settings, VisualBridgeEntityCatalog as EC, VisualBridgeStructuredCatalog as SC,
-  VisualBridgeGraphCatalog as GC, VisualBridgeTableCatalog as TC } from "@visualbridge/contracts-v2/generated";
+  VisualBridgeGraphCatalog as GC, VisualBridgeTableCatalog as TC } from "@visualbridge/contracts/generated";
 
 export type Scalar = string | number;
 export type Selector = Wire.LifecycleSelector;

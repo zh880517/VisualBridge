@@ -1,5 +1,5 @@
-import type { ContentHash, DocumentTypeId, SourcePath } from "@visualbridge/kernel-v2";
-import { err, ok, type Result } from "@visualbridge/kernel-v2";
+import type { ContentHash, DocumentTypeId, SourcePath } from "@visualbridge/kernel";
+import { err, ok, type Result } from "@visualbridge/kernel";
 
 export type CatalogStatus = "current" | "stale" | "invalid";
 

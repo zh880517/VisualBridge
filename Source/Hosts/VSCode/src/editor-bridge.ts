@@ -25,7 +25,7 @@ export interface EditorBridgeState {
   readonly projectRoots: readonly string[];
 }
 
-export class V2EditorBridgeServer implements vscode.Disposable {
+export class EditorBridgeServer implements vscode.Disposable {
   private readonly server = net.createServer((socket) => this.accept(socket));
   private readonly bootId = randomUUID();
   private readonly windowId = randomUUID();
@@ -108,7 +108,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
   }
 
   private async handleMessage(socket: net.Socket, message: Record<string, unknown>, connection: { authenticated: boolean }): Promise<void> {
-    this.trace(`[v2-editor-bridge] ${String(message.type ?? "unknown")}`);
+    this.trace(`[current-editor-bridge] ${String(message.type ?? "unknown")}`);
     if (message.type === "hello") {
       if (message.protocolVersion !== PROTOCOL_VERSION || message.role !== "editor" || message.token !== this.token) {
         socket.end(encodeJson({ type: "error", code: "runtime.invalidToken" }));

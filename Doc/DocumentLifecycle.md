@@ -107,7 +107,7 @@ Core 通过四领域 Lifecycle Adapter 的 `collectOwnedIdentities` 为整个 Pr
 
 Preview 返回 `previewHash`、不透明但确定性的 `planPayload`、结构化 `plan`，并把 `baseHashes` / `dependencies` 作为顶层 data 字段重复提供以便严格回传。MCP 请求还在顶层携带 `projectFile`：Preview 只允许 `projectFile`、`action: "preview"` 和 `operation`；Apply 原样带回相同 `projectFile`、`operation`、`previewHash`、`planPayload`、`plan.baseHashes` 和完整 `plan.dependencies`，不重复提交一个可以与 `planPayload` 分叉的第二份 mutation/remap。服务端在 Project 锁内重建当前 preview 并逐项比较。任一 operation、plan payload、依赖、来源、目标不存在性或 Reference 候选发生变化，都返回 `conflict`，不会套用旧计划。Apply 的当前计划若含 blocker 返回 `blocked`；无法建立可信 Project/Catalog/Document 快照、路径不合法或 I/O/事务状态不确定则返回 Tool Error。可由当前 Schema 接受的完整请求示例见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md#document-lifecycle-工具)。
 
-MCP 结果沿用 V2 公共信封。Preview 为 `{ contractVersion: 2, status: "preview", data: { projectFile, previewHash, planPayload, plan, baseHashes, dependencies } }`。成功 Apply 为 `status: "applied"`，`data` 含 `projectFile`、当前 `previewHash`、规范 `operation`、已提交的 `mutations` 和可选维护结果；当前计划有 blocker 时为 `status: "blocked"`，并返回重建后的 preview 数据及 `blockers`；预览授权或事务前置条件变化时为 `status: "conflict"`，并返回结构化 `reason` / `message`。这些业务状态不设置 MCP `isError`；Schema、Project、路径、Catalog、无法建立可信快照、I/O 或不确定事务故障使用 `status: "error"` 且设置 `isError`。
+MCP 结果沿用 公共信封。Preview 为 `{ contractVersion: 2, status: "preview", data: { projectFile, previewHash, planPayload, plan, baseHashes, dependencies } }`。成功 Apply 为 `status: "applied"`，`data` 含 `projectFile`、当前 `previewHash`、规范 `operation`、已提交的 `mutations` 和可选维护结果；当前计划有 blocker 时为 `status: "blocked"`，并返回重建后的 preview 数据及 `blockers`；预览授权或事务前置条件变化时为 `status: "conflict"`，并返回结构化 `reason` / `message`。这些业务状态不设置 MCP `isError`；Schema、Project、路径、Catalog、无法建立可信快照、I/O 或不确定事务故障使用 `status: "error"` 且设置 `isError`。
 
 ```mermaid
 sequenceDiagram
@@ -275,6 +275,6 @@ Lifecycle 成功后必须清除受影响 Reference 缓存、刷新 Workspace Doc
 
 Document Browser、各领域编辑器和 MCP 以同一个 Core `DocumentLifecycleService` 的规范化、canonical payload 与 apply 比较为边界，并复用领域 Adapter。MCP 已提供单一 `visualbridge_document_lifecycle` 工具，只有 `preview` 和 `apply` 两个 action；具体操作由 `operation.kind` 判别。它不把路径修改伪装成 Document Operation，也不复制 Reference/Codec/Transaction 规则。
 
-当前 MCP V2 共八个工具，Lifecycle Schema、四领域 Adapter、Project Transaction、stdio 垂直切片、VS Code Browser/Editor 入口和跨宿主确定性回归均已交付，不保留按 editor 拆分的兼容别名。
+当前 MCP 共八个工具，Lifecycle Schema、四领域 Adapter、Project Transaction、stdio 垂直切片、VS Code Browser/Editor 入口和跨宿主确定性回归均已交付，不保留按 editor 拆分的兼容别名。
 
 VS Code 用户从 Document Browser 发起文档级 Copy、Move 或 Safe Delete；Graph、Entity 和 Table 领域编辑器只从具体 Node/Port/Component/Row 入口发起其拥有的元素级 Safe Delete，Structured 没有可单独删除的内部目标。Host 先显示 preview 的来源、目标、引用影响、blocker 与完整物理文件范围；只有用户确认后才 apply。若编辑器有未保存内容、preview 已过期或发生外部修改，Host 保持源文件不变并要求用户保存/还原、刷新后重新预览。日常操作步骤与故障处理见 [`AuthoringUserGuide.md`](AuthoringUserGuide.md)。
