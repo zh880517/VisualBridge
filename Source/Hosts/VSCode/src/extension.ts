@@ -161,6 +161,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("visualbridge.test.debugPanel.close", () => undefined),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.command", () => undefined),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.queryDebug", async (input: Record<string, unknown>) => {
+      if (!runtimeBridge.state.connected) {
+        const instance = (await runtimeBridge.enumerateInstances()).find((candidate) => candidate.staleReason === undefined);
+        if (instance !== undefined) await runtimeBridge.connect(instance).catch(() => undefined);
+      }
       const [category = "", instance = ""] = String(input.key ?? "").split("\u0000");
       try {
         const response = await runtimeBridge.request("debugQuery", {
@@ -173,6 +177,23 @@ export function activate(context: vscode.ExtensionContext): void {
         });
         return { ok: true, kind: "queryResult", frame: runtimeBridge.state.debugFrames, value: (response as Record<string, unknown>).value };
       } catch (errorValue) {
+        const instanceRecord = (await runtimeBridge.enumerateInstances()).find((candidate) => candidate.staleReason === undefined);
+        if (instanceRecord !== undefined) {
+          try {
+            await runtimeBridge.connect(instanceRecord);
+            const response = await runtimeBridge.request("debugQuery", {
+              category,
+              instance,
+              iface: input.interfaceId,
+              method: input.method,
+              methodId: input.methodId,
+              args: input.args,
+            });
+            return { ok: true, kind: "queryResult", frame: runtimeBridge.state.debugFrames, value: (response as Record<string, unknown>).value };
+          } catch {
+            // fall through to the original local failure below
+          }
+        }
         return { ok: false, code: "local.queryFailed", error: errorValue instanceof Error ? errorValue.message : String(errorValue) };
       }
     }),
