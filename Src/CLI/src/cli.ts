@@ -2,8 +2,10 @@
 
 import * as nodeHost from "@visualbridge/node-host";
 import type { ExportRunResult } from "@visualbridge/node-host";
-import { runCliProcess, type CliProcessPorts } from "@visualbridge/cli-host-v2";
+import { createV2McpPorts, runCliProcess, type CliProcessPorts } from "@visualbridge/cli-host-v2";
 import type { McpApplicationPorts } from "@visualbridge/mcp-host-v2";
+import { serveMcpStdio } from "@visualbridge/mcp-host-v2/stdio";
+import path from "node:path";
 
 const { runModuleExport } = nodeHost;
 
@@ -13,7 +15,10 @@ const ports: CliProcessPorts = {
 };
 
 try {
-  if (process.argv[2] === "mcp") await import("./mcp.js");
+  if (process.argv[2] === "mcp") {
+    const projectRoot = path.resolve(process.env.VISUALBRIDGE_WORKSPACE ?? process.cwd());
+    await serveMcpStdio(await createV2McpPorts({ projectRoot }));
+  }
   else await runCliProcess(process.argv.slice(2), ports);
 } catch (errorValue) {
   const message = errorValue instanceof Error ? errorValue.message : String(errorValue);
