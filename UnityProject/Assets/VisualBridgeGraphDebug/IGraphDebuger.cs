@@ -12,7 +12,7 @@ namespace VisualBridge.GraphDebug
     ///
     /// 六种执行事实：<c>InstanceStarted</c> / <c>NodeStarted</c> / <c>NodeOutput</c> / <c>DataNode</c> /
     /// <c>EdgeValueChanged</c> / <c>InstanceStopped</c>。
-    /// 方法名是调试流的<b>唯一真源</b>：消费端 <c>Extensions/Modules/Graph/src/graphDebugFacet.ts</c> 的别名表
+    /// 方法名是调试流的<b>唯一真源</b>：消费端 <c>Source/Modules/Graph/src/editor.ts</c> 的别名表
     /// 由守卫测试逐一对齐（<c>debug-contracts.json</c> 的 graph 类别全部方法名 = 别名表键）。
     ///
     /// 参数约定：

@@ -1,7 +1,7 @@
 namespace VisualBridge.Diagnostics
 {
     /// <summary>
-    /// 查询失败应答的错误码（附录 A.6）。清单在 <c>Src/Protocol/contract-manifest.json</c> 的
+    /// 查询失败应答的错误码（附录 A.6）。清单在 <c>Source/Contracts/contract-manifest.json</c> 的
     /// <c>errors.debugQuery</c>，由 <c>check:protocol</c> 与本类及客户端解码表三方核对。
     /// 运行期只产出这七个码：业务实现用 <see cref="VisualBridgeDebug.RejectRequest"/> 拒绝时只带 detail，
     /// 码由传输层按失败应答补齐；<see cref="DebugNotEnabled"/> 由传输层在总开关关闭、请求入队前直接产出

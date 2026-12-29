@@ -29,13 +29,13 @@ npm test
 npm run build
 npm run check:docs
 npm run package:vscode
-npm run test:cli --workspace visualbridge
+npm run test:vscode:cli
 npm run build:release:v2 -- --version 0.1.0
 git diff --check
 git status --short --untracked-files=all
 ```
 
-序列顺序本身是门槛的一部分：`npm test`、`npm run build` 与 `npm run package:vscode` 都会先执行扩展的 `clean`（删除 `dist/` 与 `artifacts/`）再重建，因此会重建扩展的步骤必须全部排在 `npm run package:vscode` 之前。在 `package:vscode` 与 `test:cli` 之间插入任何这类步骤都会删掉待测的 `artifacts/visualbridge.vsix`，使 `test:cli` 因找不到 VSIX 而失败。Extension Host 套件已由序列中的 `npm test` 覆盖——`npm run test:vscode:host` 只是同一命令（`npm run test:host --workspace visualbridge`）的独立入口，重复运行不产生额外发布证据。
+序列顺序本身是门槛的一部分：`npm test`、`npm run build` 与 `npm run package:vscode` 都会先执行扩展的 `clean`（删除 `dist/` 与 `artifacts/`）再重建，因此会重建扩展的步骤必须全部排在 `npm run package:vscode` 之前。在 `package:vscode` 与 `test:cli` 之间插入任何这类步骤都会删掉待测的 `artifacts/visualbridge.vsix`，使 `test:cli` 因找不到 VSIX 而失败。Extension Host 套件已由序列中的 `npm test` 覆盖——`npm run test:vscode:host` 只是同一命令（`npm run test:vscode:host`）的独立入口，重复运行不产生额外发布证据。
 
 如需显式的空下载缓存复现，把 npm 指向一个新建的临时目录。`npm ci` 总是删除并重建 `node_modules`；独立的缓存只包含下载内容，无法恢复构建产物或旧的依赖树。
 
@@ -90,7 +90,7 @@ npm run test:runtime-e2e
 
 常规 Extension Host 套件使用固定的官方 VS Code 运行时，基于复制的夹具覆盖受信任与 Restricted Mode 两种激活。打包测试随后把产出的 VSIX 安装到隔离的扩展目录，核对其确切的 `kyl.visualbridge` 身份与必需的打包文件，启动固定的 VS Code 运行时，等待 `workspaceContains` 激活，调用一个已注册命令，并通过已安装的自定义编辑器打开一个 Graph。仅 CLI 安装成功不视为激活证明。
 
-开发者把 VSIX 装进自己日常使用的 VS Code 配置时用 `npm run install:vscode`：它先执行 `npm run package:vscode`，再由 `Src/VSCodePlugin/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装，依赖 `code` CLI 位于 `PATH`，可用 `CODE_CLI` 环境变量指向其它可执行文件。这是本地安装便利，不是发布门槛；发布证据仍来自上述隔离 Extension Host 套件与打包 CLI 测试。
+开发者把 VSIX 装进自己日常使用的 VS Code 配置时用 `npm run build:release:v2`：它先执行 `npm run package:vscode`，再由 `Src/VSCodePlugin/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装，依赖 `code` CLI 位于 `PATH`，可用 `CODE_CLI` 环境变量指向其它可执行文件。这是本地安装便利，不是发布门槛；发布证据仍来自上述隔离 Extension Host 套件与打包 CLI 测试。
 
 扩展 manifest 为 `private: true` 与 `license: "UNLICENSED"`。`Src/VSCodePlugin/LICENSE` 是随 VSIX 附带的显式专有声明；它不授予公共使用权。`virtualWorkspaces.supported` 显式为 `false`：Project 发现、本地 Catalog/源码访问、原子写入和 Project Provider 子进程都需要本地文件系统工作区。Restricted Mode 仍受支持，但 Provider 进程不会在那里启动。
 

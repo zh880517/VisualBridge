@@ -36,7 +36,7 @@ Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core 
 
 ## 3. Project File 与文件路由
 
-每个 Project 使用一个 `VisualBridge.vbproject`。正式结构由 [`visualbridge-project.schema.json`](../Src/Protocol/Schema/visualbridge-project.schema.json) 固定，完整样例是 [`UnityProject/VisualBridgeAuthoring/VisualBridge.vbproject`](../UnityProject/VisualBridgeAuthoring/VisualBridge.vbproject)。关键字段如下：
+每个 Project 使用一个 `VisualBridge.vbproject`。正式结构由 [`visualbridge-project.schema.json`](../Source/Contracts/Schema/visualbridge-project.schema.json) 固定，完整样例是 [`UnityProject/VisualBridgeAuthoring/VisualBridge.vbproject`](../UnityProject/VisualBridgeAuthoring/VisualBridge.vbproject)。关键字段如下：
 
 | 字段 | 约束 |
 | --- | --- |
@@ -75,7 +75,7 @@ Entity、Structured、Graph 属性与 Table 单元格共享 [`Form Field`](FormF
 
 ## 6. Project Provider V2
 
-只有内置 Reference / Validator 无法表达的工程语义才需要 Provider。详细协议见 [`ProjectProvider.md`](ProjectProvider.md)，JSON-RPC Schema 见 [`visualbridge-project-provider.schema.json`](../Src/Protocol/Schema/visualbridge-project-provider.schema.json)。
+只有内置 Reference / Validator 无法表达的工程语义才需要 Provider。详细协议见 [`ProjectProvider.md`](ProjectProvider.md)，JSON-RPC Schema 见 [`visualbridge-project-provider.schema.json`](../Source/Contracts/Schema/visualbridge-project-provider.schema.json)。
 
 Provider 必须是已经构建的 Project 相对 `.mjs` 文件，以独立 Node 进程运行，stdout 只输出单行 JSON-RPC 2.0，日志写 stderr。当前仅允许：
 

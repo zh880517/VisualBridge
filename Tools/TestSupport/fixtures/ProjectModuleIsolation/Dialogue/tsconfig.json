@@ -1,4 +1,0 @@
-{
-  "extends": "@visualbridge/module-sdk/tsconfig/webview.json",
-  "include": ["*.ts"]
-}

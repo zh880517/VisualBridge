@@ -23,19 +23,19 @@ const npmCommand = process.env.npm_execpath
 
 const targets = [
   {
-    name: "core",
-    workspace: "@visualbridge/core",
-    directory: "Src/Common/Core",
+    name: "kernel",
+    workspace: "@visualbridge/kernel-v2",
+    directory: "Source/Kernel",
   },
   {
-    name: "node-host",
-    workspace: "@visualbridge/node-host",
-    directory: "Src/Common/NodeHost",
+    name: "adapters",
+    workspace: "@visualbridge/adapters-v2",
+    directory: "Source/Adapters",
   },
   {
     name: "mcp",
-    workspace: "@visualbridge/cli",
-    directory: "Src/CLI",
+    workspace: "@visualbridge/mcp-host-v2",
+    directory: "Source/Hosts/MCP",
   },
 ];
 

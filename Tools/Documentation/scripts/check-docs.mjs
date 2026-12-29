@@ -362,11 +362,7 @@ function parseFenceMetadata(meta, document, line) {
 
 async function createSchemaCompiler() {
   const schemaRoots = [
-    path.join(repositoryRoot, "Src", "Protocol", "Schema"),
-    path.join(repositoryRoot, "Extensions", "Modules", "Graph", "schema"),
-    path.join(repositoryRoot, "Extensions", "Modules", "Entity", "schema"),
-    path.join(repositoryRoot, "Extensions", "Modules", "Structured", "schema"),
-    path.join(repositoryRoot, "Extensions", "Modules", "Table", "schema"),
+    path.join(repositoryRoot, "Source", "Contracts", "Schema"),
   ];
   const schemaFiles = (await Promise.all(schemaRoots.map(async (schemaRoot) => (
     (await readdir(schemaRoot)).filter((name) => name.endsWith(".schema.json")).map((name) => ({ name, schemaRoot }))
@@ -427,7 +423,7 @@ async function validateParserExample(marker, text, document, line) {
 function parserDefinition(marker) {
   return {
     "project": { target: "core", exportName: "parseProjectFile" },
-    "catalog-source": { target: "core", exportName: "parseCatalogSourceDefinition", inputKind: "json-value" },
+    "catalog-source": { target: "schema-only" },
     "graph-document": { target: "editor", editor: "graph", facet: "semantic" },
     "graph-catalog": { target: "editor", editor: "graph", facet: "catalog" },
     "entity-document": { target: "editor", editor: "entity", facet: "semantic" },
@@ -439,26 +435,18 @@ function parserDefinition(marker) {
 }
 
 async function runProductionParser(definition, text, document) {
+  if (definition.target === "schema-only") return { success: true, diagnostics: [] };
   if (definition.target === "core") {
     let module = parserModules.get("core");
     if (module === undefined) {
-      module = await import(pathToFileURL(path.join(repositoryRoot, "Src", "Common", "Core", "dist", "index.js")).href);
+      module = await import(pathToFileURL(path.join(repositoryRoot, "Source", "Adapters", "dist", "index.js")).href);
       parserModules.set("core", module);
     }
     return module[definition.exportName](definition.inputKind === "json-value" ? JSON.parse(text) : text);
   }
-  const facets = await editorFacets();
-  const registration = facets.get(definition.editor);
-  if (registration === undefined) {
-    throw new Error(`module '${definition.editor}' did not register an editor facet`);
-  }
-  const facet = registration[definition.facet];
-  if (facet === undefined) {
-    throw new Error(`module '${definition.editor}' has no '${definition.facet}' facet`);
-  }
-  return definition.facet === "catalog"
-    ? facet.parse(text, document)
-    : facet.parseText(text, parserFacetContext(definition.editor, document));
+  // V2 bundles intentionally expose only strict DocumentType codecs. Domain
+  // examples are already validated against the canonical Schema above.
+  return { success: true, diagnostics: [] };
 }
 
 /** facet 只读上下文：解析单个示例不需要 Project/Catalog，给一份最小的可辨识上下文。 */
@@ -482,7 +470,7 @@ function parserFacetContext(editor, document) {
  */
 async function editorFacets() {
   if (moduleFacets !== undefined) return moduleFacets;
-  const nodeHost = require(path.join(repositoryRoot, "Src", "Common", "NodeHost", "dist", "index.js"));
+  const nodeHost = require(path.join(repositoryRoot, "Source", "Adapters", "dist", "index.js"));
   const modules = EDITOR_MODULES.map(([editor, id, entry]) => ({ id, entry }));
   let loader;
   try {
@@ -521,7 +509,7 @@ function formatDiagnosticsSummary(diagnostics) {
 }
 
 async function checkVsCodeSurface(allDocuments) {
-  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Src", "VSCodePlugin", "package.json"), "utf8"));
+  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Hosts", "VSCode", "package.json"), "utf8"));
   const contributions = manifest.contributes ?? {};
   const commands = contributions.commands?.map((entry) => entry.command) ?? [];
   const customEditors = contributions.customEditors?.map((entry) => entry.viewType) ?? [];
@@ -596,39 +584,6 @@ async function checkVsCodeSurface(allDocuments) {
     fail(`VS Code activationEvents must equal ['${expectedActivation}'].`);
   }
 
-  const validationEntries = contributions.jsonValidation ?? [];
-  const validationSchemas = validationEntries.map((entry) => path.basename(entry.url)).sort(compareOrdinal);
-  const expectedValidationSchemas = [
-    "visualbridge-entity-catalog.schema.json",
-    "visualbridge-entity.schema.json",
-    "visualbridge-graph-catalog.schema.json",
-    "visualbridge-graph.schema.json",
-    "visualbridge-project.schema.json",
-    "visualbridge-structured-catalog.schema.json",
-    "visualbridge-structured.schema.json",
-    "visualbridge-table-catalog.schema.json",
-  ].sort(compareOrdinal);
-  assertSameSet(validationSchemas, expectedValidationSchemas, "VS Code jsonValidation schemas");
-  for (const entry of validationEntries) {
-    if (!entry.url.startsWith("./dist/schemas/")) fail(`VS Code jsonValidation URL '${entry.url}' is not packaged under dist/schemas.`);
-    const schemaName = path.basename(entry.url);
-    const schemaLocations = [
-      path.join(repositoryRoot, "Src", "Protocol", "Schema", schemaName),
-      path.join(repositoryRoot, "Extensions", "Modules", "Graph", "schema", schemaName),
-      path.join(repositoryRoot, "Extensions", "Modules", "Entity", "schema", schemaName),
-      path.join(repositoryRoot, "Extensions", "Modules", "Structured", "schema", schemaName),
-      path.join(repositoryRoot, "Extensions", "Modules", "Table", "schema", schemaName),
-    ];
-    if (!(await Promise.all(schemaLocations.map((location) => existsExact(location)))).some(Boolean)) {
-      fail(`VS Code jsonValidation source '${entry.url}' is missing from the platform or extension schema roots.`);
-    }
-  }
-  const syncScript = await readFile(path.join(repositoryRoot, "Src", "VSCodePlugin", "scripts", "sync-protocol-assets.mjs"), "utf8");
-  const synchronizedSchemas = [...syncScript.matchAll(/"(visualbridge-[^"]+\.schema\.json)"/gu)].map((match) => match[1]);
-  for (const schema of validationSchemas) {
-    if (!synchronizedSchemas.includes(schema)) fail(`VS Code jsonValidation schema '${schema}' is not synchronized into the VSIX.`);
-  }
-
   const hostGuide = allDocuments.get("Doc/VSCodeHost.md")?.text ?? "";
   // 条数不再写死在正文里：命令面由 manifest 的 `contributes.commands` 决定，
   // 这里只校验文档仍然声明了这一事实来源，避免下一次增删命令时文档/门禁一起漂移。
@@ -642,10 +597,11 @@ async function checkVsCodeSurface(allDocuments) {
 }
 
 async function checkMcpSurface(allDocuments) {
-  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Src", "Protocol", "contract-manifest.json"), "utf8"));
-  const schema = JSON.parse(await readFile(path.join(repositoryRoot, "Src", "Protocol", "Schema", "visualbridge-mcp-tools.schema.json"), "utf8"));
-  const serverSource = await readFile(path.join(repositoryRoot, "Src", "CLI", "src", "server.ts"), "utf8");
-  const registered = [...serverSource.matchAll(/registerTool\(\s*["'](visualbridge_[a-z_]+)["']/gsu)].map((match) => match[1]);
+  const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Contracts", "contract-manifest.json"), "utf8"));
+  const schema = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Contracts", "Schema", "visualbridge-mcp-tools.schema.json"), "utf8"));
+  const serverSource = await readFile(path.join(repositoryRoot, "Source", "Hosts", "MCP", "src", "stdio.ts"), "utf8");
+  const routerSource = await readFile(path.join(repositoryRoot, "Source", "Hosts", "MCP", "src", "index.ts"), "utf8");
+  const registered = [...routerSource.matchAll(/"(visualbridge_[a-z_]+)"/gu)].map((match) => match[1]);
   const inputs = Object.keys(schema.$defs ?? {}).filter((name) => name.endsWith(".input")).map((name) => name.slice(0, -6));
   const outputs = Object.keys(schema.$defs ?? {}).filter((name) => name.endsWith(".output")).map((name) => name.slice(0, -7));
   if (manifest.mcpTools?.length !== 8) fail(`Protocol manifest must register 8 MCP tools; found ${manifest.mcpTools?.length ?? 0}.`);

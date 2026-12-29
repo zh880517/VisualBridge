@@ -11,7 +11,7 @@ namespace VisualBridge.Runtime
 {
     /// <summary>
     /// Runtime Bridge V1 消息与发现记录的严格 JSON 校验器。
-    /// 与 Src/Protocol/Schema/visualbridge-runtime-bridge.schema.json 保持镜像；
+    /// 与 Source/Contracts/Schema/visualbridge-runtime-bridge.schema.json 保持镜像；
     /// 共享 parity fixture 同时由 AJV（generator）、Unity EditMode 测试
     /// 与扩展宿主测试执行。JSON 解析固定 DateParseHandling.None +
     /// FloatParseHandling.Decimal（Editor Bridge 同款教训：禁止日期伪装与浮点精度漂移）。

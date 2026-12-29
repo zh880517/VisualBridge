@@ -173,7 +173,7 @@ Host/MCP 接入方应把结构化 conflict 与不确定 failure 分开处理，�
 
 ```text
 npm test --workspace @visualbridge/node-host
-npm test --workspace @visualbridge/cli
+npm run test:v2
 npm run test:vscode:host
 npm run check:docs
 ```

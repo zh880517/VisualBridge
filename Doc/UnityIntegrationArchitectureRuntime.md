@@ -31,7 +31,7 @@
 
 ### 13.8 Node CLI 与 Unity 编译产物
 
-游戏配置导出由 [Node CLI](../Src/CLI/README.md) 调用模块的 `Export Facet`。命令使用 `visualbridge export --project Config/VisualBridge.vbproject --module <模块 ID>`。Project File 的 `externRoot` 指向外置工具根目录，模块 `entry` 相对于该根目录。CLI 运行所需的 Node 环境和工程布局见[外部工程目录布局](ExternalProjectLayout.md)。
+游戏配置导出由 [Node CLI](../Source/Hosts/CLI/README.md) 调用模块的 `Export Facet`。命令使用 `visualbridge export --project Config/VisualBridge.vbproject --module <模块 ID>`。Project File 的 `externRoot` 指向外置工具根目录，模块 `entry` 相对于该根目录。CLI 运行所需的 Node 环境和工程布局见[外部工程目录布局](ExternalProjectLayout.md)。
 
 1. NodeHost 从 Project File 的 `externRoot` 定位模块 bundle 和类型 metadata。源文档与 `documentTypes[].catalogs` 以 Project File 所在目录为根。
 2. 模块通过 `plan` 选择格式和源文件。NodeHost 读取文件快照和相关 Catalog，向模块的 `export` 传入类型注册表、源数据和导出选项。

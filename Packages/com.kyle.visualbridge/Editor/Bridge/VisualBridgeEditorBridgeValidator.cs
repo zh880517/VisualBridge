@@ -125,7 +125,7 @@ namespace VisualBridge.Editor
 
     /// <summary>
     /// 统一连接协议（协议版本 4）的 Editor 腿消息与发现记录 v2 的严格 JSON 校验器。
-    /// 与 Src/Protocol/Schema/visualbridge-editor-bridge.schema.json 保持镜像；
+    /// 与 Source/Contracts/Schema/visualbridge-editor-bridge.schema.json 保持镜像；
     /// 共享 parity fixture 同时由 AJV（generator）与 Unity EditMode 测试执行。
     /// </summary>
     public static class VisualBridgeEditorBridgeValidator

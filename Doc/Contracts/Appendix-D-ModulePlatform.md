@@ -109,7 +109,7 @@ export interface EditorRegistration<TDocument = unknown, TRegistry = unknown> {
 }
 ```
 
-上例列出宿主实际使用的注册成员。完整类型见 [SDK 入口](../../Extensions/Sdk/src/index.ts)。
+上例列出宿主实际使用的注册成员。完整类型见 [SDK 入口](../../Source/Domain/src/module.ts)。
 
 | 成员 | 职责 |
 | --- | --- |
@@ -207,7 +207,7 @@ export interface ModuleSessionController {
 }
 ```
 
-- 查询走 `ModuleSessionHost`，状态变化用 effect 返回，宿主按序执行。完整定义见 [Core 会话契约](../../Src/Common/Core/Document/moduleSession.ts)。
+- 查询走 `ModuleSessionHost`，状态变化用 effect 返回，宿主按序执行。完整定义见 [Core 会话契约](../../Source/Domain/src/module.ts)。
 - `apply` 的 `operations` 为文本替换 `{ kind: "text", text }` 或多源文档 `{ kind: "sources", document }`。宿主检查修订号后应用 `WorkspaceEdit` 或 Custom Document 更新，陈旧请求整批拒绝。
 - 控制器不得导入 `vscode`，必须能在假宿主下测试。宿主先处理握手、引用桥与调试窗口消息。
 

@@ -6,20 +6,20 @@
 
 | 目录 | 作用 | 运行入口 |
 | --- | --- | --- |
-| `Src/Common/Core/test` | 宿主无关的领域模型、文档、索引和引用测试 | `npm run test --workspace @visualbridge/core` |
-| `Src/Common/Project/test` | Project 编辑逻辑测试 | `npm run test --workspace @visualbridge/project-editor` |
-| `Src/Common/Ui/test` | 宿主无关的共享 Webview UI 逻辑测试 | `npm run test --workspace @visualbridge/editor-ui` |
+| `Src/Common/Core/test` | 宿主无关的领域模型、文档、索引和引用测试 | `npm run test:v2` |
+| `Src/Common/Project/test` | Project 编辑逻辑测试 | `npm run test:v2` |
+| `Src/Common/Ui/test` | 宿主无关的共享 Webview UI 逻辑测试 | `npm run test:v2` |
 | `Extensions/Modules/<domain>/test` | 领域语义、会话、导出和渲染行为测试 | `npm run test --prefix Extensions/Modules` |
 | `Extensions/Modules/Shared/*/test` | 模块侧共享 UI 和表单逻辑测试 | `npm run test --prefix Extensions/Modules` |
-| `Extensions/Sdk/test` | bundle 打包和 Webview SDK 测试 | `npm run test --workspace @visualbridge/module-sdk` |
-| `Src/Common/NodeHost/test` | Project Transaction、Provider、模块装载和运行时宿主测试 | `npm run test --workspace @visualbridge/node-host` |
-| `Src/CLI/test` | MCP 工具、授权、stdio 和运行时客户端测试 | `npm run test --workspace @visualbridge/cli` |
-| `Src/CLI/test` | CLI 参数和命令行为测试 | `npm run test --workspace @visualbridge/cli` |
-| `Tools/LargeCorpus/test` | 确定性大工程语料和基准测试 | `npm run test --workspace @visualbridge/large-corpus` |
+| `Extensions/Sdk/test` | bundle 打包和 Webview SDK 测试 | `npm run test:v2` |
+| `Src/Common/NodeHost/test` | Project Transaction、Provider、模块装载和运行时宿主测试 | `npm run test:v2` |
+| `Src/CLI/test` | MCP 工具、授权、stdio 和运行时客户端测试 | `npm run test:v2` |
+| `Src/CLI/test` | CLI 参数和命令行为测试 | `npm run test:v2` |
+| `Tools/LargeCorpus/test` | 确定性大工程语料和基准测试 | `npm run test:v2` |
 | `Tools/TestSupport/fixtures` | 跨工作区共享的自动化输入夹具 | 由各测试工作区复制或读取 |
 | `Tools/ProtocolContract/test` | 协议生成脚本使用的契约分配输入，不是独立测试套件 | `npm run test:protocol` |
-| `Src/VSCodePlugin/test/unit` | 扩展进程内单元测试 | `npm run test:unit --workspace visualbridge` |
-| `Src/VSCodePlugin/test/host` | 受信任和 Restricted Mode 的 Extension Host 测试 | `npm run test:host --workspace visualbridge` |
+| `Src/VSCodePlugin/test/unit` | 扩展进程内单元测试 | `npm run test:bridge-e2e` |
+| `Src/VSCodePlugin/test/host` | 受信任和 Restricted Mode 的 Extension Host 测试 | `npm run test:vscode:host` |
 | `Src/VSCodePlugin/test/e2e` | 真实 Unity Editor 或 Runtime Bridge 的 Extension Host 套件 | `npm run test:bridge-e2e`、`npm run test:runtime-e2e` |
 | `Src/VSCodePlugin/test/support` | 测试运行器共享的协议帧、握手和临时目录辅助代码 | 由对应测试入口间接调用 |
 | `Src/VSCodePlugin/test/vsix-runner` | 已打包 VSIX 的隔离 Extension Host 入口 | `npm run test:vscode:cli` |

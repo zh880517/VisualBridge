@@ -26,7 +26,7 @@ if (process.argv[2] === "--serve") {
     process.send({ rss, heapUsed });
   });
   process.on("disconnect", () => process.exit(0));
-  await import("../../../Src/CLI/dist/mcp.js");
+  await import("../../../Source/Hosts/CLI/dist/main.js");
 } else {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "vb-module-cost-"));
   try {
@@ -54,7 +54,7 @@ if (process.argv[2] === "--serve") {
 
 async function prepare(temporary) {
   const require = createRequire(path.join(modulesRoot, "package.json"));
-  const { buildModule } = require("@visualbridge/module-sdk/build");
+  const { buildModule } = require("@visualbridge/module-packaging-v2");
   const { modules } = JSON.parse(await readFile(path.join(modulesRoot, "build.targets.json"), "utf8"));
   const source = path.join(root, "UnityProject", "VisualBridgeAuthoring");
   const definition = JSON.parse(await readFile(path.join(source, marker), "utf8"));

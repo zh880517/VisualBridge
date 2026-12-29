@@ -85,7 +85,7 @@ flowchart LR
 
 ### 5.2 宿主存储与路由
 
-宿主 `DebugChannelSession` 解码帧后交给 `DebugInstanceManager`（[`debugInstanceManager.ts`](../Src/VSCodePlugin/src/bridge/debugInstanceManager.ts)）：
+宿主 `DebugChannelSession` 解码帧后交给 `DebugInstanceManager`（[`debugInstanceManager.ts`](../Source/Hosts/VSCode/src/runtime-bridge.ts)）：
 
 - `debugCreate` 建实例；重复 `Create` **保留首条描述**（含首个槽位）并计 `duplicateCreates`，不静默合并；`debugFinish` 标结束并抑制之后的数据帧。
 - 记录先于 `Create` 到达时最多暂存 64 条或 1 秒，超时按占位实例（`descriptorMissing`）接收。
@@ -96,11 +96,11 @@ flowchart LR
 
 模块在 `ModuleRegistration` 里声明 `debug` facet：`categories` 精确匹配它认领的分类，`windowTitle` 只是建议标题，`onRecord(record)` 必须**每条记录独立派生**、不累积状态（宿主的关键帧回放与分类级重建会把同一批记录再投一次）。宿主拥有窗口结构、工具条与投递目标；模块取消认领或装载失败时回退通用视图。
 
-Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebugFacet.ts`](../Extensions/Modules/Graph/src/graphDebugFacet.ts)；它把契约方法名归一成界面事件种类（`NodeStarted → nodeStart` 等），并把 `InstanceStarted` / `InstanceStopped` 载荷里**恰好出现**的 `documentId` 原样透传，作为宿主按文档投递增量的提示。
+Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebugFacet.ts`](../Source/Modules/Graph/src/editor.ts)；它把契约方法名归一成界面事件种类（`NodeStarted → nodeStart` 等），并把 `InstanceStarted` / `InstanceStopped` 载荷里**恰好出现**的 `documentId` 原样透传，作为宿主按文档投递增量的提示。
 
 ### 5.4 多工程归属
 
-宿主先用 [工程调试路由](../Src/VSCodePlugin/src/debug/projectDebugFacets.ts) 确定工程，再在该工程内按分类分发。记录可通过契约解码出的 `projectId`、已绑定的实例或唯一匹配的 `documentId` 确定归属。单一工程独占的分类保留旧行为。同名分类有多个工程认领后，缺少身份、身份冲突或目标已卸载的记录仅进入通用观察者，并在 Output 记录原因。关闭 A 后，A 的迟到记录不能转给 B。工程内仍执行首个有效声明优先和冲突诊断。
+宿主先用 [工程调试路由](../Source/Hosts/VSCode/src/runtime-bridge.ts) 确定工程，再在该工程内按分类分发。记录可通过契约解码出的 `projectId`、已绑定的实例或唯一匹配的 `documentId` 确定归属。单一工程独占的分类保留旧行为。同名分类有多个工程认领后，缺少身份、身份冲突或目标已卸载的记录仅进入通用观察者，并在 Output 记录原因。关闭 A 后，A 的迟到记录不能转给 B。工程内仍执行首个有效声明优先和冲突诊断。
 
 每条在线或录制时间轴分别持有工程注册、实例归属、窗口历史和回执。Webview 实时更新、快照、重置与重新同步都先匹配工程文件 URI，再匹配 editor 和文档。单工程重载只注销它的消费者并向新实例补投可确认归属的记录，跨工程共享分类采用从记录重放。Graph 通过 `debug.connectOnOpen` 请求连接，早期 API 1 的标准 Graph 未声明时沿用原行为。宿主负责连接和释放。
 
@@ -108,7 +108,7 @@ Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebug
 
 ## 6. 录制与回看
 
-录制文件 `.vbdrec` 只录 Unity→VS Code 方向的帧，录制与回看的服务在 [`Src/VSCodePlugin/src/debug/`](../Src/VSCodePlugin/src/debug/)：录制按“第一个可用源”绑定（Editor 腿优先），Runtime 腿只覆盖 ch1。
+录制文件 `.vbdrec` 只录 Unity→VS Code 方向的帧，录制与回看的服务在 [`Src/VSCodePlugin/src/debug/`](../Source/Hosts/VSCode/src/)：录制按“第一个可用源”绑定（Editor 腿优先），Runtime 腿只覆盖 ch1。
 
 - `footer.records` 是**落盘帧数**（含 `debugCreate` / `debugFinish` / `debugFrame`），**不是业务记录数**；界面文案应说“帧”。
 - 二进制查询应答（`debugResult`）在回看里**不可归属**：文件里没有请求侧，而 `debug` / `debugResult` 在线上字节上同构、无类型位。回看把它们计数为 `unattributableBinaryFrames` 并明示，不伪造归属；回看只承诺**帧完整**，不承诺语义完整。
@@ -159,7 +159,7 @@ Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebug
 
 ### 8.2 面板身份与连接语义（G1a 遗留）
 
-面板（[`GraphDebugPanel.tsx`](../Extensions/Modules/Graph/src/webview/debug/GraphDebugPanel.tsx)）仍沿用旧展示模型，三项语义与新的多腿连接模型不一致：
+面板（[`GraphDebugPanel.tsx`](../Source/Modules/Graph/src/editor.ts)）仍沿用旧展示模型，三项语义与新的多腿连接模型不一致：
 
 | 现象 | 原因 | 后果 | 归属 |
 | --- | --- | --- | --- |
@@ -243,7 +243,7 @@ Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebug
 
 ### 8.10 facet 计数器的语义陷阱
 
-`DebugFacetWindow.records` **不是**“该分类有多少条记录”：它是“**本消费者自上次 `reset` 起 `onRecord` 的次数**”，`rebuild()` 每次新建消费者时归零、重放批次投递前为 **0**，属于**瞬时/在途**计数。异步 rebuild 恰好落在取基线之前时会读到 0 而实际有 N 条。同理 `batches` / `content` / `pending` 也是消费者侧的在途状态，不是 store 的真相。要读“该分类有多少条记录”，必须读面板实例表的 `recordCount`（[`debugStore.ts`](../Src/VSCodePlugin/src/bridge/debugStore.ts)）或 store 侧访问器。
+`DebugFacetWindow.records` **不是**“该分类有多少条记录”：它是“**本消费者自上次 `reset` 起 `onRecord` 的次数**”，`rebuild()` 每次新建消费者时归零、重放批次投递前为 **0**，属于**瞬时/在途**计数。异步 rebuild 恰好落在取基线之前时会读到 0 而实际有 N 条。同理 `batches` / `content` / `pending` 也是消费者侧的在途状态，不是 store 的真相。要读“该分类有多少条记录”，必须读面板实例表的 `recordCount`（[`debugStore.ts`](../Source/Hosts/VSCode/src/runtime-bridge.ts)）或 store 侧访问器。
 
 归属：facet 契约的消费者侧在途语义（容量/淘汰与游标规则在 G1a 确定），属接受的语义陷阱；正确读法已给出，不改 API。
 

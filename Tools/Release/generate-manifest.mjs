@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const rootManifest = JSON.parse(await readFile(path.join(repositoryRoot, "package.json"), "utf8"));
-const sdkManifest = JSON.parse(await readFile(path.join(repositoryRoot, "Extensions", "Sdk", "package.json"), "utf8"));
 const args = new Map();
 for (let index = 2; index < process.argv.length; index += 2) args.set(process.argv[index], process.argv[index + 1]);
 const version = args.get("--version") ?? process.env.RELEASE_VERSION;
@@ -27,7 +26,6 @@ await addIfFile(path.join(repositoryRoot, "Products", `VisualBridge-Extensions-$
 const requiredAssets = new Set([
   "VisualBridge-" + version + ".vsix",
   "VisualBridge-UnityPackage-" + version + ".zip",
-  `visualbridge-module-sdk-${sdkManifest.version}.tgz`,
   "entity.vbmodule.js",
   "graph.vbmodule.js",
   "structured.vbmodule.js",

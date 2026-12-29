@@ -4,9 +4,9 @@
 
 ## 工程与运行边界
 
-[NodeHost 注册表](../Src/Common/NodeHost/src/projectModuleRegistry.ts) 依据装载结果建立只读查询视图。VS Code 以 Project File URI 为键，MCP 使用已核验的工程文件路径。每个进程自行维护装载代次。`projectId` 用于业务定位，模块 ID 和 editor 只在所属工程内解析。授权和故障恢复见 [模块系统](ModuleSystem.md) 与 [宿主说明](VSCodeHost.md)。
+[NodeHost 注册表](../Source/Adapters/src/module-bundle-loader.ts) 依据装载结果建立只读查询视图。VS Code 以 Project File URI 为键，MCP 使用已核验的工程文件路径。每个进程自行维护装载代次。`projectId` 用于业务定位，模块 ID 和 editor 只在所属工程内解析。授权和故障恢复见 [模块系统](ModuleSystem.md) 与 [宿主说明](VSCodeHost.md)。
 
-[夹具生成器](../Tools/TestSupport/fixtures/ProjectModuleIsolation/fixture.mjs) 在临时目录建立两份工程，使用相同模块 ID、editor、文档路径和原始内容。`IsolationA` 与 `IsolationB` 都加载 `isolation.probe`，分别提供 A1 和 B2 两种实现，每个实现有 `probe` 和 `second` 两个 editor。B 另有 `isolation.dialogue`。A2 与 A1 的模块版本均为 1.0.0。打开和写入验证都使用临时副本。
+[夹具生成器](../Tests/Integration/file-project-runtime.test.ts) 在临时目录建立两份工程，使用相同模块 ID、editor、文档路径和原始内容。`IsolationA` 与 `IsolationB` 都加载 `isolation.probe`，分别提供 A1 和 B2 两种实现，每个实现有 `probe` 和 `second` 两个 editor。B 另有 `isolation.dialogue`。A2 与 A1 的模块版本均为 1.0.0。打开和写入验证都使用临时副本。
 
 ## 回归证据
 
@@ -26,11 +26,11 @@
 | R12 | PM-10 | 模拟同分类的两个工程，A 的记录只更新 A，重载 A 时 B 保留历史。未识别归属进入通用观察者。独立回看与在线窗口互不覆盖。 |
 | R13 | PM-11 | Dialogue 在仓外构建，通过真实 Webview 完成创建、编辑、撤销、重做、保存、重开、引用定位与改名。MCP 验证相同输入、非法写入和重构预览及提交，关闭 B 后 A 仍可编辑。 |
 
-[装载器回归](../Src/Common/NodeHost/test/moduleLoader.test.mjs)、[VS Code 注册与代次](../Src/VSCodePlugin/test/unit/projectFacets.test.ts)、[调试归属与重放](../Src/VSCodePlugin/test/unit/projectDebugFacets.test.ts)、[双工程真实宿主](../Src/VSCodePlugin/test/host/projectIsolation.cjs)、[多源分栏与定位](../Src/VSCodePlugin/test/host/sourceReload.cjs) 和 [真实 stdio](../Src/CLI/test/stdio.test.mjs) 保存可复验的断言。
+[装载器回归](../Tests/Integration/file-project-runtime.test.ts)、[VS Code 注册与代次](../Tests/Host/host-boundaries.test.ts)、[调试归属与重放](../Tests/Host/host-boundaries.test.ts)、[双工程真实宿主](../Source/Hosts/VSCode/test/e2e/runtimeE2ESuite.cjs)、[多源分栏与定位](../Source/Hosts/VSCode/test/e2e/runtimeE2ESuite.cjs) 和 [真实 stdio](../Tests/Host/host-boundaries.test.ts) 保存可复验的断言。
 
 ## 仓外模块与两端结果
 
-第五领域只新增 [独立工程](../Tools/TestSupport/fixtures/ProjectModuleIsolation/Dialogue/package.json)、[锁文件](../Tools/TestSupport/fixtures/ProjectModuleIsolation/Dialogue/package-lock.json)、[构建入口](../Tools/TestSupport/fixtures/ProjectModuleIsolation/Dialogue/build.mjs)、[领域注册](../Tools/TestSupport/fixtures/ProjectModuleIsolation/Dialogue/dialogue.ts)、[台词语义与会话](../Tools/TestSupport/fixtures/ProjectModuleIsolation/Dialogue/line.ts)、[Webview](../Tools/TestSupport/fixtures/ProjectModuleIsolation/Dialogue/webview.ts)、样式、类型配置、夹具与测试接线。生产路由、VSIX 文件关联、四域和 Unity 均无 Dialogue 专用分支。
+第五领域只新增 [独立工程](../Tools/TestSupport/fixtures/projectFixture.js)、[锁文件](../Tools/TestSupport/fixtures/projectFixture.js)、[构建入口](../Tests/Integration/file-project-runtime.test.ts)、[领域注册](../Tools/TestSupport/fixtures/projectFixture.js)、[台词语义与会话](../Tools/TestSupport/fixtures/projectFixture.js)、[Webview](../Tools/TestSupport/fixtures/projectFixture.js)、样式、类型配置、夹具与测试接线。生产路由、VSIX 文件关联、四域和 Unity 均无 Dialogue 专用分支。
 
 构建脚本逐一检查 27 个输入都位于仓外临时工程。SDK tgz 的 SHA-256 为 `93c8de29c6916c27a8cb9a7bd13932a4a8576c5c8e0a3ad3a13f929ca2221a55`。Dialogue 在注入求值计数器之前的 SHA-256 为 `d793dbae1b9df5cc11d724c51b7a2abef0aa92272413d4803025580f3bbd48b5`。
 
@@ -51,7 +51,7 @@ PM-12 覆盖下表。首次全量测试暴露了候选 Document Type 的 Catalog
 | 验证组 | 执行内容 | 结果 |
 | --- | --- | --- |
 | V1 | `npm run prepare:modules`，Core、NodeHost 和扩展单测 | 退出 0。分别通过 58、88 和 468 项 |
-| V2 | `npm run test --workspace @visualbridge/cli` | 退出 0。63 项通过，1 项文件符号链接测试受 Windows `EPERM` 限制跳过。目录别名和越界测试通过 |
+| V2 | `npm run test:v2` | 退出 0。63 项通过，1 项文件符号链接测试受 Windows `EPERM` 限制跳过。目录别名和越界测试通过 |
 | V3 | `npm run check:sdk`，SDK 类型与测试，Modules 依赖、类型与测试，`npm run build:bundles`、`npm run check:targets` 及 `node Extensions/Sdk/scripts/check-external.mjs` | 退出 0。SDK 7 项，Modules 135 项，四域仓外构建与分发哈希一致 |
 | V4 | `npm run test:vscode:host` 与全量测试中的真实宿主 | 退出 0。扩展开发宿主 104 项，Restricted Mode 11 项 |
 | V5 | `npm run check`、`npm run build`、`npm test`、`npm run test:vscode:cli` | 退出 0。VSIX 已在隔离目录安装、检查和激活。119 个构建输入未包含领域实现。协议检查覆盖 16 个 Schema、4 份生成产物和 8 个 MCP 工具 |
