@@ -177,8 +177,10 @@ export function activate(context: vscode.ExtensionContext): void {
         });
         return { ok: true, kind: "queryResult", frame: runtimeBridge.state.debugFrames, value: (response as Record<string, unknown>).value };
       } catch (errorValue) {
-        const instanceRecord = (await runtimeBridge.enumerateInstances()).find((candidate) => candidate.staleReason === undefined);
-        if (instanceRecord !== undefined) {
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+          const instanceRecord = (await runtimeBridge.enumerateInstances()).find((candidate) => candidate.staleReason === undefined);
+          if (instanceRecord === undefined) continue;
           try {
             await runtimeBridge.connect(instanceRecord);
             const response = await runtimeBridge.request("debugQuery", {
@@ -191,7 +193,7 @@ export function activate(context: vscode.ExtensionContext): void {
             });
             return { ok: true, kind: "queryResult", frame: runtimeBridge.state.debugFrames, value: (response as Record<string, unknown>).value };
           } catch {
-            // fall through to the original local failure below
+            // 当前连接仍在出栈时继续尝试，直到 Unity 端恢复活动连接。
           }
         }
         return { ok: false, code: "local.queryFailed", error: errorValue instanceof Error ? errorValue.message : String(errorValue) };
