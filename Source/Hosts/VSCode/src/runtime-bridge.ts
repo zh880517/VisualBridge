@@ -29,6 +29,7 @@ export interface RuntimeBridgeState {
   readonly sessionId?: string;
   readonly debugFrames: number;
   readonly debugEvents: number;
+  readonly instances: readonly { readonly key: string; readonly category: string; readonly instanceId: string; readonly recordCount: number }[];
 }
 
 export interface RuntimeBridgeWelcome {
@@ -54,6 +55,7 @@ export class V2RuntimeBridgeService {
   private readonly pending = new Map<string, { resolve: (value: Record<string, unknown>) => void; reject: (error: Error) => void }>();
   private debugFramesValue = 0;
   private debugEventsValue = 0;
+  private readonly debugInstances = new Map<string, { category: string; instanceId: string; recordCount: number }>();
 
   public get state(): RuntimeBridgeState {
     return {
@@ -62,6 +64,7 @@ export class V2RuntimeBridgeService {
       ...(this.welcome === undefined ? {} : { sessionId: this.welcome.sessionId }),
       debugFrames: this.debugFramesValue,
       debugEvents: this.debugEventsValue,
+      instances: [...this.debugInstances.entries()].map(([key, value]) => ({ key, ...value })),
     };
   }
 
@@ -136,6 +139,7 @@ export class V2RuntimeBridgeService {
     this.socket = undefined;
     this.instance = undefined;
     this.welcome = undefined;
+    this.debugInstances.clear();
     for (const pending of this.pending.values()) pending.reject(new Error("Runtime Bridge disconnected."));
     this.pending.clear();
     socket?.destroy();
@@ -152,6 +156,13 @@ export class V2RuntimeBridgeService {
     }
     if (message.type === "event") this.debugEventsValue += 1;
     if (message.type === "debug" || message.type === "debugCreate" || message.type === "debugFinish" || message.type === "debugFrame" || message.type === "debugResult") this.debugFramesValue += 1;
+    if (message.type === "debugCreate" || message.type === "debug") {
+      const category = typeof message.category === "string" ? message.category : "unknown";
+      const instanceId = typeof message.instance === "string" ? message.instance : "unknown";
+      const key = `${category}\u0000${instanceId}`;
+      const previous = this.debugInstances.get(key);
+      this.debugInstances.set(key, { category, instanceId, recordCount: (previous?.recordCount ?? 0) + 1 });
+    }
   }
 
   private decodeFrames(): Record<string, unknown>[] {

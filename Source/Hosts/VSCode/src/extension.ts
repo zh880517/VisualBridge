@@ -133,7 +133,7 @@ export function activate(context: vscode.ExtensionContext): void {
           target: state.tcpPort === undefined ? undefined : `127.0.0.1:${state.tcpPort}`,
           frame: state.debugFrames,
         },
-        instances: [],
+        instances: state.instances,
         query: { available: state.connected },
       };
     }),
