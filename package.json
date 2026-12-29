@@ -92,6 +92,27 @@
     "minimatch@10": {
       "brace-expansion": "5.0.12"
     },
+    "parse5": "8.1.1",
+    "dompurify": "3.5.2",
+    "es-toolkit": "1.54.0",
+    "cross-spawn": "7.1.2",
+    "semver": "7.8.6",
+    "unzipper": "0.12.5",
+    "entities": "9.0.0",
+    "mermaid": {
+      "dompurify": "3.5.2",
+      "es-toolkit": "1.54.0"
+    },
+    "exceljs": {
+      "unzipper": "0.12.5"
+    },
+    "@vscode/vsce": {
+      "minimatch": "11.0.30",
+      "@azure/identity": "4.14.1"
+    },
+    "@azure/identity": {
+      "@azure/msal-node": "7.2.5"
+    },
     "fast-uri": "3.1.9",
     "source-map-js": "1.2.2",
     "undici": "7.30.1",

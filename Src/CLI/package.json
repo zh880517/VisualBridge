@@ -16,16 +16,16 @@
     "test": "npm run build && node --test --test-concurrency=1 \"test/*.test.mjs\""
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "2.3.1",
+    "@modelcontextprotocol/server": "2.6.0",
     "@visualbridge/node-host": "*",
     "@visualbridge/core": "*",
     "@visualbridge/module-sdk": "*",
-    "minimatch": "10.2.6",
-    "zod": "4.4.3",
+    "minimatch": "11.0.30",
+    "zod": "4.6.7",
     "@visualbridge/cli-host-v2": "*"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.3.1",
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "22.20.1",
     "esbuild": "0.28.2",
     "typescript": "7.0.2"

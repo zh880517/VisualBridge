@@ -498,10 +498,10 @@
     "@visualbridge/module-sdk": "*",
     "@visualbridge/node-host": "*",
     "@vscode/test-electron": "3.1.0",
-    "@vscode/vsce": "4.0.0",
+    "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "exceljs": "4.4.0",
-    "minimatch": "10.2.6",
+    "minimatch": "11.0.30",
     "typescript": "7.0.2"
   }
 }

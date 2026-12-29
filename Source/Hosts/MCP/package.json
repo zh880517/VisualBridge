@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@modelcontextprotocol/server": "2.3.1",
+    "@modelcontextprotocol/server": "2.6.0",
     "@visualbridge/application-v2": "*",
     "@visualbridge/contracts-v2": "*",
     "@visualbridge/kernel-v2": "*",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "exports": {
     ".": {
