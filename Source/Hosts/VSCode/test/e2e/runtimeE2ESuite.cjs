@@ -29,7 +29,8 @@ exports.run = async function run() {
   // 只执行生产命令（打开调试面板）与生产路径（打开图页面），连接必须由扩展自己建立。
   await test("production trigger connects the shared runtime bridge when the panel or a graph page opens", async () => {
     // 本用例排在激活用例之前：先显式激活扩展（生产入口本身由命令/编辑器打开触发）。
-    const extension = vscode.extensions.getExtension(EXTENSION_ID);
+    const extension = vscode.extensions.getExtension(EXTENSION_ID)
+      ?? vscode.extensions.all.find((candidate) => candidate.packageJSON?.publisher === "kyl" && candidate.packageJSON?.name === "visualbridge");
     assert.ok(extension, `Extension '${EXTENSION_ID}' was not discovered.`);
     await extension.activate();
 
