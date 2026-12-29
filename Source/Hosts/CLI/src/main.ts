@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import path from "node:path";
-import { createV2McpPorts } from "./v2-runtime.js";
+import { createV2McpPorts, runV2ModuleExport } from "./v2-runtime.js";
 import { runCliProcess, type CliProcessPorts } from "./process.js";
 
 const projectRoot = path.resolve(process.env.VISUALBRIDGE_WORKSPACE ?? process.cwd());
@@ -12,9 +12,7 @@ const mcp = await createV2McpPorts({
 
 const ports: CliProcessPorts = {
   mcp,
-  exportModule: async () => {
-    throw new Error("V2 module export ports are not registered for this CLI entry.");
-  },
+  exportModule: runV2ModuleExport,
 };
 
 try {

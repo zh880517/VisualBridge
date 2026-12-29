@@ -34,7 +34,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
   private readonly discoveryDirectory = path.join(os.tmpdir(), DISCOVERY_DIRECTORY);
   private readonly recordPath = path.join(this.discoveryDirectory, `${this.windowId}.json`);
   private port = 0;
-  private generation = 0;
+  private generation = 1;
   private projectRoots: readonly string[] = [];
   private closed = false;
 
@@ -92,6 +92,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
   }
 
   private async handleMessage(socket: net.Socket, message: Record<string, unknown>): Promise<void> {
+    console.log(`[v2-editor-bridge] ${String(message.type ?? "unknown")}`);
     if (message.type === "hello") {
       if (message.protocolVersion !== PROTOCOL_VERSION || message.role !== "editor" || message.token !== this.token) {
         socket.end(encodeJson({ type: "error", code: "runtime.invalidToken" }));

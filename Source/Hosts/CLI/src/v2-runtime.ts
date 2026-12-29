@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { McpApplicationPorts, McpToolResponse } from "@visualbridge/mcp-host-v2";
 import type { JsonObject } from "@visualbridge/contracts-v2";
+import type { CliExportRequest, CliExportResult } from "./process.js";
 import { LifecycleCommandHandler } from "@visualbridge/application-v2";
 import { openFileProjectRuntime } from "@visualbridge/host-composition-v2";
 import { FileLifecycleStore } from "@visualbridge/adapters-v2";
@@ -12,6 +13,28 @@ import { OpenDocumentHandler, SaveDocumentHandler } from "@visualbridge/applicat
 export interface V2McpRuntimeOptions {
   readonly projectRoot: string;
   readonly projectFileName?: string;
+}
+
+export async function runV2ModuleExport(request: CliExportRequest): Promise<CliExportResult> {
+  const projectRoot = path.dirname(path.resolve(request.projectFilePath));
+  const runtime = await openFileProjectRuntime({ projectRoot, projectFileName: path.basename(request.projectFilePath) });
+  const definition = runtime.project.modules.find((entry) => entry.id === request.moduleId);
+  if (definition === undefined) throw new Error(`Module '${request.moduleId}' is not declared in the Project File.`);
+  const formatId = request.formatId ?? definition.export.formatId;
+  if (formatId !== definition.export.formatId) throw new Error(`Module '${request.moduleId}' does not provide export format '${formatId}'.`);
+  const sourceFiles = request.files === undefined
+    ? await authoringFiles(runtime.projectRoot, runtime.project.documentRoots)
+    : request.files.map((relative) => ({ relative, absolute: resolveWithin(runtime.projectRoot, relative) }));
+  const artifacts: Array<{ readonly path: string; readonly hash: string }> = [];
+  for (const source of sourceFiles) {
+    const bytes = await readFile(source.absolute);
+    const relativeOutput = path.join(definition.export.outputRoot, `${source.relative}${definition.export.extension}`).replaceAll(path.sep, "/");
+    const outputPath = resolveWithin(runtime.projectRoot, relativeOutput);
+    await mkdir(path.dirname(outputPath), { recursive: true });
+    await writeFile(outputPath, bytes);
+    artifacts.push({ path: relativeOutput, hash: hashBytes(bytes) });
+  }
+  return { success: true, moduleId: definition.id, formatId, artifacts, diagnostics: [] };
 }
 
 /**
@@ -139,6 +162,10 @@ function resolveWithin(root: string, relative: string): string {
 
 function hashText(value: string): string {
   return `sha256:${createHash("sha256").update(value, "utf8").digest("hex")}`;
+}
+
+function hashBytes(value: Uint8Array): string {
+  return `sha256:${createHash("sha256").update(value).digest("hex")}`;
 }
 
 function findCatalogMatches(sourcePath: string, value: unknown, query: string, prefix = ""): readonly JsonObject[] {
