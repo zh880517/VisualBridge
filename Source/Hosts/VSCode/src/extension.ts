@@ -187,8 +187,8 @@ export function activate(context: vscode.ExtensionContext): void {
         });
         return { ok: true, kind: "queryResult", frame: runtimeBridge.state.debugFrames, value: (response as Record<string, unknown>).value };
       } catch (errorValue) {
-        for (let attempt = 0; attempt < 6; attempt += 1) {
-          await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
           const instanceRecord = (await runtimeBridge.enumerateInstances()).find((candidate) => candidate.staleReason === undefined);
           if (instanceRecord === undefined) continue;
           try {
