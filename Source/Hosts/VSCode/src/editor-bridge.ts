@@ -36,6 +36,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
   private port = 0;
   private generation = 1;
   private projectRoots: readonly string[] = [];
+  private heartbeat: NodeJS.Timeout | undefined;
   private closed = false;
 
   public async start(): Promise<void> {
@@ -50,6 +51,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
       });
     });
     await this.publishDiscovery();
+    this.heartbeat = setInterval(() => { void this.publishDiscovery(); }, 1_000);
   }
 
   public get state(): EditorBridgeState {
@@ -71,6 +73,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
   public dispose(): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.heartbeat !== undefined) clearInterval(this.heartbeat);
     this.server.close();
   }
 
