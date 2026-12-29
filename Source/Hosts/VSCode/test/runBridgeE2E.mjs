@@ -156,11 +156,14 @@ await Promise.all([
 ]);
 
 console.log("[bridge-e2e] launching the real Unity Editor");
+const unityLogPath = path.join(temporaryPath, "unity.log");
 const unity = spawn(UNITY_EDITOR, [
   "-projectPath",
   unityProjectPath,
   "-executeMethod",
   "VisualBridge.Editor.VisualBridgeBridgeBatch.RunE2E",
+  "-logFile",
+  unityLogPath,
 ], {
   env: {
     ...process.env,
@@ -228,6 +231,8 @@ try {
 } finally {
   const bridgeTrace = await readFile(bridgeTracePath, "utf8").catch(() => "(no bridge trace)");
   console.log(`[bridge-e2e] Bridge trace: ${bridgeTrace.trim().replaceAll("\n", "; ")}`);
+  const unityLog = await readFile(unityLogPath, "utf8").catch(() => "(no unity log)");
+  console.log(`[bridge-e2e] Unity log tail: ${unityLog.slice(-4000).replaceAll("\n", " | ")}`);
   const resultContent = await readFile(resultPath, "utf8").catch(() => "(no result file)");
   console.log(`[bridge-e2e] Unity result: ${resultContent.trim().replaceAll("\n", "; ")}`);
   if (!completed && unity.exitCode === null) {

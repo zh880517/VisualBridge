@@ -41,7 +41,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
 
   public async start(): Promise<void> {
     const projectFiles = await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/node_modules/**");
-    this.projectRoots = projectFiles.map((uri) => path.dirname(uri.fsPath));
+    this.projectRoots = projectFiles.map((uri) => path.dirname(uri.fsPath).replaceAll("\\", "/"));
     await mkdir(this.discoveryDirectory, { recursive: true });
     await new Promise<void>((resolve, reject) => {
       this.server.once("error", reject);
