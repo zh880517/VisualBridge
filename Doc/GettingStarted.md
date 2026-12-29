@@ -20,7 +20,7 @@ npm ci
 npm run package:vscode
 ```
 
-正式发布使用 V2 入口，发布包只从 `Source/Hosts/VSCode`、`Packages/com.kyle.visualbridge` 和 `Products/Extensions` 取输入：
+正式发布使用 V2 入口，发布包只从 `Source/Hosts/VSCode`、`Packages/com.kyle.visualbridge`、`Products/SDK` 和 `Products/Modules` 取输入：
 
 ```powershell
 npm run build:release:v2 -- --version 0.1.0
@@ -28,7 +28,7 @@ npm run build:release:v2 -- --version 0.1.0
 
 它生成 `Products/VSCode/visualbridge-0.1.0.vsix`、`Products/Packages/com.kyle.visualbridge-0.1.0.zip` 和 `Products/Release/0.1.0/visualbridge-release.json`。`npm run package:vscode` 仍用于现有完整 UX 回归套件，不是正式 Release manifest 的输入。
 
-产物固定为 `Src/VSCodePlugin/artifacts/visualbridge.vsix`。在安装到日常 VS Code 配置前运行：
+开发期 staging 目录为 `Products/.staging/VSCode/extension`，正式 VSIX 位于 `Products/VSCode`。在安装到日常 VS Code 配置前运行：
 
 ```powershell
 npm run test:vscode:cli
@@ -72,7 +72,7 @@ Unity 工程中的 `Project Settings / VisualBridge` 会读取同一份 GitHub R
 在 VS Code Command Palette 中运行 **Extensions: Install from VSIX...** 并选择生成的文件，或从仓库根目录执行：
 
 ```powershell
-code --install-extension .\Src/VSCodePlugin\artifacts\visualbridge.vsix --force
+code --install-extension .\Products\VSCode\visualbridge-0.1.0.vsix --force
 ```
 
 重新安装同版本时保留 `--force`。也可以从仓库根目录一步完成重新打包并安装到当前用户配置：
@@ -81,7 +81,7 @@ code --install-extension .\Src/VSCodePlugin\artifacts\visualbridge.vsix --force
 npm run build:release:v2
 ```
 
-该脚本先执行 `npm run package:vscode` 重新生成 VSIX，再由 `Src/VSCodePlugin/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装。它要求 `code` CLI 位于 `PATH`；若本机 VS Code 可执行文件不在 `PATH` 上，用 `CODE_CLI` 环境变量指向它。
+该脚本先执行 `npm run package:vscode` 重新生成 VSIX，再由 `Source/Hosts/VSCode/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装。它要求 `code` CLI 位于 `PATH`；若本机 VS Code 可执行文件不在 `PATH` 上，用 `CODE_CLI` 环境变量指向它。
 
 安装成功只证明扩展包存在；只有打开包含有效 `VisualBridge.vbproject` 的工作区后，Project 功能才会激活。CLI/MCP 仍需要 Node.js `26.13.1`，安装方式见 [MCP 使用说明](VisualBridgeMcp.md)。
 

@@ -55,7 +55,7 @@ V2 必须满足以下目标：
 
 ## 3. 顶层目录
 
-V2 采用新的 `Source/` 根目录，与迁移期的 `Src/` 完全隔离。迁移期间两个根可以并行构建，V2 不从 `Src/` 导入实现代码。
+V2 运行时源码根是 `Source/`，旧 `Src/` 根已删除。目录边界以模块、SDK、生成物和发布产品的消费关系为准。
 
 ```text
 VisualBridge/
@@ -65,10 +65,10 @@ VisualBridge/
 │  └─ Temp/                     # 任务计划和迁移记录，完成后删除
 ├─ Source/
 │  ├─ Contracts/
-│  │  ├─ Schema/                # 唯一 Schema 源
-│  │  ├─ Messages/              # 人工维护的消息语义
-│  │  ├─ Runtime/               # 运行时解码、版本和错误契约
-│  │  └─ Generated/             # 构建生成，禁止手工编辑
+│  │  ├─ Schema/                # 平台级 Schema 唯一源
+│  │  ├─ src/                   # 契约公共类型
+│  │  ├─ scripts/               # 生成与校验入口
+│  │  └─ contract-manifest.json
 │  ├─ Kernel/
 │  │  ├─ Identity/
 │  │  ├─ Result/
@@ -102,15 +102,16 @@ VisualBridge/
 │  │  ├─ Form/
 │  │  └─ Editors/
 │  └─ Modules/
-│     ├─ Graph/
-│     ├─ Entity/
-│     ├─ Structured/
-│     ├─ Table/
+│     ├─ Graph/schema/          # Graph 领域 Schema
+│     ├─ Entity/schema/         # Entity 领域 Schema
+│     ├─ Structured/schema/     # Structured 领域 Schema
+│     ├─ Table/schema/          # Table 领域 Schema
 │     └─ Shared/
 │        ├─ Form/
 │        └─ Ui/
-├─ Extensions/
-│  └─ Sdk/                     # 模块 SDK 构建入口
+├─ SDK/
+│  ├─ Module/                   # @visualbridge/module-sdk 源码
+│  └─ MCP/                      # @visualbridge/mcp-sdk 源码
 ├─ Packages/
 │  └─ com.kyle.visualbridge/
 ├─ Tests/
@@ -121,10 +122,13 @@ VisualBridge/
 │  ├─ E2E/
 │  └─ Fixtures/
 ├─ Products/
-│  ├─ Generated/
+│  ├─ Generated/Protocol/
+│  ├─ SDK/Module/
+│  ├─ SDK/MCP/
+│  ├─ Modules/
 │  ├─ Packages/
-│  ├─ Extensions/
 │  ├─ VSCode/
+│  ├─ .staging/
 │  └─ Release/
 └─ Tools/
    ├─ Architecture/
@@ -135,9 +139,9 @@ VisualBridge/
    └─ Release/
 ```
 
-`Source/` 是唯一运行时源码根。`Source/Modules` 存领域扩展源码和 bundle 入口，`Extensions/Sdk` 只存 SDK 构建入口。`Tests/` 只存测试，workspace 的 `files` 与发布打包规则不得包含它。`Products/`、各 workspace 的 `dist/`、VSIX、bundle、tgz 和 Unity 编译产物均由构建生成，不能作为源码依赖。
+`Source/` 是唯一运行时源码根。`Source/Modules` 存领域扩展源码和 bundle 入口，`SDK/Module` 与 `SDK/MCP` 存独立 SDK 源码，`Products/SDK` 只存 SDK 发布产物。`Tests/` 只存测试，workspace 的 `files` 与发布打包规则不得包含它。`Products/`、各 workspace 的 `dist/`、VSIX、bundle、tgz 和 Unity 编译产物均由构建生成，不能作为源码依赖。
 
-Schema 的唯一源已经迁移到 `Source/Contracts/Schema`，版本、错误码、状态和生成配置登记在 `Source/Contracts/contract-manifest.json`。`Tools/ProtocolContract` 只读取这个目录，并把 TypeScript、C# 和 schema index 生成到 `Products/Generated/Protocol`。迁移期间为了保持旧宿主和 Unity 工程可验证，生成器还会阶段性写入包内入口和旧路径兼容副本。这些兼容副本属于过渡产物，宿主迁移完成后必须从生成配置中删除。
+平台 Schema 的唯一源是 `Source/Contracts/Schema`，Entity、Graph、Structured、Table 领域 Schema 的唯一源分别是各模块的 `schema` 目录。所有根目录登记在 `Source/Contracts/contract-manifest.json`。`Tools/ProtocolContract` 同时读取平台和四个模块 Schema，并把 TypeScript、C# 和 schema index 生成到 `Products/Generated/Protocol`。Unity Runtime 程序集携带的 C# 文件是由同一结果复制的随包生成载荷。
 
 ## 4. 包与层职责
 
@@ -224,8 +228,8 @@ UX 保留只意味着用户可观察行为和契约稳定，不允许把旧 Host
 
 ```text
 Source/Contracts/Schema -> Products/Generated
-Source + Extensions/Sdk -> Products/Packages/Sdk/*.tgz
-Source/Modules -> Products/Extensions/Modules/*.vbmodule.js
+SDK/Module + SDK/MCP + Source -> Products/SDK/Module/*.tgz and Products/SDK/MCP/*.tgz
+Source/Modules -> Products/Modules/*.vbmodule.js
 Source/Hosts/VSCode + Source/UI -> Products/VSCode/*.vsix
 Packages/com.kyle.visualbridge -> UPM package archive
 ```

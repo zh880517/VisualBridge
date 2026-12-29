@@ -3,7 +3,14 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { generateCorpus, verifyCorpusManifest } from "../src/corpus.mjs";
+import {
+  createCorpusSemanticSources,
+  generateCorpus,
+  loadCorpusValidation,
+  mutateOneStructuredDocument,
+  validateCorpus,
+  verifyCorpusManifest,
+} from "../src/corpus.mjs";
 
 test("V2 large corpus generation is deterministic", async (context) => {
   const firstRoot = await mkdtemp(join(tmpdir(), "visualbridge-corpus-a-"));
@@ -31,4 +38,32 @@ test("V2 corpus manifest rejects source drift", async (context) => {
   assert.ok(target);
   await import("node:fs/promises").then(({ appendFile }) => appendFile(join(rootPath, ...target.path.split("/")), "\n"));
   await assert.rejects(() => verifyCorpusManifest(rootPath, manifest), /SHA-256|bytes/);
+});
+
+test("correctness corpus parses all four domains through the composed runtime", async (context) => {
+  const rootPath = await mkdtemp(join(tmpdir(), "visualbridge-corpus-semantic-"));
+  context.after(() => rm(rootPath, { recursive: true, force: true }));
+  const manifest = await generateCorpus(rootPath, { profile: "correctness", seed: 271828 });
+  const validated = await validateCorpus(rootPath, manifest);
+  assert.equal(validated.result.status, "applied");
+  assert.equal(validated.result.snapshot.loaded, 38);
+  assert.deepEqual(
+    Object.fromEntries(["graph", "entity", "structured", "table"].map((kind) => [kind, validated.result.snapshot.values.filter((entry) => entry.kind === kind).length])),
+    { graph: 12, entity: 12, structured: 12, table: 2 },
+  );
+});
+
+test("incremental semantic rebuild loads one changed source and equals a full rebuild", async (context) => {
+  const rootPath = await mkdtemp(join(tmpdir(), "visualbridge-corpus-incremental-"));
+  context.after(() => rm(rootPath, { recursive: true, force: true }));
+  let manifest = await generateCorpus(rootPath, { profile: "correctness", seed: 8675309 });
+  const incremental = await validateCorpus(rootPath, manifest);
+  const mutation = await mutateOneStructuredDocument(rootPath, manifest);
+  manifest = mutation.manifest;
+  const validation = await loadCorpusValidation(rootPath, manifest);
+  const result = await incremental.store.rebuild(createCorpusSemanticSources(validation, incremental.loadCounts));
+  assert.equal(result.snapshot.loaded, 1);
+  assert.equal(result.snapshot.reused, manifest.counts.totalDocuments - 1);
+  const full = await new validation.core.IncrementalSemanticSnapshotStore().rebuild(createCorpusSemanticSources(validation));
+  assert.deepEqual(result.snapshot.values, full.snapshot.values);
 });

@@ -1,52 +1,42 @@
 # 测试工程目录与门禁
 
-本文规定测试代码、共享夹具和人工诊断工具的边界。测试代码只放在能够说明被测模块的目录中，跨工作区复用的普通输入数据统一放在 `Tools/TestSupport/fixtures/`。Unity 需要通过 AssetDatabase 加载的 parity fixture 保留在 `UnityProject/Assets/VisualBridgePackageTests/Fixtures/`，该目录不属于 UPM 包。`Tools/TestSupport/fixtures/` 只保存夹具，不保存测试实现。
+本文规定测试代码、共享夹具和人工诊断工具的边界。测试实现统一放在根 `Tests/` 或独立工具 workspace 的 `test/` 目录。`Source/` 只保存可发布源码和运行时实现，不保存测试实现。跨工作区复用的输入数据统一放在 `Tools/TestSupport/fixtures/`。Unity 需要通过 AssetDatabase 加载的 parity fixture 保留在 `UnityProject/Assets/VisualBridgePackageTests/Fixtures/`，该目录不属于 UPM 包。
 
 ## 目录职责
 
 | 目录 | 作用 | 运行入口 |
 | --- | --- | --- |
-| `Src/Common/Core/test` | 宿主无关的领域模型、文档、索引和引用测试 | `npm run test:v2` |
-| `Src/Common/Project/test` | Project 编辑逻辑测试 | `npm run test:v2` |
-| `Src/Common/Ui/test` | 宿主无关的共享 Webview UI 逻辑测试 | `npm run test:v2` |
-| `Extensions/Modules/<domain>/test` | 领域语义、会话、导出和渲染行为测试 | `npm run test --prefix Extensions/Modules` |
-| `Extensions/Modules/Shared/*/test` | 模块侧共享 UI 和表单逻辑测试 | `npm run test --prefix Extensions/Modules` |
-| `Extensions/Sdk/test` | bundle 打包和 Webview SDK 测试 | `npm run test:v2` |
-| `Src/Common/NodeHost/test` | Project Transaction、Provider、模块装载和运行时宿主测试 | `npm run test:v2` |
-| `Src/CLI/test` | MCP 工具、授权、stdio 和运行时客户端测试 | `npm run test:v2` |
-| `Src/CLI/test` | CLI 参数和命令行为测试 | `npm run test:v2` |
-| `Tools/LargeCorpus/test` | 确定性大工程语料和基准测试 | `npm run test:v2` |
-| `Tools/TestSupport/fixtures` | 跨工作区共享的自动化输入夹具 | 由各测试工作区复制或读取 |
-| `Tools/ProtocolContract/test` | 协议生成脚本使用的契约分配输入，不是独立测试套件 | `npm run test:protocol` |
-| `Src/VSCodePlugin/test/unit` | 扩展进程内单元测试 | `npm run test:bridge-e2e` |
-| `Src/VSCodePlugin/test/host` | 受信任和 Restricted Mode 的 Extension Host 测试 | `npm run test:vscode:host` |
-| `Src/VSCodePlugin/test/e2e` | 真实 Unity Editor 或 Runtime Bridge 的 Extension Host 套件 | `npm run test:bridge-e2e`、`npm run test:runtime-e2e` |
-| `Src/VSCodePlugin/test/support` | 测试运行器共享的协议帧、握手和临时目录辅助代码 | 由对应测试入口间接调用 |
-| `Src/VSCodePlugin/test/vsix-runner` | 已打包 VSIX 的隔离 Extension Host 入口 | `npm run test:vscode:cli` |
-| `Src/VSCodePlugin/diagnostics` | 需要人工连接活体 Unity 的诊断工具，不计入自动化门禁 | 手工运行 |
-| `UnityProject/Assets/VisualBridgePackageTests/Editor` | Unity Package 的开发宿主 EditMode 测试，覆盖 Compiler、Bridge、Debug 和 Toolchain | Unity batchmode EditMode |
-| `UnityProject/Assets/VisualBridgePackageTests/Fixtures` | Unity 测试与 Node 协议校验共享的 parity fixture | 被测试间接读取 |
-| `UnityProject/Assets/VisualBridgeGraphDebug/Tests` | GraphDebug 示例功能自己的 Unity EditMode 测试 | Unity batchmode EditMode |
+| `Tests/Unit` | Kernel、Domain、Application、模块语义和 Project codec 测试 | `npm run test:v2` |
+| `Tests/Integration` | Authoring Project、文件适配器和跨层事务测试 | `npm run test:v2` |
+| `Tests/Host` | Host 边界、MCP、CLI、VS Code 和运行时宿主测试 | `npm run test:v2` |
+| `Tests/Host/VSCode/host` | Trusted、Restricted 和 installed Extension Host 测试 | `npm run test:vscode:host`、`npm run test:vscode:cli` |
+| `Tests/Host/VSCode/e2e` | 真实 Unity Editor、Editor Bridge 和 Runtime Bridge Extension Host 套件 | `npm run test:bridge-e2e`、`npm run test:runtime-e2e` |
+| `Tests/Host/VSCode/support` | VS Code E2E 运行器共享辅助代码 | 由对应测试入口间接调用 |
+| `Tools/LargeCorpus/test` | 确定性大工程语料和增量构建测试 | `npm run test:v2` |
+| `Tools/ModulePackaging/test` | 模块 bundle 打包和加载测试 | `npm run test:v2` |
+| `Tools/ProtocolContract/test` | 协议契约分配与生成校验输入 | `npm run test:protocol` |
+| `Tools/TestSupport/fixtures` | 跨工作区共享的自动化输入夹具 | 由各测试入口复制或读取 |
+| `UnityProject/Assets/VisualBridgePackageTests/Editor` | Unity Package EditMode 测试 | Unity batchmode EditMode |
+| `UnityProject/Assets/VisualBridgePackageTests/Fixtures` | Unity 与 Node 共享的 parity fixture | 被测试间接读取 |
+| `Source/Hosts/VSCode/diagnostics` | 需要人工连接活体 Unity 的诊断工具 | 手工运行，不属于自动化门禁 |
 
-`Src/Common/Ui/test/uiLogic.test.tsx` 与 `Extensions/Modules/Shared/Ui/test/uiLogic.test.tsx` 内容相同是刻意的同步结果。后者由模块构建脚本从前者复制，不能把它当成重复测试删除。`Src/Common/NodeHost/test/providerFixture.mjs` 是共享夹具实现，`providerFixture.test.mjs` 是实际测试，两者职责不同。
+## 测试边界
 
-## 已完成的第一阶段整理
+- `Source/` 不得出现 `test` 或 `tests` 目录。
+- VS Code 测试入口和 Extension Host 套件位于 `Tests/Host/VSCode`，不会随 VS Code Host 源码进入发布包。
+- `Tests/` 不属于任何产品包，VSIX、Unity UPM zip、SDK tgz 和模块 bundle 都必须显式排除它。
+- 测试夹具与测试实现分离。夹具只能进入 `Tools/TestSupport/fixtures` 或 Unity 测试工程的 Fixture 目录。
+- 人工诊断工具不能被测试通配自动发现，也不能作为发布门禁的成功证据。
 
-- VS Code 宿主套件统一放入 `test/host`，Bridge E2E 套件统一放入 `test/e2e`。
-- 人工 Bridge 诊断脚本移出 `test/`，放入 `diagnostics/`，避免被误认为自动化测试。
-- 开发宿主中的 Unity Package EditMode 测试在保留单一 asmdef 的前提下分为 `Compiler`、`Bridge`、`Debug`、`Toolchain` 和 `Support` 五组。
-- Entity、Graph、Structured Compiler fixture 直接写入最小静态 Catalog，不依赖已移除的旧生成器。
-- Unity 测试逐条审查后删除了两组完全重复的 Reset/半帧用例，并把四域重复的 BatchExitCodes 断言合并为一个跨域测试。其余用例保留。
-- 删除未接入任何 npm 或 CI 门禁的 `RuntimeTypeMetadata` 旧冒烟测试工程及其专用夹具。保留独立的类型元数据生成器本体。
-删除旧配置导出测试和 CLI 假入口。
-- 根 `test` 入口复用 `test:node`，再追加 Extension Host 测试。拥有多份自动化测试的 Node workspace 采用测试目录通配，新增测试会自动进入本 workspace 的门禁。
+## 验证顺序
 
-## 后续整理顺序
-
-1. VS Code 宿主巨型 `index.cjs` 按产品领域拆成多个宿主套件，保持一个 Extension Host 进程内的共享 fixture 生命周期。
-2. 对每个 workspace 补充单独的 `unit` 或 `integration` 子目录，只在同一 workspace 同时存在两种测试时增加层级。
-3. 每次目录变更后运行 `codegraph sync .`、对应 workspace 测试、`npm test` 和 `git diff --check`。Unity 侧变更再执行 Unity 接入手册中的 Catalog、Compiler 和 EditMode 门槛。
+1. 修改源码后运行 `codegraph sync .`。
+2. 运行受影响 workspace 的 `check` 和 `test`。
+3. 运行 `npm run check` 和 `npm test`。
+4. VS Code Host 或 Bridge 改动再运行对应的 `npm run test:vscode:host`、`npm run test:vscode:cli`、`npm run test:bridge-e2e` 和 `npm run test:runtime-e2e`。
+5. Unity 变更再执行 Unity 接入手册中的四域 Compile Generate/Check、EditMode 和 dotnet 快速编译门槛。
+6. 最后运行 `git diff --check` 和目录结构门禁。
 
 ## 删除判定
 
-只有满足以下条件之一才删除测试或测试工具。它不再对应当前实现，或者没有任何构建、测试、CI 和人工流程引用。仅因为文件名相似、目录重复或测试内容较短，不足以作为删除依据。
+只有当测试或测试工具不再对应当前实现，或者没有任何构建、测试、CI 和人工流程引用时才能删除。文件名相似、目录重复或测试内容较短都不足以作为删除依据。删除前必须更新测试矩阵并重新运行完整门禁。

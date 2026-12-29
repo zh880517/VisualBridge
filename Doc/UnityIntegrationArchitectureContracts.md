@@ -4,7 +4,7 @@
 
 ## 1. 文档定位
 
-Project、Catalog、Document、Field、稳定 ID、哈希和诊断语义以 `Src/Protocol/Schema`、`Extensions/Modules/*/schema` 与 `Src/Protocol/contract-manifest.json` 和各领域契约为准。本页补充 Unity 的实现边界。相关文档包括 [VisualBridge 架构](VisualBridgeArchitecture.md)、[协议契约](ProtocolContracts.md)与 [Structured 模型](StructuredConfigModel.md)。
+Project、Catalog、Document、Field、稳定 ID、哈希和诊断语义以 `Source/Contracts/Schema`、`Source/Modules/*/schema` 与 `Source/Contracts/contract-manifest.json` 和各领域契约为准。本页补充 Unity 的实现边界。相关文档包括 [VisualBridge 架构](VisualBridgeArchitecture.md)、[协议契约](ProtocolContracts.md)与 [Structured 模型](StructuredConfigModel.md)。
 
 ## 2. 首期范围
 
@@ -36,7 +36,7 @@ flowchart LR
 
 当前跨语言交接面固定为：
 
-- `Src/Protocol/Schema` 和 `Src/Protocol/contract-manifest.json`；
+- `Source/Contracts/Schema` 和 `Source/Contracts/contract-manifest.json`；
 - VisualBridge Project、Catalog 和 Authoring Document；
 - 稳定 ID、alias、规范路径、Hash、版本和结构化诊断；
 - Catalog 顶层 `source` 状态以及类型级来源追踪。
@@ -80,7 +80,7 @@ Package 不加载 VS Code 扩展源码或 TypeScript Core。Authoring Host 也�
 
 ### 6.1 单一事实来源
 
-C# generator 只读取现有 JSON Schema 与 contract manifest。当前四个生成产物 `Src/Protocol/Generated/schema-index.json`、`contracts.d.ts`、`contracts.g.cs` 和 `Packages/com.kyle.visualbridge/Editor/Generated/VisualBridgeProtocolContracts.g.cs` 都来自同一输入；任何生成物都不得手改。两份 C# 输出 byte-identical。
+C# generator 只读取现有 JSON Schema 与 contract manifest。当前四个生成产物 `Products/Generated/Protocol/schema-index.json`、`contracts.d.ts`、`contracts.g.cs` 和 `Packages/com.kyle.visualbridge/Editor/Generated/VisualBridgeProtocolContracts.g.cs` 都来自同一输入；任何生成物都不得手改。两份 C# 输出 byte-identical。
 
 manifest 的 `csharpGeneration.schemas` 和 `outputs` 登记 C# 输出范围，包括 Project、Catalog Source、四域 Catalog、Structured Document、Integration Profile、Editor Bridge、Runtime Bridge 和共享类型的引用闭包。MCP 与 Provider 等未进入 C# 输出闭包的契约仍参与全局 Schema 一致性检查。
 

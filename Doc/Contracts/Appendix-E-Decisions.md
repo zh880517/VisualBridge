@@ -9,9 +9,9 @@
 | --- | --- | --- |
 | 模块交付为**单个自包含文件** `<name>.vbmodule.js`，宿主不引用源码 | 构建简单、分发只需一个文件 | 附录 D.2 |
 | 模块**在 Project File 声明**，不随 VSIX 发布 | 项目自己决定用哪些模块 | D.1 |
-| 源码放仓库内独立 `Extensions/Modules/`，其他项目可整目录拷走 | 一套源码、多种工程 | D.6 |
+| 源码放仓库内独立 `Source/Modules/`，其他项目可整目录拷走 | 一套源码、多种工程 | D.6 |
 | MCP 与 VS Code 加载**同一份** bundle | 行为一致、只维护一套 | D.6 |
-| SDK 以主仓库为准，打包成 `.tgz` 放入 `Products/Extensions/Sdk/` 只读使用 | 避免模块反向依赖主仓库源码 | D.2、D.6 |
+| SDK 以主仓库为准，打包成 `.tgz` 放入 `Products/SDK/` 只读使用 | 避免模块反向依赖主仓库源码 | D.2、D.6 |
 | MCP 模块授权用 `VISUALBRIDGE_MODULES_ENABLED` + 工作区路径边界 | 无 GUI 信任模型可用 | D.6 |
 | Project File 升到 `formatVersion: 2`，`modules` 必填，`tableLayout` 迁入 Table 模块 `options` | 领域配置归领域模块 | D.1 |
 | 同一 editor/分类冲突按 `modules` 顺序保留第一个并报 `module.editorConflict` | 可预测、不静默覆盖 | D.1、D.4 |

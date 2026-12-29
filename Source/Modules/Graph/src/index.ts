@@ -1,3 +1,5 @@
+import { graphAuthoring } from "./authoring.js";
+export { graphAuthoring };
 export * from "./codec.js";
 export * from "./model.js";
 export * from "./operations.js";
@@ -7,7 +9,7 @@ import type { DomainModule } from "@visualbridge/domain-v2";
 
 export const graphModule: DomainModule = {
   manifest: { id: "visualbridge.graph", editor: "graph", apiVersion: 2 },
-  createDocumentType: (documentTypeId) => createGraphDocumentType(documentTypeId),
+  createDocumentType: (documentTypeId) => graphAuthoring(documentTypeId, []),
 };
 
 import { parseDocumentTypeId } from "@visualbridge/kernel-v2";

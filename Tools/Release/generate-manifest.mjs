@@ -1,27 +1,30 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const rootManifest = JSON.parse(await readFile(path.join(repositoryRoot, "package.json"), "utf8"));
+const configuredSdkVersion = rootManifest.config.visualbridgeVersions.sdk;
 const args = new Map();
 for (let index = 2; index < process.argv.length; index += 2) args.set(process.argv[index], process.argv[index + 1]);
 const version = args.get("--version") ?? process.env.RELEASE_VERSION;
 const tag = args.get("--tag") ?? process.env.RELEASE_TAG ?? (version ? `v${version}` : undefined);
 const output = path.resolve(args.get("--output") ?? path.join(repositoryRoot, "Products", version ?? "current"));
 if (!version || !tag) throw new Error("Usage: node Tools/Release/generate-manifest.mjs --version <version> [--tag <tag>] [--output <dir>]");
+await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 
 const candidates = [];
 await addIfFile(path.join(repositoryRoot, "Products", "VSCode", `visualbridge-${version}.vsix`), "vsix", `VisualBridge-${version}.vsix`);
 await addIfFile(path.join(repositoryRoot, "Products", "Packages", `com.kyle.visualbridge-${version}.zip`), "unityPackage", `VisualBridge-UnityPackage-${version}.zip`);
-const productRoot = path.join(repositoryRoot, "Products", "Extensions");
-const productSdkDirectory = path.join(productRoot, "Sdk");
-const productModulesDirectory = path.join(productRoot, "Modules");
-for (const file of await safeReadDir(productSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productSdkDirectory, file), "sdk", file);
+const productSdkDirectory = path.join(repositoryRoot, "Products", "SDK");
+const productModuleSdkDirectory = path.join(productSdkDirectory, "Module");
+const productMcpSdkDirectory = path.join(productSdkDirectory, "MCP");
+const productModulesDirectory = path.join(repositoryRoot, "Products", "Modules");
+for (const file of await safeReadDir(productModuleSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productModuleSdkDirectory, file), "module-sdk", file, configuredSdkVersion);
+for (const file of await safeReadDir(productMcpSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productMcpSdkDirectory, file), "mcp-sdk", file, configuredSdkVersion);
 for (const file of await safeReadDir(productModulesDirectory)) if (file.endsWith(".vbmodule.js")) await addIfFile(path.join(productModulesDirectory, file), "module", file);
-await addIfFile(path.join(repositoryRoot, "Products", `VisualBridge-Extensions-${version}.zip`), "tools", `VisualBridge-Extensions-${version}.zip`);
 
 const requiredAssets = new Set([
   "VisualBridge-" + version + ".vsix",
@@ -30,6 +33,8 @@ const requiredAssets = new Set([
   "graph.vbmodule.js",
   "structured.vbmodule.js",
   "table.vbmodule.js",
+  `visualbridge-module-sdk-${configuredSdkVersion}.tgz`,
+  `visualbridge-mcp-sdk-${configuredSdkVersion}.tgz`,
 ]);
 const missingAssets = [...requiredAssets].filter((fileName) => !candidates.some((candidate) => candidate.fileName === fileName));
 if (missingAssets.length > 0) {
@@ -45,7 +50,7 @@ for (const candidate of candidates) {
   assets.push({
     kind: candidate.kind,
     id: candidate.fileName,
-    version,
+    version: candidate.version,
     fileName: candidate.fileName,
     url: `${baseUrl}/${encodeURIComponent(candidate.fileName)}`,
     sha256: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
@@ -57,8 +62,8 @@ const manifest = {
   tag,
   unityVersion: process.env.VISUALBRIDGE_UNITY_VERSION ?? rootManifest.config.visualbridgeVersions.unity,
   protocolContractVersion: process.env.VISUALBRIDGE_PROTOCOL_VERSION ?? version,
-  moduleApiVersion: process.env.VISUALBRIDGE_MODULE_API_VERSION ?? version,
-  sdkVersion: process.env.VISUALBRIDGE_SDK_VERSION ?? version,
+  moduleApiVersion: process.env.VISUALBRIDGE_MODULE_API_VERSION ?? "2",
+  sdkVersion: process.env.VISUALBRIDGE_SDK_VERSION ?? configuredSdkVersion,
   assets,
 };
 await writeFile(path.join(output, "visualbridge-release.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
@@ -66,9 +71,9 @@ const sums = assets.map(asset => `${asset.sha256.slice(7)}  ${asset.fileName}`).
 await writeFile(path.join(output, "SHA256SUMS"), sums, "utf8");
 console.log(`[release] ${manifest.tag}: ${assets.length} assets -> ${path.relative(repositoryRoot, output)}`);
 
-async function addIfFile(source, kind, fileName) {
+async function addIfFile(source, kind, fileName, assetVersion = version) {
   try { const entry = await stat(source); if (!entry.isFile()) return false; } catch { return false; }
-  candidates.push({ source, kind, fileName });
+  candidates.push({ source, kind, fileName, version: assetVersion });
   return true;
 }
 async function safeReadDir(directory) { try { return await readdir(directory); } catch { return []; } }

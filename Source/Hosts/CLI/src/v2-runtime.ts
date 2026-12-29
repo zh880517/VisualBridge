@@ -6,9 +6,11 @@ import type { JsonObject } from "@visualbridge/contracts-v2";
 import type { CliExportRequest, CliExportResult } from "./process.js";
 import { LifecycleCommandHandler } from "@visualbridge/application-v2";
 import { openFileProjectRuntime } from "@visualbridge/host-composition-v2";
+import { indexProject, runLifecycle, runRefactor } from "@visualbridge/host-composition-v2";
 import { FileLifecycleStore } from "@visualbridge/adapters-v2";
 import { parseDocumentId, parseDocumentTypeId, parseProjectId, parseSourcePath } from "@visualbridge/kernel-v2";
 import { OpenDocumentHandler, SaveDocumentHandler } from "@visualbridge/application-v2";
+import { executeRuntime as executeRuntimeTool } from "./runtime-tools.js";
 
 export interface V2McpRuntimeOptions {
   readonly projectRoot: string;
@@ -28,11 +30,16 @@ export async function runV2ModuleExport(request: CliExportRequest): Promise<CliE
   const artifacts: Array<{ readonly path: string; readonly hash: string }> = [];
   for (const source of sourceFiles) {
     const bytes = await readFile(source.absolute);
+    const documentType = runtime.project.documentTypes.find((entry) => entry.include.some((pattern) => globToRegExp(pattern).test(source.relative)) && !entry.exclude.some((pattern) => globToRegExp(pattern).test(source.relative)));
+    if (documentType === undefined) throw new Error(`Source '${source.relative}' does not match a declared Document Type.`);
+    const decoded = runtime.types.get(documentType.id).codec.decode({ sourcePath: source.relative as never, text: bytes.toString("utf8") });
+    if (!decoded.ok) throw new Error(`Source '${source.relative}' failed to decode: ${decoded.error.map((issue) => `${issue.path}: ${issue.message}`).join("; ")}`);
+    const artifact = Buffer.from(`${JSON.stringify({ formatVersion: 1, kind: `visualbridge.${definition.id}.compiled`, documentTypeId: documentType.id, source: source.relative, sourceHash: hashBytes(bytes), data: decoded.value }, undefined, 2)}\n`, "utf8");
     const relativeOutput = path.join(definition.export.outputRoot, `${source.relative}${definition.export.extension}`).replaceAll(path.sep, "/");
     const outputPath = resolveWithin(runtime.projectRoot, relativeOutput);
     await mkdir(path.dirname(outputPath), { recursive: true });
-    await writeFile(outputPath, bytes);
-    artifacts.push({ path: relativeOutput, hash: hashBytes(bytes) });
+    await writeFile(outputPath, artifact);
+    artifacts.push({ path: relativeOutput, hash: hashBytes(artifact) });
   }
   return { success: true, moduleId: definition.id, formatId, artifacts, diagnostics: [] };
 }
@@ -44,33 +51,45 @@ export async function runV2ModuleExport(request: CliExportRequest): Promise<CliE
  * Refactor 与 Runtime 端口必须由对应 Application 服务接入后才会暴露，避免把旧宿主实现偷偷带入 V2。
  */
 export async function createV2McpPorts(options: V2McpRuntimeOptions): Promise<McpApplicationPorts> {
-  const runtime = await openFileProjectRuntime(options);
-  const open = new OpenDocumentHandler(runtime);
-  const save = new SaveDocumentHandler(runtime);
-  const lifecycle = new LifecycleCommandHandler(new FileLifecycleStore(new Map([[runtime.project.projectId, runtime.projectRoot]])));
+  const runtimes = new Map<string, Awaited<ReturnType<typeof openFileProjectRuntime>>>();
+  const runtimeFor = async (input: JsonObject): Promise<Awaited<ReturnType<typeof openFileProjectRuntime>>> => {
+    const projectFile = typeof input.projectFile === "string" ? input.projectFile : options.projectFileName ?? "VisualBridge.vbproject";
+    const projectPath = resolveProjectFile(options.projectRoot, projectFile);
+    const existing = runtimes.get(projectPath);
+    if (existing !== undefined) return existing;
+    const runtime = await openFileProjectRuntime({ projectRoot: path.dirname(projectPath), projectFileName: path.basename(projectPath) });
+    runtimes.set(projectPath, runtime);
+    return runtime;
+  };
+  const withRuntime = async (input: JsonObject, execute: (runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>) => Promise<McpToolResponse>): Promise<McpToolResponse> => {
+    try { return await execute(await runtimeFor(input)); }
+    catch (errorValue) { return failure("project.openFailed", errorValue instanceof Error ? errorValue.message : String(errorValue)); }
+  };
   return {
     visualbridge_project: { execute: async (input) => {
+      const runtime = await runtimeFor(input);
       const action = stringValue(input.action, "action");
       if (action === "discover" || action === "read") {
         return success({
-          projectFile: path.join(runtime.projectRoot, options.projectFileName ?? "VisualBridge.vbproject"),
+          projectFile: path.join(runtime.projectRoot, path.basename(typeof input.projectFile === "string" ? input.projectFile : options.projectFileName ?? "VisualBridge.vbproject")),
           projectId: runtime.project.projectId,
           definition: runtime.project as unknown as JsonObject,
           documentTypes: runtime.project.documentTypes as unknown as JsonObject["documentTypes"],
         });
       }
-      if (action === "list") {
-        return success({ projectId: runtime.project.projectId, documents: runtime.project.documentTypes as unknown as JsonObject["documents"] });
+      if (action === "listDocuments") {
+        const documents = await listProjectDocuments(runtime);
+        return success({ projectId: runtime.project.projectId, documents: documents as never });
       }
       return invalid(`Unsupported project action '${action}'.`);
     } },
-    visualbridge_document: { execute: async (input) => executeDocument(input, runtime, open, save) },
-    visualbridge_document_lifecycle: { execute: async (input) => executeLifecycle(input, runtime.project.projectId, lifecycle) },
-    visualbridge_catalog: { execute: async (input) => executeCatalog(input, runtime) },
-    visualbridge_references: { execute: async (input) => executeReferences(input, runtime) },
-    visualbridge_refactor_reference: { execute: async (input) => executeRefactor(input, runtime) },
-    visualbridge_apply_operations: { execute: async (input) => executeDocument({ ...input, action: "apply" }, runtime, open, save) },
-    visualbridge_runtime: { execute: async (input) => executeRuntime(input, runtime) },
+    visualbridge_document: { execute: async (input) => withRuntime(input, async (runtime) => executeDocument(input, runtime, new OpenDocumentHandler(runtime), new SaveDocumentHandler(runtime))) },
+    visualbridge_document_lifecycle: { execute: async (input) => withRuntime(input, async (runtime) => executeCompositionLifecycle(input, runtime)) },
+    visualbridge_catalog: { execute: async (input) => withRuntime(input, async (runtime) => executeCatalog(input, runtime)) },
+    visualbridge_references: { execute: async (input) => withRuntime(input, async (runtime) => executeReferences(input, runtime)) },
+    visualbridge_refactor_reference: { execute: async (input) => withRuntime(input, async (runtime) => executeCompositionRefactor(input, runtime)) },
+    visualbridge_apply_operations: { execute: async (input) => withRuntime(input, async (runtime) => executeDocument({ ...input, action: "apply" }, runtime, new OpenDocumentHandler(runtime), new SaveDocumentHandler(runtime))) },
+    visualbridge_runtime: { execute: async (input) => withRuntime(input, async (runtime) => executeRuntime(input, runtime)) },
   };
 }
 
@@ -91,22 +110,31 @@ async function executeCatalog(input: JsonObject, runtime: Awaited<ReturnType<typ
   return success({ documentTypeId, editor: definition.editor, query, results: results as never });
 }
 
+async function executeCompositionLifecycle(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): Promise<McpToolResponse> {
+  const result = await runLifecycle(runtime.projectRoot, input);
+  return { contractVersion: 2, status: result.status, data: result.data as JsonObject } as McpToolResponse;
+}
+
+async function executeCompositionRefactor(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): Promise<McpToolResponse> {
+  const result = await runRefactor(runtime.projectRoot, input);
+  return { contractVersion: 2, status: result.status, data: result.data as JsonObject } as McpToolResponse;
+}
+
 async function executeReferences(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): Promise<McpToolResponse> {
   const action = stringValue(input.action, "action");
+  const index = await indexProject(runtime);
+  const kind = stringValue(input.kind, "kind");
+  const target = typeof input.target === "object" && input.target !== null && !Array.isArray(input.target) ? input.target as Record<string, unknown> : {};
   const value = input.value;
-  const query = String(input.query ?? value ?? "").toLocaleLowerCase();
-  const files = await authoringFiles(runtime.projectRoot, runtime.project.documentRoots);
-  const results: Array<{ readonly path: string; readonly value: string; readonly match: string }> = [];
-  for (const file of files) {
-    const text = await readFile(file.absolute, "utf8");
-    if (!text.toLocaleLowerCase().includes(query)) continue;
-    results.push({ path: file.relative, value: typeof value === "string" || typeof value === "number" ? String(value) : query, match: query });
-  }
+  const candidates = index.identities.filter((item) => item.kind === kind
+    && Object.entries(target).every(([key, expected]) => item.target[key] === expected)
+    && (value === undefined || item.value === value));
+  const results = candidates.map((item) => ({ value: item.value, kind: item.kind, target: item.target, title: item.title, location: item.location }));
   if (action === "resolve") {
     const resolved = results.length === 1 ? results[0] : undefined;
     return resolved === undefined ? failure("reference.notResolved", "Reference value is missing or ambiguous.") : success({ action, result: resolved as never });
   }
-  return success({ action, query, results: results as never });
+  return success({ action, query: String(input.query ?? ""), results: results as never });
 }
 
 async function executeRefactor(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): Promise<McpToolResponse> {
@@ -135,9 +163,7 @@ async function executeRefactor(input: JsonObject, runtime: Awaited<ReturnType<ty
 }
 
 async function executeRuntime(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): Promise<McpToolResponse> {
-  const action = stringValue(input.action, "action");
-  if (action === "listInstances") return success({ instances: [] });
-  return failure("runtime.noInstance", `No live runtime instance is available for '${runtime.project.projectId}'.`);
+  return executeRuntimeTool(input, { projectRoots: [runtime.projectRoot], ...(process.env.VISUALBRIDGE_RUNTIME_DIR === undefined ? {} : { discoveryDirectory: process.env.VISUALBRIDGE_RUNTIME_DIR }) });
 }
 
 async function authoringFiles(root: string, roots: readonly string[]): Promise<readonly { readonly relative: string; readonly absolute: string }[]> {
@@ -154,18 +180,45 @@ async function walk(directory: string, root: string, output: Array<{ readonly re
   }
 }
 
+async function listProjectDocuments(runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): Promise<readonly JsonObject[]> {
+  const files = await authoringFiles(runtime.projectRoot, runtime.project.documentRoots);
+  return files.flatMap((file) => runtime.project.documentTypes
+    .filter((definition) => definition.include.some((pattern) => globToRegExp(pattern).test(file.relative)) && !definition.exclude.some((pattern) => globToRegExp(pattern).test(file.relative)))
+    .map((definition) => ({ projectId: runtime.project.projectId, documentTypeId: definition.id, editor: definition.editor, path: file.relative } as unknown as JsonObject)));
+}
+
 function resolveWithin(root: string, relative: string): string {
   const absolute = path.resolve(root, relative);
   if (absolute !== path.resolve(root) && !absolute.startsWith(`${path.resolve(root)}${path.sep}`)) throw new Error(`Path '${relative}' escapes the project root.`);
   return absolute;
 }
 
+function resolveProjectFile(root: string, relative: string): string {
+  const absoluteRoot = path.resolve(root);
+  const absolute = path.resolve(absoluteRoot, relative);
+  if (absolute !== absoluteRoot && !absolute.startsWith(`${absoluteRoot}${path.sep}`)) throw new Error(`Project file '${relative}' escapes the workspace root.`);
+  return absolute;
+}
+
+function globToRegExp(pattern: string): RegExp {
+  let source = "^";
+  for (let index = 0; index < pattern.length;) {
+    if (pattern.startsWith("**/", index)) { source += "(?:.*/)?"; index += 3; continue; }
+    if (pattern.startsWith("**", index)) { source += ".*"; index += 2; continue; }
+    const character = pattern[index++] ?? "";
+    if (character === "*") source += "[^/]*";
+    else if (character === "?") source += "[^/]";
+    else source += character.replace(/[.+^${}()|[\]\\]/gu, "\\$&");
+  }
+  return new RegExp(`${source}$`, "u");
+}
+
 function hashText(value: string): string {
-  return `sha256:${createHash("sha256").update(value, "utf8").digest("hex")}`;
+  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 function hashBytes(value: Uint8Array): string {
-  return `sha256:${createHash("sha256").update(value).digest("hex")}`;
+  return createHash("sha256").update(value).digest("hex");
 }
 
 function findCatalogMatches(sourcePath: string, value: unknown, query: string, prefix = ""): readonly JsonObject[] {
@@ -209,7 +262,7 @@ async function executeDocument(
   if (!Array.isArray(operations) || operations.length === 0) return invalid("Document apply requires a non-empty operations array.");
   let session = loaded.value;
   for (const operation of operations) {
-    const applied = session.apply(operation as never);
+    const applied = session.apply(toDomainOperation(operation));
     if (!applied.ok) return failure(applied.error.code, applied.error.message);
     session = applied.value as typeof session;
   }
@@ -220,22 +273,177 @@ async function executeDocument(
   return success({ status: "applied", path: sourcePath.value, baseHash: session.snapshot.baseHash, hash: saved.value.contentHash, document: session.snapshot.document as never });
 }
 
-async function executeLifecycle(input: JsonObject, projectId: string, lifecycle: LifecycleCommandHandler): Promise<McpToolResponse> {
-  const operation = input.operation;
-  if (typeof operation !== "object" || operation === null || Array.isArray(operation)) return invalid("Lifecycle operation must be an object.");
+function toDomainOperation(operation: unknown): never {
+  if (typeof operation !== "object" || operation === null || Array.isArray(operation)) throw new Error("Document operation must be an object.");
+  const value = operation as Record<string, unknown>;
+  if (typeof value.kind === "string") return value as never;
+  if (typeof value.type !== "string") throw new Error("Document operation requires a type discriminator.");
+  if (value.type.startsWith("graph.") || value.type.startsWith("entity.") || value.type.startsWith("structured.") || value.type.startsWith("table.")) return value as never;
+  const type = value.type;
+  const fields = { ...value };
+  delete fields.type;
+  switch (type) {
+    case "graph.addEdge": return { ...fields, kind: "connect" } as never;
+    case "graph.removeEdge": return { ...fields, kind: "disconnect", connectionId: fields.edgeId } as never;
+    case "graph.updateGraph": return { ...fields, kind: "renameGraph" } as never;
+    case "structured.setField": return { ...fields, kind: "setValue" } as never;
+    case "table.setCell": return { ...fields, kind: "setCell" } as never;
+    case "table.insertRow": return { ...fields, kind: "addRow", row: { key: fields.rowId, values: fields.cells ?? {} } } as never;
+    case "table.removeRow": return { ...fields, kind: "removeRow", rowKey: fields.rowId } as never;
+    case "entity.addComponent": {
+      const component = fields.component;
+      if (typeof component !== "object" || component === null || Array.isArray(component)) return { ...fields, kind: "addComponent" } as never;
+      const value = component as Record<string, unknown>;
+      return { kind: "addComponent", component: { id: value.id, typeId: value.componentTypeId, enabled: value.enabled, values: value.properties ?? {} } } as never;
+    }
+    default: {
+      const separator = type.indexOf(".");
+      return { ...fields, kind: separator < 0 ? type : type.slice(separator + 1) } as never;
+    }
+  }
+}
+
+async function executeLifecycle(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): Promise<McpToolResponse> {
+  const lifecycle = new LifecycleCommandHandler(new FileLifecycleStore(new Map([[runtime.project.projectId, runtime.projectRoot]])));
+  const rawOperation = input.operation as Record<string, unknown>;
+  if (typeof rawOperation !== "object" || rawOperation === null || Array.isArray(rawOperation)) return invalid("Lifecycle operation must be an object.");
   const action = stringValue(input.action, "action");
-  const parsedProjectId = parseProjectId(projectId);
+  const parsedProjectId = parseProjectId(runtime.project.projectId);
   if (!parsedProjectId.ok) return invalid(parsedProjectId.error.message);
+  if (rawOperation.kind === "delete" && typeof rawOperation.target === "object" && rawOperation.target !== null && !Array.isArray(rawOperation.target) && (rawOperation.target as Record<string, unknown>).kind !== "document") {
+    return executeElementLifecycle(input, runtime, rawOperation);
+  }
+  const normalized = normalizeLifecycleOperation(rawOperation, runtime);
+  if ("ok" in normalized) return failure(normalized.error.code, normalized.error.message);
   if (action === "preview") {
-    const result = await lifecycle.preview({ projectId: parsedProjectId.value, operation: operation as never });
-    return result.ok ? success(result.value as unknown as JsonObject, "preview") : failure("lifecycle.invalid", result.error.message);
+    const result = await lifecycle.preview({ projectId: parsedProjectId.value, operation: normalized });
+    if (!result.ok) return failure("lifecycle.invalid", result.error.message);
+    const envelope = await lifecycleEnvelope(input, runtime, result.value);
+    return success(envelope as unknown as JsonObject, "preview");
   }
   if (action === "apply") {
-    const snapshotToken = stringValue(input.snapshotToken, "snapshotToken");
-    const result = await lifecycle.apply({ projectId: parsedProjectId.value, operation: operation as never, snapshotToken });
-    return result.ok ? success(result.value as unknown as JsonObject, "applied") : failure("lifecycle.invalid", result.error.message);
+    const result = await lifecycle.preview({ projectId: parsedProjectId.value, operation: normalized });
+    if (!result.ok) return failure("lifecycle.invalid", result.error.message);
+    const envelope = await lifecycleEnvelope(input, runtime, result.value);
+    if (typeof input.previewHash !== "string" || input.previewHash !== envelope.previewHash || typeof input.planPayload !== "string" || input.planPayload !== envelope.planPayload) {
+      return failure("lifecycle.previewStale", "Lifecycle preview hash or plan payload does not match.");
+    }
+    if (!sameJson(input.baseHashes, envelope.baseHashes) || !sameJson(input.dependencies, envelope.dependencies)) return failure("lifecycle.previewStale", "Lifecycle base hashes or dependencies do not match.");
+    const applied = await lifecycle.apply({ projectId: parsedProjectId.value, operation: normalized, snapshotToken: result.value.snapshotToken });
+    return applied.ok
+      ? success({ projectFile: input.projectFile as never, previewHash: envelope.previewHash, operation: normalized as never, mutations: applied.value.plan.mutations as never } as unknown as JsonObject, "applied")
+      : failure("lifecycle.invalid", applied.error.message);
   }
   return invalid(`Unsupported lifecycle action '${action}'.`);
+}
+
+async function executeElementLifecycle(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, rawOperation: Record<string, unknown>): Promise<McpToolResponse> {
+  const source = rawOperation.source;
+  if (typeof source !== "object" || source === null || Array.isArray(source)) return invalid("Lifecycle source selector must be an object.");
+  const selector = source as Record<string, unknown>;
+  const documentTypeId = parseDocumentTypeId(stringValue(selector.documentTypeId, "operation.documentTypeId"));
+  const sourcePath = parseSourcePath(stringValue(selector.path, "operation.path"));
+  const projectId = parseProjectId(runtime.project.projectId);
+  const documentId = parseDocumentId(path.basename(sourcePath.ok ? sourcePath.value : "document").split(".")[0] ?? "document");
+  if (!documentTypeId.ok || !sourcePath.ok || !projectId.ok || !documentId.ok) return invalid("Lifecycle source selector is invalid.");
+  const opened = await new OpenDocumentHandler(runtime).execute({ projectId: projectId.value, documentId: documentId.value, documentTypeId: documentTypeId.value, sourcePath: sourcePath.value });
+  if (!opened.ok) return failure(opened.error.code, opened.error.message ?? "Lifecycle source could not be opened", opened.error.issues);
+  const target = rawOperation.target as Record<string, unknown>;
+  const operation = target.kind === "entity.component"
+    ? { type: "entity.removeComponent", componentId: String(target.componentId ?? "") }
+    : target.kind === "graph.element" && target.elementKind === "node"
+      ? { type: "graph.removeNode", nodeId: String(target.elementId ?? "") }
+      : target.kind === "table.row"
+        ? { type: "table.removeRow", sheetId: String(target.sheetId ?? ""), rowId: String(target.rowId ?? "") }
+        : undefined;
+  if (operation === undefined) return failure("lifecycle.unsupportedTarget", `Element-level lifecycle delete '${String(target.kind)}' is not supported.`);
+  const next = opened.value.apply(operation as never);
+  if (!next.ok) return failure("lifecycle.invalid", next.error.message);
+  const text = next.value.encode();
+  const baseHashes = { [sourcePath.value]: opened.value.snapshot.baseHash };
+  const dependencies = await lifecycleDependencies(runtime, baseHashes);
+  const planPayload = JSON.stringify({ operation: rawOperation, mutations: [{ kind: "replace", source: sourcePath.value, target: sourcePath.value, text }], baseHashes, dependencies });
+  const previewHash = hashText(planPayload);
+  const envelope = { projectFile: input.projectFile, previewHash, planPayload, plan: { operation: rawOperation, mutations: [{ kind: "replace", source: sourcePath.value, target: sourcePath.value, text }], baseHashes, dependencies }, baseHashes, dependencies };
+  if (stringValue(input.action, "action") === "preview") return success(envelope as unknown as JsonObject, "preview");
+  if (input.previewHash !== previewHash || input.planPayload !== planPayload || !sameJson(input.baseHashes, baseHashes) || !sameJson(input.dependencies, dependencies)) return failure("lifecycle.previewStale", "Lifecycle preview hash, payload, base hashes or dependencies do not match.");
+  const saved = await new SaveDocumentHandler(runtime).execute({ projectId: projectId.value, session: next.value });
+  if (!saved.ok) return failure(saved.error.code, saved.error.message ?? "Lifecycle element delete could not be saved");
+  return success({ projectFile: input.projectFile as never, previewHash, operation: rawOperation as never, mutations: [{ kind: "replace", source: sourcePath.value, target: sourcePath.value }] as never }, "applied");
+}
+
+function normalizeLifecycleOperation(input: object, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>): import("@visualbridge/domain-v2").LifecycleOperation | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } } {
+  const value = input as Record<string, unknown>;
+  const kind = value.kind;
+  const selector = (entry: unknown): import("@visualbridge/domain-v2").LifecycleTarget => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error("Lifecycle selector must be an object.");
+    const item = entry as Record<string, unknown>;
+    const projectId = parseProjectId(stringValue(item.projectId, "operation.projectId"));
+    const documentTypeId = parseDocumentTypeId(stringValue(item.documentTypeId, "operation.documentTypeId"));
+    const sourcePath = parseSourcePath(stringValue(item.path, "operation.path"));
+    if (!projectId.ok || !documentTypeId.ok || !sourcePath.ok) throw new Error("Lifecycle selector contains an invalid identifier or path.");
+    if (projectId.value !== runtime.project.projectId) throw new Error("Lifecycle selector belongs to another project.");
+    const definition = runtime.project.documentTypes.find((entry) => entry.id === documentTypeId.value);
+    if (definition === undefined || definition.editor !== stringValue(item.editor, "operation.editor")) throw new Error("Lifecycle selector does not match the Project File.");
+    return { projectId: projectId.value, documentTypeId: documentTypeId.value, editor: definition.editor, path: sourcePath.value };
+  };
+  try {
+    if (kind === "create") {
+      const target = selector(value.target);
+      const parameters = value.parameters;
+      if (typeof parameters !== "object" || parameters === null || Array.isArray(parameters)) throw new Error("Create parameters must be a JSON object.");
+      return { kind: "create", target, parameters: parameters as never, text: `${JSON.stringify(parameters, undefined, 2)}\n` };
+    }
+    const source = selector(value.source);
+    if (kind === "copy" || kind === "move") {
+      const target = selector(value.target);
+      return kind === "copy" ? { kind, source, target } : { kind, source, target };
+    }
+    if (kind === "delete") {
+      const target = value.target;
+      if (typeof target !== "object" || target === null || Array.isArray(target) || (target as Record<string, unknown>).kind !== "document") return { ok: false, error: { code: "lifecycle.unsupportedTarget", message: "Element-level lifecycle delete requires a domain lifecycle adapter." } };
+      return { kind, source };
+    }
+    return { ok: false, error: { code: "invalidRequest", message: `Unsupported lifecycle operation '${String(kind)}'.` } };
+  } catch (errorValue) {
+    return { ok: false, error: { code: "invalidRequest", message: errorValue instanceof Error ? errorValue.message : String(errorValue) } };
+  }
+}
+
+async function lifecycleEnvelope(input: JsonObject, runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, plan: import("@visualbridge/domain-v2").LifecyclePlan): Promise<Record<string, unknown>> {
+  const baseHashes = await lifecycleBaseHashes(runtime, plan.operation);
+  const dependencies = await lifecycleDependencies(runtime, baseHashes);
+  const planPayload = JSON.stringify({ operation: plan.operation, mutations: plan.mutations, baseHashes, dependencies });
+  return {
+    projectFile: input.projectFile,
+    previewHash: hashText(planPayload),
+    planPayload,
+    plan: { operation: plan.operation, mutations: plan.mutations, baseHashes, dependencies },
+    baseHashes,
+    dependencies,
+  };
+}
+
+async function lifecycleBaseHashes(runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, operation: import("@visualbridge/domain-v2").LifecycleOperation): Promise<Record<string, string>> {
+  if (operation.kind === "create") return {};
+  const source = resolveWithin(runtime.projectRoot, operation.source.path);
+  return { [operation.source.path]: hashBytes(await readFile(source)) };
+}
+
+async function lifecycleDependencies(runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, baseHashes: Readonly<Record<string, string>>): Promise<readonly Record<string, unknown>[]> {
+  const projectFile = path.join(runtime.projectRoot, "VisualBridge.vbproject");
+  const catalogPaths = [...new Set(runtime.project.documentTypes.flatMap((entry) => entry.catalogs))].sort();
+  const documentPaths = Object.keys(baseHashes).sort();
+  return [
+    { kind: "project", key: runtime.project.projectId, hash: hashBytes(await readFile(projectFile)), paths: ["VisualBridge.vbproject"] },
+    { kind: "catalog", key: runtime.project.projectId, hash: hashText(catalogPaths.join("\n")), paths: catalogPaths },
+    { kind: "documentSet", key: runtime.project.projectId, hash: hashText(JSON.stringify(baseHashes)), paths: documentPaths },
+    { kind: "referenceIndex", key: runtime.project.projectId, hash: hashText(documentPaths.join("\n")), paths: documentPaths },
+  ];
+}
+
+function sameJson(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function success(data: JsonObject, status: "ok" | "preview" | "applied" = "ok"): McpToolResponse {

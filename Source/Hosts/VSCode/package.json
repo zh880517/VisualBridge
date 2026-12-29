@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "main": "./dist/extension.js",
+  "main": "./dist/extension.cjs",
   "files": [
     "dist/**",
     "assets/**",
@@ -404,18 +404,72 @@
           }
         }
       }
-    ]
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "**/VisualBridge.vbproject",
+        "url": "./dist/schemas/visualbridge-project.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbgraph",
+        "url": "./dist/schemas/visualbridge-graph.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbgraphcatalog",
+        "url": "./dist/schemas/visualbridge-graph-catalog.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbentity",
+        "url": "./dist/schemas/visualbridge-entity.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbentitycatalog",
+        "url": "./dist/schemas/visualbridge-entity-catalog.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbtablecatalog",
+        "url": "./dist/schemas/visualbridge-table-catalog.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbconfig",
+        "url": "./dist/schemas/visualbridge-structured.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbstructuredcatalog",
+        "url": "./dist/schemas/visualbridge-structured-catalog.schema.json"
+      }
+    ],
+    "configuration": {
+      "title": "VisualBridge",
+      "properties": {
+        "visualbridge.debug.contractDirectories": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "scope": "window",
+          "description": "额外的调试契约目录。"
+        }
+      }
+    }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": { "supported": false }
   },
   "dependencies": {
     "@visualbridge/application-v2": "*",
+    "@visualbridge/adapters-v2": "*",
+    "@visualbridge/contracts-v2": "*",
     "@visualbridge/domain-v2": "*",
+    "@visualbridge/host-composition-v2": "*",
     "@visualbridge/kernel-v2": "*",
     "@visualbridge/ui-v2": "*"
   },
   "devDependencies": {
     "@types/node": "22.20.1",
     "@types/vscode": "1.105.0",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "@vscode/test-electron": "3.1.0"
   },
   "exports": {
     ".": {
@@ -431,7 +485,7 @@
   },
   "types": "./src/index.ts",
   "scripts": {
-    "build": "npm run build --workspace @visualbridge/ui-v2 && tsc -p tsconfig.json && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --sourcemap && esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/index.cjs --sourcemap",
+    "build": "npm run build --workspace @visualbridge/ui-v2 && tsc -p tsconfig.json && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --external:@aws-sdk/client-s3 --outfile=dist/extension.cjs --sourcemap && esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/index.cjs --sourcemap && node ../../../Tools/Release/stage-vscode.mjs",
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "license": "UNLICENSED"

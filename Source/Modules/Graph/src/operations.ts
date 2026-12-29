@@ -7,7 +7,8 @@ export type GraphOperation =
   | { readonly kind: "moveNode"; readonly nodeId: StableId; readonly position: { readonly x: number; readonly y: number } }
   | { readonly kind: "connect"; readonly connection: GraphConnection }
   | { readonly kind: "disconnect"; readonly connectionId: StableId }
-  | { readonly kind: "renameGraph"; readonly title: string };
+  | { readonly kind: "renameGraph"; readonly title: string }
+  | { readonly type: string; readonly [key: string]: unknown };
 
 export interface GraphOperationRejection {
   readonly kind: "operationRejected";
@@ -20,6 +21,24 @@ const nodeExists = (document: GraphDocument, id: StableId): boolean => document.
 const connectionExists = (document: GraphDocument, id: StableId): boolean => document.connections.some((connection) => connection.id === id);
 
 export function applyGraphOperation(document: GraphDocument, operation: GraphOperation): Result<GraphDocument, GraphOperationRejection> {
+  if ("type" in operation) {
+    const value = operation as Record<string, unknown>;
+    switch (value.type) {
+      case "graph.addNode": return applyGraphOperation(document, { kind: "addNode", node: value.node as GraphNode });
+      case "graph.removeNode": return applyGraphOperation(document, { kind: "removeNode", nodeId: value.nodeId as StableId });
+      case "graph.moveNode": return applyGraphOperation(document, { kind: "moveNode", nodeId: value.nodeId as StableId, position: value.position as { x: number; y: number } });
+      case "graph.addEdge": {
+        const edge = value.edge as Record<string, unknown>;
+        const source = edge.source as Record<string, unknown>; const target = edge.target as Record<string, unknown>;
+        return applyGraphOperation(document, { kind: "connect", connection: { id: edge.id as StableId, kind: edge.kind as "flow" | "data", fromNodeId: source.nodeId as StableId, fromPortId: source.portId as StableId, toNodeId: target.nodeId as StableId, toPortId: target.portId as StableId } });
+      }
+      case "graph.removeEdge": return applyGraphOperation(document, { kind: "disconnect", connectionId: value.edgeId as StableId });
+      case "graph.updateGraph": return ok({ ...document, title: value.title as string, properties: value.properties as GraphDocument["properties"] });
+      case "graph.updateNode": return ok({ ...document, nodes: document.nodes.map((node) => node.id === value.nodeId ? { ...node, title: value.title as string, properties: value.properties as GraphDocument["properties"] } : node) });
+      case "graph.replaceNodeType": return ok({ ...document, nodes: document.nodes.map((node) => node.id === value.nodeId ? { ...node, typeId: value.nodeTypeId as StableId } : node) });
+      default: return err(rejection("connectionNodeMissing", `Unsupported Graph operation '${String(value.type)}'`));
+    }
+  }
   switch (operation.kind) {
     case "addNode":
       return nodeExists(document, operation.node.id)

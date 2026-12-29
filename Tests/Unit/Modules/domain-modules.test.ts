@@ -72,3 +72,42 @@ test("V2 module exports have stable manifests and registry lookup", () => {
   assert.equal(registry.get("graph").manifest.apiVersion, 2);
   assert.throws(() => registry.register(graphModule), /frozen/);
 });
+
+test("formal authoring documents decode without dropping owned data", () => {
+  const graphPath = parseSourcePath("Graphs/Opening.vbflow");
+  if (!graphPath.ok) throw new Error(graphPath.error.message);
+  const graph = graphModule.createDocumentType("sample.graph").codec.decode({ sourcePath: graphPath.value, text: JSON.stringify({
+    formatVersion: 3, documentId: "doc", rootGraphId: "root", graphs: [
+      { id: "root", graphTypeId: "sample.root", title: "Root", properties: {}, interfacePorts: [], nodes: [{ kind: "node", id: "node", nodeTypeId: "sample.node", title: "Node", position: { x: 1, y: 2 }, properties: { value: 1 }, dynamicPorts: [] }], edges: [] },
+      { id: "child", graphTypeId: "sample.child", title: "Child", properties: {}, interfacePorts: [], nodes: [], edges: [] },
+    ],
+  }) });
+  assert.equal(graph.ok, true);
+  if (graph.ok) {
+    const encoded = JSON.parse(graphModule.createDocumentType("sample.graph").codec.encode(graph.value)) as { graphs: unknown[] };
+    assert.equal(encoded.graphs.length, 2);
+    assert.equal((encoded.graphs[0] as { nodes: unknown[] }).nodes.length, 1);
+  }
+  const entityPath = parseSourcePath("Entities/Hero.vbentity");
+  const entity = entityModule.createDocumentType("sample.entity").codec.decode({ sourcePath: entityPath.ok ? entityPath.value : (() => { throw new Error("path"); })(), text: JSON.stringify({ formatVersion: 1, documentId: "hero", entityTypeId: "sample.hero", title: "Hero", properties: {}, components: [{ id: "health", componentTypeId: "sample.health", enabled: true, properties: { max: 10 } }] }) });
+  assert.equal(entity.ok, true);
+  if (entity.ok) assert.deepEqual(entity.value.components, [{ id: "health", componentTypeId: "sample.health", enabled: true, properties: { max: 10 } }]);
+  const structuredPath = parseSourcePath("Config/Game.gamesettings");
+  const structured = structuredModule.createDocumentType("sample.settings").codec.decode({ sourcePath: structuredPath.ok ? structuredPath.value : (() => { throw new Error("path"); })(), text: JSON.stringify({ formatVersion: 1, documentId: "settings", properties: { enabled: true } }) });
+  assert.equal(structured.ok, true);
+  const tablePath = parseSourcePath("Tables/Skills_A.csv");
+  const table = tableModule.createDocumentType("sample.table").codec.decode({ sourcePath: tablePath.ok ? tablePath.value : (() => { throw new Error("path"); })(), text: "技能名\t技能编号\nName\tId\nFireball\t101\n" });
+  assert.equal(table.ok, true);
+  if (table.ok) assert.equal(table.value.rows[0]?.values.Id, 101);
+});
+
+test("table wire operations preserve row order and typed cells", () => {
+  const type = createTableDocumentType("sample.table");
+  const initial = { id: id("table-wire"), columns: [{ id: id("Id"), title: "Id" }], rows: [{ key: "a", values: { Id: 1 } }] };
+  const added = type.operations.apply({ document: initial, operation: { type: "table.insertRow", sheetId: "skills", rowId: "b", cells: { Id: 2 }, index: 1 } });
+  assert.equal(added.ok, true);
+  if (!added.ok) return;
+  const moved = type.operations.apply({ document: added.value, operation: { type: "table.moveRow", sheetId: "skills", rowId: "b", index: 0 } });
+  assert.equal(moved.ok, true);
+  if (moved.ok) assert.deepEqual(moved.value.rows.map((row) => row.key), ["b", "a"]);
+});

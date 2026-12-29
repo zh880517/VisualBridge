@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stageExtension } from "./stage-vscode.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const rootManifest = JSON.parse(await readFile(path.join(repositoryRoot, "package.json"), "utf8"));
@@ -38,19 +39,10 @@ try {
 
 async function packageVscodeExtension(releaseVersion, temporaryDirectory) {
   const sourceRoot = path.join(repositoryRoot, "Source", "Hosts", "VSCode");
-  await assertFile(path.join(sourceRoot, "dist", "extension.js"), "V2 VS Code host is not built. Run npm run build:v2 first.");
+  await assertFile(path.join(sourceRoot, "dist", "extension.cjs"), "V2 VS Code host is not built. Run npm run build:v2 first.");
   const stagingRoot = path.join(temporaryDirectory, "visualbridge-vscode");
-  await mkdir(path.join(stagingRoot, "dist"), { recursive: true });
-  await cp(path.join(sourceRoot, "dist"), path.join(stagingRoot, "dist"), { recursive: true });
-  if (await exists(path.join(sourceRoot, "assets"))) await cp(path.join(sourceRoot, "assets"), path.join(stagingRoot, "assets"), { recursive: true });
-  const packageJson = JSON.parse(await readFile(path.join(sourceRoot, "package.json"), "utf8"));
-  packageJson.name = "visualbridge";
-  packageJson.version = releaseVersion;
-  packageJson.private = false;
-  packageJson.dependencies = {};
-  packageJson.devDependencies = {};
-  packageJson.files = ["dist/**", "assets/**", "package.json"];
-  await writeFile(path.join(stagingRoot, "package.json"), JSON.stringify(packageJson, null, 2) + "\n", "utf8");
+  await mkdir(stagingRoot, { recursive: true });
+  await stageExtension(stagingRoot, releaseVersion);
   const outputPath = path.join(vscodeOutput, `visualbridge-${releaseVersion}.vsix`);
   await runNode(path.join(repositoryRoot, "node_modules", "@vscode", "vsce", "vsce"), [
     "package", "--no-dependencies", "--skip-license", "--out", outputPath,

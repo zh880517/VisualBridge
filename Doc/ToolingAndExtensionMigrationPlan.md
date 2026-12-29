@@ -1,3 +1,5 @@
+> 状态：本文保留为迁移历史记录。迁移已完成，当前源码目录以 `Source/`、发布产物以 `Products/` 为准，文中的旧 `Src/` 与 `Extensions/` 仅表示迁移前基线。
+
 # 工具与扩展目录迁移方案
 
 本文记录 VisualBridge 当前目录设计与已完成的破坏式迁移。迁移后的源码、工具、产品和文档只引用当前路径，历史结构不参与任何构建、测试、发布或运行时流程。
@@ -7,7 +9,7 @@
 - 当前设计是唯一实现，不保留旧路径、旧入口、旧文件名、旧配置字段、兼容别名、适配层、转发层或双写逻辑。
 - CLI、MCP、SDK、宿主接口和领域模块使用稳定名称，不用历史版本后缀区分当前实现。
 - 历史说明只能放在 `Doc/Archive/`，不能被门禁、构建或运行时读取。
-- Unity 工程只消费 `Products/Extensions` 生成的产品，宿主插件通过 Project File 的 `externRoot` 加载模块 bundle。
+- Unity 工程只消费 `Products/SDK` 与 `Products/Modules` 生成的产品，宿主插件通过 Project File 的 `externRoot` 加载模块 bundle。
 
 ## 当前目录
 
@@ -22,7 +24,7 @@ VisualBridge/
 │  ├─ Protocol/
 │  ├─ VSCodePlugin/
 │  └─ CLI/
-├─ Extensions/
+├─ Source/Modules/
 │  ├─ Sdk/
 │  └─ Modules/
 │     ├─ Shared/Ui/
@@ -41,7 +43,7 @@ VisualBridge/
 ├─ Packages/
 ├─ UnityProject/
 ├─ Products/
-│  └─ Extensions/
+│  └─ Source/Modules/
 │     ├─ Sdk/
 │     └─ Modules/
 └─ Doc/
@@ -49,21 +51,21 @@ VisualBridge/
 
 ## CLI 与 MCP
 
-`Src/CLI` 是唯一 Node 产品工作区。`visualbridge export` 负责 shell 和 CI 导出，`visualbridge mcp` 负责 stdio MCP JSON-RPC。两条入口共享 `Src/Common/NodeHost` 的模块加载、Project Transaction、路径校验、Hash、导出和 ArtifactSink 服务。MCP 保留八个工具 Schema，传输和错误外壳独立于 CLI 参数解析。
+`Source/Hosts/CLI` 是唯一 Node 产品工作区。`visualbridge export` 负责 shell 和 CI 导出，`visualbridge mcp` 负责 stdio MCP JSON-RPC。两条入口共享 `Source/Adapters` 的模块加载、Project Transaction、路径校验、Hash、导出和 ArtifactSink 服务。MCP 保留八个工具 Schema，传输和错误外壳独立于 CLI 参数解析。
 
 ## 构建与发布
 
-- `Extensions/Modules` 维护独立 lockfile，bundle 输入只来自该目录及其本地依赖。
-- `Extensions/Sdk/scripts/pack.mjs` 把 SDK tgz 生成到 `Products/Extensions/Sdk`。
-- `Extensions/Modules/scripts/build.mjs` 把四个领域 bundle 生成到 `Products/Extensions/Modules`，并按目标工程 Project File 分发到工程外部模块目录。
-- Release workflow 只从 `Products/Extensions` 打包。
-- `Src/VSCodePlugin`、Unity 安装器和测试夹具只消费生成的 bundle，不引用领域源码。
+- `Source/Modules` 维护独立 lockfile，bundle 输入只来自该目录及其本地依赖。
+- `Tools/Release/build-sdk-v2.mjs` 把 SDK tgz 生成到 `Products/SDK`。
+- `npm run build:v2:modules` 把四个领域 bundle 生成到 `Products/Modules`，并按目标工程 Project File 分发到工程外部模块目录。
+- Release workflow 只从 `Products/SDK` 与 `Products/Modules` 打包。
+- `Source/Hosts/VSCode`、Unity 安装器和测试夹具只消费生成的 bundle，不引用领域源码。
 
 ## 迁移记录
 
-1. 平台共享源码已移动到 `Src/Common`，协议源码已移动到 `Src/Protocol`，VS Code 宿主已移动到 `Src/VSCodePlugin`。
+1. 平台共享源码已移动到 `Source`，协议源码已移动到 `Source/Contracts`，VS Code 宿主已移动到 `Source/Hosts/VSCode`。
 2. 领域模块与 SDK 已移动到 `Extensions`，模块构建脚本已随工作区移动。
-3. CLI 与 MCP 源码、测试和依赖已合并到 `Src/CLI`，两个旧 workspace 已删除。
+3. CLI 与 MCP 源码、测试和依赖已合并到 `Source/Hosts/CLI`，两个旧 workspace 已删除。
 4. 根 workspace、lockfile、TypeScript 配置、文档、依赖策略、发布清单、Release workflow、VS Code 脚本、Unity 安装器和 LargeCorpus 引用均指向当前路径。
 5. 旧目录、旧入口和旧配置引用已删除，源码目录不保存 bundle 副本。
 

@@ -21,7 +21,7 @@ Dictionary 专用编辑器、通用 Diff Preview 和 Runtime Trace Overlay 尚�
 
 业务 Document Type 应优先组合原语，而不是为每种配置重新实现完整 Webview。
 
-共享视觉的实现包、依赖方向、主题运行时切换、高对比度和属性密度契约见 [`AuthoringEditorUi.md`](AuthoringEditorUi.md)。`Src/Common/Ui` 不拥有 Document、Operation 或 Host 消息；`Extensions/Modules/Shared/Form` 在模块侧提供字段值语义（`Extensions/Modules/Shared/Ui` 是 `Src/Common/Ui` 的副本）。领域编辑器不得各自复制 `body/button/input` 与 `.vb-field*` 基础样式。
+共享视觉的实现包、依赖方向、主题运行时切换、高对比度和属性密度契约见 [`AuthoringEditorUi.md`](AuthoringEditorUi.md)。`Source/UI` 不拥有 Document、Operation 或 Host 消息；`Source/Modules/Shared/Form` 在模块侧提供字段值语义（`Source/Modules/Shared/Ui` 是 `Source/UI` 的副本）。领域编辑器不得各自复制 `body/button/input` 与 `.vb-field*` 基础样式。
 
 ## VS Code 基础插件
 

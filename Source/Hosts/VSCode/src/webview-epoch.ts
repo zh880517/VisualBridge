@@ -9,6 +9,7 @@ export interface WebviewMessageEnvelope {
   readonly epoch: number;
   readonly webviewToken: string;
   readonly text?: unknown;
+  readonly operation?: unknown;
 }
 
 export const isWebviewMessage = (value: unknown, epoch: number, webviewToken: string): value is WebviewMessageEnvelope => {

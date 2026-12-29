@@ -5,7 +5,10 @@
     "outDir": "dist",
     "declaration": true,
     "composite": true,
-    "types": ["node", "vscode"]
+    "types": ["node", "vscode"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolveJsonModule": true
   },
   "include": ["src/**/*.ts"]
 }

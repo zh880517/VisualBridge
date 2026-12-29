@@ -6,12 +6,14 @@
   "dependencies": {
     "@visualbridge/adapters-v2": "*",
     "@visualbridge/application-v2": "*",
+    "@visualbridge/contracts-v2": "*",
     "@visualbridge/domain-v2": "*",
     "@visualbridge/entity-module-v2": "*",
     "@visualbridge/graph-module-v2": "*",
     "@visualbridge/kernel-v2": "*",
     "@visualbridge/structured-module-v2": "*",
-    "@visualbridge/table-module-v2": "*"
+    "@visualbridge/table-module-v2": "*",
+    "@visualbridge/form-module-v2": "*"
   },
   "exports": {
     ".": {

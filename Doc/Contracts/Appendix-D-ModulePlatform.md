@@ -52,9 +52,9 @@ VS Code 按工程文件 URI、MCP 按已验证的工程文件绝对路径持有�
 
 ### D.1.2 模块侧 UI 发布
 
-`Src/Common/Ui` 是共享 UI 的源码维护位置。`npm run build:sdk` 将入口 `index.ts`、`src/` 与 `test/` 发布到 `Extensions/Modules/Shared/Ui`。`npm run check:sdk` 校验双向文件集合和内容字节。两个 npm 工程各自维护包清单和 TypeScript 配置。若目标多出文件，脚本会提示人工确认归属，避免自动删除本地改动。
+`Source/UI` 是共享 UI 的源码维护位置。`npm run build:sdk` 将入口 `index.ts`、`src/` 与 `test/` 发布到 `Source/Modules/Shared/Ui`。`npm run check:sdk` 校验双向文件集合和内容字节。两个 npm 工程各自维护包清单和 TypeScript 配置。若目标多出文件，脚本会提示人工确认归属，避免自动删除本地改动。
 
-领域 Webview 引用模块工程内部的 `@visualbridge/editor-ui` 和 `@visualbridge/form-editor`。发布后独立复制 `Extensions/Modules/` 即可安装和构建，运行时不依赖主仓源码。
+领域 Webview 引用模块工程内部的 `@visualbridge/editor-ui` 和 `@visualbridge/form-editor`。发布后独立复制 `Source/Modules/` 即可安装和构建，运行时不依赖主仓源码。
 
 ## D.2 Bundle
 
@@ -147,7 +147,7 @@ validateTransition?(
   `解析文档 → guardOperations（整批预检）→ applyOperations → validateTransition(before, after) → Reference 变更校验 → 渲染 → Provider 校验`。
   任一钩子返回**非空**诊断数组即整批拒绝，不渲染、不写盘；只有空数组才继续下一段。
 - **为什么是两个钩子而不是一个**：`guardOperations` 只看当前文档 + 操作本身，用来拒绝"这类操作必须走别的工具"（例如稳定 id 改名必须走 `visualbridge_refactor_reference`），不需要 `after`；`validateTransition` 比较前后文档，用来兜住"同一次 apply 内目标消失"这类**只能由前后比较得出**的同文档不变量。Reference Provider 解析目标时读的是**写入前**的字节，拦不住这一类。
-- **失败如何映射到错误码**：钩子返回的是 `DocumentDiagnostic[]`（`severity: "error"` + 领域诊断码 + 可定位的 `path`）。宿主把它变成 Operation 批次结果 `status: "invalid"` 并**原样**回传 `diagnostics[]`（MCP `visualbridge_apply_operations` 的结构化输出）；**不映射成 `module.*` 错误码**——那是文档语义错误，而 `module.*` 只描述 bundle 的发现/装载/授权。`path` 约定：整批策略用 `operations[i].type`，不变量用领域元素路径。钩子**抛错**属**模块缺陷**（附录 D.2 的 `module.callFailed`）：宿主不吞错，也不落 `internal`——`internal` 只留给宿主自身的 bug，否则"第三方模块有 bug"会被误报成"VisualBridge 有 bug"。因此宿主对**每一处模块代码调用**（`parseText`/`parseSources`/`validate`/`collectReferences`/`planSources`/`guardOperations`/`applyOperations`/`validateTransition`/`renderSources`，以及 `mcp.queryCatalog`/`mcp.queryDocument`）统一包裹：抛错 → `module.callFailed`，message 带模块 id、钩子名与原始 message（`details = { moduleId, operation, message }`）；宿主已给出的稳定错误码（如 `request.invalidSelector`）原样透传。`module.callFailed` 因此进入 MCP 公开错误清单（`Src/Protocol/contract-manifest.json` 的 `errors.mcpPublic`），与其它 `module.*` 码不同——后者只出现在 `modules[].diagnostics[]`。
+- **失败如何映射到错误码**：钩子返回的是 `DocumentDiagnostic[]`（`severity: "error"` + 领域诊断码 + 可定位的 `path`）。宿主把它变成 Operation 批次结果 `status: "invalid"` 并**原样**回传 `diagnostics[]`（MCP `visualbridge_apply_operations` 的结构化输出）；**不映射成 `module.*` 错误码**——那是文档语义错误，而 `module.*` 只描述 bundle 的发现/装载/授权。`path` 约定：整批策略用 `operations[i].type`，不变量用领域元素路径。钩子**抛错**属**模块缺陷**（附录 D.2 的 `module.callFailed`）：宿主不吞错，也不落 `internal`——`internal` 只留给宿主自身的 bug，否则"第三方模块有 bug"会被误报成"VisualBridge 有 bug"。因此宿主对**每一处模块代码调用**（`parseText`/`parseSources`/`validate`/`collectReferences`/`planSources`/`guardOperations`/`applyOperations`/`validateTransition`/`renderSources`，以及 `mcp.queryCatalog`/`mcp.queryDocument`）统一包裹：抛错 → `module.callFailed`，message 带模块 id、钩子名与原始 message（`details = { moduleId, operation, message }`）；宿主已给出的稳定错误码（如 `request.invalidSelector`）原样透传。`module.callFailed` 因此进入 MCP 公开错误清单（`Source/Contracts/contract-manifest.json` 的 `errors.mcpPublic`），与其它 `module.*` 码不同——后者只出现在 `modules[].diagnostics[]`。
 - **四个领域 facet 的实现语义**：
 
 | editor | `guardOperations` | `validateTransition` |
@@ -163,7 +163,7 @@ validateTransition?(
 
 本版新增根入口 `MODULE_SDK_VERSION`、`EditorPresentation`，以及 `EditorRegistration.presentation`、`DebugFacet.connectOnOpen` 和构建结果 `inputs`，没有删除导出。删除已承诺类型、运行函数或不兼容地修改注册结构时须升级 API 并提供迁移指引。
 
-打包器将 Core 的 JS、声明和 Protocol 声明复制到 SDK，随包源码及发布产物的引用均改为包内路径。运行 `node Extensions/Sdk/scripts/check-external.mjs` 在仓外执行独立安装、类型检查与四域构建，核验 TypeScript 和 esbuild 的输入路径。
+打包器将 Core 的 JS、声明和 Protocol 声明复制到 SDK，随包源码及发布产物的引用均改为包内路径。运行 `node Tools/ModulePackaging/scripts/build.mjs --check` 在仓外执行独立安装、类型检查与四域构建，核验 TypeScript 和 esbuild 的输入路径。
 
 ## D.4 调试 facet
 
@@ -220,7 +220,7 @@ export interface ModuleSessionController {
 
 - 授权只在宿主启动或 Trust 变化时读取；Tool 参数不能提权；模块授权与 Provider 授权相互独立。
 
-`Extensions/Modules/`：独立 npm 工程（**不在根 workspaces**），workspaces = `Shared/Form`、`Shared/Ui`、`Graph`、`Entity`、`Structured`、`Table`；含 `build.targets.json`、`scripts/build.mjs` 和 `Products/Extensions/Sdk/`（只读 SDK tgz）。bundle 由构建脚本直接分发到测试工程或发布目录。根脚本：`build:sdk`（打包到 `Products/Extensions/Sdk/`）、`check:sdk`（与已提交 tgz 比字节）、`build:modules`（`npm ci --prefix Extensions/Modules && npm run build --prefix Extensions/Modules`）；`VB_SKIP_MODULES=1` 仅本地跳过。
+`Source/Modules/` 是根 monorepo 的四域模块 workspace，`Source/Modules/Shared/Form` 等包由根工作区直接构建。bundle 由 `npm run build:v2:modules` 生成到 `Products/Modules`。模块 SDK 和 MCP SDK 分别由 `SDK/Module`、`SDK/MCP` 生成到 `Products/SDK/Module`、`Products/SDK/MCP`，`check:sdk` 执行两个归档的字节校验和独立消费者检查。
 
 Webview 资源：解到 `context.globalStorageUri/modules/<sha256>/<key>.js|.css`，设为 `localResourceRoots`；HTML 由宿主统一生成（`<div id="root" data-project-id data-document-type data-relative-path>` + nonce + 样式链接），CSP 固定为四个领域编辑器并集：
 

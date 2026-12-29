@@ -145,7 +145,7 @@ public enum DebugPayloadKind : byte { Binary = 0, Json = 1 }
 
 **D4 回填（反向查询）**：
 
-- `request` 的完整字段清单（E6 消费）：`type`（恒 `"request"`）、`requestId`（JSON `"req-<n>"`、二进制 u32，**同一连接内唯一且非 0**）、`action`（恒 `"debugQuery"`）、`category`（分类名，缺省时服务端用槽位绑定补齐）、`instance`（实例 id，必填且必须存活）、`iface`（接口 id，**原任务文本遗漏**；缺失时服务端按分类内方法号唯一性反查）、`method`（方法名，仅诊断/展示）、`methodId`（**必填**，u16，取 A.4 的 `10+` 分类方法号；与二进制载荷头同一语义，服务端的分发与参数声明表只认它——`iface`/`method` 是名字，缺 `methodId` 按 `invalidRequest` 丢弃，见 E6）、`args`（可选，元素必须带 `tag`，值按 A.4 类型码表的线上类型）。JSON 信封**不带** `instanceSlot`（`methodId` 两种信封都带，语义相同）；二进制信封在载荷头携带 `methodId + instanceSlot`（A.4）。键顺序固定为 `type / requestId / action / category / instance / iface / method / methodId / args`；序列化只有 `Src/VSCodePlugin/src/bridge/debugMessages.ts` 的 `encodeDebugRequest` 一个入口（键序由对象字面量的插入顺序固定），跨语言没有机械比对——两侧各自锁定：TS 用例断言该函数的输出字节，C# 侧只用 `AssertKeyOrder` 守卫共享 fixture 的键序（C# 只解析、不生产）。
+- `request` 的完整字段清单（E6 消费）：`type`（恒 `"request"`）、`requestId`（JSON `"req-<n>"`、二进制 u32，**同一连接内唯一且非 0**）、`action`（恒 `"debugQuery"`）、`category`（分类名，缺省时服务端用槽位绑定补齐）、`instance`（实例 id，必填且必须存活）、`iface`（接口 id，**原任务文本遗漏**；缺失时服务端按分类内方法号唯一性反查）、`method`（方法名，仅诊断/展示）、`methodId`（**必填**，u16，取 A.4 的 `10+` 分类方法号；与二进制载荷头同一语义，服务端的分发与参数声明表只认它——`iface`/`method` 是名字，缺 `methodId` 按 `invalidRequest` 丢弃，见 E6）、`args`（可选，元素必须带 `tag`，值按 A.4 类型码表的线上类型）。JSON 信封**不带** `instanceSlot`（`methodId` 两种信封都带，语义相同）；二进制信封在载荷头携带 `methodId + instanceSlot`（A.4）。键顺序固定为 `type / requestId / action / category / instance / iface / method / methodId / args`；序列化只有 `Source/Hosts/VSCode/src/bridge/debugMessages.ts` 的 `encodeDebugRequest` 一个入口（键序由对象字面量的插入顺序固定），跨语言没有机械比对——两侧各自锁定：TS 用例断言该函数的输出字节，C# 侧只用 `AssertKeyOrder` 守卫共享 fixture 的键序（C# 只解析、不生产）。
 - `debugResult` 的 `category` / `instance` 在能定位槽位时必填；**`iface` / `method` 允许省略**——槽位未知或手写处理器的 4 参句柄拿不到归属时省略（D4 的生产路径是生成 Dispatcher 的 7 参句柄，恒带归属）。消费端必须以 `requestId` 关联请求与结果，**不得因缺 `iface`/`method` 丢消息**（C.2 的 `DebugRecord.interfaceId/method` 由消费端按 `requestId` 兜底或留空）。
 - 失败应答：服务端对未注册、实例不存在、参数不合法、排队/并发超限、排队/执行超时一律用通道 1 的 `response`（`ok: false` + A.6 错误码）回给 `requestId`，**不进入调试流**；这些错误码由 D4 的运行期产出（B.6.2/B.6.3）。
 `response`（通道 1）：`{ type: "response", requestId, ok: false, code, detail }`，不进入调试流。
@@ -209,7 +209,7 @@ public enum DebugPayloadKind : byte { Binary = 0, Json = 1 }
 | `runtime.contractHashMismatch` | 两侧指纹不一致（仅展示，不断连） |
 | `runtime.noEndpoint` | 客户端本地：端口段内无可握手端点 |
 
-- 查询错误码（通道 1 `response` 的 `code`）的**权威清单**是 `Src/Protocol/contract-manifest.json` 的 `errors.debugQuery`（按 UTF-16 码元排序）：上表的 `runtime.queryBusy` / `runtime.queryTimeout` / `runtime.queryUnregistered` / `runtime.queryRejected` / `runtime.instanceNotFound` / `runtime.invalidArgument`。`check:protocol` 与 C# 的 `VisualBridgeDebugQueryErrors`、客户端的 `DEBUG_QUERY_ERROR_CODES` 三方核对，任一侧多一个少一个都会红。
+- 查询错误码（通道 1 `response` 的 `code`）的**权威清单**是 `Source/Contracts/contract-manifest.json` 的 `errors.debugQuery`（按 UTF-16 码元排序）：上表的 `runtime.queryBusy` / `runtime.queryTimeout` / `runtime.queryUnregistered` / `runtime.queryRejected` / `runtime.instanceNotFound` / `runtime.invalidArgument`。`check:protocol` 与 C# 的 `VisualBridgeDebugQueryErrors`、客户端的 `DEBUG_QUERY_ERROR_CODES` 三方核对，任一侧多一个少一个都会红。
 - `runtime.queryRejected` 的三条触发路径都回同一个码，可机器区分的原因在 `detail`：`RejectRequest(request, reason)` 原样回 `reason`；生成的 Dispatcher 捕获业务异常后回 `handler-exception: <异常类型名>`；handler 返回 `false` 且没有回发结果时回 `handler-returned-false`（非生成处理器抛出的异常由运行期兜底，也归这一条，异常信息进诊断日志而非 `detail`）。业务自定义原因因此是**开放域**（非枚举），消费端不得拒收未知 `detail`。
 - 通道 0 的编辑器应答用 `bridge.*`（见 §A.5 的 E3 回填），与查询错误码不共享命名空间。
 

@@ -23,7 +23,7 @@ VisualBridge 是平台实现的 monorepo。`Source/Domain/` 存放与宿主无�
 - `npm run build:sdk` / `npm run check:sdk` — 重新生成 / 校验 `Products/Source/Modules/` 下的确定性 SDK tgz（字节基线；打包器不依赖 npm/tar）。
 - `npm run prepare:modules` — 确保 `Source/Modules/` 依赖与各测试工程的模块 bundle 就位（存在即跳过；`check`、`test`、`check:docs` 都隐式依赖这些产物）。
 - `npm test` — 运行全部 workspace 测试：V2 Domain 与四个领域的语义套件、各编辑器包、NodeHost、MCP、Protocol 契约、扩展单元测试，以及两次隔离 Extension Host 自动化（trusted 与 Restricted Mode，会启动真实 VS Code）。
-- `npm run package:vscode` — 在 `Source/Hosts/VSCode/artifacts/` 下生成 VSIX。
+- `npm run package:vscode` — 在 `Products/VSCode/` 下生成 VSIX，开发期 staging 位于 `Products/.staging/VSCode/`。
 - `npm run install:vscode` — 打包 VSIX 并安装到本地 VS Code（需要 code CLI 在 PATH；可用 `CODE_CLI` 环境变量指定其它路径）。
 - `npm run test:vscode:host` — 单独运行扩展的隔离 Extension Host 集成测试。它内部会先 `clean`（递归删除 `dist/` **和 `artifacts/`**）再重建，因此绝不能排在 `package:vscode` 与 `test:vscode:cli` 之间，否则刚生成的 VSIX 会被删掉。
 - `npm run test:vscode:cli` — 打包 VSIX、安装进隔离的 VS Code 用户/扩展目录并验证打包后的运行时资产。

@@ -12,6 +12,9 @@ export interface GraphNode {
   readonly title: string;
   readonly position: GraphPosition;
   readonly properties: JsonObject;
+  readonly kind?: "node" | "subgraph";
+  readonly subgraphId?: StableId;
+  readonly dynamicPorts?: readonly Record<string, unknown>[];
 }
 
 export interface GraphConnection {
@@ -20,6 +23,7 @@ export interface GraphConnection {
   readonly fromPortId: StableId;
   readonly toNodeId: StableId;
   readonly toPortId: StableId;
+  readonly kind?: "flow" | "data";
 }
 
 export interface GraphDocument {
@@ -29,4 +33,8 @@ export interface GraphDocument {
   readonly properties: JsonObject;
   readonly nodes: readonly GraphNode[];
   readonly connections: readonly GraphConnection[];
+  /** V3 文档身份与根图信息，旧的扁平内存模型仍可继续执行局部操作。 */
+  readonly documentId?: StableId;
+  readonly rootGraphId?: StableId;
+  readonly rawGraphs?: readonly Record<string, unknown>[];
 }

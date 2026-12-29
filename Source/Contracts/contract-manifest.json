@@ -1,4 +1,11 @@
 {
+  "schemaRoots": [
+    "Source/Contracts/Schema",
+    "Source/Modules/Entity/schema",
+    "Source/Modules/Graph/schema",
+    "Source/Modules/Structured/schema",
+    "Source/Modules/Table/schema"
+  ],
   "canonicalJson": "object-keys-recursively-sorted-by-utf16-code-unit-ordinal",
   "canonicalOrder": "utf16-code-unit-ordinal",
   "conflictSemantics": {

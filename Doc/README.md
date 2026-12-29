@@ -60,12 +60,12 @@
 
 - [Project Provider V2](ProjectProvider.md)：stdio JSON-RPC、Reference/Validator、分页快照、Trust、MCP allowlist、进程生命周期和故障处理。
 - [VisualBridge MCP Server V2](VisualBridgeMcp.md)：八个稳定工具、发现、查询、Operation、Lifecycle、Refactor、Runtime 检查、并发控制和原子写入。
-- [工具与扩展目录迁移方案](ToolingAndExtensionMigrationPlan.md)：已完成的 `Src`、`Extensions`、统一 CLI/MCP 和 `Products/Extensions` 迁移方案。
+- [工具与扩展目录迁移方案](ToolingAndExtensionMigrationPlan.md)：已完成的 `Src`、`Extensions`、统一 CLI/MCP 和独立 SDK、模块产品目录迁移方案。
 - [VisualBridge 协议契约](ProtocolContracts.md)：17 份平台与扩展 Schema/manifest 单一事实源、TypeScript/C# 四个生成产物、版本、Hash、Cursor、状态、错误和生成一致性。
 
 ## 附录（契约与决策记录）
 
-五份附录中，**附录 A–D 是规范性契约**（协议、调试、消费、模块平台），**附录 E 是决策记录**；章节编号（A.1–E.5）被代码注释直接引用，不得改号。附录与实现冲突时，以**修订后的契约**与 `Src/Protocol/Schema` 为准并修正对应文档；决策记录只解释“为什么这样设计”，不单独作为实现依据。
+五份附录中，**附录 A–D 是规范性契约**（协议、调试、消费、模块平台），**附录 E 是决策记录**；章节编号（A.1–E.5）被代码注释直接引用，不得改号。附录与实现冲突时，以**修订后的契约**与 `Source/Contracts/Schema` 为准并修正对应文档；决策记录只解释“为什么这样设计”，不单独作为实现依据。
 
 - [附录 A · 线上协议契约](Contracts/Appendix-A-Protocol.md)：6 字节帧头与 CRC16、通道与消息表、握手字段与拒绝层级、二进制载荷与 type 码表、语义消息与 `dropped` 计数、错误码、发现记录、配置默认值、队列与筛选。
 - [附录 B · Unity 调试契约](Contracts/Appendix-B-DebugContract.md)：特性、枚举与宏边界、`VisualBridgeDebug` 静态 API、实例与槽位、编码器接口、生成器产物、查询运行期与错误码。

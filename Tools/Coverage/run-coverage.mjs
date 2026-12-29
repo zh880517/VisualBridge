@@ -1,26 +1,16 @@
-// Runs the host-independent suites that exercise the shared runtime with
-// Node's built-in test coverage and writes a plain-text report per target.
-// `output/` is gitignored; CI uploads `output/coverage/` as an artifact.
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const outputRoot = path.join(repositoryRoot, "output", "coverage");
-// Minimum line coverage percentages, keyed by target name. Raise these as the
-// suites improve; a missing threshold is treated as a configuration error.
+// 各目录继承迁移前对应的行覆盖率下限。
 const MINIMUM_LINE_COVERAGE = {
-  core: 80,
-  "node-host": 50,
+  kernel: 80,
+  adapters: 50,
   mcp: 40,
 };
-// Invoke npm through its JavaScript entry point when available: spawning
-// `npm.cmd` directly is rejected on Windows unless a shell is involved.
-const npmCommand = process.env.npm_execpath
-  ? { executable: process.execPath, prefix: [process.env.npm_execpath], shell: false }
-  : { executable: process.platform === "win32" ? "npm.cmd" : "npm", prefix: [], shell: process.platform === "win32" };
-
 const targets = [
   {
     name: "kernel",
@@ -39,6 +29,9 @@ const targets = [
   },
 ];
 
+const testFiles = (await readdir(path.join(repositoryRoot, "Tests"), { recursive: true }))
+  .filter((file) => /\.test\.(?:[cm]?[jt]s)$/u.test(file)).sort().map((file) => path.join("Tests", file));
+if (!testFiles.length) throw new Error("Tests 下没有发现测试");
 const failures = [];
 const coverageRows = [];
 await rm(outputRoot, { recursive: true, force: true });
@@ -51,35 +44,11 @@ for (const target of targets) {
   if (typeof threshold !== "number") {
     throw new Error(`Missing MINIMUM_LINE_COVERAGE entry for target '${target.name}'.`);
   }
-  const build = runCommand(
-    npmCommand.executable,
-    [...npmCommand.prefix, "run", "build", "--workspace", target.workspace],
-    repositoryRoot,
-    npmCommand.shell,
-  );
-  if (build.status !== 0) {
-    failures.push(`${target.name} build`);
-    coverageRows.push({ name: target.name, lines: null, threshold, passed: false, reason: "build failed" });
-    summaryLines.push(`${target.name}: build FAILED (exit ${build.status ?? "unknown"})`);
-    process.stdout.write(`\n===== ${target.name} build FAILED =====\n${build.output}`);
-    continue;
-  }
-
-  const testFiles = await findTests(path.join(repositoryRoot, target.directory));
-  if (testFiles.length === 0) {
-    failures.push(`${target.name} tests`);
-    coverageRows.push({ name: target.name, lines: null, threshold, passed: false, reason: "no tests" });
-    summaryLines.push(`${target.name}: no test files found`);
-    continue;
-  }
-
-  const workingDirectory = path.join(repositoryRoot, target.directory);
   const report = runCommand(
     process.execPath,
-    // Serial workers keep V8 coverage files from concurrent workers from
-    // racing each other ("Could not report code coverage" on some suites).
-    ["--experimental-test-coverage", "--test-concurrency=1", "--test", ...testFiles],
-    workingDirectory,
+    ["--experimental-test-coverage", "--test-reporter=tap", "--test-concurrency=1",
+      "--test-coverage-include=**/" + target.directory + "/dist/**/*.js", "--test", ...testFiles],
+    repositoryRoot,
   );
   const header = [
     `target: ${target.name}`,
@@ -134,38 +103,19 @@ if (failures.length > 0) {
   process.exitCode = 1;
 }
 
-async function findTests(workspaceDirectory) {
-  // Reuse the exact file list from the workspace's own `test` script so this
-  // runner cannot silently pick up stale compiled tests.
-  const manifest = JSON.parse(await readFile(path.join(workspaceDirectory, "package.json"), "utf8"));
-  const testScript = manifest.scripts?.test;
-  if (typeof testScript !== "string") {
-    throw new Error(`${workspaceDirectory}/package.json must declare a test script.`);
-  }
-  const testCommand = testScript.split(/\s*&&\s*/u).find((command) => command.startsWith("node --test "));
-  if (!testCommand) {
-    throw new Error(`${workspaceDirectory}/package.json test script must invoke 'node --test'.`);
-  }
-  const files = testCommand.slice("node --test ".length).split(/\s+/u).filter(Boolean);
-  if (files.length === 0) {
-    throw new Error(`${workspaceDirectory}/package.json test script does not list test files.`);
-  }
-  return files;
-}
-
 function parseLineCoverage(output) {
-  // Node prints "# all files | line % | branch % | funcs % | uncovered lines".
+  // 空报告可能仍会输出 all files 100%，必须出现实际的模块文件。
+  if (!/^#\s+[^|]*\.js\s*\|/mu.test(output)) return null;
   const match = /^#\s+all files\s*\|\s*([0-9]+(?:\.[0-9]+)?)\s*\|\s*([0-9]+(?:\.[0-9]+)?)\s*\|\s*([0-9]+(?:\.[0-9]+)?)/mu.exec(output);
   return match ? Number.parseFloat(match[1]) : null;
 }
 
-function runCommand(executable, args, cwd, shell = false) {
+function runCommand(executable, args, cwd) {
   const result = spawnSync(executable, args, {
     cwd,
     encoding: "utf8",
     env: process.env,
     maxBuffer: 64 * 1024 * 1024,
-    shell,
     windowsHide: true,
   });
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;

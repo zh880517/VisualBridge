@@ -9,7 +9,7 @@ const repositoryRoot = path.resolve(toolRoot, "..", "..");
 const outputIndex = process.argv.indexOf("--output");
 const outputDirectory = outputIndex >= 0
   ? path.resolve(repositoryRoot, process.argv[outputIndex + 1] ?? (() => { throw new Error("--output requires a directory"); })())
-  : path.join(repositoryRoot, "Products", "Extensions", "Modules");
+  : path.join(repositoryRoot, "Products", "Modules");
 const checkOnly = process.argv.includes("--check");
 const modules = ["graph", "entity", "structured", "table"];
 
@@ -52,6 +52,19 @@ try {
   } else {
     for (const entry of built) await cp(entry.outfile, path.join(outputDirectory, `${entry.editor}.vbmodule.js`));
     for (const file of existing) if (!expected.has(file)) await rm(path.join(outputDirectory, file), { force: true });
+    if (outputIndex < 0 && !process.argv.includes("--no-distribute")) {
+      const fixtures = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures");
+      const names = (await readdir(fixtures)).filter(name => name.endsWith("SemanticProject"));
+      for (const project of [path.join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring"), ...names.map(name => path.join(fixtures, name))]) {
+        const marker = JSON.parse(await readFile(path.join(project, "VisualBridge.vbproject"), "utf8"));
+        for (const entry of built) {
+          const relative = "Modules/" + entry.editor + ".vbmodule.js";
+          if (marker.externRoot !== "." || !marker.modules.some(item => item.id === "visualbridge." + entry.editor && item.entry === relative)) continue;
+          await mkdir(path.join(project, "Modules"), {recursive:true});
+          await cp(entry.outfile, path.join(project, relative));
+        }
+      }
+    }
     console.log(`[module-packaging-v2] wrote ${built.length} bundles -> ${path.relative(repositoryRoot, outputDirectory)}`);
   }
 } finally {

@@ -96,7 +96,7 @@ flowchart LR
 
 模块在 `ModuleRegistration` 里声明 `debug` facet：`categories` 精确匹配它认领的分类，`windowTitle` 只是建议标题，`onRecord(record)` 必须**每条记录独立派生**、不累积状态（宿主的关键帧回放与分类级重建会把同一批记录再投一次）。宿主拥有窗口结构、工具条与投递目标；模块取消认领或装载失败时回退通用视图。
 
-Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebugFacet.ts`](../Source/Modules/Graph/src/editor.ts)；它把契约方法名归一成界面事件种类（`NodeStarted → nodeStart` 等），并把 `InstanceStarted` / `InstanceStopped` 载荷里**恰好出现**的 `documentId` 原样透传，作为宿主按文档投递增量的提示。
+Graph 的分类是 `graph`，facet 在 [`Source/Modules/Graph/src/graphDebugFacet.ts`](../Source/Modules/Graph/src/editor.ts)；它把契约方法名归一成界面事件种类（`NodeStarted → nodeStart` 等），并把 `InstanceStarted` / `InstanceStopped` 载荷里**恰好出现**的 `documentId` 原样透传，作为宿主按文档投递增量的提示。
 
 ### 5.4 多工程归属
 
@@ -108,7 +108,7 @@ Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebug
 
 ## 6. 录制与回看
 
-录制文件 `.vbdrec` 只录 Unity→VS Code 方向的帧，录制与回看的服务在 [`Src/VSCodePlugin/src/debug/`](../Source/Hosts/VSCode/src/)：录制按“第一个可用源”绑定（Editor 腿优先），Runtime 腿只覆盖 ch1。
+录制文件 `.vbdrec` 只录 Unity→VS Code 方向的帧，录制与回看的服务在 [`Source/Hosts/VSCode/src/debug/`](../Source/Hosts/VSCode/src/)：录制按“第一个可用源”绑定（Editor 腿优先），Runtime 腿只覆盖 ch1。
 
 - `footer.records` 是**落盘帧数**（含 `debugCreate` / `debugFinish` / `debugFrame`），**不是业务记录数**；界面文案应说“帧”。
 - 二进制查询应答（`debugResult`）在回看里**不可归属**：文件里没有请求侧，而 `debug` / `debugResult` 在线上字节上同构、无类型位。回看把它们计数为 `unattributableBinaryFrames` 并明示，不伪造归属；回看只承诺**帧完整**，不承诺语义完整。
@@ -212,7 +212,7 @@ Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebug
 | 现象 | 原因 | 后果 | 归属 |
 | --- | --- | --- | --- |
 | 二进制查询应答在回看里无法归属到请求 | `.vbdrec` 只录 Unity→VS Code 的帧，没有请求侧；`debug` / `debugResult` 在字节上同构、无类型位 | 回看只能计 `unattributableBinaryFrames`，不能给出“哪条结果对应哪次查询”；当前 Runtime 腿只通告 JSON、`SetPayloadFormat` 零调用者，真实链路上没有二进制帧，该计数是**结构性 0**，不能读成“二进制已验证” | 录制格式的既有边界，接受 |
-| 录制文件版本不匹配直接拒绝、不做迁移 | 文件头 `recordVersion` 与 `DEBUG_RECORD_VERSION` **不等即拒绝**：`parseRecordingHeader` 直接比较后抛 `recording.unsupportedVersion`（`Src/VSCodePlugin/src/bridge/debugRecordingFormat.ts`），没有迁移或兼容路径 | 读跨版本 `.vbdrec` 报 `recording.unsupportedVersion`，该文件无法回看 | 录制格式的既有边界，接受（与模块 `apiVersion` 不等即置 `disabled` 同属“不做跨版本兼容”） |
+| 录制文件版本不匹配直接拒绝、不做迁移 | 文件头 `recordVersion` 与 `DEBUG_RECORD_VERSION` **不等即拒绝**：`parseRecordingHeader` 直接比较后抛 `recording.unsupportedVersion`（`Source/Hosts/VSCode/src/bridge/debugRecordingFormat.ts`），没有迁移或兼容路径 | 读跨版本 `.vbdrec` 报 `recording.unsupportedVersion`，该文件无法回看 | 录制格式的既有边界，接受（与模块 `apiVersion` 不等即置 `disabled` 同属“不做跨版本兼容”） |
 | JSON `debugResult` 在回看按“到达帧”、在线按“发起帧”落位 | 录制没有请求侧，两种口径无法对齐 | 同一结果在回看与在线的帧号可能不同 | 接受 |
 | `footer.records` 被当成“业务记录数” | 它统计的是落盘帧数（含 `debugCreate` / `debugFinish` / `debugFrame`） | 用业务记录数解释会偏大；界面应说“帧” | 协议语义，接受 |
 | 关键帧上限按“每分类 64”而不是“每实例” | 关键帧注册表按分类保存 | 实例更多的分类不会得到更多关键帧，回看精度按分类均分 | 宿主容量策略，接受 |
@@ -233,7 +233,7 @@ Graph 的分类是 `graph`，facet 在 [`Extensions/Modules/Graph/src/graphDebug
 
 ### 8.9 `local.*` 错误码命名空间
 
-宿主侧在协议 7 个 `runtime.*` 码之外还有一组**本地码**：`local.notConnected`、`local.noConnection`、`local.noOwner`、`local.sendFailed`、`local.instanceNotFound`、`local.instanceFinished`、`local.instanceEvicted`、`local.unknownMethod`、`local.disconnected`、`local.cancelled`、`local.disposed`、`local.unexpectedResponse`（完整清单即 `debugQueryClient.ts` 的 `DebugQueryLocalErrorCode`）。它们表示“本地条件，不冒充服务端回答”，**不在** `Src/Protocol/contract-manifest.json` 的 `errors.debugQuery` 里。三点注意：
+宿主侧在协议 7 个 `runtime.*` 码之外还有一组**本地码**：`local.notConnected`、`local.noConnection`、`local.noOwner`、`local.sendFailed`、`local.instanceNotFound`、`local.instanceFinished`、`local.instanceEvicted`、`local.unknownMethod`、`local.disconnected`、`local.cancelled`、`local.disposed`、`local.unexpectedResponse`（完整清单即 `debugQueryClient.ts` 的 `DebugQueryLocalErrorCode`）。它们表示“本地条件，不冒充服务端回答”，**不在** `Source/Contracts/contract-manifest.json` 的 `errors.debugQuery` 里。三点注意：
 
 1. `local.instanceFinished` 被**两种**原因复用：**真结束**（`debugFinish`）与**重连**（`reconnect()`）；容量淘汰**不**设 `endedAt`，`active` 仍为 `true`。文案可能不够精确。
 2. `DebugInstanceEndReason` 的 `"evicted"` / `"disconnect"` 已由 **F8 删除**（旧版本声明过但从未赋值）；现在类型只有 `"finished" | "reconnect"`，类型里找不到这两个值。

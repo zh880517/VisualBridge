@@ -7,10 +7,19 @@
   "engines": {
     "node": "26.13.1"
   },
+  "dependencies": {
+    "@visualbridge/host-composition-v2": "*",
+    "@visualbridge/adapters-v2": "*",
+    "@visualbridge/form-module-v2": "*",
+    "@visualbridge/graph-module-v2": "*",
+    "@visualbridge/structured-module-v2": "*",
+    "@visualbridge/entity-module-v2": "*",
+    "@visualbridge/table-module-v2": "*"
+  },
   "scripts": {
     "build": "npm run check",
     "check": "node --check src/corpus.mjs && node --check src/cli.mjs && node --check src/benchmark.mjs && node --check test/largeCorpus.test.mjs",
-    "test": "npm --prefix ../.. run build:v2 && node --test test/largeCorpus.test.mjs",
+    "test": "node --test test/*.test.mjs",
     "generate": "node src/cli.mjs",
     "benchmark": "node src/benchmark.mjs"
   }

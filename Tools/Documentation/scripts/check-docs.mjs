@@ -2,7 +2,6 @@ import { constants } from "node:fs";
 import { access, readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
 import Ajv2020 from "ajv/dist/2020.js";
 import GithubSlugger from "github-slugger";
 import { JSDOM } from "jsdom";
@@ -12,17 +11,8 @@ import { unified } from "unified";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.resolve(packageRoot, "../..");
-const require = createRequire(import.meta.url);
 const errors = [];
 const parserModules = new Map();
-/** 四个领域模块的分发入口；`null` 表示还没装载（`editorFacets()` 内惰性装载一次）。 */
-let moduleFacets;
-const EDITOR_MODULES = [
-  ["graph", "visualbridge.graph", "Modules/graph.vbmodule.js"],
-  ["entity", "visualbridge.entity", "Modules/entity.vbmodule.js"],
-  ["structured", "visualbridge.structured", "Modules/structured.vbmodule.js"],
-  ["table", "visualbridge.table", "Modules/table.vbmodule.js"],
-];
 const markdownProcessor = unified().use(remarkParse).use(remarkGfm);
 const ignoredDirectories = new Set([
   ".git",
@@ -235,7 +225,7 @@ async function checkTempDirectory() {
   const entries = await readdir(tempRoot, { withFileTypes: true });
   const names = entries.map((entry) => entry.name).sort(compareOrdinal);
   // V2 破坏性重构期间保留唯一的活动任务计划，迁移完成时随任务一起删除。
-  const allowed = [".gitkeep", "ArchitectureV2TaskPlan.md"];
+  const allowed = [".gitkeep", "ArchitectureV2StructureCorrectionTaskPlan.md"];
   if (entries.some((entry) => !entry.isFile()) || names.some((name) => !allowed.includes(name))) {
     fail(`Doc/Temp contains an unapproved file; found ${names.join(", ") || "nothing"}.`);
   }
@@ -361,9 +351,8 @@ function parseFenceMetadata(meta, document, line) {
 }
 
 async function createSchemaCompiler() {
-  const schemaRoots = [
-    path.join(repositoryRoot, "Source", "Contracts", "Schema"),
-  ];
+  const contractManifest = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Contracts", "contract-manifest.json"), "utf8"));
+  const schemaRoots = contractManifest.schemaRoots.map((sourceRoot) => path.join(repositoryRoot, ...sourceRoot.split("/")));
   const schemaFiles = (await Promise.all(schemaRoots.map(async (schemaRoot) => (
     (await readdir(schemaRoot)).filter((name) => name.endsWith(".schema.json")).map((name) => ({ name, schemaRoot }))
   )))).flat().sort((left, right) => compareOrdinal(left.name, right.name));
@@ -413,29 +402,29 @@ async function validateParserExample(marker, text, document, line) {
   }
 }
 
-/**
- * marker → 生产实现。
- *
- * 领域文档/目录不再经 legacy 包的 `dist` 校验，而是走分发形态：`UnityProject/VisualBridgeAuthoring/Modules/*.vbmodule.js` 由
- * `ModuleLoader` 求值，再调该 editor 注册的 `semantic` / `catalog` facet（附录 D.2/D.3）。
- * 因此这里校验的是**随产品发出去的 bundle**，标记名保持与正式文档一致（改文档归 G2b）。
- */
+/** 文档通过发布 bundle 解码，目录与来源通过生产 Catalog 解析入口校验。 */
 function parserDefinition(marker) {
   return {
     "project": { target: "core", exportName: "parseProjectFile" },
-    "catalog-source": { target: "schema-only" },
+    "catalog-source": { target: "source" },
     "graph-document": { target: "editor", editor: "graph", facet: "semantic" },
-    "graph-catalog": { target: "editor", editor: "graph", facet: "catalog" },
+    "graph-catalog": { target: "catalog", editor: "graph" },
     "entity-document": { target: "editor", editor: "entity", facet: "semantic" },
-    "entity-catalog": { target: "editor", editor: "entity", facet: "catalog" },
+    "entity-catalog": { target: "catalog", editor: "entity" },
     "structured-document": { target: "editor", editor: "structured", facet: "semantic" },
-    "structured-catalog": { target: "editor", editor: "structured", facet: "catalog" },
-    "table-catalog": { target: "editor", editor: "table", facet: "catalog" },
+    "structured-catalog": { target: "catalog", editor: "structured" },
+    "table-catalog": { target: "catalog", editor: "table" },
   }[marker];
 }
 
 async function runProductionParser(definition, text, document) {
-  if (definition.target === "schema-only") return { success: true, diagnostics: [] };
+  if (definition.target === "catalog" || definition.target === "source") {
+    const { parseCatalog, requireSchema } = await import("@visualbridge/form-module-v2");
+    const parsed = definition.target === "catalog"
+      ? parseCatalog(definition.editor, text)
+      : requireSchema("catalog-source", JSON.parse(text));
+    return { success: parsed !== undefined, document: parsed };
+  }
   if (definition.target === "core") {
     let module = parserModules.get("core");
     if (module === undefined) {
@@ -444,63 +433,16 @@ async function runProductionParser(definition, text, document) {
     }
     return module[definition.exportName](definition.inputKind === "json-value" ? JSON.parse(text) : text);
   }
-  // V2 bundles intentionally expose only strict DocumentType codecs. Domain
-  // examples are already validated against the canonical Schema above.
-  return { success: true, diagnostics: [] };
-}
-
-/** facet 只读上下文：解析单个示例不需要 Project/Catalog，给一份最小的可辨识上下文。 */
-function parserFacetContext(editor, document) {
-  return {
-    projectId: "visualbridge.documentation-check",
-    documentTypeId: `documentation-check.${editor}`,
-    path: document,
-    sourcePaths: [document],
-    registry: undefined,
-    projectDefinition: null,
-    moduleOptions: undefined,
-  };
-}
-
-/**
- * 四个领域 bundle 的 facet 表（装载一次）。
- *
- * bundle 只导出 `manifest` / `activate` / `webviews`；能力全在 `activate()` 的返回值里，
- * 所以必须经 `ModuleLoader` 而不是直接 require 产物模块。
- */
-async function editorFacets() {
-  if (moduleFacets !== undefined) return moduleFacets;
-  const nodeHost = require(path.join(repositoryRoot, "Source", "Adapters", "dist", "index.js"));
-  const modules = EDITOR_MODULES.map(([editor, id, entry]) => ({ id, entry }));
-  let loader;
-  try {
-    loader = await nodeHost.ModuleLoader.create({
-      projectRoot: path.join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring"),
-      projectId: "visualbridge.documentation-check",
-      modules,
-      trusted: true,
-    });
-  } catch (error) {
-    throw new Error(
-      `无法装载 UnityProject/VisualBridgeAuthoring/Modules/*.vbmodule.js（先跑 npm run prepare:modules）：${formatError(error)}`,
-    );
+  let module = parserModules.get("bundles");
+  if (module === undefined) {
+    module = await import(pathToFileURL(path.join(repositoryRoot, "Source", "Adapters", "dist", "index.js")).href);
+    parserModules.set("bundles", module);
   }
-  const facets = new Map();
-  const failures = [];
-  for (const module of loader.result.modules) {
-    if (module.status !== "loaded") {
-      failures.push(`${module.id}: ${module.status} ${formatDiagnosticsSummary(module.diagnostics)}`);
-      continue;
-    }
-    for (const registration of module.registration?.editors ?? []) facets.set(registration.editor, registration);
-  }
-  if (failures.length > 0) {
-    throw new Error(
-      `无法装载领域模块（先跑 npm run prepare:modules）：${failures.join("; ")}`,
-    );
-  }
-  moduleFacets = facets;
-  return moduleFacets;
+  const bundlePath = path.join(repositoryRoot, "Products", "Modules", `${definition.editor}.vbmodule.js`);
+  const bundle = await module.loadV2ModuleBundle(bundlePath);
+  const type = bundle.createDocumentType(`documentation.${definition.editor}`);
+  const decoded = type.codec.decode({ sourcePath: document.replaceAll("\\", "/"), text });
+  return decoded.ok ? { success: true, diagnostics: [] } : { success: false, issues: decoded.error };
 }
 
 function formatDiagnosticsSummary(diagnostics) {
@@ -600,7 +542,7 @@ async function checkMcpSurface(allDocuments) {
   const manifest = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Contracts", "contract-manifest.json"), "utf8"));
   const schema = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Contracts", "Schema", "visualbridge-mcp-tools.schema.json"), "utf8"));
   const serverSource = await readFile(path.join(repositoryRoot, "Source", "Hosts", "MCP", "src", "stdio.ts"), "utf8");
-  const routerSource = await readFile(path.join(repositoryRoot, "Source", "Hosts", "MCP", "src", "index.ts"), "utf8");
+  const routerSource = await readFile(path.join(repositoryRoot, "SDK", "MCP", "src", "index.ts"), "utf8");
   const registered = [...routerSource.matchAll(/"(visualbridge_[a-z_]+)"/gu)].map((match) => match[1]);
   const inputs = Object.keys(schema.$defs ?? {}).filter((name) => name.endsWith(".input")).map((name) => name.slice(0, -6));
   const outputs = Object.keys(schema.$defs ?? {}).filter((name) => name.endsWith(".output")).map((name) => name.slice(0, -7));

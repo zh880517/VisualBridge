@@ -38,21 +38,28 @@ export class V2EditorBridgeServer implements vscode.Disposable {
   private projectRoots: readonly string[] = [];
   private heartbeat: NodeJS.Timeout | undefined;
   private closed = false;
+  private startPromise: Promise<void> | undefined;
 
   public async start(): Promise<void> {
-    const projectFiles = await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/node_modules/**");
-    this.projectRoots = projectFiles.map((uri) => path.dirname(uri.fsPath).replaceAll("\\", "/"));
-    await mkdir(this.discoveryDirectory, { recursive: true });
-    await new Promise<void>((resolve, reject) => {
-      this.server.once("error", reject);
-      this.server.listen(0, "127.0.0.1", () => {
-        this.port = (this.server.address() as net.AddressInfo).port;
-        resolve();
+    if (this.startPromise !== undefined) return this.startPromise;
+    this.startPromise = (async () => {
+      const projectFiles = await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/{node_modules,Library,Temp,Logs}/**");
+      this.projectRoots = projectFiles.map((uri) => path.dirname(uri.fsPath).replaceAll("\\", "/"));
+      await mkdir(this.discoveryDirectory, { recursive: true });
+      await new Promise<void>((resolve, reject) => {
+        this.server.once("error", reject);
+        this.server.listen(0, "127.0.0.1", () => {
+          this.port = (this.server.address() as net.AddressInfo).port;
+          resolve();
+        });
       });
-    });
-    await this.publishDiscovery();
-    this.heartbeat = setInterval(() => { void this.publishDiscovery().catch(() => undefined); }, 1_000);
+      await this.publishDiscovery();
+      this.heartbeat = setInterval(() => { void this.publishDiscovery().catch(() => undefined); }, 1_000);
+    })();
+    return this.startPromise;
   }
+
+  public async waitUntilReady(): Promise<void> { await this.start(); }
 
   public get state(): EditorBridgeState {
     return {
@@ -78,6 +85,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
   }
 
   private async accept(socket: net.Socket): Promise<void> {
+    const connection = { authenticated: false };
     let buffer = Buffer.alloc(0);
     socket.on("data", (chunk) => {
       buffer = Buffer.concat([buffer, chunk]);
@@ -89,7 +97,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
         buffer = buffer.subarray(FRAME_HEADER_BYTES + payloadLength);
         if (((word >>> 29) & 0x3) !== 1) continue;
         try {
-          void this.handleMessage(socket, JSON.parse(payload.toString("utf8")) as Record<string, unknown>)
+          void this.handleMessage(socket, JSON.parse(payload.toString("utf8")) as Record<string, unknown>, connection)
             .catch(() => socket.destroy());
         } catch {
           socket.destroy();
@@ -99,13 +107,14 @@ export class V2EditorBridgeServer implements vscode.Disposable {
     socket.on("error", () => socket.destroy());
   }
 
-  private async handleMessage(socket: net.Socket, message: Record<string, unknown>): Promise<void> {
+  private async handleMessage(socket: net.Socket, message: Record<string, unknown>, connection: { authenticated: boolean }): Promise<void> {
     this.trace(`[v2-editor-bridge] ${String(message.type ?? "unknown")}`);
     if (message.type === "hello") {
       if (message.protocolVersion !== PROTOCOL_VERSION || message.role !== "editor" || message.token !== this.token) {
         socket.end(encodeJson({ type: "error", code: "runtime.invalidToken" }));
         return;
       }
+      connection.authenticated = true;
       this.generation += 1;
       socket.write(encodeJson({
         type: "welcome",
@@ -123,27 +132,96 @@ export class V2EditorBridgeServer implements vscode.Disposable {
       }));
       return;
     }
+    if (!connection.authenticated) {
+      socket.end(encodeJson({ type: "error", code: "bridge.invalidMessage" }));
+      return;
+    }
     if (message.type === "open" || message.type === "reveal") {
       const requestId = String(message.requestId ?? "request");
-      if (message.type === "open" && typeof message.documentPath === "string") {
-        const uri = this.resolveDocumentUri(message.documentPath);
+      if (message.type === "open") {
+        if (typeof message.documentPath !== "string") {
+          socket.write(encodeJson({ type: "response", requestId, status: "error", error: "bridge.invalidMessage" }));
+          return;
+        }
+        const resolved = this.resolveDocumentUris(message.documentPath);
+        if (resolved.length === 0) {
+          socket.write(encodeJson({ type: "response", requestId, status: "error", error: "bridge.documentUnresolved" }));
+          return;
+        }
+        if (resolved.length > 1) {
+          socket.write(encodeJson({ type: "response", requestId, status: "error", error: "bridge.documentAmbiguous" }));
+          return;
+        }
+        await vscode.commands.executeCommand("visualbridge.openDocument", resolved[0]);
+      } else {
+        const reference = message.reference;
+        if (typeof reference !== "string" && typeof reference !== "number") {
+          socket.write(encodeJson({ type: "response", requestId, status: "error", error: "bridge.invalidMessage" }));
+          return;
+        }
+        const resolved = await this.resolveReferenceUris(String(reference));
+        if (resolved.length === 0) {
+          socket.write(encodeJson({ type: "response", requestId, status: "error", error: "bridge.documentUnresolved" }));
+          return;
+        }
+        if (resolved.length > 1) {
+          socket.write(encodeJson({ type: "response", requestId, status: "error", error: "bridge.documentAmbiguous" }));
+          return;
+        }
+        const uri = resolved[0];
         if (uri === undefined) {
           socket.write(encodeJson({ type: "response", requestId, status: "error", error: "bridge.documentUnresolved" }));
           return;
         }
         await vscode.commands.executeCommand("visualbridge.openDocument", uri);
+        const document = await vscode.workspace.openTextDocument(uri);
+        const index = document.getText().indexOf(String(reference));
+        const editor = await vscode.window.showTextDocument(document, { preview: false });
+        if (index >= 0) {
+          const start = document.positionAt(index);
+          const end = document.positionAt(index + String(reference).length);
+          editor.selection = new vscode.Selection(start, end);
+          editor.revealRange(new vscode.Range(start, end));
+        }
       }
       socket.write(encodeJson({ type: "response", requestId, status: "ok" }));
     }
   }
 
-  private resolveDocumentUri(documentPath: string): vscode.Uri | undefined {
-    if (path.isAbsolute(documentPath)) return vscode.Uri.file(documentPath);
-    for (const root of this.projectRoots) {
-      const candidate = path.join(root, documentPath);
-      if (existsSync(candidate)) return vscode.Uri.file(candidate);
+  private resolveDocumentUris(documentPath: string): readonly vscode.Uri[] {
+    const normalized = documentPath.replaceAll("\\", "/");
+    if (!normalized || normalized.includes("//") || normalized.split("/").some((segment) => segment === ".." || segment === ".")) return [];
+    const candidates = path.isAbsolute(documentPath)
+      ? this.projectRoots.map((root) => path.resolve(documentPath)).filter((candidate) => this.isWithinRoot(candidate))
+      : this.projectRoots.map((root) => path.resolve(root, documentPath)).filter((candidate) => this.isWithinRoot(candidate));
+    return [...new Set(candidates.filter((candidate) => existsSync(candidate)))].map((candidate) => vscode.Uri.file(candidate));
+  }
+
+  private async resolveReferenceUris(reference: string): Promise<readonly vscode.Uri[]> {
+    const matches: string[] = [];
+    const files = await vscode.workspace.findFiles("**/*", "**/{node_modules,Library,Temp,Logs}/**");
+    for (const file of files) {
+      if (!this.isWithinRoot(file.fsPath) || !this.isAuthoringPath(file.fsPath)) continue;
+      try {
+        const text = Buffer.from(await vscode.workspace.fs.readFile(file)).toString("utf8");
+        if (text.includes(reference)) matches.push(file.fsPath);
+      } catch {
+        // 二进制或不可读文件不属于可导航的引用来源。
+      }
     }
-    return undefined;
+    return [...new Set(matches)].map((file) => vscode.Uri.file(file));
+  }
+
+  private isWithinRoot(candidate: string): boolean {
+    const resolved = path.resolve(candidate);
+    return this.projectRoots.some((root) => {
+      const projectRoot = path.resolve(root);
+      return resolved === projectRoot || resolved.startsWith(`${projectRoot}${path.sep}`);
+    });
+  }
+
+  private isAuthoringPath(candidate: string): boolean {
+    return /\.(?:vbgraph|vbflow|vbentity|vbconfig|gamesettings|herojson|vbtable|skillstable|csv)$/iu.test(candidate);
   }
 
   private async publishDiscovery(): Promise<void> {

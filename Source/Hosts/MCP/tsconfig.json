@@ -5,7 +5,10 @@
     "outDir": "dist",
     "declaration": true,
     "composite": true,
-    "types": ["node"]
+    "types": ["node"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolveJsonModule": true
   },
   "include": ["src/**/*.ts"]
 }

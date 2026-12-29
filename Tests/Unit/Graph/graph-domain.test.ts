@@ -48,3 +48,19 @@ test("graph codec rejects a connection that references a missing node", () => {
   const decoded = decodeGraphDocument({ sourcePath: sourcePath.value, text: JSON.stringify(invalid) });
   assert.equal(decoded.ok, false);
 });
+
+test("Graph V3 preserves subgraph ownership, dynamic ports and edge kind", async () => {
+  const text = await import("node:fs/promises").then(({ readFile }) => readFile("Tools/TestSupport/fixtures/GraphSemanticProject/Graph/SemanticSample.vbgraph", "utf8"));
+  const decoded = decodeGraphDocument({ sourcePath: sourcePath.value, text });
+  assert.equal(decoded.ok, true);
+  if (!decoded.ok) return;
+  assert.equal(decoded.value.rawGraphs?.length, 2);
+  const root = decoded.value.rawGraphs?.find((graph) => graph.id === "root");
+  assert.ok(root);
+  assert.ok(Array.isArray(root.nodes) && root.nodes.some((node) => node.kind === "subgraph"));
+  assert.ok(Array.isArray(root.nodes) && root.nodes.some((node) => Array.isArray(node.dynamicPorts) && node.dynamicPorts.length > 0));
+  const encoded = encodeGraphDocument(decoded.value);
+  assert.match(encoded, /"formatVersion": 3/u);
+  assert.match(encoded, /"kind": "flow"/u);
+  assert.match(encoded, /"subgraphId": "child"/u);
+});

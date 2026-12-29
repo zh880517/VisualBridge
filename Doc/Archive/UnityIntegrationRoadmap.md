@@ -193,7 +193,7 @@ Exit criteria：
 - 固定 Protocol、generator、UPM Package、Unity Editor、VSIX 和 Compiler/Bridge compatibility matrix。
 - 完成 Package README、Unity 接入手册、Profile 配置、Catalog Export、Structured Compile、日志、冲突恢复和 Bridge 使用说明。
 - 把 C# generation、Package import、batch Export/Compile、EditMode 和 Bridge Host/E2E 接入可重复发布门槛。
-- 从空缓存/干净 checkout 复现 Node 安装、Src/Protocol/C# generation、Package import、编译、测试、VSIX 打包和 Unity 垂直切片。
+- 从空缓存/干净 checkout 复现 Node 安装、Source/Contracts/C# generation、Package import、编译、测试、VSIX 打包和 Unity 垂直切片。
 - 确认私有 `UNLICENSED` 策略、Package 元数据、版本和分发产物，不猜测公共许可证。
 - 删除完成任务的 `Doc/Temp` 和测试临时产物，更新正式文档索引与完整性矩阵。
 

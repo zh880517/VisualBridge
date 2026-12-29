@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@visualbridge/contracts-v2": "*"
+    "@visualbridge/contracts-v2": "*",
+    "@visualbridge/domain-v2": "*",
+    "@visualbridge/kernel-v2": "*",
+    "ajv": "8.20.0"
   },
   "exports": {
     ".": {
@@ -13,6 +16,9 @@
     }
   },
   "types": "./src/index.ts",
+  "devDependencies": {
+    "@types/node": "22.20.1"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit"

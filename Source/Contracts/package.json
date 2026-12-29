@@ -10,7 +10,8 @@
     },
     "./generated": {
       "types": "./dist/generated/contracts.d.ts"
-    }
+    },
+    "./Schema/*": "./Schema/*"
   },
   "types": "./src/index.ts",
   "scripts": {

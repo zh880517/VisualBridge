@@ -2,7 +2,7 @@
 
 ## 定位与范围
 
-`Src/CLI` 是唯一 Node 产品入口。它提供 `visualbridge export` 导出命令和 `visualbridge mcp` stdio MCP 服务。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义。它让 AI 通过与 VS Code 相同的 Project、Catalog、Document Operation 和 Reference 语义访问工程已授权的领域模块。四个标准领域为 Graph、Entity、Structured、Table。新增领域通过模块注册同一套接口。
+`Source/Hosts/CLI` 是唯一 Node 产品入口。它提供 `visualbridge export` 导出命令和 `visualbridge mcp` stdio MCP 服务。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义。它让 AI 通过与 VS Code 相同的 Project、Catalog、Document Operation 和 Reference 语义访问工程已授权的领域模块。四个标准领域为 Graph、Entity、Structured、Table。新增领域通过模块注册同一套接口。
 
 当前范围：
 
@@ -60,13 +60,13 @@ npm run build --workspace @visualbridge/cli-host-v2
 当前构建后的 MCP 入口：
 
 ```text
-node Src/CLI/dist/cli.js mcp
+node Source/Hosts/CLI/dist/main.js mcp
 ```
 
 CLI 导出入口仍然是：
 
 ```text
-node Src/CLI/dist/cli.js export --project Config/VisualBridge.vbproject --module <module-id>
+node Source/Hosts/CLI/dist/main.js export --project Config/VisualBridge.vbproject --module <module-id>
 ```
 
 `visualbridge mcp` 已是统一 MCP 入口。
@@ -78,7 +78,7 @@ node Src/CLI/dist/cli.js export --project Config/VisualBridge.vbproject --module
   "mcpServers": {
     "visualbridge": {
       "command": "node",
-      "args": ["D:/GitHub/VisualBridge/Src/CLI/dist/cli.js", "mcp"],
+      "args": ["D:/GitHub/VisualBridge/Source/Hosts/CLI/dist/cli.js", "mcp"],
       "env": {
         "VISUALBRIDGE_WORKSPACE": "D:/GameAuthoring"
       }
@@ -87,7 +87,7 @@ node Src/CLI/dist/cli.js export --project Config/VisualBridge.vbproject --module
 }
 ```
 
-目标项目不保存 MCP 源码、CLI 源码、`node_modules` 或 VSIX。可以把 `Src/CLI/dist`、`Src/Common/NodeHost/dist` 和模块 bundle 放在独立的 VisualBridge 工具目录。当前 AI Host 的 `args` 指向 MCP 的 `mcp.js`，`VISUALBRIDGE_WORKSPACE` 指向配置工程或其上级工作区。VSIX 通过 GitHub Release 安装到用户级 VS Code，CLI 和 MCP 仍需要本机 Node.js 26.13.1。
+目标项目不保存 MCP 源码、CLI 源码、`node_modules` 或 VSIX。可以把 `Source/Hosts/CLI/dist`、`Source/Adapters/dist` 和模块 bundle 放在独立的 VisualBridge 工具目录。当前 AI Host 的 `args` 指向 MCP 的 `mcp.js`，`VISUALBRIDGE_WORKSPACE` 指向配置工程或其上级工作区。VSIX 通过 GitHub Release 安装到用户级 VS Code，CLI 和 MCP 仍需要本机 Node.js 26.13.1。
 
 stdout 只承载 MCP 协议。Transport 错误和 Provider stderr 写入进程 stderr；Project 发现、路径、Schema 与工具执行失败通过结构化 MCP Tool Error 返回，不承诺额外 stderr 副本。发现过程递归查找 `VisualBridge.vbproject`，跳过 `.git`、`.codegraph`、`node_modules` 和 Unity `Library`。无效 Project 与重复 `projectId` 返回发现问题，不成为可选择上下文。
 

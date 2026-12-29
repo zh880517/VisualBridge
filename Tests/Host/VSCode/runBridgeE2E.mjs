@@ -1,19 +1,19 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { cp, mkdir, mkdtemp, open, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { runTests } from "@vscode/test-electron";
+import { developmentExtension } from "../../../Tools/Release/stage-vscode.mjs";
 
 const TEST_VERSION = process.env.VISUALBRIDGE_VSCODE_TEST_VERSION ?? "1.105.1";
 const DOCUMENT_PATH = "Config/Game.gamesettings";
 const REFERENCE_VALUE = "sample.unity.game.settings.default";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(testDirectory, "..");
-const repositoryPath = path.resolve(extensionPath, "..", "..", "..");
+const repositoryPath = path.resolve(testDirectory, "..", "..", "..");
 const unityProjectPath = path.join(repositoryPath, "UnityProject");
 const cachePath = path.join(repositoryPath, ".utmp", "vscode-test");
 const unityVersion = readUnityProjectVersion(unityProjectPath);
@@ -138,22 +138,12 @@ async function withTimeout(promise, timeoutMilliseconds, message) {
 }
 
 const temporaryPath = await mkdtemp(path.join(tmpdir(), "visualbridge-bridge-e2e-"));
-const testExtensionPath = path.join(temporaryPath, "extension");
 const userDataPath = path.join(temporaryPath, "user-data");
 const extensionsPath = path.join(temporaryPath, "extensions");
 const resultPath = path.join(temporaryPath, "unity-result.txt");
 const bridgeTracePath = path.join(temporaryPath, "bridge-trace.log");
-await Promise.all([mkdir(userDataPath, { recursive: true }), mkdir(extensionsPath, { recursive: true }), mkdir(cachePath, { recursive: true }), mkdir(testExtensionPath, { recursive: true })]);
-const testManifest = JSON.parse(await readFile(path.join(extensionPath, "package.json"), "utf8"));
-testManifest.name = "visualbridge";
-testManifest.private = false;
-testManifest.activationEvents = ["*"];
-testManifest.type = "commonjs";
-await Promise.all([
-  writeFile(path.join(testExtensionPath, "package.json"), JSON.stringify(testManifest, null, 2) + "\n", "utf8"),
-  cp(path.join(extensionPath, "dist"), path.join(testExtensionPath, "dist"), { recursive: true }),
-  cp(path.join(extensionPath, "assets"), path.join(testExtensionPath, "assets"), { recursive: true }),
-]);
+const stagedExtensionPath = developmentExtension;
+await Promise.all([mkdir(userDataPath, { recursive: true }), mkdir(extensionsPath, { recursive: true }), mkdir(cachePath, { recursive: true }), stat(path.join(stagedExtensionPath, "package.json"))]);
 
 console.log("[bridge-e2e] launching the real Unity Editor");
 const unityLogPath = path.join(temporaryPath, "unity.log");
@@ -184,7 +174,7 @@ try {
   await runTests({
     version: TEST_VERSION,
     cachePath,
-    extensionDevelopmentPath: testExtensionPath,
+    extensionDevelopmentPath: stagedExtensionPath,
     extensionTestsPath: path.join(testDirectory, "e2e", "bridgeE2ESuite.cjs"),
     extensionTestsEnv: {
       // T3/CodeX shell 会注入这个 Electron 变量。继承它会让 Code.exe 进入

@@ -4,11 +4,14 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const sourceRoot = path.join(root, "Source");
+const sdkRoot = path.join(root, "SDK");
 const packageRoots = new Map();
 
 const layerFor = (file) => {
+  if (path.resolve(file).startsWith(`${sdkRoot}${path.sep}`)) return "SDK";
   const relative = path.relative(sourceRoot, file).replaceAll(path.sep, "/");
   const parts = relative.split("/");
+  if (parts.includes("test")) return "Tests";
   if (parts[0] === "Modules") return "Modules";
   return parts[0] ?? "";
 };
@@ -30,8 +33,9 @@ const allowed = new Map([
   ["Application", new Set(["Contracts", "Kernel", "Domain", "Application"])],
   ["Adapters", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters"])],
   ["UI", new Set(["Contracts", "Kernel", "Application", "UI"])],
-  ["Hosts", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters", "UI", "Modules", "Hosts"])],
-  ["Modules", new Set(["Contracts", "Kernel", "Domain", "Application", "UI", "Modules"])]
+  ["Hosts", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters", "UI", "Modules", "SDK", "Hosts"])],
+  ["Modules", new Set(["Contracts", "Kernel", "Domain", "Application", "UI", "SDK", "Modules"])]
+  , ["Tests", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters", "UI", "Modules", "Hosts", "Tools", "Tests", ".."])]
 ]);
 
 const sourceFiles = async (directory) => {
@@ -48,6 +52,10 @@ const sourceFiles = async (directory) => {
 
 const files = await sourceFiles(sourceRoot);
 for (const file of files.filter((candidate) => path.basename(candidate) === "package.json")) {
+  const record = JSON.parse(await readFile(file, "utf8"));
+  if (typeof record.name === "string") packageRoots.set(record.name, path.dirname(file));
+}
+for (const file of (await sourceFiles(sdkRoot)).filter((candidate) => path.basename(candidate) === "package.json")) {
   const record = JSON.parse(await readFile(file, "utf8"));
   if (typeof record.name === "string") packageRoots.set(record.name, path.dirname(file));
 }

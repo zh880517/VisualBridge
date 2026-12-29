@@ -33,3 +33,5 @@ export function validateFields(definitions: readonly FieldDefinition[], values: 
   }
   return issues;
 }
+export * from "./schema.js";
+export * from "./authoring.js";

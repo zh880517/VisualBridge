@@ -23,15 +23,15 @@ Unity 包与 VS Code 扩展之间通过两类交接面通信。
 | Unity C# Editor | `Packages/com.kyle.visualbridge/Editor` | 是 | Catalog、Compiler、Editor Bridge、Runtime Bridge 宿主和菜单 |
 | Unity EditMode Tests | `UnityProject/Assets/VisualBridgePackageTests` | 否 | VisualBridge 开发宿主的 EditMode 测试，不进入 UPM 包 |
 | TypeScript Core | `Core` | 否 | 宿主无关的 Project、Document、Catalog、Reference 和事务能力 |
-| VS Code UI | `Src/Common/Ui`、`Modules` | 否 | Webview 和领域编辑器 |
-| VS Code Extension | `Src/VSCodePlugin` | 否 | 激活、命令、Custom Editor、Bridge 消费和 DAP 检查适配器 |
-| MCP Server | `Src/CLI` | 否 | AI 使用的 Project、Document、Operation、Reference 和 Runtime 检查入口 |
-| Node Host | `Src/Common/NodeHost` | 否 | Project Transaction 和文件系统宿主能力 |
-| 协议 Schema | `Src/Protocol/Schema` | 否 | Unity、VS Code 和 MCP 共同遵守的协议单一事实来源 |
+| VS Code UI | `Source/UI`、`Modules` | 否 | Webview 和领域编辑器 |
+| VS Code Extension | `Source/Hosts/VSCode` | 否 | 激活、命令、Custom Editor、Bridge 消费和 DAP 检查适配器 |
+| MCP Server | `Source/Hosts/CLI` | 否 | AI 使用的 Project、Document、Operation、Reference 和 Runtime 检查入口 |
+| Node Host | `Source/Adapters` | 否 | Project Transaction 和文件系统宿主能力 |
+| 协议 Schema | `Source/Contracts/Schema` | 否 | Unity、VS Code 和 MCP 共同遵守的协议单一事实来源 |
 | 生成的 C# 契约 | `Packages/com.kyle.visualbridge/Editor/Generated` | 是 | Unity 编译时使用的协议 C# 投影 |
-| 生成的 TypeScript 契约 | `Src/Protocol/Generated` | 否 | TypeScript 编译时使用的协议投影 |
+| 生成的 TypeScript 契约 | `Products/Generated/Protocol` | 否 | TypeScript 编译时使用的协议投影 |
 
-平台协议以 `Src/Protocol/Schema` 为事实来源，领域协议以各自 `Extensions/Modules/<domain>/schema` 为事实来源。生成的 TypeScript 和 C# 文件属于派生产物，不能手工分叉维护。
+平台协议以 `Source/Contracts/Schema` 为事实来源，领域协议以各自 `Source/Modules/<domain>/schema` 为事实来源。生成的 TypeScript 和 C# 文件属于派生产物，不能手工分叉维护。
 
 ## 3. ActionEditor 的开发引用
 
@@ -98,7 +98,7 @@ VisualBridge VS Code Extension Host
 推荐流程如下。
 
 1. 在 VisualBridge 根目录执行 `npm ci`
-2. 修改平台协议时更新 `Src/Protocol/Schema`，修改领域契约时更新对应模块的 `schema` 目录
+2. 修改平台协议时更新 `Source/Contracts/Schema`，修改领域契约时更新对应模块的 `schema` 目录
 3. 执行 `npm run generate:protocol`
 4. 执行 `npm run check:protocol`
 5. 执行 `npm run check` 和相关测试
@@ -112,7 +112,7 @@ VS Code 扩展打包时，TypeScript Core 会作为扩展构建依赖被打入�
 
 本地路径只用于开发联调。稳定分支和发布流程应固定 VisualBridge 的提交或版本。
 
-`Src/CLI/package-lock.json` 建议记录：
+`Source/Hosts/CLI/package-lock.json` 建议记录：
 
 ```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
@@ -140,36 +140,36 @@ VisualBridge 开发仓库同时保存源码和两类模块产品。源码用于�
 | --- | --- | --- |
 | 源码 | `Core` | TypeScript Core 源码 |
 | 源码 | `Editors`、`Modules/*/src` | 编辑器和领域模块源码 |
-| 源码 | `Src/Protocol/Schema` | 协议单一事实来源 |
-| 源码 | `Src/VSCodePlugin/src` | VS Code 扩展源码 |
-| 源码 | `Src/CLI`、`Src/Common/NodeHost` | MCP 和 Node 宿主源码 |
+| 源码 | `Source/Contracts/Schema` | 协议单一事实来源 |
+| 源码 | `Source/Hosts/VSCode/src` | VS Code 扩展源码 |
+| 源码 | `Source/Hosts/CLI`、`Source/Adapters` | MCP 和 Node 宿主源码 |
 | Unity 源码包 | `Packages/com.kyle.visualbridge` | Unity C# Runtime 和 Editor |
-| 成品 | `Products/Extensions/Sdk/*.tgz` | 模块作者使用的 SDK 产品 |
+| 成品 | `Products/SDK/Module/*.tgz`、`Products/SDK/MCP/*.tgz` | 模块作者和 MCP 集成使用的独立 SDK 产品 |
 | 成品 | 测试工程 `Modules/*.vbmodule.js` | 内置领域模块 bundle 产品 |
-| 成品 | `Src/Common/Project/dist` | Project Editor Webview 成品 |
-| 成品 | `Src/VSCodePlugin/dist` | VS Code 扩展 Host bundle 和资源 |
-| 成品 | `Src/VSCodePlugin/artifacts/*.vsix` | 内部安装载荷，不发布到公共市场 |
-| 成品 | `Src/Protocol/Generated` | TypeScript 协议投影 |
+| 成品 | `Source/Hosts/Composition/dist` | Project Editor Webview 成品 |
+| 成品 | `Source/Hosts/VSCode/dist` | VS Code 扩展 Host bundle 和资源 |
+| 成品 | `Products/.staging/VSCode/*.vsix` | 内部安装载荷，不发布到公共市场 |
+| 成品 | `Products/Generated/Protocol` | TypeScript 协议投影 |
 | Unity 派生成品 | `Packages/com.kyle.visualbridge/Editor/Generated` | Unity 使用的 C# 协议投影 |
 
 仓库产品目录固定为以下形态。
 
 ```text
-VisualBridge/`r`n├── Src/Common/Core/`r`n├── Src/Common/`r`n├── Extensions/Modules/`r`n│   └── Sdk/
-├── Src/Protocol/
+VisualBridge/`r`n├── Source/Domain/`r`n├── Source/`r`n├── Source/Modules/`r`n│   └── Sdk/
+├── Source/Contracts/
 ├── Tools/
 ├── Products/
 │   ├── VisualBridge/
 │   │   ├── Sdk/
 │   │   └── Modules/
 │   ├── VSCodeExtension/
-│   ├── Src/Protocol/
+│   ├── Source/Contracts/
 │   └── UnityPackages/
 └── Packages/
     └── com.kyle.visualbridge/
 ```
 
-Release 工作流把 `Products/Extensions/Sdk` 和测试工程中的 `Modules/*.vbmodule.js` 复制到 `Products/Extensions/Sdk` 和 `Products/Extensions/Modules`，生成完整的 `VisualBridge-Extensions-<version>.zip`。Unity 工具链把两个产品目录安装到目标工程的 `Products/Extensions/Sdk` 和 `Products/Extensions/Modules`。
+Release 工作流把两个 SDK 归档、四个 `Modules/*.vbmodule.js`、VSIX 和 Unity UPM 包复制到 `Products/Release/<version>`，并生成带 SHA-256 的 `visualbridge-release.json`。Unity 工具链按清单安装 `Products/SDK` 和 `Products/Modules`。
 
 VS Code 侧的模块加载器使用 Project File 的 `externRoot` 指向的 `Modules/*.vbmodule.js`，不加载 `Modules/*/src` 中的 TypeScript。
 
@@ -179,7 +179,7 @@ ActionEditor 的正式链接也应指向 VisualBridge 的 Unity 成品包目录�
 
 ## 7. MCP 的额外边界
 
-当前 `Src/CLI` 是 Node 进程。使用 Unity 包和已安装的 VS Code 扩展时，使用者不需要单独安装 Node。若产品包还要求提供 VisualBridge MCP，则需要单独选择一种交付方式：
+当前 `Source/Hosts/CLI` 是 Node 进程。使用 Unity 包和已安装的 VS Code 扩展时，使用者不需要单独安装 Node。若产品包还要求提供 VisualBridge MCP，则需要单独选择一种交付方式：
 
 - 要求用户安装固定版本 Node
 - 发布包含 Node Runtime 的独立 MCP 可执行文件
@@ -205,8 +205,8 @@ Packages/com.kyle.action-integrations/
 
 以下文件由 VisualBridge 生成器维护。
 
-- `Src/Protocol/Generated/contracts.d.ts`
-- `Src/Protocol/Generated/contracts.g.cs`
+- `Products/Generated/Protocol/contracts.d.ts`
+- `Products/Generated/Protocol/contracts.g.cs`
 - `Packages/com.kyle.visualbridge/Editor/Generated/VisualBridgeProtocolContracts.g.cs`
 - 扩展构建目录中的 bundle 和 VSIX 资源
 
@@ -218,9 +218,9 @@ Packages/com.kyle.action-integrations/
 
 后续如果需要新增跨栈能力，按以下顺序判断代码位置。
 
-1. 平台协议字段、错误码或消息行为变化放入 `Src/Protocol/Schema`，领域字段变化放入对应模块的 `schema` 目录
+1. 平台协议字段、错误码或消息行为变化放入 `Source/Contracts/Schema`，领域字段变化放入对应模块的 `schema` 目录
 2. 宿主无关的文档语义变化，放入 `Core` 或对应 `Modules`
-3. VS Code 交互变化，放入 `Editors` 或 `Src/VSCodePlugin`
+3. VS Code 交互变化，放入 `Editors` 或 `Source/Hosts/VSCode`
 4. Unity 通用能力变化，放入 `Packages/com.kyle.visualbridge`
 5. ActionEditor 专属能力变化，放入 ActionEditor 的集成包
 
@@ -236,10 +236,10 @@ VisualBridge 的 TypeScript 源码、Node 依赖和 VS Code 构建产物不应�
 ActionEditor/
 ├── External/
 │   └── VisualBridge/
-│       ├── Src/Common/Core/                  # TypeScript 源码
-│       ├── Src/Common/               # VS Code UI 源码
+│       ├── Source/Domain/                  # TypeScript 源码
+│       ├── Source/               # VS Code UI 源码
 │       ├── Modules/               # 领域模块源码
-│       ├── Src/Protocol/              # Schema 与生成器
+│       ├── Source/Contracts/              # Schema 与生成器
 │       ├── Tools/                 # Extension、MCP、Node Host
 │       └── Packages/
 │           └── com.kyle.visualbridge/  # Unity C# UPM 包
@@ -265,12 +265,12 @@ Unity Package 目录只放入 C# Runtime、Editor、包 README、`package.json` 
 
 ## 12. VS Code 扩展与 Core 的源码依赖
 
-VS Code 扩展源码就在 VisualBridge 当前仓库中开发。扩展依赖的宿主无关逻辑继续放在 `Core`，扩展适配和 VS Code API 代码放在 `Src/VSCodePlugin`。
+VS Code 扩展源码就在 VisualBridge 当前仓库中开发。扩展依赖的宿主无关逻辑继续放在 `Core`，扩展适配和 VS Code API 代码放在 `Source/Hosts/VSCode`。
 
 ```text
 VisualBridge/
-├── Src/Common/Core/                          # @visualbridge/core 源码
-├── Src/Protocol/                      # Schema 与协议生成器
+├── Source/Domain/                          # @visualbridge/core 源码
+├── Source/Contracts/                      # Schema 与协议生成器
 ├── Tools/
 │   ├── NodeHost/                  # @visualbridge/node-host
 │   ├── VSCodeExtension/
@@ -291,19 +291,19 @@ VisualBridge/
 import { compareUtf16CodeUnits } from "@visualbridge/core";
 ```
 
-当前根 `package.json` 已将 `Core` 和 `Src/VSCodePlugin` 纳入 workspace，扩展的 `package.json` 通过 `@visualbridge/core: "*"` 声明依赖。开发者执行 npm 安装后可以直接类型检查、测试和调试两个 workspace。
+当前根 `package.json` 已将 `Core` 和 `Source/Hosts/VSCode` 纳入 workspace，扩展的 `package.json` 通过 `@visualbridge/core: "*"` 声明依赖。开发者执行 npm 安装后可以直接类型检查、测试和调试两个 workspace。
 
-构建扩展时，esbuild 将 `@visualbridge/core` 的运行时代码打入 `Src/VSCodePlugin/dist/extension.js`。VSIX 或内部产品包只携带这个 bundle 和必要资源，不携带 `Src/Common/Core/**/*.ts`、workspace 目录或 `node_modules`。
+构建扩展时，esbuild 将 `@visualbridge/core` 的运行时代码打入 `Source/Hosts/VSCode/dist/extension.js`。VSIX 或内部产品包只携带这个 bundle 和必要资源，不携带 `Source/Domain/**/*.ts`、workspace 目录或 `node_modules`。
 
 因此，Core 的放置规则是：
 
 1. 源码放在 VisualBridge 的 `Core` workspace
-2. 扩展源码放在 `Src/VSCodePlugin/src`
+2. 扩展源码放在 `Source/Hosts/VSCode/src`
 3. 扩展通过 npm workspace 引用 `@visualbridge/core`
 4. 构建后由 bundle 携带 Core 的运行时代码
 5. Unity Package 只保留 C# 投影和 Unity 侧实现
 
-如果某段逻辑只服务于 VS Code 扩展，放在 `Src/VSCodePlugin/src`。如果逻辑也被 MCP、Node Host 或其他宿主复用，放在 `Core`。如果逻辑属于 Graph、Entity、Structured 或 Table 领域编辑器，放在对应 `Extensions/Modules/<domain>/src` 并构建成 `.vbmodule.js` 成品。
+如果某段逻辑只服务于 VS Code 扩展，放在 `Source/Hosts/VSCode/src`。如果逻辑也被 MCP、Node Host 或其他宿主复用，放在 `Core`。如果逻辑属于 Graph、Entity、Structured 或 Table 领域编辑器，放在对应 `Source/Modules/<domain>/src` 并构建成 `.vbmodule.js` 成品。
 
 ## 13. ActionEditor 自有扩展与 VisualBridge SDK
 
@@ -314,7 +314,7 @@ ActionEditor 的专属 VisualBridge 扩展应由 ActionEditor 自己持有源码
 ```text
 ActionEditor/
 ├── Tools/
-│   └── Products/Extensions/
+│   └── Products/Modules/
 │       ├── package.json
 │       ├── package-lock.json
 │       ├── src/
@@ -324,7 +324,7 @@ ActionEditor/
 │       │   └── debug/
 │       ├── test/
 │       └── tsconfig.json
-├── Products/Extensions/
+├── Products/Modules/
 │   ├── Sdk/
 │   └── Modules/
 │           └── action-editor.vbmodule.js
@@ -337,11 +337,11 @@ ActionEditor/
 
 三部分职责分别是：
 
-- `Extensions/Modules` 保存 ActionEditor 专属 TypeScript 源码
-- `Products/Extensions/Modules` 保存构建后由 VS Code 插件加载的 `.vbmodule.js`
+- `Source/Modules` 保存 ActionEditor 专属 TypeScript 源码
+- `Products/Modules` 保存构建后由 VS Code 插件加载的 `.vbmodule.js`
 - `com.kyle.action-integrations` 保存需要访问 Unity API、Action Framework 或 VisualBridge C# API 的适配代码
 
-ActionEditor 扩展不应复制 `Extensions/Sdk` 源码，也不应把 TypeScript SDK 放进 Unity Package。
+ActionEditor 扩展不应复制 `Products/SDK` 源码，也不应把 TypeScript SDK 放进 Unity Package。
 
 ### SDK 的两种引用模式
 
@@ -350,7 +350,7 @@ ActionEditor 扩展不应复制 `Extensions/Sdk` 源码，也不应把 TypeScrip
 ```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "devDependencies": {
-    "@visualbridge/module-sdk": "file:../../../VisualBridge/Extensions/Sdk"
+    "@visualbridge/module-sdk": "file:../../../VisualBridge/Products/SDK/Module"
   }
 }
 ```
@@ -360,7 +360,7 @@ ActionEditor 扩展不应复制 `Extensions/Sdk` 源码，也不应把 TypeScrip
 ```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
   "devDependencies": {
-    "@visualbridge/module-sdk": "file:../Products/Extensions/Sdk/visualbridge-module-sdk-0.2.0.tgz"
+    "@visualbridge/module-sdk": "file:../Products/SDK/Module/visualbridge-module-sdk-2.0.0.tgz"
   }
 }
 ```
@@ -369,7 +369,7 @@ ActionEditor 扩展不应复制 `Extensions/Sdk` 源码，也不应把 TypeScrip
 
 ### 是否可以直接链接 Git 仓库
 
-可以使用 npm 的 Git 依赖，但当前 `Extensions/Sdk` 位于 VisualBridge monorepo 的子目录中。npm Git 依赖默认把整个 Git 仓库作为一个 package 根目录，不能直接把 `Extensions/Sdk` 子目录当成独立 package 安装。因此当前仓库不建议直接写成：
+可以使用 npm 的 Git 依赖，但当前 `Products/SDK/Module` 与 `Products/SDK/MCP` 位于 VisualBridge monorepo 的子目录中。npm Git 依赖默认把整个 Git 仓库作为一个 package 根目录，不能直接把子目录当成独立 package 安装。因此当前仓库不建议直接写成：
 
 ```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
@@ -379,15 +379,15 @@ ActionEditor 扩展不应复制 `Extensions/Sdk` 源码，也不应把 TypeScrip
 
 适合当前结构的方式有三种：
 
-1. 开发期使用 `file:` 链接到本地 `Extensions/Sdk` 目录
-2. VisualBridge 执行 `npm pack`，把 `module-sdk-<version>.tgz` 放入成品目录，再用 `file:` 引用
+1. 开发期使用 `file:` 链接到本地 `Products/SDK/Module` 或 `Products/SDK/MCP` 目录
+2. VisualBridge 生成对应 SDK tgz，外部工程用 `file:` 指向发布清单中的归档
 3. 将 SDK 拆成独立仓库或发布到内部 npm registry，再使用 Git tag 或版本号引用
 
 如果以后把 SDK 拆成独立仓库，Git 依赖可以写成：
 
 ```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
-  "@visualbridge/module-sdk": "git+https://example.com/Products/Extensions/Sdk.git#v0.2.0"
+  "@visualbridge/module-sdk": "git+https://example.com/Products/SDK/Module.git#v2.0.0"
 }
 ```
 
@@ -395,7 +395,7 @@ ActionEditor 扩展不应复制 `Extensions/Sdk` 源码，也不应把 TypeScrip
 
 ### 更新同步流程
 
-1. VisualBridge 先发布或生成新的 `Extensions/Sdk` 成品
+1. VisualBridge 先发布或生成新的 `Products/SDK/Module` 或 `Products/SDK/MCP` 成品
 2. ActionEditor 更新 SDK 归档路径和锁文件
 3. ActionEditor 扩展执行 TypeScript 类型检查和单元测试
 4. 扩展重新生成 `action-editor.vbmodule.js`

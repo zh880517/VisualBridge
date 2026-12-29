@@ -56,7 +56,7 @@ export class FileLifecycleStore implements LifecycleFilePort {
       throw error;
     }
     const after = await this.inspect({ projectId: input.projectId });
-    const parsed = parseContentHash(`sha256:${after.snapshotToken}`);
+    const parsed = parseContentHash(after.snapshotToken);
     if (!parsed.ok) throw new Error(parsed.error.message);
     return { contentHash: parsed.value };
   }

@@ -10,9 +10,8 @@ import Ajv2020 from "ajv/dist/2020.js";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.resolve(packageRoot, "../..");
-const schemaRoots = [
-  ["Source/Contracts/Schema", path.join(repositoryRoot, "Source", "Contracts", "Schema")],
-];
+const contractManifest = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Contracts", "contract-manifest.json"), "utf8"));
+const schemaRoots = contractManifest.schemaRoots.map((sourceRoot) => [sourceRoot, path.join(repositoryRoot, ...sourceRoot.split("/"))]);
 const generatedRoot = path.join(repositoryRoot, "Products", "Generated", "Protocol");
 const check = process.argv.includes("--check");
 
@@ -26,8 +25,6 @@ const schemas = await Promise.all(schemaFiles.map(async ({ name, sourcePath, fil
   assertLfOnly(sourcePath, bytes);
   return { name, sourcePath, bytes, schema: JSON.parse(bytes.toString("utf8")) };
 }));
-const contractManifest = JSON.parse(await readFile(path.join(repositoryRoot, "Source", "Contracts", "contract-manifest.json"), "utf8"));
-
 const ids = new Set();
 for (const { name, schema } of schemas) {
   if (typeof schema.$id !== "string" || schema.$id.length === 0) throw new Error(`${name} must declare $id.`);
@@ -101,7 +98,7 @@ async function emit(target, content) {
 }
 
 /**
- * Schema 哈希取自**工作区原始字节**，而提交时 git 按 `.gitattributes` 把 `Source/Contracts/Schema/*.json`
+ * Schema 哈希取自**工作区原始字节**，而提交时 git 按 `.gitattributes` 归一化平台和模块 Schema 的 JSON 字节。
  * 归一成 LF。工作区一旦写成 CRLF，登记的哈希就只在本机成立，干净 checkout / CI 上
  * `check:protocol` 必红（`emit()` 报 Generated artifact drift）。这里直接拒绝 CR 字节，
  * 让"CRLF 工作区假绿"无法再被提交。
@@ -110,7 +107,7 @@ function assertLfOnly(name, bytes) {
   const offset = bytes.indexOf(0x0d);
   if (offset >= 0) {
     throw new Error(
-      `Source/Contracts/Schema/${name} contains a CR byte at offset ${offset}; schema hashes and generated artifacts are derived from workspace bytes, so every schema must be LF-only.`,
+      `${name} contains a CR byte at offset ${offset}; schema hashes and generated artifacts are derived from workspace bytes, so every schema must be LF-only.`,
     );
   }
 }

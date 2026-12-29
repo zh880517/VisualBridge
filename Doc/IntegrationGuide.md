@@ -32,7 +32,7 @@ flowchart TD
 Protocol -> Core -> Modules -> VS Code / MCP Host
 ```
 
-Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core / 领域模块（`Extensions/Modules/`）中实现一次。VS Code 与 MCP 仅提供宿主生命周期和持久化适配；Provider 只能增加 Reference kind 与 Validator，不能复制或绕过领域 Operation。
+Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core / 领域模块（`Source/Modules/`）中实现一次。VS Code 与 MCP 仅提供宿主生命周期和持久化适配；Provider 只能增加 Reference kind 与 Validator，不能复制或绕过领域 Operation。
 
 ## 3. Project File 与文件路由
 
@@ -88,7 +88,7 @@ VS Code 只有在本地文件工作区已信任时启动 Project 声明的入口
 
 ## 7. MCP 接入
 
-构建和启动方式见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。统一 `Src/CLI` 产品入口同时提供 shell/CI 的 `visualbridge export` 与 stdio MCP 的 `visualbridge mcp`。MCP 固定八个工具：Project、Catalog、Document、Apply Operations、References、Reference Refactor、Document Lifecycle 和 Runtime 检查（`visualbridge_runtime`）。两者共享 NodeHost 业务服务。
+构建和启动方式见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。统一 `Source/Hosts/CLI` 产品入口同时提供 shell/CI 的 `visualbridge export` 与 stdio MCP 的 `visualbridge mcp`。MCP 固定八个工具：Project、Catalog、Document、Apply Operations、References、Reference Refactor、Document Lifecycle 和 Runtime 检查（`visualbridge_runtime`）。两者共享 NodeHost 业务服务。
 
 ```mermaid
 sequenceDiagram

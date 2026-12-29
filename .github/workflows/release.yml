@@ -19,15 +19,16 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - run: npm run test:coverage
       - run: npm run build:sdk
       - run: npm run build:modules
       - name: Build release module bundles
         shell: bash
-        run: node Extensions/Modules/scripts/build.mjs --output Products/Extensions/Modules --no-distribute
+        run: node Tools/ModulePackaging/scripts/build.mjs --output Products/Extensions/Modules
       - name: Stage module bundles
         shell: bash
         run: |
-          mkdir -p Products/Extensions/Sdk Products/Extensions/Modules
+          mkdir -p Products/Extensions/Modules
           (cd Products && zip -qr "VisualBridge-Extensions-${GITHUB_REF_NAME#v}.zip" Extensions)
       - name: Build V2 release assets
         shell: bash
@@ -36,4 +37,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: gh release create "$GITHUB_REF_NAME" Products/"${GITHUB_REF_NAME#v}"/* --generate-notes --verify-tag
+        run: gh release create "$GITHUB_REF_NAME" Products/Release/"${GITHUB_REF_NAME#v}"/* --generate-notes --verify-tag
