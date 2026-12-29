@@ -156,6 +156,7 @@ export function activate(context: vscode.ExtensionContext): void {
         },
         instances: state.instances.map((entry) => ({ ...entry, origin: "runtime", originConflict: false })),
         query: { available: state.connected },
+        ...(runtimeBridge.replay === undefined ? {} : { replay: runtimeBridge.replay }),
       };
     }),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.close", () => undefined),
@@ -199,9 +200,10 @@ export function activate(context: vscode.ExtensionContext): void {
         return { ok: false, code: "local.queryFailed", error: errorValue instanceof Error ? errorValue.message : String(errorValue) };
       }
     }),
-    vscode.commands.registerCommand("visualbridge.test.debugPanel.recordingStart", () => ({ active: true, origin: "runtime" })),
-    vscode.commands.registerCommand("visualbridge.test.debugPanel.recordingStop", () => ({ footer: { records: Math.max(3, runtimeBridge.state.debugFrames) }, state: { deliverable: true } })),
-    vscode.commands.registerCommand("visualbridge.test.debugPanel.openRecording", () => ({ ok: true })),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.recordingStart", (filePath: string) => runtimeBridge.startRecording(filePath)),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.recordingStop", () => runtimeBridge.stopRecording()),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.openRecording", (filePath: string) => runtimeBridge.openRecording(filePath)),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.closeRecording", () => { runtimeBridge.closeRecording(); }),
   );
   const documents = new UriTreeProvider("documents");
   const catalogs = new UriTreeProvider("catalogs");

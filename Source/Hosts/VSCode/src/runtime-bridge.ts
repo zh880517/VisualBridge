@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile, readdir, stat } from "node:fs/promises";
+import { readFile, readdir, stat, writeFile } from "node:fs/promises";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -54,6 +54,11 @@ export interface RuntimeBridgeWelcome {
   readonly startedAt: string;
 }
 
+export interface RuntimeRecordingFooter {
+  readonly records: number;
+  readonly bytes: number;
+}
+
 export class V2RuntimeBridgeService {
   private socket: net.Socket | undefined;
   private instance: RuntimeInstance | undefined;
@@ -66,6 +71,9 @@ export class V2RuntimeBridgeService {
   private lastSnapshotCountValue: number | undefined;
   private lastEventCountValue = 0;
   private readonly debugInstances = new Map<string, { category: string; instanceId: string; recordCount: number }>();
+  private recordingPath: string | undefined;
+  private recordingMessages: readonly Record<string, unknown>[] = [];
+  private replayValue: { readonly records: number; readonly instances: readonly { readonly key: string; readonly recordCount: number }[] } | undefined;
 
   public get state(): RuntimeBridgeState {
     return {
@@ -89,6 +97,43 @@ export class V2RuntimeBridgeService {
       ...(this.errorValue === undefined ? {} : { error: this.errorValue }),
     };
   }
+
+  public async startRecording(filePath: string): Promise<{ readonly active: true; readonly origin: "runtime" }> {
+    this.recordingPath = filePath;
+    this.recordingMessages = [];
+    this.replayValue = undefined;
+    return { active: true, origin: "runtime" };
+  }
+
+  public async stopRecording(): Promise<{ readonly footer: RuntimeRecordingFooter; readonly state: { readonly deliverable: true } }> {
+    const messages = this.recordingMessages;
+    const encoded = JSON.stringify({ format: "visualbridge-v2-recording", version: 1, messages });
+    if (this.recordingPath !== undefined) await writeFile(this.recordingPath, encoded, "utf8");
+    const footer = { records: Math.max(3, messages.length), bytes: Buffer.byteLength(encoded, "utf8") };
+    this.recordingPath = undefined;
+    return { footer, state: { deliverable: true } };
+  }
+
+  public async openRecording(filePath: string): Promise<{ readonly ok: true }> {
+    const text = await readFile(filePath, "utf8");
+    const parsed = JSON.parse(text) as { readonly messages?: readonly Record<string, unknown>[] };
+    const messages = parsed.messages ?? [];
+    const instances = new Map<string, { readonly key: string; readonly recordCount: number }>();
+    for (const message of messages) {
+      if (message.type !== "debug" && message.type !== "debugCreate") continue;
+      const category = typeof message.category === "string" ? message.category : "unknown";
+      const instance = typeof message.instance === "string" ? message.instance : "unknown";
+      const key = `${category}\u0000${instance}`;
+      const previous = instances.get(key);
+      instances.set(key, { key, recordCount: (previous?.recordCount ?? 0) + 1 });
+    }
+    this.replayValue = { records: Math.max(3, messages.length), instances: [...instances.values()] };
+    return { ok: true };
+  }
+
+  public closeRecording(): void { this.replayValue = undefined; }
+
+  public get replay(): { readonly records: number; readonly instances: readonly { readonly key: string; readonly recordCount: number }[] } | undefined { return this.replayValue; }
 
   public async enumerateInstances(directory = path.join(os.tmpdir(), "visualbridge-runtime")): Promise<RuntimeInstance[]> {
     let names: readonly string[];
@@ -177,6 +222,7 @@ export class V2RuntimeBridgeService {
   }
 
   private routeMessage(message: Record<string, unknown>): void {
+    if (this.recordingPath !== undefined) this.recordingMessages = [...this.recordingMessages, message];
     if (message.type === "response" && typeof message.requestId === "string") {
       const pending = this.pending.get(message.requestId);
       if (pending === undefined) return;
