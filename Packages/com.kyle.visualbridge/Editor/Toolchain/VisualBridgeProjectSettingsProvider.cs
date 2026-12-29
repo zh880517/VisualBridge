@@ -54,8 +54,12 @@ namespace VisualBridge.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("模块管理", EditorStyles.boldLabel);
+            settings.ModuleSourceDirectory = EditorGUILayout.TextField("模块源码目录", settings.ModuleSourceDirectory);
+            settings.ModuleBuilderDirectory = EditorGUILayout.TextField("Module Builder 目录", settings.ModuleBuilderDirectory);
             settings.ModuleOutputDirectory = EditorGUILayout.TextField("模块 bundle 产物目录", settings.ModuleOutputDirectory);
             settings.ModuleApiVersion = EditorGUILayout.TextField("Module API 版本", settings.ModuleApiVersion);
+            if (GUILayout.Button("编译目标项目模块")) BuildModules(false);
+            if (GUILayout.Button("检查目标项目模块")) BuildModules(true);
             if (GUILayout.Button("导入模块 bundle")) ImportModule();
             foreach (var module in settings.SelectedModules.ToArray())
                 EditorGUILayout.LabelField(module.Id, (module.Enabled ? "启用" : "停用") + "  " + module.Version + "  " + module.Sha256);
@@ -143,7 +147,7 @@ namespace VisualBridge.Editor
 
         private void ImportTools()
         {
-            var path = EditorUtility.OpenFilePanel("选择 VisualBridge SDK 与内置模块产品", string.Empty, "zip");
+            var path = EditorUtility.OpenFilePanel("选择 VisualBridge SDK、源码包与 Module Builder 产品", string.Empty, "zip");
             if (string.IsNullOrEmpty(path)) return;
             try
             {
@@ -152,7 +156,7 @@ namespace VisualBridge.Editor
                     new VisualBridgeToolsInstaller().Import(path, settings, transaction);
                     transaction.Commit();
                 }
-                status = "SDK 与内置模块产品已导入。";
+                status = "SDK、内置模块源码包与 Module Builder 已导入。";
                 AssetDatabase.Refresh();
             }
             catch (Exception exception) { status = "SDK 与内置模块产品导入失败，已回滚：" + exception.Message; }
@@ -174,6 +178,19 @@ namespace VisualBridge.Editor
                 AssetDatabase.Refresh();
             }
             catch (Exception exception) { status = "模块导入失败，已回滚：" + exception.Message; }
+        }
+
+        private void BuildModules(bool checkOnly)
+        {
+            try
+            {
+                var result = new VisualBridgeModuleBuilder().Build(settings, checkOnly);
+                if (!result.Succeeded) throw new InvalidOperationException((result.Error ?? string.Empty).Trim());
+                status = (checkOnly ? "目标项目模块检查通过。" : "目标项目模块已编译并更新 Project File。")
+                    + " Bundle 数量 " + result.Bundles.Count;
+                AssetDatabase.Refresh();
+            }
+            catch (Exception exception) { status = "目标项目模块构建失败：" + exception.Message; }
         }
 
         private void InstallReleaseVsix()

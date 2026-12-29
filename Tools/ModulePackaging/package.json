@@ -6,10 +6,17 @@
   "engines": { "node": "26.13.1" },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:sources": "node scripts/build-source-package.mjs",
+    "build:builder": "node scripts/build-builder-package.mjs",
     "check": "node scripts/build.mjs --check",
+    "check:sources": "node scripts/build-source-package.mjs --check",
+    "check:builder": "node scripts/build-builder-package.mjs --check",
     "test": "node --test test/*.test.mjs"
   },
-  "devDependencies": {
+  "bin": {
+    "visualbridge-module-builder": "scripts/build.mjs"
+  },
+  "dependencies": {
     "esbuild": "0.28.2"
   },
   "license": "UNLICENSED"

@@ -15,6 +15,7 @@
 | MCP 模块授权用 `VISUALBRIDGE_MODULES_ENABLED` + 工作区路径边界 | 无 GUI 信任模型可用 | D.6 |
 | Project File 升到 `formatVersion: 2`，`modules` 必填，`tableLayout` 迁入 Table 模块 `options` | 领域配置归领域模块 | D.1 |
 | 同一 editor/分类冲突按 `modules` 顺序保留第一个并报 `module.editorConflict` | 可预测、不静默覆盖 | D.1、D.4 |
+| 内置模块源码与项目扩展在目标项目构建期合成为单一最终 Bundle | 目标项目需要扩展内置语义，同时保持运行时只有一个 editor owner | [目标项目模块编译架构](../TargetProjectModuleBuildArchitecture.md) |
 | 不做模块市场/签名/远程下载；不做热替换；不做跨 `apiVersion` 兼容 | 第一版只解决"可拆可加载" | `Doc/ModuleSystem.md` §8 第 7 条 |
 | 不做模块 overlay（同分类替换展示）；先用 `modules[].options.debug` 定制 | 避免加载顺序语义反转 | 附录 D.4、Backlog |
 

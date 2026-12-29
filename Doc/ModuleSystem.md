@@ -116,6 +116,14 @@ npm run check:dependencies --prefix Source/Modules  # 校验 Modules 可独立�
 - 模块 workspace 依赖根工程发布的 `Products/SDK/Module/*.tgz` 与声明的构建依赖（React、React Flow 等由 `buildModule` 打进 bundle/Webview IIFE）；**bundle 运行期**只允许 `require` Node 内置模块，打包产物必须可求值、manifest 合法。
 - 根级 `npm run check` 会在类型检查前调用 `npm run check:dependencies --prefix Source/Modules`，因此模块依赖策略与主仓库依赖策略同时作为发布门禁。
 
+### 6.1 目标项目自行编译模式
+
+目标项目使用内置模块时，正式交付模型是“源码包 + Module SDK + Module Builder”。Graph、Entity、Structured、Table 以及 Shared UI/Form 的源码作为目标项目的构建输入，由目标项目自己的 Node 工具链编译为最终 `.vbmodule.js`。仓库内的 `Products/Modules/*.vbmodule.js` 继续用于仓库测试和迁移基线，不作为目标项目的规范输入。
+
+项目扩展必须在构建期合入对应的内置模块。最终 Bundle 对每个 `editor` 只保留一个 owner，运行时不通过第二个 Bundle 做 overlay，也不由 ModuleLoader 编译 TypeScript。VS Code 与 MCP 继续通过 `Source/Adapters` 的 ModuleLoader 装载同一份目标项目最终 Bundle。
+
+可交付的 Builder 必须脱离 VisualBridge monorepo 的相对路径工作，校验源码包、SDK、Protocol、Module API、扩展点版本和输入 Hash，并输出确定性的 Bundle、SHA-256 与构建摘要。目标项目的 Project File 仍只声明生成的 `.vbmodule.js` 入口，源码和构建配置由独立的模块锁文件管理。完整边界见 [目标项目模块编译架构](TargetProjectModuleBuildArchitecture.md)。
+
 ## 7. 故障定位
 
 模块问题有两条可观察通道：

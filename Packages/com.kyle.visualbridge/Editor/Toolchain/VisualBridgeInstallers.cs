@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -126,7 +127,7 @@ namespace VisualBridge.Editor
     {
         public string Import(string archivePath, VisualBridgeProjectSettings settings, VisualBridgeUpdateTransaction transaction)
         {
-            if (!File.Exists(archivePath)) throw new FileNotFoundException("SDK 与内置模块产品不存在。", archivePath);
+            if (!File.Exists(archivePath)) throw new FileNotFoundException("VisualBridge 工具产品不存在。", archivePath);
             var sdkDirectory = Path.GetFullPath(Path.Combine(ProjectRoot(), settings.SdkOutputDirectory.Replace('/', Path.DirectorySeparatorChar)));
             var productRoot = Path.GetDirectoryName(sdkDirectory);
             if (string.IsNullOrEmpty(productRoot)) throw new InvalidDataException("无法计算产品目录。");
@@ -136,8 +137,11 @@ namespace VisualBridge.Editor
                 {
                     if (string.IsNullOrEmpty(entry.Name)) continue;
                     var normalized = entry.FullName.Replace('\\', '/');
-                    if (!normalized.StartsWith("Sdk/", StringComparison.Ordinal) && !normalized.StartsWith("Modules/", StringComparison.Ordinal))
-                        throw new InvalidDataException("产品压缩包只能包含 Sdk/ 和 Modules/ 目录。");
+                    if (!normalized.StartsWith("Sdk/", StringComparison.Ordinal)
+                        && !normalized.StartsWith("Modules/", StringComparison.Ordinal)
+                        && !normalized.StartsWith("ModuleSources/", StringComparison.Ordinal)
+                        && !normalized.StartsWith("ModuleBuilder/", StringComparison.Ordinal))
+                        throw new InvalidDataException("产品压缩包只能包含 Sdk、Modules、ModuleSources 和 ModuleBuilder 目录。");
                     if (normalized.IndexOf("../", StringComparison.Ordinal) >= 0 || normalized.StartsWith("/", StringComparison.Ordinal))
                         throw new InvalidDataException("产品压缩包包含越界路径。");
                     var target = Path.GetFullPath(Path.Combine(productRoot, normalized.Replace('/', Path.DirectorySeparatorChar)));
@@ -261,5 +265,125 @@ namespace VisualBridge.Editor
                 }
             });
         }
+    }
+    /// <summary>在目标项目中调用外部 Module Builder，并把生成的 Bundle 绑定到 Project File。</summary>
+    public sealed class VisualBridgeModuleBuildResult
+    {
+        internal VisualBridgeModuleBuildResult(int exitCode, string output, string error, IReadOnlyList<string> bundles)
+        {
+            ExitCode = exitCode;
+            Output = output;
+            Error = error;
+            Bundles = bundles;
+        }
+
+        public int ExitCode { get; }
+        public string Output { get; }
+        public string Error { get; }
+        public IReadOnlyList<string> Bundles { get; }
+        public bool Succeeded => ExitCode == 0 && Bundles.Count > 0;
+    }
+
+    public sealed class VisualBridgeModuleBuilder
+    {
+        private static readonly string[] RequiredEditors = { "graph", "entity", "structured", "table" };
+
+        public VisualBridgeModuleBuildResult Build(VisualBridgeProjectSettings settings, bool checkOnly = false)
+        {
+            if (settings == null) throw new ArgumentNullException(nameof(settings));
+            var root = ProjectRoot();
+            var issues = VisualBridgeProjectSettingsValidator.Validate(root, settings);
+            if (issues.Count > 0) throw new InvalidDataException(string.Join("\n", issues.Select(issue => issue.ToString()).ToArray()));
+
+            var sourceRoot = Resolve(root, settings.ModuleSourceDirectory);
+            var outputRoot = Resolve(root, settings.ModuleOutputDirectory);
+            var builderRoot = Resolve(root, settings.ModuleBuilderDirectory);
+            var script = FindBuilderScript(builderRoot);
+            if (script == null) throw new FileNotFoundException("Module Builder 入口不存在。", builderRoot);
+            if (!Directory.Exists(sourceRoot)) throw new DirectoryNotFoundException("模块源码目录不存在: " + sourceRoot);
+            Directory.CreateDirectory(outputRoot);
+
+            var node = Environment.GetEnvironmentVariable("VISUALBRIDGE_NODE");
+            if (string.IsNullOrWhiteSpace(node)) node = "node";
+            var arguments = Quote(script) + " --source-root " + Quote(sourceRoot) + " --output " + Quote(outputRoot) + " --no-distribute";
+            if (checkOnly) arguments += " --check";
+            var info = new ProcessStartInfo
+            {
+                FileName = node,
+                Arguments = arguments,
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
+            };
+            using (var process = Process.Start(info))
+            {
+                if (process == null) throw new InvalidOperationException("无法启动 Module Builder。");
+                var output = process.StandardOutput.ReadToEnd();
+                var error = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0) return new VisualBridgeModuleBuildResult(process.ExitCode, output, error, Array.Empty<string>());
+                var bundles = RequiredEditors.Select(editor => Path.Combine(outputRoot, editor + ".vbmodule.js"))
+                    .Where(File.Exists).ToArray();
+                if (bundles.Length != RequiredEditors.Length)
+                    return new VisualBridgeModuleBuildResult(2, output, error + "\nModule Builder 未生成全部四域 Bundle。", bundles);
+                if (!checkOnly) UpdateProjectFile(settings, outputRoot, bundles);
+                return new VisualBridgeModuleBuildResult(0, output, error, bundles);
+            }
+        }
+
+        private static void UpdateProjectFile(VisualBridgeProjectSettings settings, string outputRoot, IReadOnlyList<string> bundles)
+        {
+            var root = ProjectRoot();
+            var projectPath = Path.Combine(root, settings.AuthoringProjectPath.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(projectPath)) throw new FileNotFoundException("Authoring Project File 不存在。", projectPath);
+            var authoringRoot = Path.GetDirectoryName(Path.GetFullPath(projectPath));
+            var externRootPath = Path.GetDirectoryName(outputRoot);
+            var externRoot = Relative(authoringRoot, externRootPath);
+            var document = JObject.Parse(File.ReadAllText(projectPath));
+            var modules = document["modules"] as JArray ?? new JArray();
+            foreach (var bundle in bundles)
+            {
+                var editor = Path.GetFileName(bundle).Replace(".vbmodule.js", string.Empty);
+                var id = "visualbridge." + editor;
+                var entry = "Modules/" + Path.GetFileName(bundle);
+                var item = modules.OfType<JObject>().FirstOrDefault(value => string.Equals((string)value["id"], id, StringComparison.Ordinal));
+                if (item == null) { item = new JObject(); modules.Add(item); }
+                item["id"] = id;
+                item["entry"] = entry;
+                item["hash"] = "sha256:" + VisualBridgeArtifactDownloader.Sha256(bundle);
+                item["typeMetadata"] = item["typeMetadata"] as JArray ?? new JArray();
+                var export = item["export"] as JObject ?? new JObject();
+                export["formatId"] = export.Value<string>("formatId") ?? ("visualbridge." + editor + ".runtime.bytes");
+                export["outputRoot"] = export.Value<string>("outputRoot") ?? ("Compiled/" + editor);
+                export["extension"] = export.Value<string>("extension") ?? ".bytes";
+                item["export"] = export;
+                var selected = settings.SelectedModules.FirstOrDefault(value => string.Equals(value.Id, id, StringComparison.Ordinal));
+                if (selected == null) { selected = new VisualBridgeModuleSelection { Id = id }; settings.SelectedModules.Add(selected); }
+                selected.Entry = entry;
+                selected.Sha256 = (string)item["hash"];
+                selected.Enabled = true;
+            }
+            document["externRoot"] = externRoot;
+            document["modules"] = modules;
+            File.WriteAllText(projectPath, document.ToString(Newtonsoft.Json.Formatting.Indented) + Environment.NewLine, new UTF8Encoding(false));
+            settings.SaveSettings();
+        }
+
+        private static string FindBuilderScript(string root)
+        {
+            var direct = Path.Combine(root, "build.mjs");
+            if (File.Exists(direct)) return direct;
+            var nested = Path.Combine(root, "scripts", "build.mjs");
+            return File.Exists(nested) ? nested : null;
+        }
+
+        private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;
+        private static string Resolve(string root, string relative) => Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+        private static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
+        private static string Quote(string value) => "\"" + value.Replace("\"", "\\\"") + "\"";
     }
 }

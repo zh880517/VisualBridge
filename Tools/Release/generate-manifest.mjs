@@ -22,23 +22,31 @@ const productSdkDirectory = path.join(repositoryRoot, "Products", "SDK");
 const productModuleSdkDirectory = path.join(productSdkDirectory, "Module");
 const productMcpSdkDirectory = path.join(productSdkDirectory, "MCP");
 const productModulesDirectory = path.join(repositoryRoot, "Products", "Modules");
+const productModuleSourcesDirectory = path.join(repositoryRoot, "Products", "ModuleSources");
+const productModuleBuilderDirectory = path.join(repositoryRoot, "Products", "ModuleBuilder");
 for (const file of await safeReadDir(productModuleSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productModuleSdkDirectory, file), "module-sdk", file, configuredSdkVersion);
 for (const file of await safeReadDir(productMcpSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productMcpSdkDirectory, file), "mcp-sdk", file, configuredSdkVersion);
 for (const file of await safeReadDir(productModulesDirectory)) if (file.endsWith(".vbmodule.js")) await addIfFile(path.join(productModulesDirectory, file), "module", file);
+for (const file of await safeReadDir(productModuleSourcesDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip")) await addIfFile(path.join(productModuleSourcesDirectory, file), "module-source", file);
+for (const file of await safeReadDir(productModuleBuilderDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip") || file.endsWith(".js")) await addIfFile(path.join(productModuleBuilderDirectory, file), "module-builder", file);
 
 const requiredAssets = new Set([
   "VisualBridge-" + version + ".vsix",
   "VisualBridge-UnityPackage-" + version + ".zip",
-  "entity.vbmodule.js",
-  "graph.vbmodule.js",
-  "structured.vbmodule.js",
-  "table.vbmodule.js",
   `visualbridge-module-sdk-${configuredSdkVersion}.tgz`,
   `visualbridge-mcp-sdk-${configuredSdkVersion}.tgz`,
+  `visualbridge-module-sources-${configuredSdkVersion}.tgz`,
+  `visualbridge-module-builder-${configuredSdkVersion}.tgz`,
 ]);
 const missingAssets = [...requiredAssets].filter((fileName) => !candidates.some((candidate) => candidate.fileName === fileName));
 if (missingAssets.length > 0) {
   throw new Error(`Release inputs are incomplete. Missing: ${missingAssets.join(", ")}`);
+}
+if (await directoryHasFiles(productModuleSourcesDirectory, [".tgz", ".zip"]) && !candidates.some((candidate) => candidate.kind === "module-source")) {
+  throw new Error("Release inputs contain ModuleSources but no module-source assets were added.");
+}
+if (await directoryHasFiles(productModuleBuilderDirectory, [".tgz", ".zip", ".js"]) && !candidates.some((candidate) => candidate.kind === "module-builder")) {
+  throw new Error("Release inputs contain ModuleBuilder but no module-builder assets were added.");
 }
 
 const baseUrl = `https://github.com/zh880517/VisualBridge/releases/download/${tag}`;
@@ -77,3 +85,7 @@ async function addIfFile(source, kind, fileName, assetVersion = version) {
   return true;
 }
 async function safeReadDir(directory) { try { return await readdir(directory); } catch { return []; } }
+async function directoryHasFiles(directory, suffixes) {
+  const files = await safeReadDir(directory);
+  return files.some(file => suffixes.some(suffix => file.endsWith(suffix)));
+}

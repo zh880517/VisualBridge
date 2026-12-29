@@ -72,6 +72,7 @@ export async function generateCorpus(rootPath, options = {}) {
     await mkdir(dirname(targetPath), { recursive: true });
     await writeFile(targetPath, content, "utf8");
   }
+  await installCorpusModules(rootPath);
 
   const counts = Object.freeze({
     catalogFiles: Object.keys(catalogs).length,
@@ -139,6 +140,16 @@ export async function loadCorpusValidation(rootPath, manifest) {
 export async function loadCorpusModules(rootPath) {
   const manifest = JSON.parse(await readFile(join(rootPath, CORPUS_MANIFEST_FILE), "utf8"));
   return loadCorpusValidation(rootPath, manifest);
+}
+
+async function installCorpusModules(rootPath) {
+  const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
+  const sourceRoot = join(repositoryRoot, "Products", "Modules");
+  const outputRoot = join(rootPath, "Modules");
+  await mkdir(outputRoot, { recursive: true });
+  for (const editor of ["graph", "entity", "structured", "table"]) {
+    await copyFile(join(sourceRoot, `${editor}.vbmodule.js`), join(outputRoot, `${editor}.vbmodule.js`));
+  }
 }
 
 export function createCorpusSemanticSources(validation, loadCounts = new Map()) {

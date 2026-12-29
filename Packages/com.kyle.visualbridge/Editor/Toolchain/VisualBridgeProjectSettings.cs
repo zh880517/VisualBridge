@@ -19,7 +19,9 @@ namespace VisualBridge.Editor
         public const string DefaultReleaseRepository = "zh880517/VisualBridge";
         public const string DefaultAuthoringDirectory = "VisualBridgeAuthoring";
         public const string DefaultAuthoringProject = "VisualBridgeAuthoring/VisualBridge.vbproject";
-        public const string DefaultModuleOutputDirectory = "VisualBridgeExtensions/Modules";
+        public const string DefaultModuleOutputDirectory = "VisualBridgeExtensions/Generated/Modules";
+        public const string DefaultModuleSourceDirectory = "VisualBridgeExtensions/ModuleSources";
+        public const string DefaultModuleBuilderDirectory = "VisualBridgeExtensions/ModuleBuilder";
         public const string DefaultSdkOutputDirectory = "VisualBridgeExtensions/Sdk";
         public const string DefaultReleaseManifestUrl = "https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json";
 
@@ -37,6 +39,8 @@ namespace VisualBridge.Editor
         [SerializeField] private string sdkVersion = string.Empty;
         [SerializeField] private string sdkOutputDirectory = DefaultSdkOutputDirectory;
         [SerializeField] private string moduleOutputDirectory = DefaultModuleOutputDirectory;
+        [SerializeField] private string moduleSourceDirectory = DefaultModuleSourceDirectory;
+        [SerializeField] private string moduleBuilderDirectory = DefaultModuleBuilderDirectory;
         [SerializeField] private string gameConfigDirectory = DefaultAuthoringDirectory;
         [SerializeField] private string authoringProjectPath = DefaultAuthoringProject;
         [SerializeField] private string catalogDirectory = "VisualBridgeAuthoring/Catalog";
@@ -57,6 +61,8 @@ namespace VisualBridge.Editor
         public string SdkVersion { get { return sdkVersion; } set { sdkVersion = value ?? string.Empty; } }
         public string SdkOutputDirectory { get { return sdkOutputDirectory; } set { sdkOutputDirectory = value ?? string.Empty; } }
         public string ModuleOutputDirectory { get { return moduleOutputDirectory; } set { moduleOutputDirectory = value ?? string.Empty; } }
+        public string ModuleSourceDirectory { get { return moduleSourceDirectory; } set { moduleSourceDirectory = value ?? string.Empty; } }
+        public string ModuleBuilderDirectory { get { return moduleBuilderDirectory; } set { moduleBuilderDirectory = value ?? string.Empty; } }
         public string GameConfigDirectory { get { return gameConfigDirectory; } set { gameConfigDirectory = value ?? string.Empty; } }
         public string AuthoringProjectPath { get { return authoringProjectPath; } set { authoringProjectPath = value ?? string.Empty; } }
         public string CatalogDirectory { get { return catalogDirectory; } set { catalogDirectory = value ?? string.Empty; } }
@@ -85,6 +91,8 @@ namespace VisualBridge.Editor
             sdkVersion = string.Empty;
             sdkOutputDirectory = DefaultSdkOutputDirectory;
             moduleOutputDirectory = DefaultModuleOutputDirectory;
+            moduleSourceDirectory = DefaultModuleSourceDirectory;
+            moduleBuilderDirectory = DefaultModuleBuilderDirectory;
             gameConfigDirectory = DefaultAuthoringDirectory;
             authoringProjectPath = DefaultAuthoringProject;
             catalogDirectory = "VisualBridgeAuthoring/Catalog";
@@ -165,6 +173,8 @@ namespace VisualBridge.Editor
             var gameConfig = ResolveRequiredProjectPath(projectRoot, settings.GameConfigDirectory, "gameConfigDirectory", issues);
             var authoring = ResolveRequiredProjectPath(projectRoot, settings.AuthoringProjectPath, "authoringProjectPath", issues);
             var modules = ResolveRequiredProjectPath(projectRoot, settings.ModuleOutputDirectory, "moduleOutputDirectory", issues);
+            ResolveOptionalProjectPath(projectRoot, settings.ModuleSourceDirectory, "moduleSourceDirectory", issues);
+            ResolveOptionalProjectPath(projectRoot, settings.ModuleBuilderDirectory, "moduleBuilderDirectory", issues);
             ResolveOptionalProjectPath(projectRoot, settings.SdkOutputDirectory, "sdkOutputDirectory", issues);
             ResolveOptionalProjectPath(projectRoot, settings.CatalogDirectory, "catalogDirectory", issues);
             ResolveOptionalProjectPath(projectRoot, settings.CompileOutputDirectory, "compileOutputDirectory", issues);

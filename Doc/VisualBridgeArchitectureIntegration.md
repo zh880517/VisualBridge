@@ -164,7 +164,9 @@ VisualBridge/
 │     └─ Shared/
 │        ├─ Ui/
 │        └─ Form/
-├─ Products/Modules/
+├─ Products/ModuleSources/
+├─ Products/ModuleBuilder/
+├─ Products/Modules/              # 仓库测试和迁移基线
 ├─ Tools/
 │  ├─ DependencyPolicy/
 │  ├─ Documentation/
@@ -305,6 +307,7 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 - MCP 是 AI 进行受校验语义查询与写入的正式 API；普通文本可作为只读上下文，但直接改写不属于受支持流程，Table 载体必须始终经 MCP。
 - stdio MCP Server 由 AI Host 按会话启动。
 - Project Provider V2 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider、CLI 和 MCP V2 固定使用 Node.js `26.13.1`。MCP 运行 `Source/Hosts/CLI/dist/cli.js mcp`，CLI 导出运行 `Source/Hosts/CLI/dist/cli.js export`。
+- 内置 Graph、Entity、Structured 和 Table 模块与目标项目扩展都作为源码构建输入，由目标项目的 Module Builder 在构建期合成为每个 editor 的单一最终 `.vbmodule.js`。VS Code、MCP 和 CLI 只装载该最终 Bundle，运行时不编译 TypeScript，也不使用第二个同 editor Bundle 做 overlay。
 - 项目 `.ts` 不直接加载到 VS Code Extension Host。
 - 自定义 Webview TypeScript/TSX 仍需要构建为 JavaScript/CSS。
 - 内置 Graph Canvas 使用 React 与 React Flow；React Flow 的节点和连线数据由 Graph Document 派生，用户交互必须转换为 Graph Operation 后才能写入源文档。
@@ -326,7 +329,7 @@ Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File v2、Pro
 - Structured、Entity、Graph 与 Table 四域的 Unity offline Export/Compile 均已完成；派生产物仍是 Editor 内部格式（版本化但不公开），当前 JSON/CSV/XLSX Authoring 格式保持有效。
 - 跨网络（远程/设备）传输的错误码、诊断位置与生成契约；当前 Provider JSON-RPC V2、MCP V2 Operation、Editor Bridge 与 Runtime Bridge 的错误信封已经固定。
 - 可选 Provider SDK 的发布形态；当前 Provider 直接面向 [`ProjectProvider.md`](ProjectProvider.md) 与 JSON Schema，入口/Node/依赖策略已经固定。
-- 面向项目自定义 Webview 的公开 UI SDK、组件模型、隔离和热重载方式；内置编辑器私有共享 UI 已由 [`AuthoringEditorUi.md`](AuthoringEditorUi.md) 固定。
+- 面向项目自定义 Webview 的运行时公开 UI SDK、组件模型、隔离和热重载方式；内置编辑器私有共享 UI 已由 [`AuthoringEditorUi.md`](AuthoringEditorUi.md) 固定。目标项目模块的最小构建期扩展 API 已由 `DomainModuleExtension`/`composeDomainModule` 冻结，细粒度 Webview 扩展仍需单独冻结公开契约。
 - 公开 Unity Adapter 注册 API（Catalog Generator、Importer、Compiler、Debug Mapping）：已裁定不建立（决策 B，维持 per-domain batch 服务加 internal 共享层），重开条件见 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) §13.3。
 - WebSocket 消息、认证、配对和安全策略。
 - 多客户端控制、断线恢复和调试事件缓存策略。

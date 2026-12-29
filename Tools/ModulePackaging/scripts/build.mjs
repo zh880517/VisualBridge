@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,12 +6,27 @@ import { build } from "esbuild";
 
 const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.resolve(toolRoot, "..", "..");
-const outputIndex = process.argv.indexOf("--output");
-const outputDirectory = outputIndex >= 0
-  ? path.resolve(repositoryRoot, process.argv[outputIndex + 1] ?? (() => { throw new Error("--output requires a directory"); })())
-  : path.join(repositoryRoot, "Products", "Modules");
-const checkOnly = process.argv.includes("--check");
-const modules = ["graph", "entity", "structured", "table"];
+const toolPackage = JSON.parse(await readFile(path.join(toolRoot, "package.json"), "utf8"));
+const args = parseArgs(process.argv.slice(2));
+const sourceRoot = path.resolve(args.get("source-root") ?? repositoryRoot);
+const projectEntryRoot = path.join(sourceRoot, "entries");
+const externalEntryRoot = path.join(sourceRoot, "Tools", "ModulePackaging", "entries");
+const defaultEntryRoot = await isDirectory(projectEntryRoot)
+  ? projectEntryRoot
+  : await isDirectory(externalEntryRoot) ? externalEntryRoot : path.join(toolRoot, "entries");
+const entryRoot = path.resolve(args.get("entry-root") ?? defaultEntryRoot);
+const outputDirectory = path.resolve(args.get("output") ?? path.join(repositoryRoot, "Products", "Modules"));
+const manifestPath = path.resolve(args.get("manifest") ?? path.join(outputDirectory, "module-build-manifest.json"));
+const modules = (args.get("modules") ?? "graph,entity,structured,table").split(",").map(value => value.trim()).filter(Boolean);
+const checkOnly = args.has("check");
+const cleanOnly = args.has("clean");
+const distribute = !args.has("no-distribute") && sourceRoot === repositoryRoot && entryRoot === path.join(toolRoot, "entries");
+
+if (cleanOnly) {
+  await cleanOutput(outputDirectory, modules, manifestPath);
+  console.log(`[module-builder] cleaned ${path.relative(repositoryRoot, outputDirectory) || "."}`);
+  process.exit(0);
+}
 
 await mkdir(outputDirectory, { recursive: true });
 const temporaryDirectory = path.join(toolRoot, ".tmp");
@@ -21,52 +36,127 @@ await mkdir(temporaryDirectory, { recursive: true });
 try {
   const built = [];
   for (const editor of modules) {
+    const entry = path.join(entryRoot, `${editor}.ts`);
+    await assertFile(entry, `Module entry is missing: ${entry}`);
     const outfile = path.join(temporaryDirectory, `${editor}.vbmodule.js`);
     await build({
-      entryPoints: [path.join(toolRoot, "entries", `${editor}.ts`)],
-      absWorkingDir: repositoryRoot,
-      bundle: true,
-      format: "cjs",
-      platform: "node",
-      target: "es2022",
-      outfile,
-      sourcemap: false,
-      legalComments: "none",
-      logLevel: "silent",
+      entryPoints: [entry], absWorkingDir: sourceRoot, bundle: true, format: "cjs", platform: "node",
+      target: "es2022", outfile, sourcemap: false, legalComments: "none", logLevel: "silent",
+      plugins: [createSourcePackagePlugin(sourceRoot)],
     });
     const bytes = await readFile(outfile);
-    built.push({ editor, outfile, hash: crypto.createHash("sha256").update(bytes).digest("hex"), bytes });
+    built.push({ editor, entry: normalizeRelative(entryRoot, entry), output: `${editor}.vbmodule.js`, outfile, sha256: sha256(bytes), bytes });
   }
-
-  const expected = new Set(modules.map((editor) => `${editor}.vbmodule.js`));
-  const existing = new Set((await readdir(outputDirectory)).filter((file) => file.endsWith(".vbmodule.js")));
+  const manifest = createManifest({ sourceRoot, entryRoot, outputDirectory, modules: built, args, toolPackage });
   if (checkOnly) {
-    for (const file of expected) {
-      if (!existing.has(file)) throw new Error(`Missing V2 module bundle '${path.relative(repositoryRoot, path.join(outputDirectory, file))}'.`);
-      const actual = await readFile(path.join(outputDirectory, file));
-      const expectedBytes = built.find((entry) => `${entry.editor}.vbmodule.js` === file).bytes;
-      if (!actual.equals(expectedBytes)) throw new Error(`V2 module bundle drift '${file}'.`);
-    }
-    for (const file of existing) if (!expected.has(file)) throw new Error(`Unexpected V2 module bundle '${file}'.`);
-    console.log(`[module-packaging-v2] ${built.length} bundles match`);
+    await checkOutputs(outputDirectory, built, manifestPath, manifest);
+    console.log(`[module-builder] ${built.length} bundles and manifest match`);
   } else {
-    for (const entry of built) await cp(entry.outfile, path.join(outputDirectory, `${entry.editor}.vbmodule.js`));
-    for (const file of existing) if (!expected.has(file)) await rm(path.join(outputDirectory, file), { force: true });
-    if (outputIndex < 0 && !process.argv.includes("--no-distribute")) {
-      const fixtures = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures");
-      const names = (await readdir(fixtures)).filter(name => name.endsWith("SemanticProject"));
-      for (const project of [path.join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring"), ...names.map(name => path.join(fixtures, name))]) {
-        const marker = JSON.parse(await readFile(path.join(project, "VisualBridge.vbproject"), "utf8"));
-        for (const entry of built) {
-          const relative = "Modules/" + entry.editor + ".vbmodule.js";
-          if (marker.externRoot !== "." || !marker.modules.some(item => item.id === "visualbridge." + entry.editor && item.entry === relative)) continue;
-          await mkdir(path.join(project, "Modules"), {recursive:true});
-          await cp(entry.outfile, path.join(project, relative));
-        }
-      }
-    }
-    console.log(`[module-packaging-v2] wrote ${built.length} bundles -> ${path.relative(repositoryRoot, outputDirectory)}`);
+    for (const entry of built) await cp(entry.outfile, path.join(outputDirectory, entry.output));
+    await removeUnexpectedBundles(outputDirectory, new Set(built.map(entry => entry.output)));
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+    if (distribute) await distributeBundles(built);
+    console.log(`[module-builder] wrote ${built.length} bundles -> ${path.relative(repositoryRoot, outputDirectory) || outputDirectory}`);
   }
 } finally {
   await rm(temporaryDirectory, { recursive: true, force: true });
+}
+
+function parseArgs(values) {
+  const result = new Map();
+  for (let index = 0; index < values.length; index += 1) {
+    const flag = values[index];
+    if (!flag?.startsWith("--")) throw new Error(`Unknown argument '${flag ?? "<missing>"}'.`);
+    if (["check", "clean", "no-distribute"].includes(flag.slice(2))) { result.set(flag.slice(2), true); continue; }
+    const value = values[++index];
+    if (value === undefined || value.startsWith("--")) throw new Error(`Expected a value after '${flag}'.`);
+    result.set(flag.slice(2), value);
+  }
+  return result;
+}
+
+function createSourcePackagePlugin(root) {
+  const packages = new Map([
+    ["@visualbridge/contracts-v2", ["Source", "Contracts"]],
+    ["@visualbridge/kernel-v2", ["Source", "Kernel"]],
+    ["@visualbridge/domain-v2", ["Source", "Domain"]],
+    ["@visualbridge/ui-v2", ["Source", "UI"]],
+    ["@visualbridge/form-module-v2", ["Source", "Modules", "Shared", "Form"]],
+    ["@visualbridge/graph-module-v2", ["Source", "Modules", "Graph"]],
+    ["@visualbridge/entity-module-v2", ["Source", "Modules", "Entity"]],
+    ["@visualbridge/structured-module-v2", ["Source", "Modules", "Structured"]],
+    ["@visualbridge/table-module-v2", ["Source", "Modules", "Table"]],
+  ]);
+  return {
+    name: "visualbridge-source-packages",
+    setup(buildApi) {
+      for (const [name, parts] of packages) {
+        buildApi.onResolve({ filter: new RegExp(`^${name.replaceAll("/", "\\/")}(?:/(.*))?$`) }, args => {
+          const suffix = args.path.slice(name.length).replace(/^\//u, "");
+          const packageRoot = path.join(root, ...parts);
+          if (suffix.length === 0) return { path: path.join(packageRoot, "src", "index.ts") };
+          if (suffix.startsWith("Schema/")) return { path: path.join(packageRoot, suffix) };
+          const candidate = path.join(packageRoot, suffix);
+          return { path: candidate };
+        });
+      }
+    },
+  };
+}
+
+function createManifest({ sourceRoot: root, entryRoot: entries, outputDirectory: output, modules: built, args: options, toolPackage: packageManifest }) {
+  return {
+    formatVersion: 1, builderVersion: packageManifest.version, moduleApiVersion: 2,
+    sdkVersion: options.get("sdk-version") ?? null, protocolVersion: options.get("protocol-version") ?? null,
+    sourceRoot: ".", entryRoot: normalizeRelative(root, entries), outputRoot: normalizeRelative(root, output),
+    modules: built.map(entry => ({ editor: entry.editor, entry: entry.entry, output: entry.output, sha256: `sha256:${entry.sha256}` })),
+  };
+}
+
+async function checkOutputs(output, built, manifestFile, expectedManifest) {
+  for (const entry of built) {
+    const file = path.join(output, entry.output);
+    const actual = await readFile(file).catch(() => undefined);
+    if (actual === undefined) throw new Error(`Missing module bundle '${file}'.`);
+    if (!actual.equals(entry.bytes)) throw new Error(`Module bundle drift '${file}'.`);
+  }
+  const actualManifest = await readFile(manifestFile, "utf8").catch(() => undefined);
+  if (actualManifest === undefined || actualManifest !== JSON.stringify(expectedManifest, null, 2) + "\n") throw new Error(`Module build manifest drift '${manifestFile}'.`);
+  const existing = new Set((await readdir(output)).filter(file => file.endsWith(".vbmodule.js")));
+  for (const file of existing) if (!built.some(entry => entry.output === file)) throw new Error(`Unexpected module bundle '${path.join(output, file)}'.`);
+}
+
+async function removeUnexpectedBundles(output, expected) {
+  for (const file of await readdir(output)) if (file.endsWith(".vbmodule.js") && !expected.has(file)) await rm(path.join(output, file), { force: true });
+}
+
+async function cleanOutput(output, editors, manifestFile) {
+  for (const editor of editors) await rm(path.join(output, `${editor}.vbmodule.js`), { force: true });
+  await rm(manifestFile, { force: true });
+}
+
+async function distributeBundles(built) {
+  const fixtures = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures");
+  const names = (await readdir(fixtures)).filter(name => name.endsWith("SemanticProject"));
+  for (const project of [path.join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring"), ...names.map(name => path.join(fixtures, name))]) {
+    const marker = JSON.parse(await readFile(path.join(project, "VisualBridge.vbproject"), "utf8"));
+    for (const entry of built) {
+      const relative = "Modules/" + entry.output;
+      if (marker.externRoot !== "." || !marker.modules.some(item => item.id === "visualbridge." + entry.editor && item.entry === relative)) continue;
+      await mkdir(path.join(project, "Modules"), { recursive: true });
+      await cp(entry.outfile, path.join(project, relative));
+    }
+  }
+}
+
+function normalizeRelative(root, value) { return path.relative(root, value).replaceAll(path.sep, "/") || "."; }
+function sha256(bytes) { return crypto.createHash("sha256").update(bytes).digest("hex"); }
+
+async function assertFile(file, message) {
+  try { const entry = await stat(file); if (!entry.isFile()) throw new Error(message); }
+  catch { throw new Error(message); }
+}
+
+async function isDirectory(directory) {
+  try { return (await stat(directory)).isDirectory(); } catch { return false; }
 }

@@ -146,10 +146,16 @@ export const createTableDocumentType = (typeId: string): DocumentType<TableDocum
   return { id: parsed.value, editor: "table", codec: tableDocumentCodec, operations: { apply: ({ document, operation }) => applyTableOperation(document, operation) } };
 };
 
-import type { DomainModule } from "@visualbridge/domain-v2";
+import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain-v2";
 
-export const tableModule: DomainModule = {
+const baseTableModule: DomainModule = {
   manifest: { id: "visualbridge.table", editor: "table", apiVersion: 2 },
   createDocumentType: (documentTypeId) => createTableDocumentType(documentTypeId),
 };
+
+export function createTableModule(extensions: readonly DomainModuleExtension[] = []): DomainModule {
+  return composeDomainModule(baseTableModule, extensions);
+}
+
+export const tableModule: DomainModule = createTableModule();
 export * from "./editor.js";

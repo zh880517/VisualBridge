@@ -16,7 +16,52 @@ export interface ModuleManifest {
 
 export interface DomainModule {
   readonly manifest: ModuleManifest;
-  readonly createDocumentType: (documentTypeId: string) => DocumentType<any, any>;
+  readonly createDocumentType: (documentTypeId: string, catalogs?: readonly unknown[]) => DocumentType<any, any>;
+}
+
+/**
+ * 目标项目在构建期应用的模块扩展。
+ *
+ * 扩展只针对一个稳定 editor，并通过返回新的模块包装公开模块契约。
+ * 运行时仍只装载组合后的单一模块 owner，不能通过第二个 bundle 做 overlay。
+ */
+export interface DomainModuleExtension {
+  readonly id: string;
+  readonly editor: ModuleEditor;
+  readonly apply: (module: DomainModule) => DomainModule;
+}
+
+function compareExtensionId(left: DomainModuleExtension, right: DomainModuleExtension): number {
+  return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+}
+
+function validateComposedModule(base: DomainModule, extension: DomainModuleExtension, module: DomainModule): void {
+  if (module === null || typeof module !== "object" || typeof module.createDocumentType !== "function") {
+    throw new Error(`Module extension '${extension.id}' returned an invalid module`);
+  }
+  if (module.manifest.id !== base.manifest.id || module.manifest.editor !== base.manifest.editor || module.manifest.apiVersion !== base.manifest.apiVersion) {
+    throw new Error(`Module extension '${extension.id}' changed the module manifest`);
+  }
+}
+
+/**
+ * 在构建期按稳定 ID 合成模块扩展。
+ *
+ * 排序和重复检查在这里完成，保证相同源码输入不会依赖文件系统枚举顺序。
+ */
+export function composeDomainModule(base: DomainModule, extensions: readonly DomainModuleExtension[] = []): DomainModule {
+  const seen = new Set<string>();
+  const ordered = [...extensions].sort(compareExtensionId);
+  let composed = base;
+  for (const extension of ordered) {
+    if (extension.id.length === 0 || seen.has(extension.id)) throw new Error(`Module extension id '${extension.id}' is duplicated or empty`);
+    if (extension.editor !== base.manifest.editor) throw new Error(`Module extension '${extension.id}' targets '${extension.editor}', expected '${base.manifest.editor}'`);
+    seen.add(extension.id);
+    const next = extension.apply(composed);
+    validateComposedModule(base, extension, next);
+    composed = next;
+  }
+  return composed;
 }
 
 export class ModuleRegistry {

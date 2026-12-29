@@ -33,6 +33,7 @@
 - [VS Code Host](VSCodeHost.md)：激活、Project Registry、Custom Editor 路由、Webview epoch、保存/冲突、诊断、Trust，以及 Bridge 与调试注册的激活期接线。
 - [工程模块隔离验收](ProjectModuleIsolation.md) 记录了双工程、跨宿主、版本切换与独立领域的回归结果和限制。
 - [模块系统](ModuleSystem.md)：领域模块的 bundle 形态、Project 声明、授权与装载、构建与 SDK 升级、故障定位与 `module.*` 错误码表。
+- [目标项目模块编译架构](TargetProjectModuleBuildArchitecture.md)：内置模块源码、Module SDK、可交付 Builder、构建期项目扩展、最终 Bundle，以及 VS Code/MCP/Unity 的交付边界。
 - [调试架构](DebugArchitecture.md)：接口式调试契约、生成器、消息格式、宿主消费层、录制与回看边界、扩展方式，以及累积的已知限制与取舍。
 - [Form Field Editor](FormFieldEditor.md)：跨 Graph、Entity、Structured、Table 的共享字段语义、React 控件、Reference Bridge 和提交边界。
 - [Authoring 编辑器共享 UI](AuthoringEditorUi.md)：内置 Webview 的主题 Token、公共 Shell/布局/图标、属性密度、Graph 与属性面板视觉边界。

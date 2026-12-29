@@ -4,7 +4,7 @@ import { validateFields } from "../../../Source/Modules/Shared/Form/dist/index.j
 import { createEntityDocumentType } from "../../../Source/Modules/Entity/dist/index.js";
 import { createStructuredDocumentType } from "../../../Source/Modules/Structured/dist/index.js";
 import { createTableDocumentType, encodeTableCsv } from "../../../Source/Modules/Table/dist/index.js";
-import { graphModule } from "../../../Source/Modules/Graph/dist/index.js";
+import { createGraphModule, graphModule } from "../../../Source/Modules/Graph/dist/index.js";
 import { entityModule } from "../../../Source/Modules/Entity/dist/index.js";
 import { structuredModule } from "../../../Source/Modules/Structured/dist/index.js";
 import { tableModule } from "../../../Source/Modules/Table/dist/index.js";
@@ -71,6 +71,35 @@ test("V2 module exports have stable manifests and registry lookup", () => {
   ]);
   assert.equal(registry.get("graph").manifest.apiVersion, 2);
   assert.throws(() => registry.register(graphModule), /frozen/);
+});
+
+test("module extensions compose deterministically into one editor owner", () => {
+  const calls: string[] = [];
+  const composed = createGraphModule([
+    {
+      id: "z-last",
+      editor: "graph",
+      apply: (base) => ({ ...base, createDocumentType: (documentTypeId) => { calls.push("z-last"); return base.createDocumentType(documentTypeId); } }),
+    },
+    {
+      id: "a-first",
+      editor: "graph",
+      apply: (base) => ({ ...base, createDocumentType: (documentTypeId) => { calls.push("a-first"); return base.createDocumentType(documentTypeId); } }),
+    },
+  ]);
+  composed.createDocumentType("example.graph");
+  assert.deepEqual(calls, ["z-last", "a-first"]);
+  assert.equal(composed.manifest.id, "visualbridge.graph");
+  assert.equal(composed.manifest.editor, "graph");
+});
+
+test("module extensions reject editor conflicts and manifest replacement", () => {
+  assert.throws(() => createGraphModule([{ id: "entity-extension", editor: "entity", apply: (base) => base }]), /expected 'graph'/);
+  assert.throws(() => createGraphModule([{ id: "bad-manifest", editor: "graph", apply: (base) => ({ ...base, manifest: { ...base.manifest, id: "other" } }) }]), /changed the module manifest/);
+  assert.throws(() => createGraphModule([
+    { id: "same-extension", editor: "graph", apply: (base) => base },
+    { id: "same-extension", editor: "graph", apply: (base) => base },
+  ]), /duplicated or empty/);
 });
 
 test("formal authoring documents decode without dropping owned data", () => {

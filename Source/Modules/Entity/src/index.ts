@@ -129,9 +129,15 @@ export const createEntityDocumentType = (typeId: string): DocumentType<EntityDoc
 export type EntityFieldCatalog = ReadonlyMap<StableId, readonly FieldDefinition[]>;
 export * from "./editor.js";
 
-import type { DomainModule } from "@visualbridge/domain-v2";
+import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain-v2";
 
-export const entityModule: DomainModule = {
+const baseEntityModule: DomainModule = {
   manifest: { id: "visualbridge.entity", editor: "entity", apiVersion: 2 },
-  createDocumentType: (documentTypeId) => entityAuthoring(documentTypeId, []),
+  createDocumentType: (documentTypeId, catalogs = []) => entityAuthoring(documentTypeId, catalogs as Parameters<typeof entityAuthoring>[1]),
 };
+
+export function createEntityModule(extensions: readonly DomainModuleExtension[] = []): DomainModule {
+  return composeDomainModule(baseEntityModule, extensions);
+}
+
+export const entityModule: DomainModule = createEntityModule();

@@ -65,9 +65,15 @@ export const createStructuredDocumentType = (typeId: string): DocumentType<Struc
 export type StructuredFieldCatalog = readonly FieldDefinition[];
 export * from "./editor.js";
 
-import type { DomainModule } from "@visualbridge/domain-v2";
+import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain-v2";
 
-export const structuredModule: DomainModule = {
+const baseStructuredModule: DomainModule = {
   manifest: { id: "visualbridge.structured", editor: "structured", apiVersion: 2 },
-  createDocumentType: (documentTypeId) => structuredAuthoring(documentTypeId, []),
+  createDocumentType: (documentTypeId, catalogs = []) => structuredAuthoring(documentTypeId, catalogs as Parameters<typeof structuredAuthoring>[1]),
 };
+
+export function createStructuredModule(extensions: readonly DomainModuleExtension[] = []): DomainModule {
+  return composeDomainModule(baseStructuredModule, extensions);
+}
+
+export const structuredModule: DomainModule = createStructuredModule();

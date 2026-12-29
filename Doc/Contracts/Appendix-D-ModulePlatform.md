@@ -74,6 +74,12 @@ module.exports = {
 - 错误码：`module.invalidPath` / `module.entryAlias` / `module.notFound` / `module.hashMismatch` / `module.loadFailed` / `module.manifestInvalid` / `module.idMismatch` / `module.apiVersionMismatch` / `module.activateFailed` / `module.registrationInvalid` / `module.editorConflict` / `module.referenceKindConflict` / `module.optionsInvalid` / `module.untrusted` / `module.disabled` / `module.callFailed`。
 - `apiVersion` 必须等于 `MODULE_API_VERSION`（当前 1），不兼容时停用且不调用 `activate`。`version` 由模块提供，仅用于展示。`sdkVersion` 由 `buildModule` 写入，等于构建工具的 `MODULE_SDK_VERSION`。与宿主 SDK 不同产生 `module.sdkVersionMismatch` 警告，旧包未声明该字段时正常加载。
 
+### D.2.1 目标项目构建输入
+
+目标项目使用内置模块时，Graph、Entity、Structured、Table 与 Shared UI/Form 的源码作为目标项目构建输入。目标项目使用版本化 Module SDK 和可独立运行的 Module Builder，在构建期将内置实现与项目扩展合成为最终 Bundle。运行时仍只加载本节定义的单个 `.vbmodule.js`，不读取 TypeScript 源码，不由 ModuleLoader 编译，也不通过第二个同 `editor` Bundle 做 overlay。
+
+仓库内生成的 `Products/Modules/*.vbmodule.js` 可以作为测试和迁移基线。目标项目的规范运行时输入是自己的构建输出，Project File 的 `modules[].entry` 和可选 `hash` 必须指向该输出。最终 Bundle 的 manifest、`apiVersion`、外部依赖限制、SHA-256 校验和释放语义保持本节不变。
+
 ## D.3 注册契约
 
 ```ts

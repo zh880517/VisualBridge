@@ -2,13 +2,10 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { DocumentRuntime, ProjectCatalog } from "@visualbridge/application-v2";
 import { DocumentTypeRegistry, PROJECT_FILE_NAME, type ProjectDefinition } from "@visualbridge/domain-v2";
-import { graphAuthoring } from "@visualbridge/graph-module-v2";
-import { entityAuthoring } from "@visualbridge/entity-module-v2";
-import { structuredAuthoring } from "@visualbridge/structured-module-v2";
-import { createTableDocumentType } from "@visualbridge/table-module-v2";
+import type { DomainModule, DocumentType } from "@visualbridge/domain-v2";
 import { isWorkbook, openTableSources, createTableBytes, tableSettings, partitionMember, resolveRows, type SemanticTable } from "@visualbridge/table-module-v2/workspace";
 import { parseCatalog, type SemanticIssue } from "@visualbridge/form-module-v2";
-import { FileDocumentStore, parseProjectFile, projectFilePath, projectEntry, sourcePath } from "@visualbridge/adapters-v2";
+import { FileDocumentStore, loadV2ModuleBundle, parseProjectFile, projectFilePath, projectEntry, sourcePath } from "@visualbridge/adapters-v2";
 
 export interface FileProjectRuntimeOptions {
   readonly projectRoot: string;
@@ -30,7 +27,7 @@ export class FileProjectRuntime implements DocumentRuntime {
   private readonly policies = new Map<string, AuthoringPolicy>();
   private readonly tables = new Map<string, TableSettings>();
 
-  private constructor(public readonly project: ProjectDefinition, public readonly projectRoot: string) {
+  private constructor(public readonly project: ProjectDefinition, public readonly projectRoot: string, private readonly modules: ReadonlyMap<string, DomainModule>) {
     this.reader = this.writer = new FileDocumentStore(new Map([[project.projectId, projectRoot]]));
     this.projects = { get: (projectId) => {
       if (projectId !== project.projectId) throw new Error("未登记项目 " + projectId);
@@ -43,7 +40,8 @@ export class FileProjectRuntime implements DocumentRuntime {
     const projectPath = await projectFilePath(root, options.projectFileName ?? PROJECT_FILE_NAME);
     const parsed = parseProjectFile(await readFile(projectPath, "utf8"));
     if (!parsed.success) throw new Error(parsed.issues.map((issue) => issue.path + " " + issue.message).join("\n"));
-    const runtime = new FileProjectRuntime(parsed.value, root);
+    const modules = await loadProjectModules(root, parsed.value);
+    const runtime = new FileProjectRuntime(parsed.value, root, modules);
     await runtime.bindCatalogs();
     runtime.types.freeze();
     return runtime;
@@ -54,16 +52,18 @@ export class FileProjectRuntime implements DocumentRuntime {
     for (const { id, editor, catalogs } of this.project.documentTypes) {
       if (!["graph", "entity", "structured", "table"].includes(editor)) continue;
       const texts = await Promise.all(catalogs.map(async (file) => readFile(await projectFilePath(this.projectRoot, file), "utf8")));
+      const module = this.modules.get(editor);
+      if (module === undefined) throw new Error(`工程未提供 editor '${editor}' 的最终模块 Bundle`);
+      const parsedCatalogs = texts.map((text) => parseCatalog(editor as "graph" | "entity" | "structured" | "table", text));
       if (editor === "table") {
-        this.tables.set(id, tableSettings(texts.map((text) => parseCatalog("table", text)), id, layout));
-        this.types.register(createTableDocumentType(id));
+        this.tables.set(id, tableSettings(parsedCatalogs as Parameters<typeof tableSettings>[0], id, layout));
+        this.types.register(module.createDocumentType(id, parsedCatalogs) as DocumentType<unknown, unknown>);
         continue;
       }
-      const policy = editor === "graph" ? graphAuthoring(id, texts.map((text) => parseCatalog("graph", text)))
-        : editor === "entity" ? entityAuthoring(id, texts.map((text) => parseCatalog("entity", text)))
-        : structuredAuthoring(id, texts.map((text) => parseCatalog("structured", text)));
+      const policy = module.createDocumentType(id, parsedCatalogs) as unknown as AuthoringPolicy & DocumentType<unknown, unknown>;
+      if (typeof policy.validate !== "function" || typeof policy.create !== "function") throw new Error(`模块 '${module.manifest.id}' 未提供 editor '${editor}' 的 Authoring policy`);
       this.policies.set(id, policy);
-      this.types.register(policy as import("@visualbridge/domain-v2").DocumentType<unknown, unknown>);
+      this.types.register(policy);
     }
   }
 
@@ -115,3 +115,18 @@ export class FileProjectRuntime implements DocumentRuntime {
 }
 
 export const openFileProjectRuntime = FileProjectRuntime.open;
+
+async function loadProjectModules(projectRoot: string, project: ProjectDefinition): Promise<ReadonlyMap<string, DomainModule>> {
+  const externRoot = path.resolve(projectRoot, project.externRoot);
+  const modules = new Map<string, DomainModule>();
+  for (const definition of project.modules) {
+    const bundle = await projectFilePath(externRoot, definition.entry);
+    const relative = path.relative(externRoot, bundle);
+    if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error(`模块入口越出 externRoot: ${definition.entry}`);
+    const module = await loadV2ModuleBundle(bundle, definition.hash);
+    if (module.manifest.id !== definition.id) throw new Error(`模块清单 ID 不匹配: ${definition.id}`);
+    if (modules.has(module.manifest.editor)) throw new Error(`模块 editor 冲突: ${module.manifest.editor}`);
+    modules.set(module.manifest.editor, module);
+  }
+  return modules;
+}

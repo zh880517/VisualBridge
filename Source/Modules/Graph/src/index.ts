@@ -5,12 +5,18 @@ export * from "./model.js";
 export * from "./operations.js";
 export * from "./editor.js";
 
-import type { DomainModule } from "@visualbridge/domain-v2";
+import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain-v2";
 
-export const graphModule: DomainModule = {
+const baseGraphModule: DomainModule = {
   manifest: { id: "visualbridge.graph", editor: "graph", apiVersion: 2 },
-  createDocumentType: (documentTypeId) => graphAuthoring(documentTypeId, []),
+  createDocumentType: (documentTypeId, catalogs = []) => graphAuthoring(documentTypeId, catalogs as Parameters<typeof graphAuthoring>[1]),
 };
+
+export function createGraphModule(extensions: readonly DomainModuleExtension[] = []): DomainModule {
+  return composeDomainModule(baseGraphModule, extensions);
+}
+
+export const graphModule: DomainModule = createGraphModule();
 
 import { parseDocumentTypeId } from "@visualbridge/kernel-v2";
 import type { DocumentType } from "@visualbridge/domain-v2";

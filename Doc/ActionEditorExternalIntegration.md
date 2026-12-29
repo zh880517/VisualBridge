@@ -130,11 +130,11 @@ VisualBridge 当前不需要面向外部市场发布 VS Code 扩展。VSIX 通�
 
 首次安装需要一个可交付的 bootstrap 成品。后续更新可以由已安装的扩展工具准备新版本，并在 VS Code 重启时完成替换。VSIX 可以作为 Release 内部资产保留，不需要发布到 Marketplace。目标项目只提交 `VisualBridge.vbproject`、Catalog、Authoring 文档和项目开发配置目录。
 
-正式使用不依赖开发机上的 `D:/GitHub/VisualBridge` 绝对路径。ActionEditor 可以引用固定的 Unity 包成品目录或归档，VS Code 插件使用 GitHub Release 获取 VSIX，Project File 使用 `externRoot` 引用固定的模块成品目录。
+正式使用不依赖开发机上的 `D:/GitHub/VisualBridge` 绝对路径。ActionEditor 可以引用固定的 Unity 包成品目录或归档，VS Code 插件使用 GitHub Release 获取 VSIX，目标项目先用源码包与 Builder 生成模块 bundle，再由 Project File 的 `externRoot` 引用该生成目录。
 
 ## 6. VisualBridge 开发仓库的源码与成品
 
-VisualBridge 开发仓库同时保存源码和两类模块产品。源码用于扩展工具开发，VS Code 运行时只消费编译后的扩展和模块 bundle。
+VisualBridge 开发仓库同时保存源码依赖、构建工具和运行时产品。目标项目在自己的 Node 工具链中编译内置模块源码与项目扩展，VS Code 运行时只消费目标项目生成的最终模块 bundle。
 
 | 逻辑层 | 当前目录 | 作用 |
 | --- | --- | --- |
@@ -145,7 +145,8 @@ VisualBridge 开发仓库同时保存源码和两类模块产品。源码用于�
 | 源码 | `Source/Hosts/CLI`、`Source/Adapters` | MCP 和 Node 宿主源码 |
 | Unity 源码包 | `Packages/com.kyle.visualbridge` | Unity C# Runtime 和 Editor |
 | 成品 | `Products/SDK/Module/*.tgz`、`Products/SDK/MCP/*.tgz` | 模块作者和 MCP 集成使用的独立 SDK 产品 |
-| 成品 | 测试工程 `Modules/*.vbmodule.js` | 内置领域模块 bundle 产品 |
+| 成品 | `Products/ModuleSources`、`Products/ModuleBuilder` | 目标项目编译所需的内置模块源码包和构建工具 |
+| 测试基线 | 测试工程 `Modules/*.vbmodule.js` | 仓库测试和迁移验证用的模块 bundle，不是目标项目默认输入 |
 | 成品 | `Source/Hosts/Composition/dist` | Project Editor Webview 成品 |
 | 成品 | `Source/Hosts/VSCode/dist` | VS Code 扩展 Host bundle 和资源 |
 | 成品 | `Products/.staging/VSCode/*.vsix` | 内部安装载荷，不发布到公共市场 |
@@ -155,27 +156,31 @@ VisualBridge 开发仓库同时保存源码和两类模块产品。源码用于�
 仓库产品目录固定为以下形态。
 
 ```text
-VisualBridge/`r`n├── Source/Domain/`r`n├── Source/`r`n├── Source/Modules/`r`n│   └── Sdk/
-├── Source/Contracts/
+VisualBridge/
+├── Source/
+│   ├── Contracts/
+│   ├── Domain/
+│   └── Modules/                 # 内置模块源码
+├── SDK/
+│   ├── Module/
+│   └── MCP/
 ├── Tools/
+│   └── ModulePackaging/         # Module Builder 源码
 ├── Products/
-│   ├── VisualBridge/
-│   │   ├── Sdk/
-│   │   └── Modules/
-│   ├── VSCodeExtension/
-│   ├── Source/Contracts/
-│   └── UnityPackages/
+│   ├── SDK/
+│   ├── ModuleSources/
+│   └── ModuleBuilder/
 └── Packages/
     └── com.kyle.visualbridge/
 ```
 
-Release 工作流把两个 SDK 归档、四个 `Modules/*.vbmodule.js`、VSIX 和 Unity UPM 包复制到 `Products/Release/<version>`，并生成带 SHA-256 的 `visualbridge-release.json`。Unity 工具链按清单安装 `Products/SDK` 和 `Products/Modules`。
+Release 工作流把两个 SDK、内置模块源码包、Module Builder、VSIX 和 Unity UPM 包复制到 `Products/Release/<version>`，并生成带 SHA-256 的 `visualbridge-release.json`。Unity 工具链按清单安装源码包与 Builder，再在目标项目中生成最终模块 bundle。四域 bundle 可以保留为仓库测试基线，不作为目标项目的规范安装输入。
 
-VS Code 侧的模块加载器使用 Project File 的 `externRoot` 指向的 `Modules/*.vbmodule.js`，不加载 `Modules/*/src` 中的 TypeScript。
+VS Code 侧的模块加载器使用 Project File 的 `externRoot` 指向目标项目生成的 `Modules/*.vbmodule.js`，不加载源码包中的 TypeScript。MCP 和 CLI 使用同一份最终 bundle。
 
-Node 只用于开发者修改 TypeScript、重新生成协议、构建模块 bundle、构建扩展 bundle 和制作新的产品包。
+Node 由开发者或目标项目构建流程用于修改 TypeScript、生成协议、编译内置模块与项目扩展、构建最终 bundle 和制作产品包。VS Code、MCP 和 Unity 运行时不编译 TypeScript。
 
-ActionEditor 的正式链接也应指向 VisualBridge 的 Unity 成品包目录或归档。开发者进行本地联调时，才把 Unity 链接切换到 Unity C# 源码包，并在 VisualBridge 工作区使用 Node 重新生成 VS Code 成品。
+ActionEditor 的正式链接也应指向 VisualBridge 的 Unity 成品包目录或归档。开发者进行本地联调时，才把 Unity 链接切换到 Unity C# 源码包，并在目标项目工具目录使用 Node 重新生成模块和 VS Code 所需成品。
 
 ## 7. MCP 的额外边界
 
@@ -313,21 +318,14 @@ ActionEditor 的专属 VisualBridge 扩展应由 ActionEditor 自己持有源码
 
 ```text
 ActionEditor/
-├── Tools/
-│   └── Products/Modules/
-│       ├── package.json
-│       ├── package-lock.json
-│       ├── src/
-│       │   ├── index.ts
-│       │   ├── catalog/
-│       │   ├── editors/
-│       │   └── debug/
-│       ├── test/
-│       └── tsconfig.json
-├── Products/Modules/
-│   ├── Sdk/
-│   └── Modules/
-│           └── action-editor.vbmodule.js
+├── Tools/VisualBridgeModules/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── sources/
+│   │   ├── builtin/              # 内置模块源码包
+│   │   └── extensions/           # ActionEditor 项目扩展源码
+│   ├── build-manifest.json
+│   └── generated/Modules/        # Builder 输出的最终 bundle
 └── Packages/
     └── com.kyle.action-integrations/
         ├── Runtime/
@@ -337,11 +335,11 @@ ActionEditor/
 
 三部分职责分别是：
 
-- `Source/Modules` 保存 ActionEditor 专属 TypeScript 源码
-- `Products/Modules` 保存构建后由 VS Code 插件加载的 `.vbmodule.js`
+- `Tools/VisualBridgeModules/sources` 保存内置模块源码依赖和 ActionEditor 专属 TypeScript 扩展源码
+- `Tools/VisualBridgeModules/generated/Modules` 保存由目标项目 Builder 编译后、由 VS Code 和 MCP 加载的 `.vbmodule.js`
 - `com.kyle.action-integrations` 保存需要访问 Unity API、Action Framework 或 VisualBridge C# API 的适配代码
 
-ActionEditor 扩展不应复制 `Products/SDK` 源码，也不应把 TypeScript SDK 放进 Unity Package。
+ActionEditor 扩展不应复制 VisualBridge monorepo 或 `node_modules`，也不应把 TypeScript SDK 放进 Unity Package。它应通过版本化源码包、Module SDK 和 Module Builder 编译目标项目自己的最终 bundle。
 
 ### SDK 的两种引用模式
 
@@ -395,11 +393,11 @@ ActionEditor 扩展不应复制 `Products/SDK` 源码，也不应把 TypeScript 
 
 ### 更新同步流程
 
-1. VisualBridge 先发布或生成新的 `Products/SDK/Module` 或 `Products/SDK/MCP` 成品
-2. ActionEditor 更新 SDK 归档路径和锁文件
-3. ActionEditor 扩展执行 TypeScript 类型检查和单元测试
-4. 扩展重新生成 `action-editor.vbmodule.js`
-5. VS Code 插件加载新的模块 bundle
+1. VisualBridge 先发布或生成新的 SDK、内置模块源码包和 Module Builder
+2. ActionEditor 更新源码包、Builder 版本和锁文件
+3. ActionEditor 编译内置模块源码与项目扩展，并执行类型检查和单元测试
+4. Builder 生成带构建摘要和 SHA-256 的目标项目最终 bundle
+5. VS Code、MCP 和 CLI 加载同一份生成 bundle
 6. Unity 侧只在 C# 适配接口发生变化时更新 `com.kyle.action-integrations`
 
 这样 VisualBridge SDK 的升级不会要求把 VisualBridge 源码复制进 ActionEditor，也不会让 Unity 识别 TypeScript。开发者可以使用本地 `file:` 链接快速联调，稳定分支使用 `.tgz` 和锁文件保证可复现。

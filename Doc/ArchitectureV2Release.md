@@ -4,9 +4,9 @@
 
 入口是根 `package.json` 的 `build:v2`、`build:release:v2`、`check:v2` scripts 和 `Tools/Release`。
 
-源代码只从 `Source`、`SDK` 和 `Packages/com.kyle.visualbridge` 进入发布流水线。`Products/Generated/Protocol`、`Products/SDK`、`Products/Modules` 是构建输入产物。`Tests`、`Doc/Temp`、旧 `Src`、旧模块 workspace 和开发用缓存不能进入发布包。
+源代码只从 `Source`、`SDK` 和 `Packages/com.kyle.visualbridge` 进入 VisualBridge 发布流水线。目标项目发布另外接收内置模块源码包和可独立运行的 Module Builder，由目标项目生成自己的最终模块 Bundle。`Products/Generated/Protocol`、`Products/SDK`、源码包和 Builder 是构建输入产物，`Products/Modules` 只保留为仓库测试基线。`Tests`、`Doc/Temp`、旧 `Src`、旧模块 workspace 和开发用缓存不能进入正式发布包。
 
-发布流程先构建 Contracts、Kernel、Domain、两个 SDK、Application、Adapters、Modules、UI 和 Hosts。`build:release:v2` 随后从 `Source/Hosts/VSCode/dist` 生成 `Products/VSCode/visualbridge-<version>.vsix`，从 `Packages/com.kyle.visualbridge` 生成 `Products/Packages/com.kyle.visualbridge-<version>.zip`，并由 `generate-manifest.mjs` 汇总 VSIX、Unity 包、Module SDK、MCP SDK 和四个模块 bundle 到 `Products/Release/<version>`。每个清单资产都带版本、下载地址和 sha256。发布流程不从 `Products/.staging/VSCode` 取正式资产。
+发布流程先构建 Contracts、Kernel、Domain、两个 SDK、Module Builder、Application、Adapters、Modules、UI 和 Hosts。`build:release:v2` 随后从 `Source/Hosts/VSCode/dist` 生成 `Products/VSCode/visualbridge-<version>.vsix`，从 `Packages/com.kyle.visualbridge` 生成 `Products/Packages/com.kyle.visualbridge-<version>.zip`，并由 `generate-manifest.mjs` 汇总 VSIX、Unity 包、Module SDK、MCP SDK、内置模块源码包和 Module Builder 到 `Products/Release/<version>`。四域 Bundle 只作为仓库测试或迁移基线保留，不作为目标项目的默认安装资产。每个清单资产都带版本、下载地址和 sha256。发布流程不从 `Products/.staging/VSCode` 取正式资产。
 
 Windows 归档使用 PowerShell `Compress-Archive`，Unix 使用 `tar`。归档命令只接收仓库内固定的 Unity 包目录和产品目录，临时 VSIX staging 位于系统临时目录，打包完成后自动清理。
 
