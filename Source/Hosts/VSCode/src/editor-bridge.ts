@@ -51,7 +51,7 @@ export class V2EditorBridgeServer implements vscode.Disposable {
       });
     });
     await this.publishDiscovery();
-    this.heartbeat = setInterval(() => { void this.publishDiscovery(); }, 1_000);
+    this.heartbeat = setInterval(() => { void this.publishDiscovery().catch(() => undefined); }, 1_000);
   }
 
   public get state(): EditorBridgeState {
@@ -88,7 +88,12 @@ export class V2EditorBridgeServer implements vscode.Disposable {
         const payload = buffer.subarray(FRAME_HEADER_BYTES, FRAME_HEADER_BYTES + payloadLength);
         buffer = buffer.subarray(FRAME_HEADER_BYTES + payloadLength);
         if (((word >>> 29) & 0x3) !== 1) continue;
-        void this.handleMessage(socket, JSON.parse(payload.toString("utf8")) as Record<string, unknown>);
+        try {
+          void this.handleMessage(socket, JSON.parse(payload.toString("utf8")) as Record<string, unknown>)
+            .catch(() => socket.destroy());
+        } catch {
+          socket.destroy();
+        }
       }
     });
     socket.on("error", () => socket.destroy());
