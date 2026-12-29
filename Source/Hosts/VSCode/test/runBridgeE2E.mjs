@@ -142,6 +142,7 @@ const testExtensionPath = path.join(temporaryPath, "extension");
 const userDataPath = path.join(temporaryPath, "user-data");
 const extensionsPath = path.join(temporaryPath, "extensions");
 const resultPath = path.join(temporaryPath, "unity-result.txt");
+const bridgeTracePath = path.join(temporaryPath, "bridge-trace.log");
 await Promise.all([mkdir(userDataPath, { recursive: true }), mkdir(extensionsPath, { recursive: true }), mkdir(cachePath, { recursive: true }), mkdir(testExtensionPath, { recursive: true })]);
 const testManifest = JSON.parse(await readFile(path.join(extensionPath, "package.json"), "utf8"));
 testManifest.name = "visualbridge";
@@ -166,6 +167,7 @@ const unity = spawn(UNITY_EDITOR, [
     VISUALBRIDGE_BRIDGE_E2E_RESULT: resultPath,
     VISUALBRIDGE_BRIDGE_E2E_DOCUMENT: DOCUMENT_PATH,
     VISUALBRIDGE_BRIDGE_E2E_REFERENCE: REFERENCE_VALUE,
+    VISUALBRIDGE_BRIDGE_TRACE: bridgeTracePath,
   },
   stdio: "ignore",
 });
@@ -189,6 +191,8 @@ try {
       VISUALBRIDGE_TEST_WORKSPACE: unityProjectPath,
       VISUALBRIDGE_BRIDGE_E2E_RESULT: resultPath,
       VISUALBRIDGE_BRIDGE_E2E_DOCUMENT: DOCUMENT_PATH,
+      VISUALBRIDGE_BRIDGE_TRACE: bridgeTracePath,
+      VISUALBRIDGE_BRIDGE_TRACE: bridgeTracePath,
     },
     launchArgs: [
       unityProjectPath,
@@ -222,6 +226,8 @@ try {
   completed = true;
   console.log("[bridge-e2e] Unity Editor and VS Code Extension Host completed the open/reveal round trip.");
 } finally {
+  const bridgeTrace = await readFile(bridgeTracePath, "utf8").catch(() => "(no bridge trace)");
+  console.log(`[bridge-e2e] Bridge trace: ${bridgeTrace.trim().replaceAll("\n", "; ")}`);
   const resultContent = await readFile(resultPath, "utf8").catch(() => "(no result file)");
   console.log(`[bridge-e2e] Unity result: ${resultContent.trim().replaceAll("\n", "; ")}`);
   if (!completed && unity.exitCode === null) {
