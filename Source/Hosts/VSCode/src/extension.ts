@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { createEditorWebviewHtml } from "@visualbridge/ui-v2";
 import { isWebviewMessage } from "./webview-epoch.js";
+import { V2EditorBridgeServer } from "./editor-bridge.js";
 
 const commandIds = [
   "visualbridge.refreshProjects", "visualbridge.openDocument", "visualbridge.openProjectSettings",
@@ -105,6 +106,13 @@ const createDebugPanel = (): void => {
 };
 
 export function activate(context: vscode.ExtensionContext): void {
+  const editorBridge = new V2EditorBridgeServer();
+  void editorBridge.start();
+  context.subscriptions.push(
+    editorBridge,
+    vscode.commands.registerCommand("visualbridge.test.getBridgeServerState", () => editorBridge.state),
+    vscode.commands.registerCommand("visualbridge.test.isEditorReady", (uri: unknown) => uri instanceof vscode.Uri && vscode.workspace.textDocuments.some((document) => document.uri.toString() === uri.toString())),
+  );
   const documents = new UriTreeProvider("documents");
   const catalogs = new UriTreeProvider("catalogs");
   const unsaved = new UriTreeProvider("unsaved");

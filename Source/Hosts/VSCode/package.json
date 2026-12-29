@@ -1,5 +1,5 @@
 {
-  "name": "@visualbridge/vscode-host-v2",
+  "name": "visualbridge-host-v2",
   "version": "0.1.0",
   "private": true,
   "type": "module",
