@@ -171,6 +171,10 @@ try {
     extensionDevelopmentPath: extensionPath,
     extensionTestsPath: path.join(testDirectory, "e2e", "bridgeE2ESuite.cjs"),
     extensionTestsEnv: {
+      // T3/CodeX shell 会注入这个 Electron 变量。继承它会让 Code.exe 进入
+      // `ELECTRON_RUN_AS_NODE` 模式，并把首个工作区路径当成 Node 入口，最终报
+      // `Cannot find module '<UnityProject>'`。测试进程必须显式清除该变量。
+      ELECTRON_RUN_AS_NODE: undefined,
       VISUALBRIDGE_TEST_WORKSPACE: unityProjectPath,
       VISUALBRIDGE_BRIDGE_E2E_RESULT: resultPath,
       VISUALBRIDGE_BRIDGE_E2E_DOCUMENT: DOCUMENT_PATH,

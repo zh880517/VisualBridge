@@ -30,6 +30,7 @@ npm run build
 npm run check:docs
 npm run package:vscode
 npm run test:cli --workspace visualbridge
+npm run build:release:v2 -- --version 0.1.0
 git diff --check
 git status --short --untracked-files=all
 ```
@@ -55,9 +56,9 @@ npm ci --cache $releaseCache
 3. 用已提交的 lockfile 运行 `npm ci`；
 4. 运行依赖策略检查、中等级及以上的依赖审计、monorepo 类型检查、全部测试和完整构建；
 5. 在产品解析器与 MCP 运行时构建完成之后校验正式文档；
-6. 创建 VSIX 并通过已安装的 VS Code CLI 试用它；
+6. 运行 `npm run build:release:v2 -- --version <version>`，生成 V2 VSIX、Unity UPM 包和 Release manifest；
 7. 拒绝空白错误、已跟踪文件改动，以及由生成/构建/测试/打包产生的意外未跟踪文件；
-8. 只上传最终的 VSIX 产物。
+8. 只上传 `Products/Release/<version>` 下由 manifest 列出的最终资产。
 
 Release 工作流用完整 commit SHA 固定第三方 GitHub Actions。发布前本地验证绝不把 `node_modules`、构建产物、VS Code 用户数据或已安装的扩展当作可复用证据。测试会创建隔离的 user-data、extension、workspace 和 Provider 进程状态。
 
@@ -84,6 +85,8 @@ npm run test:runtime-e2e
 使用前必须注意：脚本内的协议常量与校验正则是 `Packages/com.kyle.visualbridge/Runtime/Bridge/VisualBridgeRuntimeBridgeValidator.cs` 的**手写镜像**，不受 Protocol 的 parity 门禁保护（正式 fixture 由 `npm run generate:protocol` 生成、AJV 与 Unity 校验器共享，该脚本不在其列）。Runtime Bridge Schema 演进后它会静默漂移，因此它只能用于本机排障，其结论不能作为协议一致性证据；排障前应先与 `Src/Protocol/Schema/visualbridge-runtime-bridge.schema.json` 和上述 Validator 对照。
 
 ## VSIX 证据与分发边界
+
+正式发布入口是 `npm run build:release:v2 -- --version <version>`。它只从 `Source/Hosts/VSCode/dist`、`Packages/com.kyle.visualbridge`、`Products/Extensions/Sdk` 和 `Products/Extensions/Modules` 取发布输入，输出目录为 `Products/VSCode`、`Products/Packages` 与 `Products/Release/<version>`。旧 `Src/VSCodePlugin/artifacts` 只服务兼容回归套件，不再是发布清单的输入。
 
 常规 Extension Host 套件使用固定的官方 VS Code 运行时，基于复制的夹具覆盖受信任与 Restricted Mode 两种激活。打包测试随后把产出的 VSIX 安装到隔离的扩展目录，核对其确切的 `kyl.visualbridge` 身份与必需的打包文件，启动固定的 VS Code 运行时，等待 `workspaceContains` 激活，调用一个已注册命令，并通过已安装的自定义编辑器打开一个 Graph。仅 CLI 安装成功不视为激活证明。
 

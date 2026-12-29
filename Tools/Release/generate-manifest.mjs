@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const rootManifest = JSON.parse(await readFile(path.join(repositoryRoot, "package.json"), "utf8"));
+const sdkManifest = JSON.parse(await readFile(path.join(repositoryRoot, "Extensions", "Sdk", "package.json"), "utf8"));
 const args = new Map();
 for (let index = 2; index < process.argv.length; index += 2) args.set(process.argv[index], process.argv[index + 1]);
 const version = args.get("--version") ?? process.env.RELEASE_VERSION;
@@ -14,14 +15,28 @@ if (!version || !tag) throw new Error("Usage: node Tools/Release/generate-manife
 await mkdir(output, { recursive: true });
 
 const candidates = [];
-await addIfFile(path.join(repositoryRoot, "Src/VSCodePlugin/artifacts/visualbridge.vsix"), "vsix", `VisualBridge-${version}.vsix`);
-await addIfFile(path.join(repositoryRoot, "Products", `VisualBridge-UnityPackage-${version}.zip`), "unityPackage", `VisualBridge-UnityPackage-${version}.zip`);
+await addIfFile(path.join(repositoryRoot, "Products", "VSCode", `visualbridge-${version}.vsix`), "vsix", `VisualBridge-${version}.vsix`);
+await addIfFile(path.join(repositoryRoot, "Products", "Packages", `com.kyle.visualbridge-${version}.zip`), "unityPackage", `VisualBridge-UnityPackage-${version}.zip`);
 const productRoot = path.join(repositoryRoot, "Products", "Extensions");
 const productSdkDirectory = path.join(productRoot, "Sdk");
 const productModulesDirectory = path.join(productRoot, "Modules");
 for (const file of await safeReadDir(productSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productSdkDirectory, file), "sdk", file);
 for (const file of await safeReadDir(productModulesDirectory)) if (file.endsWith(".vbmodule.js")) await addIfFile(path.join(productModulesDirectory, file), "module", file);
 await addIfFile(path.join(repositoryRoot, "Products", `VisualBridge-Extensions-${version}.zip`), "tools", `VisualBridge-Extensions-${version}.zip`);
+
+const requiredAssets = new Set([
+  "VisualBridge-" + version + ".vsix",
+  "VisualBridge-UnityPackage-" + version + ".zip",
+  `visualbridge-module-sdk-${sdkManifest.version}.tgz`,
+  "entity.vbmodule.js",
+  "graph.vbmodule.js",
+  "structured.vbmodule.js",
+  "table.vbmodule.js",
+]);
+const missingAssets = [...requiredAssets].filter((fileName) => !candidates.some((candidate) => candidate.fileName === fileName));
+if (missingAssets.length > 0) {
+  throw new Error(`Release inputs are incomplete. Missing: ${missingAssets.join(", ")}`);
+}
 
 const baseUrl = `https://github.com/zh880517/VisualBridge/releases/download/${tag}`;
 const assets = [];
@@ -54,7 +69,8 @@ await writeFile(path.join(output, "SHA256SUMS"), sums, "utf8");
 console.log(`[release] ${manifest.tag}: ${assets.length} assets -> ${path.relative(repositoryRoot, output)}`);
 
 async function addIfFile(source, kind, fileName) {
-  try { const entry = await stat(source); if (!entry.isFile()) return; } catch { return; }
+  try { const entry = await stat(source); if (!entry.isFile()) return false; } catch { return false; }
   candidates.push({ source, kind, fileName });
+  return true;
 }
 async function safeReadDir(directory) { try { return await readdir(directory); } catch { return []; } }

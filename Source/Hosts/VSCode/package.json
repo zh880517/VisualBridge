@@ -6,6 +6,11 @@
   "main": "./dist/extension.js",
   "files": ["dist/**", "assets/**", "cjs.d.cts", "package.json"],
   "publisher": "kyl",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zh880517/VisualBridge.git"
+  },
+  "homepage": "https://github.com/zh880517/VisualBridge#readme",
   "displayName": "VisualBridge",
   "description": "VisualBridge V2 document authoring host",
   "engines": { "vscode": "^1.105.1" },
