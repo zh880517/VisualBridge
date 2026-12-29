@@ -73,7 +73,7 @@
     "package:vscode": "npm run package:vsix --workspace visualbridge",
     "install:vscode": "npm run package:vscode && node Src/VSCodePlugin/scripts/install-local.mjs",
     "test:bridge-e2e": "npm run build --workspace @visualbridge/vscode-host-v2 && node Source/Hosts/VSCode/test/runBridgeE2E.mjs",
-    "test:runtime-e2e": "npm run build --workspace visualbridge && node ./Src/VSCodePlugin/test/runRuntimeE2E.mjs",
+    "test:runtime-e2e": "npm run build --workspace @visualbridge/vscode-host-v2 && node ./Source/Hosts/VSCode/test/runRuntimeE2E.mjs",
     "release:manifest": "node Tools/Release/generate-manifest.mjs",
     "build:release:v2": "npm run build:v2 && node Tools/Release/build-v2-release.mjs",
     "build:v2": "npm run generate:protocol && npm run build --workspace @visualbridge/contracts-v2 && npm run build --workspace @visualbridge/kernel-v2 && npm run build --workspace @visualbridge/domain-v2 && npm run build --workspace @visualbridge/application-v2 && npm run build --workspace @visualbridge/adapters-v2 && npm run build --workspace @visualbridge/form-module-v2 && npm run build --workspace @visualbridge/graph-module-v2 && npm run build --workspace @visualbridge/entity-module-v2 && npm run build --workspace @visualbridge/structured-module-v2 && npm run build --workspace @visualbridge/table-module-v2 && npm run build --workspace @visualbridge/ui-v2 && npm run build --workspace @visualbridge/host-composition-v2 && npm run build --workspace @visualbridge/vscode-host-v2 && npm run build --workspace @visualbridge/mcp-host-v2 && npm run build --workspace @visualbridge/cli-host-v2 && npm run build:v2:modules",
