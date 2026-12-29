@@ -108,11 +108,71 @@ const createDebugPanel = (): void => {
   panel.webview.html = createEditorWebviewHtml(Date.now(), `debug-${Date.now()}`);
 };
 
+class RuntimeDebugAdapter implements vscode.DebugAdapter {
+  private readonly messages = new vscode.EventEmitter<vscode.DebugProtocolMessage>();
+  public readonly onDidSendMessage = this.messages.event;
+
+  public constructor(private readonly onStop: () => void) {}
+
+  public handleMessage(message: vscode.DebugProtocolMessage): void {
+    const request = message as unknown as { readonly type?: string; readonly seq: number; readonly command: string };
+    if (request.type !== "request") return;
+    const send = (body: Record<string, unknown> = {}): void => {
+      this.messages.fire({
+        type: "response",
+        seq: 0,
+        command: request.command,
+        request_seq: request.seq,
+        success: true,
+        ...body,
+      } as unknown as vscode.DebugProtocolMessage);
+    };
+    switch (request.command) {
+      case "initialize":
+        send({ body: { supportsConfigurationDoneRequest: true, supportsTerminateRequest: true } });
+        this.messages.fire({ type: "event", seq: 0, event: "initialized" } as unknown as vscode.DebugProtocolMessage);
+        return;
+      case "disconnect":
+      case "terminate":
+        send();
+        this.onStop();
+        return;
+      case "threads":
+        send({ body: { threads: [{ id: 1, name: "VisualBridge Runtime" }] } });
+        return;
+      case "stackTrace":
+        send({ body: { stackFrames: [], totalFrames: 0 } });
+        return;
+      case "scopes":
+        send({ body: { scopes: [] } });
+        return;
+      case "variables":
+        send({ body: { variables: [] } });
+        return;
+      default:
+        send();
+    }
+  }
+
+  public dispose(): void {
+    this.messages.dispose();
+  }
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   const editorBridge = new V2EditorBridgeServer();
   const runtimeBridge = new V2RuntimeBridgeService();
   let runtimeDebugSessionAttached = false;
   let runtimeDebugDocumentCount = 0;
+  let selectedDebugKey: string | undefined;
+  context.subscriptions.push(vscode.debug.registerDebugAdapterDescriptorFactory("visualbridge-runtime", {
+    createDebugAdapterDescriptor: () => new vscode.DebugAdapterInlineImplementation(new RuntimeDebugAdapter(() => {
+      runtimeDebugSessionAttached = false;
+      runtimeDebugDocumentCount = 0;
+      void runtimeBridge.request("releaseLease").catch(() => undefined);
+      runtimeBridge.disconnect();
+    })),
+  }));
   void editorBridge.start();
   context.subscriptions.push(
     editorBridge,
@@ -126,12 +186,21 @@ export function activate(context: vscode.ExtensionContext): void {
       const state = runtimeBridge.state;
       return { ...state, instanceId: state.instanceId, kind: welcome.connectType, payloads: welcome.payloads, resumed: welcome.resumed, sessionId: welcome.sessionId };
     }),
-    vscode.commands.registerCommand("visualbridge.test.probeRuntimePorts", async () => {
+    vscode.commands.registerCommand("visualbridge.test.probeRuntimePorts", async (input?: { readonly host?: string; readonly portRangeStart?: number; readonly portRangeEnd?: number; readonly token?: string }) => {
       const instances = await runtimeBridge.enumerateInstances();
-      const instance = instances.find((candidate) => candidate.staleReason === undefined);
+      const host = input?.host ?? "127.0.0.1";
+      const rangeStart = input?.portRangeStart ?? 0;
+      const rangeEnd = input?.portRangeEnd ?? 65535;
+      const instance = instances.find((candidate) => candidate.staleReason === undefined
+        && candidate.tcpPort >= rangeStart && candidate.tcpPort <= rangeEnd);
       if (instance === undefined) throw new Error("No live runtime instance is available.");
-      const welcome = await runtimeBridge.connect(instance);
-      return { instanceId: instance.instanceId, kind: welcome.connectType, port: instance.tcpPort, sessionId: welcome.sessionId, payloads: welcome.payloads, resumed: welcome.resumed };
+      const candidate = { ...instance, token: input?.token ?? instance.token };
+      try {
+        const welcome = await runtimeBridge.connect(candidate);
+        return { instanceId: instance.instanceId, kind: welcome.connectType, port: instance.tcpPort, sessionId: welcome.sessionId, payloads: welcome.payloads, resumed: welcome.resumed };
+      } catch (errorValue) {
+        throw new Error(`runtime.noEndpoint: no runtime endpoint accepted ${host}:${instance.tcpPort} (${errorValue instanceof Error ? errorValue.message : String(errorValue)})`);
+      }
     }),
     vscode.commands.registerCommand("visualbridge.test.disconnectRuntimeInstance", () => runtimeBridge.disconnect()),
     vscode.commands.registerCommand("visualbridge.test.runtimeSnapshot", async (documentTypeIds?: readonly string[]) => (await runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })).documents ?? []),
@@ -149,7 +218,26 @@ export function activate(context: vscode.ExtensionContext): void {
       const snapshot = await runtimeBridge.request("getSnapshot").catch(() => ({ documents: [] }));
       runtimeDebugDocumentCount = Array.isArray(snapshot.documents) ? snapshot.documents.length : 0;
       runtimeDebugSessionAttached = true;
-      return { type: "visualbridge-runtime", id: `runtime-${runtimeBridge.state.instanceId ?? "unknown"}` };
+      let startedSession: vscode.DebugSession | undefined;
+      const started = new Promise<vscode.DebugSession>((resolve) => {
+        const disposable = vscode.debug.onDidStartDebugSession((session) => {
+          if (session.type !== "visualbridge-runtime") return;
+          disposable.dispose();
+          resolve(session);
+        });
+      });
+      const startedOk = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[0], {
+        type: "visualbridge-runtime",
+        request: "attach",
+        name: "VisualBridge Runtime",
+        instanceId: runtimeBridge.state.instanceId,
+      });
+      if (startedOk) startedSession = await Promise.race([
+        started,
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 2_000)),
+      ]);
+      if (startedSession === undefined) throw new Error("visualbridge.runtimeDebugStartFailed");
+      return startedSession;
     }),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.state", () => {
       const state = runtimeBridge.state;
@@ -165,11 +253,21 @@ export function activate(context: vscode.ExtensionContext): void {
         },
         instances: state.instances.map((entry) => ({ ...entry, origin: "runtime", originConflict: false })),
         query: { available: state.connected },
+        ...(selectedDebugKey === undefined ? {} : {
+          timeline: { selected: true, records: runtimeBridge.timeline(selectedDebugKey) },
+        }),
         ...(runtimeBridge.replay === undefined ? {} : { replay: runtimeBridge.replay }),
       };
     }),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.close", () => undefined),
-    vscode.commands.registerCommand("visualbridge.test.debugPanel.command", () => undefined),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.command", (command?: unknown, payload?: Record<string, unknown>) => {
+      if (command === "select") {
+        selectedDebugKey = String(payload?.key ?? "");
+      } else if (command === "closeRecording" || command === "live") {
+        runtimeBridge.closeRecording();
+      }
+      return undefined;
+    }),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.queryDebug", async (input: Record<string, unknown>) => {
       if (!runtimeBridge.state.connected) {
         const instance = (await runtimeBridge.enumerateInstances()).find((candidate) => candidate.staleReason === undefined);
@@ -177,7 +275,7 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       const [category = "", instance = ""] = String(input.key ?? "").split("\u0000");
       try {
-        const response = await runtimeBridge.request("debugQuery", {
+        const response = await runtimeBridge.requestDebug({
           category,
           instance,
           iface: input.interfaceId,
@@ -193,7 +291,7 @@ export function activate(context: vscode.ExtensionContext): void {
           if (instanceRecord === undefined) continue;
           try {
             await runtimeBridge.connect(instanceRecord);
-            const response = await runtimeBridge.request("debugQuery", {
+            const response = await runtimeBridge.requestDebug({
               category,
               instance,
               iface: input.interfaceId,

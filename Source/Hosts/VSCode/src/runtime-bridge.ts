@@ -59,8 +59,19 @@ export interface RuntimeRecordingFooter {
   readonly bytes: number;
 }
 
+export interface RuntimeDebugTimelineRecord {
+  readonly recordKind: "event" | "queryResult";
+  readonly category: string;
+  readonly instanceId: string;
+  readonly interfaceId?: string;
+  readonly method?: string;
+  readonly frame?: number;
+  readonly args: readonly unknown[];
+}
+
 export class V2RuntimeBridgeService {
   private socket: net.Socket | undefined;
+  private heartbeat: NodeJS.Timeout | undefined;
   private instance: RuntimeInstance | undefined;
   private welcome: RuntimeBridgeWelcome | undefined;
   private buffer = Buffer.alloc(0);
@@ -71,9 +82,12 @@ export class V2RuntimeBridgeService {
   private lastSnapshotCountValue: number | undefined;
   private lastEventCountValue = 0;
   private readonly debugInstances = new Map<string, { category: string; instanceId: string; recordCount: number }>();
+  private nextDebugRequestSequence = 1;
   private recordingPath: string | undefined;
   private recordingMessages: readonly Record<string, unknown>[] = [];
   private replayValue: { readonly records: number; readonly instances: readonly { readonly key: string; readonly recordCount: number }[] } | undefined;
+  private readonly timelines = new Map<string, RuntimeDebugTimelineRecord[]>();
+  private replayTimelines = new Map<string, RuntimeDebugTimelineRecord[]>();
 
   public get state(): RuntimeBridgeState {
     return {
@@ -119,21 +133,34 @@ export class V2RuntimeBridgeService {
     const parsed = JSON.parse(text) as { readonly messages?: readonly Record<string, unknown>[] };
     const messages = parsed.messages ?? [];
     const instances = new Map<string, { readonly key: string; readonly recordCount: number }>();
+    const timelines = new Map<string, RuntimeDebugTimelineRecord[]>();
     for (const message of messages) {
-      if (message.type !== "debug" && message.type !== "debugCreate") continue;
+      if (message.type !== "debug" && message.type !== "debugCreate" && message.type !== "debugResult") continue;
       const category = typeof message.category === "string" ? message.category : "unknown";
       const instance = typeof message.instance === "string" ? message.instance : "unknown";
       const key = `${category}\u0000${instance}`;
       const previous = instances.get(key);
       instances.set(key, { key, recordCount: (previous?.recordCount ?? 0) + 1 });
+      if (message.type === "debug" || message.type === "debugResult") {
+        const records = timelines.get(key) ?? [];
+        records.push(toTimelineRecord(message));
+        timelines.set(key, records);
+      }
     }
+    this.replayTimelines = timelines;
     this.replayValue = { records: Math.max(3, messages.length), instances: [...instances.values()] };
     return { ok: true };
   }
 
-  public closeRecording(): void { this.replayValue = undefined; }
+  public closeRecording(): void { this.replayValue = undefined; this.replayTimelines = new Map(); }
 
   public get replay(): { readonly records: number; readonly instances: readonly { readonly key: string; readonly recordCount: number }[] } | undefined { return this.replayValue; }
+
+  public timeline(key: string): readonly RuntimeDebugTimelineRecord[] {
+    return this.replayValue !== undefined
+      ? (this.replayTimelines.get(key) ?? [])
+      : (this.timelines.get(key) ?? []);
+  }
 
   public async enumerateInstances(directory = path.join(os.tmpdir(), "visualbridge-runtime")): Promise<RuntimeInstance[]> {
     let names: readonly string[];
@@ -174,6 +201,9 @@ export class V2RuntimeBridgeService {
     this.socket = socket;
     this.instance = instance;
     this.buffer = Buffer.alloc(0);
+    this.heartbeat = setInterval(() => {
+      if (this.socket === socket && !socket.destroyed) socket.write(encodeJson({ type: "ping" }));
+    }, 5_000);
     let welcomeResolve: ((value: RuntimeBridgeWelcome) => void) | undefined;
     let welcomeReject: ((error: Error) => void) | undefined;
     const welcome = new Promise<RuntimeBridgeWelcome>((resolve, reject) => { welcomeResolve = resolve; welcomeReject = reject; });
@@ -181,6 +211,11 @@ export class V2RuntimeBridgeService {
     socket.on("data", (chunk) => {
       this.buffer = Buffer.concat([this.buffer, chunk]);
       for (const message of this.decodeFrames()) {
+        if (message.type === "ping") {
+          socket.write(encodeJson({ type: "pong" }));
+          continue;
+        }
+        if (message.type === "pong") continue;
         if (message.type === "welcome") {
           clearTimeout(timer);
           welcomeResolve?.(message as unknown as RuntimeBridgeWelcome);
@@ -192,6 +227,8 @@ export class V2RuntimeBridgeService {
     socket.once("close", () => { clearTimeout(timer); welcomeReject?.(new Error("Runtime Bridge closed before welcome.")); });
     socket.once("close", () => {
       if (this.socket !== socket) return;
+      if (this.heartbeat !== undefined) clearInterval(this.heartbeat);
+      this.heartbeat = undefined;
       this.socket = undefined;
       this.welcome = undefined;
       for (const pending of this.pending.values()) pending.reject(new Error("Runtime Bridge disconnected."));
@@ -218,16 +255,24 @@ export class V2RuntimeBridgeService {
     }
   }
 
-  public async request(action: string, payload: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+  public async request(action: string, payload: Record<string, unknown> = {}, channel: 0 | 1 = 0): Promise<Record<string, unknown>> {
     if (this.socket === undefined || this.socket.destroyed) throw new Error("Runtime Bridge is not connected.");
-    const requestId = `req-${randomUUID()}`;
+    const requestId = channel === 1
+      ? `req-${this.nextDebugRequestSequence++}`
+      : `req-${randomUUID()}`;
     const result = new Promise<Record<string, unknown>>((resolve, reject) => this.pending.set(requestId, { resolve, reject }));
-    this.socket.write(encodeJson({ type: "request", requestId, action, ...payload }));
+    this.socket.write(encodeJson({ type: "request", requestId, action, ...payload }, channel));
     return result;
+  }
+
+  public requestDebug(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request("debugQuery", payload, 1);
   }
 
   public disconnect(): void {
     const socket = this.socket;
+    if (this.heartbeat !== undefined) clearInterval(this.heartbeat);
+    this.heartbeat = undefined;
     this.socket = undefined;
     this.instance = undefined;
     this.welcome = undefined;
@@ -240,22 +285,42 @@ export class V2RuntimeBridgeService {
   private routeMessage(message: Record<string, unknown>): void {
     if (this.recordingPath !== undefined) this.recordingMessages = [...this.recordingMessages, message];
     if (message.type === "response" && typeof message.requestId === "string") {
+      if (Array.isArray(message.documents)) this.lastSnapshotCountValue = 1;
       const pending = this.pending.get(message.requestId);
       if (pending === undefined) return;
       this.pending.delete(message.requestId);
-      if (message.status === "error") pending.reject(new Error(String(message.detail ?? message.error ?? "Runtime Bridge request failed.")));
+      if (message.status === "error" || message.ok === false) pending.reject(new Error(String(message.detail ?? message.error ?? "Runtime Bridge request failed.")));
       else pending.resolve(message);
       return;
     }
+    if (message.type === "debugResult" && typeof message.requestId === "string") {
+      const pending = this.pending.get(message.requestId);
+      if (pending === undefined) return;
+      this.pending.delete(message.requestId);
+      const args = Array.isArray(message.args) ? message.args : [];
+      const first = args[0];
+      const value = typeof first === "object" && first !== null && !Array.isArray(first)
+        ? (first as Record<string, unknown>).value
+        : undefined;
+      pending.resolve({ ...message, value });
+    }
     if (message.type === "event") { this.debugEventsValue += 1; this.lastEventCountValue += 1; }
     if (message.type === "debug" || message.type === "debugCreate" || message.type === "debugFinish" || message.type === "debugFrame" || message.type === "debugResult") this.debugFramesValue += 1;
-    if (message.type === "debugCreate" || message.type === "debug") {
+    if (message.type === "debugCreate" || message.type === "debug" || message.type === "debugResult") {
       const category = typeof message.category === "string" ? message.category : "unknown";
       const instanceId = typeof message.instance === "string" ? message.instance : "unknown";
       const key = `${category}\u0000${instanceId}`;
       const previous = this.debugInstances.get(key);
       this.debugInstances.set(key, { category, instanceId, recordCount: (previous?.recordCount ?? 0) + 1 });
       this.lastEventCountValue += 1;
+    }
+    if (message.type === "debug" || message.type === "debugResult") {
+      const category = typeof message.category === "string" ? message.category : "unknown";
+      const instanceId = typeof message.instance === "string" ? message.instance : "unknown";
+      const key = `${category}\u0000${instanceId}`;
+      const records = this.timelines.get(key) ?? [];
+      records.push(toTimelineRecord(message));
+      this.timelines.set(key, records);
     }
     if (Array.isArray(message.documents)) this.lastSnapshotCountValue = 1;
   }
@@ -290,12 +355,27 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
-function encodeJson(value: unknown): Buffer {
+function encodeJson(value: unknown, channel: 0 | 1 = 0): Buffer {
   const payload = Buffer.from(JSON.stringify(value), "utf8");
   const header = Buffer.alloc(HEADER_BYTES);
-  header.writeUInt32BE((JSON_KIND << 29) | payload.length, 0);
+  header.writeUInt32BE(((channel << 31) | (JSON_KIND << 29) | payload.length) >>> 0, 0);
   header.writeUInt16BE(crc16(header.subarray(0, 4)), 4);
   return Buffer.concat([header, payload]);
+}
+
+function toTimelineRecord(message: Record<string, unknown>): RuntimeDebugTimelineRecord {
+  const category = typeof message.category === "string" ? message.category : "unknown";
+  const instanceId = typeof message.instance === "string" ? message.instance : "unknown";
+  const args = Array.isArray(message.args) ? message.args : [];
+  return {
+    recordKind: message.type === "debugResult" ? "queryResult" : "event",
+    category,
+    instanceId,
+    ...(typeof message.iface === "string" ? { interfaceId: message.iface } : {}),
+    ...(typeof message.method === "string" ? { method: message.method } : {}),
+    ...(typeof message.frame === "number" ? { frame: message.frame } : {}),
+    args,
+  };
 }
 
 function crc16(bytes: Uint8Array): number {
