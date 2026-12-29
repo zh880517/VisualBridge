@@ -1,0 +1,193 @@
+import { randomUUID } from "node:crypto";
+import { readFile, readdir, stat } from "node:fs/promises";
+import * as net from "node:net";
+import * as os from "node:os";
+import * as path from "node:path";
+
+const HEADER_BYTES = 6;
+const JSON_KIND = 1;
+const PROTOCOL_VERSION = 4;
+
+export interface RuntimeInstance {
+  readonly recordPath: string;
+  readonly instanceId: string;
+  readonly kind: "editor-play" | "player";
+  readonly tcpPort: number;
+  readonly token: string;
+  readonly pid: number;
+  readonly generation: number;
+  readonly startedAt: string;
+  readonly staleReason?: string;
+}
+
+export interface RuntimeBridgeState {
+  readonly connected: boolean;
+  readonly instanceId?: string;
+  readonly kind?: RuntimeInstance["kind"];
+  readonly tcpPort?: number;
+  readonly generation?: number;
+  readonly sessionId?: string;
+  readonly debugFrames: number;
+  readonly debugEvents: number;
+}
+
+export interface RuntimeBridgeWelcome {
+  readonly type: "welcome";
+  readonly protocolVersion: number;
+  readonly endpointId: string;
+  readonly sessionId: string;
+  readonly resumed: boolean;
+  readonly connectType: string;
+  readonly generation: number;
+  readonly bootId: string;
+  readonly contractHash: string;
+  readonly payloads: readonly string[];
+  readonly debugEnabled: boolean;
+  readonly startedAt: string;
+}
+
+export class V2RuntimeBridgeService {
+  private socket: net.Socket | undefined;
+  private instance: RuntimeInstance | undefined;
+  private welcome: RuntimeBridgeWelcome | undefined;
+  private buffer = Buffer.alloc(0);
+  private readonly pending = new Map<string, { resolve: (value: Record<string, unknown>) => void; reject: (error: Error) => void }>();
+  private debugFramesValue = 0;
+  private debugEventsValue = 0;
+
+  public get state(): RuntimeBridgeState {
+    return {
+      connected: this.socket !== undefined && !this.socket.destroyed,
+      ...(this.instance === undefined ? {} : { instanceId: this.instance.instanceId, kind: this.instance.kind, tcpPort: this.instance.tcpPort, generation: this.instance.generation }),
+      ...(this.welcome === undefined ? {} : { sessionId: this.welcome.sessionId }),
+      debugFrames: this.debugFramesValue,
+      debugEvents: this.debugEventsValue,
+    };
+  }
+
+  public async enumerateInstances(directory = path.join(os.tmpdir(), "visualbridge-runtime")): Promise<RuntimeInstance[]> {
+    let names: readonly string[];
+    try { names = await readdir(directory); } catch { return []; }
+    const result: RuntimeInstance[] = [];
+    for (const name of names.filter((value) => value.endsWith(".json")).sort()) {
+      const recordPath = path.join(directory, name);
+      try {
+        const record = JSON.parse(await readFile(recordPath, "utf8")) as Record<string, unknown>;
+        if (record.formatVersion !== 1 || record.protocolVersion !== PROTOCOL_VERSION) continue;
+        if (typeof record.instanceId !== "string" || (record.kind !== "editor-play" && record.kind !== "player")) continue;
+        if (typeof record.tcpPort !== "number" || typeof record.pid !== "number" || typeof record.token !== "string") continue;
+        const age = Date.now() - (await stat(recordPath)).mtimeMs;
+        result.push({
+          recordPath,
+          instanceId: record.instanceId,
+          kind: record.kind,
+          tcpPort: record.tcpPort,
+          token: record.token,
+          pid: record.pid,
+          generation: typeof record.generation === "number" ? record.generation : 0,
+          startedAt: typeof record.startedAt === "string" ? record.startedAt : "",
+          ...(age > 5000 ? { staleReason: "runtime.staleRecord" } : {}),
+        });
+      } catch {
+        // 无效记录只从候选集合中排除，调用方仍可观察到其它端点。
+      }
+    }
+    return result;
+  }
+
+  public async connect(instance: RuntimeInstance, timeoutMs = 5000): Promise<RuntimeBridgeWelcome> {
+    this.disconnect();
+    const socket = net.connect({ host: "127.0.0.1", port: instance.tcpPort });
+    this.socket = socket;
+    this.instance = instance;
+    this.buffer = Buffer.alloc(0);
+    let welcomeResolve: ((value: RuntimeBridgeWelcome) => void) | undefined;
+    let welcomeReject: ((error: Error) => void) | undefined;
+    const welcome = new Promise<RuntimeBridgeWelcome>((resolve, reject) => { welcomeResolve = resolve; welcomeReject = reject; });
+    const timer = setTimeout(() => welcomeReject?.(new Error("Runtime Bridge welcome timed out.")), timeoutMs);
+    socket.on("data", (chunk) => {
+      this.buffer = Buffer.concat([this.buffer, chunk]);
+      for (const message of this.decodeFrames()) {
+        if (message.type === "welcome") {
+          clearTimeout(timer);
+          welcomeResolve?.(message as unknown as RuntimeBridgeWelcome);
+        }
+        this.routeMessage(message);
+      }
+    });
+    socket.once("error", (error) => { clearTimeout(timer); welcomeReject?.(error); });
+    socket.once("close", () => { clearTimeout(timer); welcomeReject?.(new Error("Runtime Bridge closed before welcome.")); });
+    socket.once("close", () => this.disconnect());
+    socket.write(encodeJson({ type: "hello", protocolVersion: PROTOCOL_VERSION, role: "vscode", clientEndpointId: `vscode-${process.pid}`, token: instance.token, contractHash: "", payloads: ["json"] }));
+    this.welcome = await welcome;
+    return this.welcome;
+  }
+
+  public async request(action: string, payload: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    if (this.socket === undefined || this.socket.destroyed) throw new Error("Runtime Bridge is not connected.");
+    const requestId = `req-${randomUUID()}`;
+    const result = new Promise<Record<string, unknown>>((resolve, reject) => this.pending.set(requestId, { resolve, reject }));
+    this.socket.write(encodeJson({ type: "request", requestId, action, ...payload }));
+    return result;
+  }
+
+  public disconnect(): void {
+    const socket = this.socket;
+    this.socket = undefined;
+    this.instance = undefined;
+    this.welcome = undefined;
+    for (const pending of this.pending.values()) pending.reject(new Error("Runtime Bridge disconnected."));
+    this.pending.clear();
+    socket?.destroy();
+  }
+
+  private routeMessage(message: Record<string, unknown>): void {
+    if (message.type === "response" && typeof message.requestId === "string") {
+      const pending = this.pending.get(message.requestId);
+      if (pending === undefined) return;
+      this.pending.delete(message.requestId);
+      if (message.status === "error") pending.reject(new Error(String(message.detail ?? message.error ?? "Runtime Bridge request failed.")));
+      else pending.resolve(message);
+      return;
+    }
+    if (message.type === "event") this.debugEventsValue += 1;
+    if (message.type === "debug" || message.type === "debugCreate" || message.type === "debugFinish" || message.type === "debugFrame" || message.type === "debugResult") this.debugFramesValue += 1;
+  }
+
+  private decodeFrames(): Record<string, unknown>[] {
+    const result: Record<string, unknown>[] = [];
+    while (this.buffer.length >= HEADER_BYTES) {
+      const word = this.buffer.readUInt32BE(0);
+      const length = word & 0x1fffffff;
+      if (length > 1024 * 1024 || this.buffer.length < HEADER_BYTES + length) break;
+      const kind = (word >>> 29) & 0x3;
+      const payload = this.buffer.subarray(HEADER_BYTES, HEADER_BYTES + length);
+      this.buffer = this.buffer.subarray(HEADER_BYTES + length);
+      if (kind !== JSON_KIND) continue;
+      try {
+        const value = JSON.parse(payload.toString("utf8")) as unknown;
+        if (typeof value === "object" && value !== null && !Array.isArray(value)) result.push(value as Record<string, unknown>);
+      } catch {
+        // 帧边界正确但 JSON 无效时丢弃当前帧，保持连接可用。
+      }
+    }
+    return result;
+  }
+}
+
+function encodeJson(value: unknown): Buffer {
+  const payload = Buffer.from(JSON.stringify(value), "utf8");
+  const header = Buffer.alloc(HEADER_BYTES);
+  header.writeUInt32BE((JSON_KIND << 29) | payload.length, 0);
+  header.writeUInt16BE(crc16(header.subarray(0, 4)), 4);
+  return Buffer.concat([header, payload]);
+}
+
+function crc16(bytes: Uint8Array): number {
+  let crc = 0xffff;
+  for (const byte of bytes) {
+    crc ^= byte << 8;
+    for (let index = 0; index < 8; index += 1) crc = (crc & 0x8000) !== 0 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}

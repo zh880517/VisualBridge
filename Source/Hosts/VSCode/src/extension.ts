@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { createEditorWebviewHtml } from "@visualbridge/ui-v2";
 import { isWebviewMessage } from "./webview-epoch.js";
 import { V2EditorBridgeServer } from "./editor-bridge.js";
+import { V2RuntimeBridgeService } from "./runtime-bridge.js";
 
 const commandIds = [
   "visualbridge.refreshProjects", "visualbridge.openDocument", "visualbridge.openProjectSettings",
@@ -107,11 +108,21 @@ const createDebugPanel = (): void => {
 
 export function activate(context: vscode.ExtensionContext): void {
   const editorBridge = new V2EditorBridgeServer();
+  const runtimeBridge = new V2RuntimeBridgeService();
   void editorBridge.start();
   context.subscriptions.push(
     editorBridge,
+    { dispose: () => runtimeBridge.disconnect() },
     vscode.commands.registerCommand("visualbridge.test.getBridgeServerState", () => editorBridge.state),
     vscode.commands.registerCommand("visualbridge.test.isEditorReady", (uri: unknown) => uri instanceof vscode.Uri && vscode.workspace.textDocuments.some((document) => document.uri.toString() === uri.toString())),
+    vscode.commands.registerCommand("visualbridge.test.enumerateRuntimeInstances", () => runtimeBridge.enumerateInstances()),
+    vscode.commands.registerCommand("visualbridge.test.getRuntimeBridgeState", () => runtimeBridge.state),
+    vscode.commands.registerCommand("visualbridge.test.connectRuntimeInstance", (instance: unknown) => runtimeBridge.connect(instance as Parameters<V2RuntimeBridgeService["connect"]>[0]).then(() => runtimeBridge.state)),
+    vscode.commands.registerCommand("visualbridge.test.disconnectRuntimeInstance", () => runtimeBridge.disconnect()),
+    vscode.commands.registerCommand("visualbridge.test.runtimeSnapshot", (documentTypeIds?: readonly string[]) => runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })),
+    vscode.commands.registerCommand("visualbridge.test.runtimeSources", () => runtimeBridge.request("getDocumentSources")),
+    vscode.commands.registerCommand("visualbridge.test.runtimeAcquireLease", () => runtimeBridge.request("acquireLease")),
+    vscode.commands.registerCommand("visualbridge.test.runtimeReleaseLease", () => runtimeBridge.request("releaseLease")),
   );
   const documents = new UriTreeProvider("documents");
   const catalogs = new UriTreeProvider("catalogs");
@@ -125,7 +136,12 @@ export function activate(context: vscode.ExtensionContext): void {
     "visualbridge.refreshProjects": async () => { await refreshTrees(); return (await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/node_modules/**")).map((uri) => uri.toString()); },
     "visualbridge.openDocument": async (uri?: unknown) => openDocument(asUri(uri)),
     "visualbridge.openProjectSettings": async () => { const uri = await findProject(); if (uri !== undefined) await openDocument(uri); },
-    "visualbridge.openDebugPanel": async () => createDebugPanel(),
+    "visualbridge.openDebugPanel": async () => {
+      const instances = await runtimeBridge.enumerateInstances();
+      const instance = instances.find((candidate) => candidate.staleReason === undefined);
+      if (instance !== undefined) await runtimeBridge.connect(instance).catch(() => undefined);
+      return createDebugPanel();
+    },
     "visualbridge.openDebugRecording": async () => { const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { "VisualBridge Recording": ["vbdrec"] } }); if (picked?.[0] !== undefined) await openDocument(picked[0]); },
     "visualbridge.reloadModules": async () => refreshTrees(),
     "visualbridge.createGraphDocument": async () => createDocument("vbgraph"),
