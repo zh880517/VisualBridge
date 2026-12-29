@@ -2,7 +2,7 @@
 
 Project Provider 允许工程在不修改 VisualBridge Core 的情况下增加自定义 Reference kind 和项目校验。Provider 是由 Project File 显式声明、由共享 Node Host 作为独立进程运行的工程代码；VS Code 与 MCP 复用同一协议、候选约束、诊断约束和源文件保护逻辑。
 
-不提供 Document Operation、导入、转换、通用命令、Unity Runtime 或 Debug 能力。Provider 返回语义结果，不能通过协议写入 Authoring 文件。完整 JSON-RPC 结构由 [`visualbridge-project-provider.schema.json`](../Source/Contracts/Schema/visualbridge-project-provider.schema.json) 固定，Project 声明由 [`visualbridge-project.schema.json`](../Source/Contracts/Schema/visualbridge-project.schema.json) 固定。
+不提供 Document Operation、导入、转换、通用命令、Unity Runtime 或 Debug 能力。Provider 返回语义结果，不能通过协议写入 Authoring 文件。完整 JSON-RPC 结构由 [`visualbridge-project-provider.schema.json`](../../Source/Contracts/Schema/visualbridge-project-provider.schema.json) 固定，Project 声明由 [`visualbridge-project.schema.json`](../../Source/Contracts/Schema/visualbridge-project.schema.json) 固定。
 
 ## 1. 架构与职责
 
@@ -34,7 +34,7 @@ flowchart LR
 
 ## 2. Project 声明
 
-固定样例位于 [`Tools/TestSupport/fixtures/ProviderSemanticProject`](../Tools/TestSupport/fixtures/ProviderSemanticProject)。声明的最小结构为：
+固定样例位于 [`Tools/TestSupport/fixtures/ProviderSemanticProject`](../../Tools/TestSupport/fixtures/ProviderSemanticProject)。声明的最小结构为：
 
 ```json visualbridge-schema=visualbridge-project.schema.json#/properties/providers
 [
@@ -150,7 +150,7 @@ node .\Source/Hosts/CLI\dist\server.js
 ## 6. Provider 开发与使用手册
 
 1. 先为业务选择稳定且 Project 内唯一的 Reference kind，或选择要校验的已有 Document Type；不要复用文件后缀作为 kind。
-2. 实现一个读取 stdin、逐行解析 JSON、按 `id` 回写单行 JSON 的 `.mjs` 进程。可参考 [`sample-provider.mjs`](../Tools/TestSupport/fixtures/ProviderSemanticProject/Providers/sample-provider.mjs)。
+2. 实现一个读取 stdin、逐行解析 JSON、按 `id` 回写单行 JSON 的 `.mjs` 进程。可参考 [`sample-provider.mjs`](../../Tools/TestSupport/fixtures/ProviderSemanticProject/Providers/sample-provider.mjs)。
 3. `initialize` 必须确认协议版本，`capabilities` 只返回 Project 声明的子集。未知 method 返回标准 `methodNotFound`，业务暂不可用返回 `providerUnavailable`。
 4. Reference target 必须是稳定结构化 JSON；候选 value 只用 string/number 稳定键，显示名放 `title`，导航信息放 `location`。搜索要实现 continuation/snapshot 配对、稳定排序和三个固定 cursor business status。
 5. Validator 只读取请求的 `content`，不要自行按扩展名重读或修改文件。诊断 `path` 使用领域语义路径，`documentPath` 必须原样来自请求快照。

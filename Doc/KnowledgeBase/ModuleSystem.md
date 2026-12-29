@@ -174,7 +174,7 @@ npm run check:dependencies --prefix Source/Modules  # 校验 Modules 可独立�
 3. **只读与授权** 在 Restricted Mode 下只显示静态信息。授予 Trust 后宿主重新解析工程，已打开的只读壳可切换为领域编辑器。
 4. **editor 归属按状态优先级**：同一 editor 被多个**已加载**模块声明时，loader 把后声明者判 `disabled` 并报 `module.editorConflict`，同一 editor 只有一个可用 owner；宿主组装归属时**已加载模块优先**于 failed/disabled/untrusted 的同名声明，因此先声明但失败的模块不会遮蔽后面真正可用的模块，失败的那一方回退只读 Shell 并给出原因。
 5. **模块 options 的校验归模块**：宿主只保证它是 JSON 对象并转发给 `validateOptions`；没有 `validateOptions` 的模块，`options` 写错不会报错，只会在运行期表现为默认行为。
-6. **仓外构建** 使用已发布的 SDK tgz、独立 lockfile 和声明依赖。运行 `node Tools/ModulePackaging/scripts/build.mjs --check` 可复验四域。第五领域的独立示例见 [Dialogue 构建入口](../Tests/Integration/file-project-runtime.test.ts)。
+6. **仓外构建** 使用已发布的 SDK tgz、独立 lockfile 和声明依赖。运行 `node Tools/ModulePackaging/scripts/build.mjs --check` 可复验四域。第五领域的独立示例见 [Dialogue 构建入口](../../Tests/Integration/file-project-runtime.test.ts)。
 7. **发行边界** 目前使用本地单文件 bundle。更新同路径的 bundle 时，若 Project 固定了 `hash`，需同步更新声明。分离资源与延迟解包的实测见 [性能评估](WorkspaceIndexPerformance.md#13-模块分发与延迟解包评估)。
 
 ## Runtime Config CLI 迁移状态

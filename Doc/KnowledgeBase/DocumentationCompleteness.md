@@ -10,8 +10,8 @@
 
 | 能力 | 正式设计 | 关键流程图 | 使用 / 接入手册 | Schema / Manifest | 自动验证 |
 | --- | --- | --- | --- | --- | --- |
-| 总体架构与模块边界 | [`VisualBridgeArchitecture.md`](VisualBridgeArchitecture.md) | 总体依赖、Project 路由、编辑事务 | [`GettingStarted.md`](GettingStarted.md)、[`IntegrationGuide.md`](IntegrationGuide.md) | [`Source/Contracts/Schema`](../Source/Contracts/Schema)、[`contract-manifest.json`](../Source/Contracts/contract-manifest.json) | `npm run check:protocol`、`npm run check:docs` |
-| Project 发现、Document Type 与任意扩展名 | [`VisualBridgeArchitecture.md`](VisualBridgeArchitecture.md)、[`ProjectCatalogManagement.md`](ProjectCatalogManagement.md) | Project 发现与文件路由 | [`GettingStarted.md`](GettingStarted.md)、[`AuthoringUserGuide.md`](AuthoringUserGuide.md) | [`visualbridge-project.schema.json`](../Source/Contracts/Schema/visualbridge-project.schema.json) | Core Project tests、VS Code Host routing、sample validation |
+| 总体架构与模块边界 | [`VisualBridgeArchitecture.md`](VisualBridgeArchitecture.md) | 总体依赖、Project 路由、编辑事务 | [`GettingStarted.md`](GettingStarted.md)、[`IntegrationGuide.md`](IntegrationGuide.md) | [`Source/Contracts/Schema`](../../Source/Contracts/Schema)、[`contract-manifest.json`](../../Source/Contracts/contract-manifest.json) | `npm run check:protocol`、`npm run check:docs` |
+| Project 发现、Document Type 与任意扩展名 | [`VisualBridgeArchitecture.md`](VisualBridgeArchitecture.md)、[`ProjectCatalogManagement.md`](ProjectCatalogManagement.md) | Project 发现与文件路由 | [`GettingStarted.md`](GettingStarted.md)、[`AuthoringUserGuide.md`](AuthoringUserGuide.md) | [`visualbridge-project.schema.json`](../../Source/Contracts/Schema/visualbridge-project.schema.json) | Core Project tests、VS Code Host routing、sample validation |
 | Graph V3 / Catalog V4 | [`GraphSemanticModel.md`](GraphSemanticModel.md)、[`VSCodeGraphEditor.md`](VSCodeGraphEditor.md) | UI→Operation→校验→保存 | [`AuthoringUserGuide.md`](AuthoringUserGuide.md) | Graph Document/Catalog Schema、authoring GraphOperation | Graph semantic/editor/Host tests |
 | Entity / Component | [`EntityComponentModel.md`](EntityComponentModel.md) | Component 编辑事务 | [`AuthoringUserGuide.md`](AuthoringUserGuide.md) | Entity Document/Catalog Schema、EntityOperation | Entity semantic/editor/Host tests |
 | Structured Config | [`StructuredConfigModel.md`](StructuredConfigModel.md) | 字段编辑事务 | [`AuthoringUserGuide.md`](AuthoringUserGuide.md) | Structured Document/Catalog Schema、StructuredOperation | Structured semantic/Host tests |
@@ -26,16 +26,16 @@
 | Project Provider | [`ProjectProvider.md`](ProjectProvider.md) | Trust/allowlist、JSON-RPC、分页、取消与隔离 | [`IntegrationGuide.md`](IntegrationGuide.md) | Project Provider Schema、Provider section in Project Schema | Source/Domain/Node Host/MCP/Trusted+Restricted Host tests |
 | Project Settings / Catalog Browser | [`ProjectCatalogManagement.md`](ProjectCatalogManagement.md) | settings operation、Catalog source state | [`AuthoringUserGuide.md`](AuthoringUserGuide.md) | Project/Catalog Schemas、VS Code manifest | Project Settings/Catalog Browser Host tests |
 | VS Code Host | [`VSCodeHost.md`](VSCodeHost.md) | 激活/路由、ready+epoch、Undo/Redo、Table save | [`GettingStarted.md`](GettingStarted.md)、[`AuthoringUserGuide.md`](AuthoringUserGuide.md) | Extension manifest commands/editors/views/jsonValidation | Unit、Trusted/Restricted Extension Host、packaged VSIX activation |
-| MCP | [`VisualBridgeMcp.md`](VisualBridgeMcp.md) | stdio、Adapter、baseHash / preview apply | [`IntegrationGuide.md`](IntegrationGuide.md) | MCP Tool Schema + live `tools/list` | [`stdio.test.mjs`](../Tests/Host/host-boundaries.test.ts) 真实 stdio suite、8 tool live contract check |
+| MCP | [`VisualBridgeMcp.md`](VisualBridgeMcp.md) | stdio、Adapter、baseHash / preview apply | [`IntegrationGuide.md`](IntegrationGuide.md) | MCP Tool Schema + live `tools/list` | [`stdio.test.mjs`](../../Tests/Host/host-boundaries.test.ts) 真实 stdio suite、8 tool live contract check |
 | 增量索引与大工程性能 | [`WorkspaceIndexPerformance.md`](WorkspaceIndexPerformance.md)、[`LargeProjectValidation.md`](LargeProjectValidation.md) | 增量失效、取消、虚拟化 | [`AuthoringUserGuide.md`](AuthoringUserGuide.md) | Cursor / dependency contracts | LargeCorpus、incremental Host、Table DOM tests |
-| 发布、依赖与样例 | [`ReleaseQuality.md`](ReleaseQuality.md) | clean install、CI、VSIX activation | [`GettingStarted.md`](GettingStarted.md)、[样例说明](../UnityProject/VisualBridgeAuthoring/README.md) | package manifests、Schema index | dependency audit、sample、build/package/CLI、docs gate |
+| 发布、依赖与样例 | [`ReleaseQuality.md`](ReleaseQuality.md) | clean install、CI、VSIX activation | [`GettingStarted.md`](GettingStarted.md)、[样例说明](../../UnityProject/VisualBridgeAuthoring/README.md) | package manifests、Schema index | dependency audit、sample、build/package/CLI、docs gate |
 
 ## 3. 文档自动门槛
 
 `npm run check:docs` 负责把矩阵的可机械验证部分变成发布门槛：
 
 - 检查根 README、扩展 README、样例 README 与全部正式文档的相对链接和 GitHub 风格锚点；
-- 确保 [`Doc/README.md`](README.md) 索引全部 `Doc/*.md`，`Doc/Temp` 只保留 `.gitkeep`；
+- 确保 [`Doc/KnowledgeBase/README.md`](README.md) 索引全部 `Doc/KnowledgeBase/**/*.md`，`Doc/Temp` 仅存放开发中的 Markdown，完成任务后清理；
 - 实际解析所有 Mermaid fenced block；
 - 校验机器标记的 JSON 示例以及固定样例的 JSON Schema 与正式产品 Parser；
 - 将文档中的 npm 命令与实际 package scripts 对照；
@@ -48,4 +48,4 @@
 
 新增或修改 Authoring 能力时，应在同一提交中更新对应矩阵行、正式设计、流程图、使用说明、Schema / manifest 和自动验证。开发期可以移除不合理协议而不保留兼容层，但完成后不能留下未来式描述或已删除 Command ID。
 
-临时设计与计划只能进入 `Doc/Temp`，任务完成后必须删除。新增正式文档必须加入 [`Doc/README.md`](README.md)，否则 `check:docs` 失败。
+临时设计与计划只能进入 `Doc/Temp`，任务完成后必须删除。新增正式文档必须加入 [`Doc/KnowledgeBase/README.md`](README.md)，否则 `check:docs` 失败。

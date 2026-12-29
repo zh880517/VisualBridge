@@ -11,4 +11,4 @@ npm run build:bundles
 npm run check:targets
 ```
 
-安装 VS Code VSIX 后，可以直接打开本目录进行 Project 发现、文档编辑和模块加载验收。Unity Editor 的 Profile、Catalog 校验、四领域 Compile 和 Bridge 验收命令见 [`Doc/UnityIntegrationManual.md`](../../Doc/UnityIntegrationManual.md)。
+安装 VS Code VSIX 后，可以直接打开本目录进行 Project 发现、文档编辑和模块加载验收。Unity Editor 的 Profile、Catalog 校验、四领域 Compile 和 Bridge 验收命令见 [`Doc/KnowledgeBase/UnityIntegrationManual.md`](../../Doc/KnowledgeBase/UnityIntegrationManual.md)。

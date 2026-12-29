@@ -153,7 +153,7 @@ Table 文件也可以使用 **Open With... / VisualBridge Table Editor**。无�
 
 ## 7. 创建或接入自己的 Project
 
-当前扩展不会在空目录中自动生成 Project File。新项目应以维护样例为起点，或依据 [Project Settings 与 Catalog Browser](ProjectCatalogManagement.md) 和正式 [Project Schema](../Source/Contracts/Schema/visualbridge-project.schema.json) 创建 `VisualBridge.vbproject`，并准备匹配的 Catalog。
+当前扩展不会在空目录中自动生成 Project File。新项目应以维护样例为起点，或依据 [Project Settings 与 Catalog Browser](ProjectCatalogManagement.md) 和正式 [Project Schema](../../Source/Contracts/Schema/visualbridge-project.schema.json) 创建 `VisualBridge.vbproject`，并准备匹配的 Catalog。
 
 Project File 成功发现后：
 

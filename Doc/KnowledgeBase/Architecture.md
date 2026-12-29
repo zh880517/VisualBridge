@@ -59,10 +59,10 @@ VisualBridge 重新实现现有功能，保留已确认的用户交互和协议�
 
 ```text
 VisualBridge/
-├─ Doc/                         # 正式知识库
-│  ├─ Architecture.md
-│  ├─-*.md                   # 领域、宿主和发布文档
-│  └─ Temp/                     # 任务计划和迁移记录，完成后删除
+├─ Doc/
+│  ├─ README.md                 # 文档空间入口
+│  ├─ KnowledgeBase/            # 正式知识库
+│  └─ Temp/                     # 任务计划，完成后删除
 ├─ Source/
 │  ├─ Contracts/
 │  │  ├─ Schema/                # 平台级 Schema 唯一源
@@ -254,7 +254,7 @@ Packages/com.kyle.visualbridge -> UPM package archive
 
 每份领域文档必须在开头声明 `关键词`、`入口`、`依赖`、`产物` 和 `验证`。关键词使用稳定代码标识符、Schema 名称、命令 ID、目录名和错误码。跨文档关系使用 Markdown 链接，不使用只存在于聊天记录中的隐式约定。
 
-文档索引由 `Doc/README.md` 维护，文档门禁检查链接、锚点、Schema 示例和命令。CodeGraph 以 `Source/` 为索引根，文档中的入口符号必须与实际公开导出保持同名。
+文档索引由 `Doc/KnowledgeBase/README.md` 维护，文档门禁检查链接、锚点、Schema 示例和命令。CodeGraph 以 `Source/` 为索引根，文档中的入口符号必须与实际公开导出保持同名。
 
 ## 11. 当前 实现状态
 

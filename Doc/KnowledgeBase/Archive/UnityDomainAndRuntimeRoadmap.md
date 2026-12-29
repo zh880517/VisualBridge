@@ -385,7 +385,7 @@ Exit criteria：
 - `VisualBridge.Runtime` 静态门面 `VisualBridgeGraphExecutionCapture`（§19.4）：实例 ID 由 VisualBridge 分配；零订阅零开销（`static bool` 快速路径，不用编译宏）。
 - `VisualBridgeRuntimeBridgeServer` 订阅驱动转发与浅快照查询；mid-play domain reload 语义沿用第 17 章。
 - EditMode 测试以假采集器（直接调用门面，模拟游戏引擎事件序列）覆盖实例生命周期、事件分流、批量冲刷节奏与退订停采。
-- 游戏侧接入指南进入 `Doc/`：稳定 ID 映射规则、适配器形态示例（引擎 provider 接口 → 采集门面转发）。
+- 游戏侧接入指南进入 `Doc/KnowledgeBase/`：稳定 ID 映射规则、适配器形态示例（引擎 provider 接口 → 采集门面转发）。
 
 实施与验证记录：2026-08-31 完成。新增 `Runtime/Bridge/VisualBridgeGraphExecutionCapture.cs`：执行实例注册表 + 待发缓冲 + `Monitor` 唤醒的执行泵缝；生命周期追踪（实例起止）在服务端运行期间常开（实例列表无需订阅即可查询，否则会出现「无人订阅→无实例可订阅」死锁），节点级高频事件仅在存在订阅者时进缓冲（无订阅零分配快速路径）；缓冲上限 16384 条（滞后丢最旧）。服务端新增 `graphExecution` 通告能力、执行泵线程（满 64 条提前唤醒/至多 100ms 冲刷）、四个请求处理（实例枚举 documentId 过滤、订阅——成功即开录并合成 instanceStarted 开流标记、幂等退订、浅快照 executionNotFound）、instanceStopped 投递后自动清除对应订阅并在无订阅者时停录、断开连接同步停录。已知边界：mid-play reload 窗口内新旧服务端共享进程级门面（事件由先冲刷的泵投递，窗口极短）。接入指南 `UnityGraphExecutionDebug.md` 落地（API 表、FlowGraph provider 适配器示例、UID 映射规则）。
 

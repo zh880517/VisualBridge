@@ -50,7 +50,7 @@ Play 模式由 Editor 宿主启动 Runtime Bridge。服务提供编译产物快�
 
 ## 验证
 
-EditMode 测试位于 `UnityProject/Assets/VisualBridgePackageTests/Editor/`。完整验证命令见[仓库 README](../../README.md)与[Unity 接入手册](../../Doc/UnityIntegrationManual.md)。
+EditMode 测试位于 `UnityProject/Assets/VisualBridgePackageTests/Editor/`。完整验证命令见[仓库 README](../../README.md)与[Unity 接入手册](../../Doc/KnowledgeBase/UnityIntegrationManual.md)。
 
 ## 边界
 

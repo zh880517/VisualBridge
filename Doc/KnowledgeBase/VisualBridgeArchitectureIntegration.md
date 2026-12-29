@@ -129,7 +129,9 @@ VisualBridge 当前使用单仓库管理平台核心、VS Code Host、MCP、Node
 VisualBridge/
 ├─ Doc/
 │  ├─ README.md
-│  ├─ VisualBridgeArchitecture.md
+│  ├─ KnowledgeBase/
+│  │  ├─ README.md
+│  │  └─ ...
 │  └─ Temp/
 ├─ Source/Contracts/
 │  ├─ Schema/
@@ -188,7 +190,7 @@ VisualBridge/
 - Protocol 和 Schema 独立于 Unity 与 VS Code。
 - VisualBridgeCore 不引用 VS Code API、Unity API 或 Webview DOM。
 - MCP 和 VS Code Adapter 依赖同一 VisualBridgeCore。
-- `Doc` 保存已落地的内容和正式架构文档。开发过程中的设计稿和任务文档放入 `Doc/Temp`，任务完成后删除。
+- `Doc/KnowledgeBase` 保存已落地的内容和正式架构文档。开发过程中的设计稿和任务文档放入 `Doc/Temp`，任务完成后删除。
 
 ## 开发方案
 
@@ -318,7 +320,7 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 - 声明式扩展优先，项目 Provider 处理复杂逻辑。
 - Unity/Player 的发现、传输、认证、多客户端调试模型和运行时身份字段均留待 Unity/Debug 阶段以真实垂直切片决定；当前 Authoring 协议不冻结 Project Discovery File、WebSocket、Controller/Observer 或 Debug ID 组合。
 - VisualBridge 使用单仓库管理 Core、VS Code、MCP、Unity Package 和 Protocol，Unity Package 目录名为 `com.kyle.visualbridge`。
-- 正式文档保存在 `Doc`；开发中的临时设计和任务文档保存在 `Doc/Temp`，完成后删除。
+- 正式文档保存在 `Doc/KnowledgeBase`；开发中的临时设计和任务文档保存在 `Doc/Temp`，完成后删除。
 
 ## 留待实施阶段确定
 

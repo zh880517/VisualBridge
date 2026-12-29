@@ -8,7 +8,7 @@
 
 - 当前设计是唯一实现，不保留旧路径、旧入口、旧文件名、旧配置字段、兼容别名、适配层、转发层或双写逻辑。
 - CLI、MCP、SDK、宿主接口和领域模块使用稳定名称，不用历史版本后缀区分当前实现。
-- 历史说明只能放在 `Doc/Archive/`，不能被门禁、构建或运行时读取。
+- 历史说明只能放在 `Doc/KnowledgeBase/Archive/`，不能被门禁、构建或运行时读取。
 - Unity 工程只消费 `Products/SDK` 与 `Products/Modules` 生成的产品，宿主插件通过 Project File 的 `externRoot` 加载模块 bundle。
 
 ## 当前目录
@@ -47,6 +47,8 @@ VisualBridge/
 │     ├─ Sdk/
 │     └─ Modules/
 └─ Doc/
+   ├─ KnowledgeBase/
+   └─ Temp/
 ```
 
 ## CLI 与 MCP

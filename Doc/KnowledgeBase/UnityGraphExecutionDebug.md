@@ -29,7 +29,7 @@ flowchart LR
 
 ## 3. 采集门面 API
 
-`VisualBridge.Runtime.VisualBridgeGraphExecutionCapture`（静态类，线程安全，无 Unity API 依赖；[`VisualBridgeGraphExecutionCapture.cs`](../Packages/com.kyle.visualbridge/Runtime/Bridge/VisualBridgeGraphExecutionCapture.cs)）：
+`VisualBridge.Runtime.VisualBridgeGraphExecutionCapture`（静态类，线程安全，无 Unity API 依赖；[`VisualBridgeGraphExecutionCapture.cs`](../../Packages/com.kyle.visualbridge/Runtime/Bridge/VisualBridgeGraphExecutionCapture.cs)）：
 
 | 方法 | 语义 |
 | --- | --- |
@@ -50,10 +50,10 @@ flowchart LR
 
 调试接口声明在工程侧（不是 Package 里），因为生成的 writer 必须和调用它的代码在同一个程序集：
 
-- 契约：[`UnityProject/Assets/VisualBridgeGraphDebug/IGraphDebuger.cs`](../UnityProject/Assets/VisualBridgeGraphDebug/IGraphDebuger.cs)，六个方法 `InstanceStarted` / `NodeStarted` / `NodeOutput` / `DataNode` / `EdgeValueChanged` / `InstanceStopped`，标 `[VisualBridgeDebuger("graph", Kind = Event)]`。
+- 契约：[`UnityProject/Assets/VisualBridgeGraphDebug/IGraphDebuger.cs`](../../UnityProject/Assets/VisualBridgeGraphDebug/IGraphDebuger.cs)，六个方法 `InstanceStarted` / `NodeStarted` / `NodeOutput` / `DataNode` / `EdgeValueChanged` / `InstanceStopped`，标 `[VisualBridgeDebuger("graph", Kind = Event)]`。
 - 生成入口：菜单 **Tools / VisualBridge / Generate Debug Contracts** 与 **Check Debug Contracts**，或 batchmode `-executeMethod VisualBridge.Editor.VisualBridgeDebugGeneratorBatch.Generate` / `.Check`（退出码 `0` 成功、`1` 执行失败、`2` Check 发现 drift）。
 - 产物：`UnityProject/Assets/VisualBridgeGenerated/Debug/debug-contracts.json`（契约清单）与 `UnityProject/Assets/VisualBridgeGraphDebug/Generated/` 下的 writer（`GraphDebuger` 等）；`graph.g.ts` 是 TypeScript 声明，**当前没有消费者**，但 `Check` 仍把它纳入 drift 校验。
-- emitter：[`VisualBridgeGraphDebugEmitter.cs`](../UnityProject/Assets/VisualBridgeGraphDebug/VisualBridgeGraphDebugEmitter.cs) 把采集事实转成契约事件，并在每条事实前做幂等 `Create` 复核（`isInstanceRegistered`），会话复位后自动补建、重连后恢复上报。
+- emitter：[`VisualBridgeGraphDebugEmitter.cs`](../../UnityProject/Assets/VisualBridgeGraphDebug/VisualBridgeGraphDebugEmitter.cs) 把采集事实转成契约事件，并在每条事实前做幂等 `Create` 复核（`isInstanceRegistered`），会话复位后自动补建、重连后恢复上报。
 
 实践要点：
 

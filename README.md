@@ -2,7 +2,7 @@
 
 VisualBridge 是一个基于 VS Code 的游戏语义内容创作平台。当前版本提供 Graph、Entity、Structured Config、Table 四类 Authoring 文档的可视化编辑，共享 Catalog、Form、Reference、Project Transaction 和 MCP 语义，并以文本源文件或受约束的 CSV/XLSX 载体作为权威数据。接入其它项目时，工具源码/产物目录与项目配置工程分开保存，目标项目不保存 VSIX。
 
-仓库现已落地四个领域的 Unity offline 集成：`Packages/com.kyle.visualbridge` 提供显式 C# metadata、固定 Profile、外部 Catalog 校验，以及从 Authoring Project（Structured、Entity、Table/CSV 与 Graph 文档）到 `Library/VisualBridge/Compiled` 确定性派生产物的 Generate/Check；离线编译链路不依赖 VS Code 或 Bridge 在线运行。Table 是纯消费域：`.vbtablecatalog` 由项目侧提供，Unity 只编译 CSV family 文档，XLSX 载体编译不在 V1 范围。最小 Unity Editor Bridge V1 亦已落地：Unity Editor 可以通过本机统一帧协议请求 VS Code 打开或定位 Authoring Document（open/reveal），协议契约见 `Source/Contracts/Schema/visualbridge-editor-bridge.schema.json`。Runtime Bridge 同样已落地：Play 模式下由 Editor 侧宿主（`VisualBridge.Editor`，Editor-only 程序集）拉起 `VisualBridge.Runtime` 的 Runtime Bridge 服务器，仅监听本机回环，提供发现记录与心跳、token 首条消息握手、编译产物快照（getSnapshot）、产物变更事件（artifactsChanged）、单控制者租约与文档级 Source 映射（getDocumentSources，供 VS Code / MCP 侧比对工作区字节检测漂移），协议契约见 `Source/Contracts/Schema/visualbridge-runtime-bridge.schema.json`。Graph 执行观察经统一调试通道提供。VS Code 侧配套 `visualbridge-runtime` DAP 只检查适配器：attach 型，以单伪线程展示文档快照变量树与漂移信息，不支持断点、单步与求值。`VisualBridge.Runtime` 程序集因此现在既包含 metadata attribute，也包含无 Unity API 依赖（`noEngineReferences`）的 Runtime Bridge、Graph 执行采集与编译产物加载实现，仍可进入 Player 构建。仍未实现：独立 Player 构建的产物接线（StreamingAssets 拷贝等，已登记为遗留项）、远程/设备连接（阶段 C，项目方明确推迟）、WebSocket 传输、断点/调用栈/表达式求值（按「不以占位 Schema 伪装成已完成能力」原则未进入协议）、Table XLSX 载体编译。逐项状态、范围边界、验收标准与决策日期见 [Backlog](Doc/Backlog.md)。边界与冻结决策见 [Unity Editor 接入架构](Doc/UnityIntegrationArchitecture.md) 与 [Unity 领域与 Runtime 任务清单（已归档）](Doc/Archive/UnityDomainAndRuntimeRoadmap.md)。
+仓库现已落地四个领域的 Unity offline 集成：`Packages/com.kyle.visualbridge` 提供显式 C# metadata、固定 Profile、外部 Catalog 校验，以及从 Authoring Project（Structured、Entity、Table/CSV 与 Graph 文档）到 `Library/VisualBridge/Compiled` 确定性派生产物的 Generate/Check；离线编译链路不依赖 VS Code 或 Bridge 在线运行。Table 是纯消费域：`.vbtablecatalog` 由项目侧提供，Unity 只编译 CSV family 文档，XLSX 载体编译不在 V1 范围。最小 Unity Editor Bridge V1 亦已落地：Unity Editor 可以通过本机统一帧协议请求 VS Code 打开或定位 Authoring Document（open/reveal），协议契约见 `Source/Contracts/Schema/visualbridge-editor-bridge.schema.json`。Runtime Bridge 同样已落地：Play 模式下由 Editor 侧宿主（`VisualBridge.Editor`，Editor-only 程序集）拉起 `VisualBridge.Runtime` 的 Runtime Bridge 服务器，仅监听本机回环，提供发现记录与心跳、token 首条消息握手、编译产物快照（getSnapshot）、产物变更事件（artifactsChanged）、单控制者租约与文档级 Source 映射（getDocumentSources，供 VS Code / MCP 侧比对工作区字节检测漂移），协议契约见 `Source/Contracts/Schema/visualbridge-runtime-bridge.schema.json`。Graph 执行观察经统一调试通道提供。VS Code 侧配套 `visualbridge-runtime` DAP 只检查适配器：attach 型，以单伪线程展示文档快照变量树与漂移信息，不支持断点、单步与求值。`VisualBridge.Runtime` 程序集因此现在既包含 metadata attribute，也包含无 Unity API 依赖（`noEngineReferences`）的 Runtime Bridge、Graph 执行采集与编译产物加载实现，仍可进入 Player 构建。仍未实现：独立 Player 构建的产物接线（StreamingAssets 拷贝等，已登记为遗留项）、远程/设备连接（阶段 C，项目方明确推迟）、WebSocket 传输、断点/调用栈/表达式求值（按「不以占位 Schema 伪装成已完成能力」原则未进入协议）、Table XLSX 载体编译。逐项状态、范围边界、验收标准与决策日期见 [Backlog](Doc/KnowledgeBase/Backlog.md)。边界与冻结决策见 [Unity Editor 接入架构](Doc/KnowledgeBase/UnityIntegrationArchitecture.md) 与 [Unity 领域与 Runtime 任务清单（已归档）](Doc/KnowledgeBase/Archive/UnityDomainAndRuntimeRoadmap.md)。
 
 本项目是私有项目，所有 npm 包和 VSIX 均标记为 `UNLICENSED`。仓库内容不是公开分发许可证的授权。
 
@@ -16,7 +16,7 @@ VisualBridge 是一个基于 VS Code 的游戏语义内容创作平台。当前�
 - 通过八个稳定的 stdio MCP 工具读取、校验和修改同一套 Authoring 数据；其中 `visualbridge_runtime` 是只读的 Runtime 检查入口（实例枚举、快照与文档 Source 漂移）。
 - 在 Unity `6000.7.1f1` 中按 `ProjectSettings/VisualBridgeIntegration.json` 登记项目提供的 Catalog 与普通 C# 类型绑定；Unity 只读取和校验 Catalog，不再生成 Catalog。首期 Profile V1 只关联 Unity Project 内的一个 Authoring Project。
 - 将 Structured、Entity、Table（CSV family）与 Graph 四类文档离线编译到 `Library/VisualBridge/Compiled`：四域均提供 Generate/Check 编译菜单与 `VisualBridge*CompilerBatch.Generate/.Check` batchmode 入口（退出码 `0`/`1`/`2`），失败不破坏上次有效产物；Table 为纯消费方，`.vbtablecatalog` 由项目侧提供，XLSX 载体编译不在 V1 范围。
-- Unity Editor 可以通过 Editor Bridge（**Tools / VisualBridge / Editor Bridge / Open in VS Code…**）请求 VS Code 打开或定位 Authoring Document。Bridge 使用统一 6 字节帧协议。进入 Play 模式后，Runtime Bridge（**Tools / VisualBridge / Runtime Bridge / Start in Play Mode**、**Status**）提供本机实例发现、编译产物快照、产物变更事件、单控制者租约与 Source 映射（漂移由 VS Code / MCP 侧对照工作区字节计算）。Graph 执行观察经统一调试通道提供。VS Code 侧配套 `visualbridge-runtime` DAP 只检查会话与 Graph 编辑器「执行调试」页面（实例选择、实时高亮与时间轴回放）；执行事件需由游戏侧引擎经采集门面主动上报，VisualBridge 不实现执行器，接入方式见 [Unity Graph 执行过程调试接入指南](Doc/UnityGraphExecutionDebug.md)。
+- Unity Editor 可以通过 Editor Bridge（**Tools / VisualBridge / Editor Bridge / Open in VS Code…**）请求 VS Code 打开或定位 Authoring Document。Bridge 使用统一 6 字节帧协议。进入 Play 模式后，Runtime Bridge（**Tools / VisualBridge / Runtime Bridge / Start in Play Mode**、**Status**）提供本机实例发现、编译产物快照、产物变更事件、单控制者租约与 Source 映射（漂移由 VS Code / MCP 侧对照工作区字节计算）。Graph 执行观察经统一调试通道提供。VS Code 侧配套 `visualbridge-runtime` DAP 只检查会话与 Graph 编辑器「执行调试」页面（实例选择、实时高亮与时间轴回放）；执行事件需由游戏侧引擎经采集门面主动上报，VisualBridge 不实现执行器，接入方式见 [Unity Graph 执行过程调试接入指南](Doc/KnowledgeBase/UnityGraphExecutionDebug.md)。
 
 ## 快速开始
 
@@ -68,16 +68,16 @@ npm run build:release
 code .\UnityProject\VisualBridgeAuthoring
 ```
 
-VS Code 在工作区发现名为 `Config/VisualBridge.vbproject` 的文件时自动激活扩展；只有样例 Project File 成功解析和校验后才建立 Project 功能。使用 Activity Bar 的 **VisualBridge / Documents** 打开四类文档；项目自定义后缀也可以通过 Explorer 的 **VisualBridge: Open Document** 进入相同路由。首次使用的完整步骤见 [安装与快速开始](Doc/GettingStarted.md)。
+VS Code 在工作区发现名为 `Config/VisualBridge.vbproject` 的文件时自动激活扩展；只有样例 Project File 成功解析和校验后才建立 Project 功能。使用 Activity Bar 的 **VisualBridge / Documents** 打开四类文档；项目自定义后缀也可以通过 Explorer 的 **VisualBridge: Open Document** 进入相同路由。首次使用的完整步骤见 [安装与快速开始](Doc/KnowledgeBase/GettingStarted.md)。
 
 ## 文档入口
 
-- [安装与快速开始](Doc/GettingStarted.md)：构建、VSIX 安装、隔离验证、样例、Project 发现和任意扩展名路由。
-- [Authoring 使用手册](Doc/AuthoringUserGuide.md)：四类编辑器、Document Browser、Lifecycle、Reference/Refactor、Project Settings、Catalog Browser 和冲突恢复。
-- [Unity 接入手册](Doc/UnityIntegrationManual.md)：兼容矩阵、Integration Profile、外置 Catalog、CLI Export Facet 与四领域 Compile 的菜单/batch 入口、Runtime Bridge、Editor Bridge 与验证门槛命令。
-- [正式文档目录](Doc/README.md)：架构、协议、MCP、Provider、事务、性能和发布设计。
-- [外部工程目录布局](Doc/ExternalProjectLayout.md)：工具目录、配置工程、GitHub Release VSIX 和 `externRoot` 配置。
-- [Backlog](Doc/Backlog.md)：八项未完成、待方案冻结或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。
+- [安装与快速开始](Doc/KnowledgeBase/GettingStarted.md)：构建、VSIX 安装、隔离验证、样例、Project 发现和任意扩展名路由。
+- [Authoring 使用手册](Doc/KnowledgeBase/AuthoringUserGuide.md)：四类编辑器、Document Browser、Lifecycle、Reference/Refactor、Project Settings、Catalog Browser 和冲突恢复。
+- [Unity 接入手册](Doc/KnowledgeBase/UnityIntegrationManual.md)：兼容矩阵、Integration Profile、外置 Catalog、CLI Export Facet 与四领域 Compile 的菜单/batch 入口、Runtime Bridge、Editor Bridge 与验证门槛命令。
+- [正式文档目录](Doc/KnowledgeBase/README.md)：架构、协议、MCP、Provider、事务、性能和发布设计。
+- [外部工程目录布局](Doc/KnowledgeBase/ExternalProjectLayout.md)：工具目录、配置工程、GitHub Release VSIX 和 `externRoot` 配置。
+- [Backlog](Doc/KnowledgeBase/Backlog.md)：八项未完成、待方案冻结或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。
 - [VS Code Extension](Source/Hosts/VSCode/README.md)：扩展清单、公开命令、View ID、Custom Editor viewType 和开发验证。
 - [Unity Authoring Project](UnityProject/VisualBridgeAuthoring/README.md)：覆盖四类文档和可选 Project Provider 的维护样例。
 
@@ -134,4 +134,4 @@ npm run test:bridge-e2e
 npm run test:runtime-e2e
 ```
 
-两条命令各自同时启动两个进程（Unity 编辑器需已安装在本机，可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖路径），完成后双方各自退出并校验结果。完整边界见 [Unity Editor 接入架构](Doc/UnityIntegrationArchitecture.md)、[Unity Editor 接入任务清单（已归档）](Doc/Archive/UnityIntegrationRoadmap.md) 与 [Release Quality](Doc/ReleaseQuality.md)。
+两条命令各自同时启动两个进程（Unity 编辑器需已安装在本机，可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖路径），完成后双方各自退出并校验结果。完整边界见 [Unity Editor 接入架构](Doc/KnowledgeBase/UnityIntegrationArchitecture.md)、[Unity Editor 接入任务清单（已归档）](Doc/KnowledgeBase/Archive/UnityIntegrationRoadmap.md) 与 [Release Quality](Doc/KnowledgeBase/ReleaseQuality.md)。

@@ -651,7 +651,7 @@ Project Provider 授权只从启动环境读取：`VISUALBRIDGE_PROVIDER_ENABLED
 npm run test
 ```
 
-双工程回归使用[仓外构建夹具](../Tests/Integration/file-project-runtime.test.ts)。它在系统临时目录安装独立 lockfile 锁定的 SDK tgz 与 TypeScript，执行类型检查和打包，逐一验证宿主与 Webview 构建输入都来自临时目录。A、B 的双 editor 模块使用相同 ID、路径和源文档，B 额外声明 [Dialogue](../Tools/TestSupport/fixtures/projectFixture.js)。同一 stdio 连接执行 A → B → A 的 Project read，首个 editor 的 Schema 标题应依次为 `A1`、`B2`、`A1`。B 的第二个 editor 应得到 `B2-second`。替换 A1 为相同版本号的 A2 后，旧 Lifecycle 和重构预览均不能提交。
+双工程回归使用[仓外构建夹具](../../Tests/Integration/file-project-runtime.test.ts)。它在系统临时目录安装独立 lockfile 锁定的 SDK tgz 与 TypeScript，执行类型检查和打包，逐一验证宿主与 Webview 构建输入都来自临时目录。A、B 的双 editor 模块使用相同 ID、路径和源文档，B 额外声明 [Dialogue](../../Tools/TestSupport/fixtures/projectFixture.js)。同一 stdio 连接执行 A → B → A 的 Project read，首个 editor 的 Schema 标题应依次为 `A1`、`B2`、`A1`。B 的第二个 editor 应得到 `B2-second`。替换 A1 为相同版本号的 A2 后，旧 Lifecycle 和重构预览均不能提交。
 
 Dialogue 的标准对照流程在 B 创建 `Docs/New.dialogue`，写入 `Updated` 后重读，诊断为空。空字符串操作返回 `line.invalid` 并保持文件字节不变。`dialogue.line` 引用将 `line1` 定位到 `Docs/Main.dialogue`。重命名主文档 ID 后，两个文件的 `target` 都变为 `renamed-dialogue`。同一用例同时验证双 editor 的创建、读写、引用和重构。
 

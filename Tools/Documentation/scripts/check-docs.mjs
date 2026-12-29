@@ -20,6 +20,7 @@ const ignoredDirectories = new Set([
   ".utmp",
   ".vscode-test",
   "Library",
+  "Logs",
   "Temp",
   "artifacts",
   "dist",
@@ -42,6 +43,7 @@ for (const absolutePath of markdownFiles) {
 checkRequiredEntrypoints(documents);
 checkRootDocumentationScript();
 await checkRelativeLinksAndAnchors(documents);
+await checkDocLayout();
 await checkDocIndex(documents);
 await checkTempDirectory();
 checkDocumentedNpmScripts(documents);
@@ -192,15 +194,19 @@ async function existsExact(absolutePath) {
 }
 
 async function checkDocIndex(allDocuments) {
-  const index = allDocuments.get("Doc/README.md");
+  const index = allDocuments.get("Doc/KnowledgeBase/README.md");
   if (index === undefined) {
-    fail("Doc/README.md is missing.");
+    fail("Doc/KnowledgeBase/README.md is missing.");
     return;
   }
-  const expected = (await readdir(path.join(repositoryRoot, "Doc"), { withFileTypes: true }))
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "README.md")
-    .map((entry) => entry.name)
-    .sort(compareOrdinal);
+  const knowledgeRoot = path.join(repositoryRoot, "Doc", "KnowledgeBase");
+  const expected = [];
+  await walk(knowledgeRoot, async (absolutePath, relativePath, entry) => {
+    if (!entry.isFile() || path.extname(entry.name).toLowerCase() !== ".md") return;
+    const relativePathFromKnowledge = normalize(path.relative(knowledgeRoot, absolutePath));
+    if (relativePathFromKnowledge !== "README.md") expected.push(relativePathFromKnowledge);
+  });
+  expected.sort(compareOrdinal);
   const linked = new Set();
   for (const node of nodes(index.tree)) {
     if (node.type !== "link" || typeof node.url !== "string") continue;
@@ -208,15 +214,42 @@ async function checkDocIndex(allDocuments) {
     if (rawPath.length === 0 || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(rawPath)) continue;
     try {
       const target = path.resolve(path.dirname(index.absolutePath), ...decodeURIComponent(rawPath).split("/"));
-      if (path.dirname(target) === path.join(repositoryRoot, "Doc") && path.extname(target) === ".md") {
-        linked.add(path.basename(target));
+      if (isInside(knowledgeRoot, target) && target !== index.absolutePath && path.extname(target) === ".md") {
+        linked.add(normalize(path.relative(knowledgeRoot, target)));
       }
     } catch {
       // 非法编码由 checkRelativeLinksAndAnchors 带文件与行号上下文报告。
     }
   }
   for (const name of expected) {
-    if (!linked.has(name)) fail(`Doc/README.md does not link to Doc/${name}.`);
+    if (!linked.has(name)) fail(`Doc/KnowledgeBase/README.md does not link to '${name}'.`);
+  }
+}
+
+async function checkDocLayout() {
+  const docRoot = path.join(repositoryRoot, "Doc");
+  const entries = await readdir(docRoot, { withFileTypes: true });
+  const allowed = new Set(["README.md", "KnowledgeBase", "Temp"]);
+  const unexpected = entries.map((entry) => entry.name).filter((name) => !allowed.has(name)).sort(compareOrdinal);
+  if (unexpected.length > 0) {
+    fail(`Doc contains entries outside README.md, KnowledgeBase/, and Temp/: ${unexpected.join(", ")}.`);
+  }
+  for (const required of ["README.md", "KnowledgeBase", "Temp"]) {
+    if (!entries.some((entry) => entry.name === required)) fail(`Doc/${required} is missing.`);
+  }
+  const knowledgeRoot = path.join(docRoot, "KnowledgeBase");
+  const knowledgeEntries = await readdir(knowledgeRoot, { withFileTypes: true });
+  const allowedKnowledgeDirectories = new Set(["Archive", "Contracts", "Images"]);
+  const invalidKnowledgeEntries = knowledgeEntries.filter((entry) => {
+    if (entry.isFile()) return entry.name.endsWith(".md");
+    return entry.isDirectory() && allowedKnowledgeDirectories.has(entry.name);
+  }).length;
+  if (invalidKnowledgeEntries !== knowledgeEntries.length) {
+    const invalid = knowledgeEntries
+      .filter((entry) => !(entry.isFile() && entry.name.endsWith(".md") || entry.isDirectory() && allowedKnowledgeDirectories.has(entry.name)))
+      .map((entry) => entry.name)
+      .sort(compareOrdinal);
+    fail(`Doc/KnowledgeBase contains unsupported entries: ${invalid.join(", ")}.`);
   }
 }
 
@@ -224,10 +257,9 @@ async function checkTempDirectory() {
   const tempRoot = path.join(repositoryRoot, "Doc", "Temp");
   const entries = await readdir(tempRoot, { withFileTypes: true });
   const names = entries.map((entry) => entry.name).sort(compareOrdinal);
-  // 任务计划在迁移完成后删除，Temp 只保留目录占位文件。
-  const allowed = [".gitkeep"];
-  if (entries.some((entry) => !entry.isFile()) || names.some((name) => !allowed.includes(name))) {
-    fail(`Doc/Temp contains an unapproved file; found ${names.join(", ") || "nothing"}.`);
+  // 临时工作区允许开发中的 Markdown，任务完成后应删除；.gitkeep 用于保留空目录。
+  if (entries.some((entry) => !entry.isFile()) || names.some((name) => name !== ".gitkeep" && !name.toLowerCase().endsWith(".md"))) {
+    fail(`Doc/Temp contains an unsupported entry; found ${names.join(", ") || "nothing"}.`);
   }
 }
 
@@ -526,15 +558,15 @@ async function checkVsCodeSurface(allDocuments) {
     fail(`VS Code activationEvents must equal ['${expectedActivation}'].`);
   }
 
-  const hostGuide = allDocuments.get("Doc/VSCodeHost.md")?.text ?? "";
+  const hostGuide = allDocuments.get("Doc/KnowledgeBase/VSCodeHost.md")?.text ?? "";
   // 条数不再写死在正文里：命令面由 manifest 的 `contributes.commands` 决定，
   // 这里只校验文档仍然声明了这一事实来源，避免下一次增删命令时文档/门禁一起漂移。
   if (!/`contributes\.commands`/u.test(hostGuide) || !/不重复计数/u.test(hostGuide)) {
-    fail("Doc/VSCodeHost.md must state that the public command surface is defined by manifest contributes.commands and is not restated as a fixed count.");
+    fail("Doc/KnowledgeBase/VSCodeHost.md must state that the public command surface is defined by manifest contributes.commands and is not restated as a fixed count.");
   }
-  if (!/4\s*个\s*Custom Editor/iu.test(hostGuide)) fail("Doc/VSCodeHost.md must state the four Custom Editor surface.");
+  if (!/4\s*个\s*Custom Editor/iu.test(hostGuide)) fail("Doc/KnowledgeBase/VSCodeHost.md must state the four Custom Editor surface.");
   for (const id of [...customEditors, ...views]) {
-    if (!hostGuide.includes(id)) fail(`Doc/VSCodeHost.md does not mention '${id}'.`);
+    if (!hostGuide.includes(id)) fail(`Doc/KnowledgeBase/VSCodeHost.md does not mention '${id}'.`);
   }
 }
 
@@ -550,7 +582,7 @@ async function checkMcpSurface(allDocuments) {
   assertSameSet(registered, manifest.mcpTools ?? [], "MCP runtime/manifest tools");
   assertSameSet(inputs, manifest.mcpTools ?? [], "MCP input Schema/manifest tools");
   assertSameSet(outputs, manifest.mcpTools ?? [], "MCP output Schema/manifest tools");
-  for (const documentName of ["Doc/VisualBridgeMcp.md", "Doc/ProtocolContracts.md"]) {
+  for (const documentName of ["Doc/KnowledgeBase/VisualBridgeMcp.md", "Doc/KnowledgeBase/ProtocolContracts.md"]) {
     const text = allDocuments.get(documentName)?.text ?? "";
     for (const tool of manifest.mcpTools ?? []) {
       if (!text.includes(tool)) fail(`${documentName} does not mention MCP tool '${tool}'.`);
