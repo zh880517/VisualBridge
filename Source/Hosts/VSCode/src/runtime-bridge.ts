@@ -23,7 +23,7 @@ export interface RuntimeInstance {
 export interface RuntimeBridgeState {
   readonly connected: boolean;
   readonly instanceId?: string;
-  readonly kind?: RuntimeInstance["kind"];
+  readonly kind?: RuntimeInstance["kind"] | "editor-player";
   readonly tcpPort?: number;
   readonly generation?: number;
   readonly sessionId?: string;
@@ -60,7 +60,12 @@ export class V2RuntimeBridgeService {
   public get state(): RuntimeBridgeState {
     return {
       connected: this.socket !== undefined && !this.socket.destroyed,
-      ...(this.instance === undefined ? {} : { instanceId: this.instance.instanceId, kind: this.instance.kind, tcpPort: this.instance.tcpPort, generation: this.instance.generation }),
+      ...(this.instance === undefined ? {} : {
+        instanceId: this.instance.instanceId,
+        kind: this.instance.kind === "editor-play" ? "editor-player" : this.instance.kind,
+        tcpPort: this.instance.tcpPort,
+        generation: this.instance.generation,
+      }),
       ...(this.welcome === undefined ? {} : { sessionId: this.welcome.sessionId }),
       debugFrames: this.debugFramesValue,
       debugEvents: this.debugEventsValue,
@@ -71,7 +76,7 @@ export class V2RuntimeBridgeService {
   public async enumerateInstances(directory = path.join(os.tmpdir(), "visualbridge-runtime")): Promise<RuntimeInstance[]> {
     let names: readonly string[];
     try { names = await readdir(directory); } catch { return []; }
-    const result: RuntimeInstance[] = [];
+    const result: Array<RuntimeInstance & { readonly updatedAt: number }> = [];
     for (const name of names.filter((value) => value.endsWith(".json")).sort()) {
       const recordPath = path.join(directory, name);
       try {
@@ -79,7 +84,9 @@ export class V2RuntimeBridgeService {
         if (record.formatVersion !== 1 || record.protocolVersion !== PROTOCOL_VERSION) continue;
         if (typeof record.instanceId !== "string" || (record.kind !== "editor-play" && record.kind !== "player")) continue;
         if (typeof record.tcpPort !== "number" || typeof record.pid !== "number" || typeof record.token !== "string") continue;
-        const age = Date.now() - (await stat(recordPath)).mtimeMs;
+        const updatedAt = (await stat(recordPath)).mtimeMs;
+        const age = Date.now() - updatedAt;
+        if (age > 5000 || !isProcessAlive(record.pid)) continue;
         result.push({
           recordPath,
           instanceId: record.instanceId,
@@ -89,13 +96,13 @@ export class V2RuntimeBridgeService {
           pid: record.pid,
           generation: typeof record.generation === "number" ? record.generation : 0,
           startedAt: typeof record.startedAt === "string" ? record.startedAt : "",
-          ...(age > 5000 ? { staleReason: "runtime.staleRecord" } : {}),
+          updatedAt,
         });
       } catch {
         // 无效记录只从候选集合中排除，调用方仍可观察到其它端点。
       }
     }
-    return result;
+    return result.sort((left, right) => right.updatedAt - left.updatedAt).map(({ updatedAt: _updatedAt, ...instance }) => instance);
   }
 
   public async connect(instance: RuntimeInstance, timeoutMs = 5000): Promise<RuntimeBridgeWelcome> {
@@ -183,6 +190,15 @@ export class V2RuntimeBridgeService {
       }
     }
     return result;
+  }
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
   }
 }
 
