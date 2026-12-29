@@ -1,6 +1,7 @@
 export * from "./codec.js";
 export * from "./model.js";
 export * from "./operations.js";
+export * from "./editor.js";
 
 import { parseDocumentTypeId } from "@visualbridge/kernel-v2";
 import type { DocumentType } from "@visualbridge/domain-v2";

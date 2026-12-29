@@ -10,8 +10,7 @@
   "csharpGeneration": {
     "namespace": "VisualBridge.Protocol.Generated",
     "outputs": [
-      "Packages/com.kyle.visualbridge/Editor/Generated/VisualBridgeProtocolContracts.g.cs",
-      "Packages/com.kyle.visualbridge/Runtime/V2/Generated/VisualBridgeV2WireContracts.g.cs",
+      "Packages/com.kyle.visualbridge/Runtime/Protocol/Generated/VisualBridgeProtocolContracts.g.cs",
       "Products/Generated/Protocol/contracts.g.cs"
     ],
     "schemas": [

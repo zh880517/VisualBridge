@@ -167,12 +167,40 @@ namespace VisualBridge.Editor
                 registrations.Add(new VisualBridgeCatalogRegistration(catalogId, title, outputPath, types));
             }
 
+            // 结构校验仍由本边界提供带 JSON 路径的诊断，成功后统一落到生成 wire DTO，避免
+            // Profile 在 Editor 内部继续携带 JObject 作为业务模型。
+            var wireProfile = DecodeWireProfile(root);
+            if (wireProfile.FormatVersion != formatVersion
+                || !string.Equals(wireProfile.AuthoringProject, authoringRelative, StringComparison.Ordinal)
+                || !string.Equals(wireProfile.CompileOutputRoot, compileRelative, StringComparison.Ordinal)
+                || wireProfile.CatalogExports.Count != registrations.Count)
+            {
+                throw Error("profile.invalidJson", "$", "Generated Integration Profile DTO does not match the validated profile.");
+            }
+
             return new VisualBridgeResolvedProfile(
                 projectRoot,
                 profilePath,
                 authoringProjectPath,
                 compileOutputRoot,
                 registrations);
+        }
+
+        private static Root DecodeWireProfile(JObject value)
+        {
+            try
+            {
+                var serializer = JsonSerializer.Create(new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None,
+                    MissingMemberHandling = MissingMemberHandling.Error,
+                });
+                return value.ToObject<Root>(serializer);
+            }
+            catch (JsonException exception)
+            {
+                throw Error("profile.invalidJson", "$", exception.Message);
+            }
         }
 
         internal static JObject ReadStrictObject(string path, string errorCode)

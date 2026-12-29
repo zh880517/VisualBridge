@@ -35,37 +35,28 @@ namespace VisualBridge.Editor
 
         private static void RunBatch(VisualBridgeStructuredCompileMode mode)
         {
-            try
-            {
-                var result = VisualBridgeStructuredCompiler.Compile(ProjectRoot(), mode);
-                LogResult(result);
-                EditorApplication.Exit(mode == VisualBridgeStructuredCompileMode.Check && result.DriftDetected
-                    ? DriftExitCode
-                    : SuccessExitCode);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogError("VisualBridge Structured compile failed: " + exception);
-                EditorApplication.Exit(FailureExitCode);
-            }
+            VisualBridgeCompileBatchRunner.RunBatch(
+                "Structured", ProjectRoot(), mode, mode == VisualBridgeStructuredCompileMode.Check,
+                VisualBridgeStructuredCompiler.Compile,
+                result => result.DriftDetected,
+                result => result.Outputs,
+                result => result.StaleOutputs,
+                output => output.Changed,
+                output => output.Path,
+                output => output.ExpectedSha256);
         }
 
         private static void RunMenu(VisualBridgeStructuredCompileMode mode)
         {
-            try
-            {
-                var result = VisualBridgeStructuredCompiler.Compile(ProjectRoot(), mode);
-                LogResult(result);
-                if (mode == VisualBridgeStructuredCompileMode.Check && result.DriftDetected)
-                {
-                    EditorUtility.DisplayDialog("VisualBridge", "Structured compiled data has drift. See the Console for details.", "OK");
-                }
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-                EditorUtility.DisplayDialog("VisualBridge", "Structured compile failed. See the Console for details.", "OK");
-            }
+            VisualBridgeCompileBatchRunner.RunMenu(
+                "Structured", ProjectRoot(), mode, mode == VisualBridgeStructuredCompileMode.Check,
+                VisualBridgeStructuredCompiler.Compile,
+                result => result.DriftDetected,
+                result => result.Outputs,
+                result => result.StaleOutputs,
+                output => output.Changed,
+                output => output.Path,
+                output => output.ExpectedSha256);
         }
 
         private static string ProjectRoot()
@@ -73,20 +64,5 @@ namespace VisualBridge.Editor
             return Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
         }
 
-        private static void LogResult(VisualBridgeStructuredCompileResult result)
-        {
-            foreach (var output in result.Outputs)
-            {
-                var status = output.Changed
-                    ? result.Mode == VisualBridgeStructuredCompileMode.Check ? "drift" : "generated"
-                    : "unchanged";
-                Debug.Log($"VisualBridge Structured compiled output {status}: {output.Path} ({output.ExpectedSha256})");
-            }
-
-            foreach (var staleOutput in result.StaleOutputs)
-            {
-                Debug.Log($"VisualBridge Structured stale output {(result.Mode == VisualBridgeStructuredCompileMode.Check ? "detected" : "removed")}: {staleOutput}");
-            }
-        }
     }
 }

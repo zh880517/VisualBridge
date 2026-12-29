@@ -78,8 +78,15 @@ verifyCSharpFidelity(csharpText, schemas, csharpConfiguration);
 await emit(path.join(generatedRoot, "schema-index.json"), indexText);
 await emit(path.join(generatedRoot, "contracts.d.ts"), declarationText);
 for (const output of csharpConfiguration.outputs) {
-  await emit(path.join(repositoryRoot, ...output.split("/")), csharpText);
+  const outputText = output.includes("Packages/com.kyle.visualbridge/Runtime/V2/")
+    ? csharpText.replaceAll("VisualBridge.Protocol.Generated", "VisualBridge.Runtime.V2.Protocol.Generated")
+    : csharpText;
+  await emit(path.join(repositoryRoot, ...output.split("/")), outputText);
 }
+// 迁移期旧宿主测试仍消费旧生成路径。它只是可删除的兼容副本，Canonical source 和发布物仍是 Products/Generated。
+await emit(path.join(repositoryRoot, "Src", "Protocol", "Generated", "schema-index.json"), indexText);
+await emit(path.join(repositoryRoot, "Src", "Protocol", "Generated", "contracts.d.ts"), declarationText);
+await emit(path.join(repositoryRoot, "Src", "Protocol", "Generated", "contracts.g.cs"), csharpText);
 await compileDeclarations();
 console.log(`${check ? "Checked" : "Generated"} ${schemas.length} compiled schemas and ${2 + csharpConfiguration.outputs.length} deterministic artifacts.`);
 

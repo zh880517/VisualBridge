@@ -31,7 +31,7 @@ const allowed = new Map([
   ["Adapters", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters"])],
   ["UI", new Set(["Contracts", "Kernel", "Application", "UI"])],
   ["Hosts", new Set(["Contracts", "Kernel", "Domain", "Application", "Adapters", "UI", "Modules", "Hosts"])],
-  ["Modules", new Set(["Contracts", "Kernel", "Domain", "Application", "Modules"])]
+  ["Modules", new Set(["Contracts", "Kernel", "Domain", "Application", "UI", "Modules"])]
 ]);
 
 const sourceFiles = async (directory) => {
@@ -61,7 +61,7 @@ for (const file of files) {
   for (const specifier of imports) {
     if (!specifier.startsWith("../") && !specifier.startsWith("@visualbridge/")) continue;
     const resolved = specifier.startsWith("@visualbridge/")
-      ? packageRoots.get(specifier)
+      ? packageRoots.get(specifier.split("/").slice(0, 2).join("/"))
       : path.resolve(path.dirname(file), specifier);
     if (resolved === undefined) {
       violations.push(`${path.relative(root, file)} imports unknown package ${specifier}`);

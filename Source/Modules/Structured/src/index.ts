@@ -50,3 +50,4 @@ export const createStructuredDocumentType = (typeId: string): DocumentType<Struc
 };
 
 export type StructuredFieldCatalog = readonly FieldDefinition[];
+export * from "./editor.js";

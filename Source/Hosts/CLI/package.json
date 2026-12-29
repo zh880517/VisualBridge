@@ -5,7 +5,11 @@
   "type": "module",
   "dependencies": {
     "@visualbridge/application-v2": "*",
-    "@visualbridge/kernel-v2": "*"
+    "@visualbridge/kernel-v2": "*",
+    "@visualbridge/mcp-host-v2": "*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1"
   },
   "exports": {
     ".": {

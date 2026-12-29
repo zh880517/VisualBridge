@@ -34,6 +34,7 @@ import type {
 } from "../document/moduleSessionContract";
 import type { HostModuleBundle } from "../modules/moduleRegistration";
 import { createModuleWebviewHtml } from "./moduleWebviewHtml";
+import { assertCurrentEditorRoute, editorRoute } from "../v2Boundary";
 
 /** 定位 mailbox 的宿主侧视图：直接复用 SDK 的 `RevealMailbox`（不再自抄一份接口）。 */
 export type ModuleRevealMailbox = RevealMailbox;
@@ -43,12 +44,11 @@ export type ModuleRevealFacet = NonNullable<EditorRegistration["reveal"]>;
 /** 异步等待模块装载后必须重新核对工程、类型及声明，避免把旧请求交给新工程。 */
 export function assertDocumentRoute(projects: ProjectRegistry, uri: vscode.Uri, match: DocumentMatch): void {
   const current = projects.resolveDocument(uri);
-  if (current?.project.markerUri.toString() !== match.project.markerUri.toString()
-    || current.documentType.id !== match.documentType.id
-    || current.documentType.editor !== match.documentType.editor
-    || JSON.stringify(current.project.definition) !== JSON.stringify(match.project.definition)) {
-    throw new Error("工程或文档归属已经变化，请重新打开文档。");
-  }
+  if (current === undefined) throw new Error("工程或文档归属已经变化，请重新打开文档。");
+  assertCurrentEditorRoute(
+    editorRoute({ projectKey: match.project.markerUri.toString(), documentTypeId: match.documentType.id, editor: match.documentType.editor, definition: match.project.definition }),
+    editorRoute({ projectKey: current.project.markerUri.toString(), documentTypeId: current.documentType.id, editor: current.documentType.editor, definition: current.project.definition }),
+  );
 }
 
 export async function openSessionDocument(

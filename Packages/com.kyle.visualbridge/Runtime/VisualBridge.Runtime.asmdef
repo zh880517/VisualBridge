@@ -1,7 +1,7 @@
 {
   "name": "VisualBridge.Runtime",
   "rootNamespace": "VisualBridge.Runtime",
-  "references": [],
+  "references": ["VisualBridge.Protocol"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

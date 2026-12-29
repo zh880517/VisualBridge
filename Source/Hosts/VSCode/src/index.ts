@@ -108,3 +108,6 @@ export class EditorSessionController<TDocument, TOperation> {
     return ok({ session: this.current, result: "applied" });
   }
 }
+
+export * from "./editor-routing.js";
+export * from "./webview-epoch.js";

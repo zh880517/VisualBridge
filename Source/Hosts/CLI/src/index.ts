@@ -86,3 +86,5 @@ export const createCliCommandRouter = (runtime: CliRuntime) => ({
     return this.execute(decoded.value);
   },
 });
+
+export * from "./process.js";

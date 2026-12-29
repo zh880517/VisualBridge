@@ -68,3 +68,4 @@ export const createEntityDocumentType = (typeId: string): DocumentType<EntityDoc
 };
 
 export type EntityFieldCatalog = ReadonlyMap<StableId, readonly FieldDefinition[]>;
+export * from "./editor.js";

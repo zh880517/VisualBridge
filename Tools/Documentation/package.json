@@ -8,7 +8,7 @@
     "node": "26.13.1"
   },
   "scripts": {
-    "check": "node scripts/check-v2-docs.mjs"
+    "check": "node scripts/check-docs.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0",

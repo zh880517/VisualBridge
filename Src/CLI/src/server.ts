@@ -8,6 +8,8 @@ import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";
+import { createMcpServer } from "@visualbridge/mcp-host-v2/stdio";
+import { mcpToolNames, type McpApplicationPorts, type McpToolResponse } from "@visualbridge/mcp-host-v2";
 import type { DocumentCatalogRequest, DocumentRequest } from "./documentRequests.js";
 import { McpDocumentService } from "./documentService.js";
 import { DocumentLifecycleService, type DocumentLifecycleHostRequest } from "./lifecycleService.js";
@@ -544,7 +546,28 @@ function toolResult(value: z.infer<typeof toolOutputSchema>, isError = false) {
   };
 }
 
-const serverHandle = serveStdio(createServer, {
+function createV2Server() {
+  const legacyServer = createServer();
+  const registeredTools = (legacyServer as unknown as {
+    readonly _registeredTools: Readonly<Record<string, { readonly handler: (input: unknown, context: unknown) => Promise<unknown> }>>;
+  })._registeredTools;
+  const ports = Object.fromEntries(mcpToolNames.map((name) => [name, {
+    execute: async (input: Record<string, unknown>): Promise<McpToolResponse> => {
+      const tool = registeredTools[name];
+      if (tool === undefined) throw new Error(`Legacy MCP tool '${name}' is not registered.`);
+      const result = await tool.handler(input, undefined);
+      if (!isRecord(result) || !isRecord(result.structuredContent)) throw new Error(`Legacy MCP tool '${name}' returned no structured result.`);
+      return result.structuredContent as McpToolResponse;
+    },
+  }])) as McpApplicationPorts;
+  return createMcpServer(ports, { name: "visualbridge", version: "2.0.0" });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const serverHandle = serveStdio(createV2Server, {
   onerror: (error) => console.error(`[visualbridge-mcp] ${error.message}`),
 });
 

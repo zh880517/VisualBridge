@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "main": "./dist/extension.js",
-  "files": ["dist/**", "assets/**", "package.json"],
+  "files": ["dist/**", "assets/**", "cjs.d.cts", "package.json"],
   "publisher": "kyl",
   "displayName": "VisualBridge",
   "description": "VisualBridge V2 document authoring host",
@@ -49,12 +49,18 @@
   "exports": {
     ".": {
       "types": "./src/index.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./cjs": {
+      "types": "./cjs.d.cts",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.cjs"
     }
   },
   "types": "./src/index.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --sourcemap",
+    "build": "npm run build --workspace @visualbridge/ui-v2 && tsc -p tsconfig.json && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --sourcemap && esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/index.cjs --sourcemap",
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "license": "UNLICENSED"

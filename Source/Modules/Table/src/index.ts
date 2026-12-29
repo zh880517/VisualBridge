@@ -54,3 +54,4 @@ export const createTableDocumentType = (typeId: string): DocumentType<TableDocum
   if (!parsed.ok) throw new Error(parsed.error.message);
   return { id: parsed.value, editor: "table", codec: tableDocumentCodec, operations: { apply: ({ document, operation }) => applyTableOperation(document, operation) } };
 };
+export * from "./editor.js";

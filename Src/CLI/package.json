@@ -21,7 +21,8 @@
     "@visualbridge/core": "*",
     "@visualbridge/module-sdk": "*",
     "minimatch": "10.2.6",
-    "zod": "4.4.3"
+    "zod": "4.4.3",
+    "@visualbridge/cli-host-v2": "*"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.3.1",

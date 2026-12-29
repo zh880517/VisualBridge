@@ -41,3 +41,6 @@ export const createEditorViewModel = <TDocument>(input: {
   diagnostics: Object.freeze([...input.diagnostics]),
   conflict: input.conflict ?? "none",
 });
+
+export * from "./shell.js";
+export * from "./webview.js";

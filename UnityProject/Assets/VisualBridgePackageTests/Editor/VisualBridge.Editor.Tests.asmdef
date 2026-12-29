@@ -3,9 +3,7 @@
   "rootNamespace": "VisualBridge.Editor.Tests",
   "references": [
     "VisualBridge.Runtime",
-    "VisualBridge.Runtime.V2",
     "VisualBridge.Editor",
-    "VisualBridge.Editor.V2",
     "VisualBridge.Debug",
     "VisualBridge.Debug.Bridge"
   ],
