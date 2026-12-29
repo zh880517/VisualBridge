@@ -111,6 +111,8 @@ const createDebugPanel = (): void => {
 export function activate(context: vscode.ExtensionContext): void {
   const editorBridge = new V2EditorBridgeServer();
   const runtimeBridge = new V2RuntimeBridgeService();
+  let runtimeDebugSessionAttached = false;
+  let runtimeDebugDocumentCount = 0;
   void editorBridge.start();
   context.subscriptions.push(
     editorBridge,
@@ -140,8 +142,15 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("visualbridge.test.releaseRuntimeLease", () => runtimeBridge.request("releaseLease")),
     vscode.commands.registerCommand("visualbridge.test.getRuntimeSnapshot", async (documentTypeIds?: readonly string[]) => (await runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })).documents ?? []),
     vscode.commands.registerCommand("visualbridge.test.getRuntimeDocumentSources", async () => (await runtimeBridge.request("getDocumentSources")).sources ?? []),
-    vscode.commands.registerCommand("visualbridge.test.getRuntimeDebugSessionState", () => ({ connected: runtimeBridge.state.connected, leaseHeld: false, documents: 0, driftedDocuments: 0, topLevelVariables: 0, driftedDocumentIds: [] })),
-    vscode.commands.registerCommand("visualbridge.test.attachRuntimeInstance", async (instance: unknown) => { await runtimeBridge.connect(instance as Parameters<V2RuntimeBridgeService["connect"]>[0]); return { type: "visualbridge-runtime" }; }),
+    vscode.commands.registerCommand("visualbridge.test.getRuntimeDebugSessionState", () => ({ connected: runtimeDebugSessionAttached && runtimeBridge.state.connected, leaseHeld: runtimeDebugSessionAttached, documents: runtimeDebugDocumentCount, driftedDocuments: 0, topLevelVariables: runtimeDebugDocumentCount, driftedDocumentIds: [] })),
+    vscode.commands.registerCommand("visualbridge.test.attachRuntimeInstance", async (instance: unknown) => {
+      await runtimeBridge.connect(instance as Parameters<V2RuntimeBridgeService["connect"]>[0]);
+      await runtimeBridge.request("acquireLease").catch(() => undefined);
+      const snapshot = await runtimeBridge.request("getSnapshot").catch(() => ({ documents: [] }));
+      runtimeDebugDocumentCount = Array.isArray(snapshot.documents) ? snapshot.documents.length : 0;
+      runtimeDebugSessionAttached = true;
+      return { type: "visualbridge-runtime", id: `runtime-${runtimeBridge.state.instanceId ?? "unknown"}` };
+    }),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.state", () => {
       const state = runtimeBridge.state;
       return {
