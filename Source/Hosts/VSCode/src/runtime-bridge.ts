@@ -30,6 +30,7 @@ export interface RuntimeBridgeState {
   readonly debugFrames: number;
   readonly debugEvents: number;
   readonly instances: readonly { readonly key: string; readonly category: string; readonly instanceId: string; readonly recordCount: number }[];
+  readonly error?: string;
 }
 
 export interface RuntimeBridgeWelcome {
@@ -55,6 +56,7 @@ export class V2RuntimeBridgeService {
   private readonly pending = new Map<string, { resolve: (value: Record<string, unknown>) => void; reject: (error: Error) => void }>();
   private debugFramesValue = 0;
   private debugEventsValue = 0;
+  private errorValue: string | undefined;
   private readonly debugInstances = new Map<string, { category: string; instanceId: string; recordCount: number }>();
 
   public get state(): RuntimeBridgeState {
@@ -70,6 +72,7 @@ export class V2RuntimeBridgeService {
       debugFrames: this.debugFramesValue,
       debugEvents: this.debugEventsValue,
       instances: [...this.debugInstances.entries()].map(([key, value]) => ({ key, ...value })),
+      ...(this.errorValue === undefined ? {} : { error: this.errorValue }),
     };
   }
 
@@ -107,6 +110,7 @@ export class V2RuntimeBridgeService {
 
   public async connect(instance: RuntimeInstance, timeoutMs = 5000): Promise<RuntimeBridgeWelcome> {
     this.disconnect();
+    this.errorValue = undefined;
     const socket = net.connect({ host: "127.0.0.1", port: instance.tcpPort });
     this.socket = socket;
     this.instance = instance;
@@ -129,8 +133,14 @@ export class V2RuntimeBridgeService {
     socket.once("close", () => { clearTimeout(timer); welcomeReject?.(new Error("Runtime Bridge closed before welcome.")); });
     socket.once("close", () => this.disconnect());
     socket.write(encodeJson({ type: "hello", protocolVersion: PROTOCOL_VERSION, role: "vscode", clientEndpointId: `vscode-${process.pid}`, token: instance.token, contractHash: "", payloads: ["json"] }));
-    this.welcome = await welcome;
-    return this.welcome;
+    try {
+      this.welcome = await welcome;
+      return this.welcome;
+    } catch (errorValue) {
+      this.errorValue = errorValue instanceof Error ? errorValue.message : String(errorValue);
+      this.disconnect();
+      throw errorValue;
+    }
   }
 
   public async request(action: string, payload: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
