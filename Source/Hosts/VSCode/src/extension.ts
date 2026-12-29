@@ -132,14 +132,14 @@ export function activate(context: vscode.ExtensionContext): void {
       return { instanceId: instance.instanceId, kind: welcome.connectType, port: instance.tcpPort, sessionId: welcome.sessionId, payloads: welcome.payloads, resumed: welcome.resumed };
     }),
     vscode.commands.registerCommand("visualbridge.test.disconnectRuntimeInstance", () => runtimeBridge.disconnect()),
-    vscode.commands.registerCommand("visualbridge.test.runtimeSnapshot", (documentTypeIds?: readonly string[]) => runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })),
-    vscode.commands.registerCommand("visualbridge.test.runtimeSources", () => runtimeBridge.request("getDocumentSources")),
+    vscode.commands.registerCommand("visualbridge.test.runtimeSnapshot", async (documentTypeIds?: readonly string[]) => (await runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })).documents ?? []),
+    vscode.commands.registerCommand("visualbridge.test.runtimeSources", async () => (await runtimeBridge.request("getDocumentSources")).sources ?? []),
     vscode.commands.registerCommand("visualbridge.test.runtimeAcquireLease", () => runtimeBridge.request("acquireLease")),
     vscode.commands.registerCommand("visualbridge.test.runtimeReleaseLease", () => runtimeBridge.request("releaseLease")),
     vscode.commands.registerCommand("visualbridge.test.acquireRuntimeLease", () => runtimeBridge.request("acquireLease")),
     vscode.commands.registerCommand("visualbridge.test.releaseRuntimeLease", () => runtimeBridge.request("releaseLease")),
-    vscode.commands.registerCommand("visualbridge.test.getRuntimeSnapshot", (documentTypeIds?: readonly string[]) => runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })),
-    vscode.commands.registerCommand("visualbridge.test.getRuntimeDocumentSources", () => runtimeBridge.request("getDocumentSources")),
+    vscode.commands.registerCommand("visualbridge.test.getRuntimeSnapshot", async (documentTypeIds?: readonly string[]) => (await runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })).documents ?? []),
+    vscode.commands.registerCommand("visualbridge.test.getRuntimeDocumentSources", async () => (await runtimeBridge.request("getDocumentSources")).sources ?? []),
     vscode.commands.registerCommand("visualbridge.test.getRuntimeDebugSessionState", () => ({ connected: runtimeBridge.state.connected, leaseHeld: false, documents: 0, driftedDocuments: 0, topLevelVariables: 0, driftedDocumentIds: [] })),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.state", () => {
       const state = runtimeBridge.state;
@@ -153,7 +153,7 @@ export function activate(context: vscode.ExtensionContext): void {
           canRequestEnable: false,
           detail: state.error,
         },
-        instances: state.instances,
+        instances: state.instances.map((entry) => ({ ...entry, origin: "runtime", originConflict: false })),
         query: { available: state.connected },
       };
     }),

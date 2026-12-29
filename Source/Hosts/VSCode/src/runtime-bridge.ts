@@ -29,6 +29,12 @@ export interface RuntimeBridgeState {
   readonly sessionId?: string;
   readonly debugFrames: number;
   readonly debugEvents: number;
+  readonly debugEnvelopes: number;
+  readonly debugControlFrames: number;
+  readonly debugDataFrames: number;
+  readonly debugStoredRecords: number;
+  readonly lastSnapshotCount?: number;
+  readonly lastEventCount?: number;
   readonly instances: readonly { readonly key: string; readonly category: string; readonly instanceId: string; readonly recordCount: number }[];
   readonly error?: string;
 }
@@ -57,6 +63,8 @@ export class V2RuntimeBridgeService {
   private debugFramesValue = 0;
   private debugEventsValue = 0;
   private errorValue: string | undefined;
+  private lastSnapshotCountValue: number | undefined;
+  private lastEventCountValue = 0;
   private readonly debugInstances = new Map<string, { category: string; instanceId: string; recordCount: number }>();
 
   public get state(): RuntimeBridgeState {
@@ -71,6 +79,12 @@ export class V2RuntimeBridgeService {
       ...(this.welcome === undefined ? {} : { sessionId: this.welcome.sessionId }),
       debugFrames: this.debugFramesValue,
       debugEvents: this.debugEventsValue,
+      debugEnvelopes: this.debugFramesValue,
+      debugControlFrames: 0,
+      debugDataFrames: this.debugFramesValue,
+      debugStoredRecords: [...this.debugInstances.values()].reduce((sum, item) => sum + item.recordCount, 0),
+      ...(this.lastSnapshotCountValue === undefined ? {} : { lastSnapshotCount: this.lastSnapshotCountValue }),
+      lastEventCount: this.lastEventCountValue,
       instances: [...this.debugInstances.entries()].map(([key, value]) => ({ key, ...value })),
       ...(this.errorValue === undefined ? {} : { error: this.errorValue }),
     };
@@ -171,7 +185,7 @@ export class V2RuntimeBridgeService {
       else pending.resolve(message);
       return;
     }
-    if (message.type === "event") this.debugEventsValue += 1;
+    if (message.type === "event") { this.debugEventsValue += 1; this.lastEventCountValue += 1; }
     if (message.type === "debug" || message.type === "debugCreate" || message.type === "debugFinish" || message.type === "debugFrame" || message.type === "debugResult") this.debugFramesValue += 1;
     if (message.type === "debugCreate" || message.type === "debug") {
       const category = typeof message.category === "string" ? message.category : "unknown";
@@ -179,7 +193,9 @@ export class V2RuntimeBridgeService {
       const key = `${category}\u0000${instanceId}`;
       const previous = this.debugInstances.get(key);
       this.debugInstances.set(key, { category, instanceId, recordCount: (previous?.recordCount ?? 0) + 1 });
+      this.lastEventCountValue += 1;
     }
+    if (Array.isArray(message.documents)) this.lastSnapshotCountValue = 1;
   }
 
   private decodeFrames(): Record<string, unknown>[] {
