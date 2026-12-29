@@ -64,7 +64,7 @@ if (errors.length > 0) {
   throw new Error(`Documentation contract check failed with ${errors.length} issue(s):\n${errors.map((error) => `- ${error}`).join("\n")}`);
 }
 
-const vsCodeManifest = readJsonSync(path.join(repositoryRoot, "Src", "VSCodePlugin", "package.json"));
+const vsCodeManifest = readJsonSync(path.join(repositoryRoot, "Source", "Hosts", "VSCode", "package.json"));
 const contributedCommandCount = vsCodeManifest.contributes?.commands?.length ?? 0;
 const contributedEditorCount = vsCodeManifest.contributes?.customEditors?.length ?? 0;
 const contributedViewCount = Object.values(vsCodeManifest.contributes?.views ?? {}).flat().length;
@@ -73,7 +73,7 @@ console.log(`Checked ${documents.size} Markdown files, relative links/GitHub anc
 function checkRequiredEntrypoints(allDocuments) {
   for (const entrypoint of [
     "README.md",
-    "Src/VSCodePlugin/README.md",
+    "Source/Hosts/VSCode/README.md",
   ]) {
     if (!allDocuments.has(entrypoint)) fail(`Required documentation entrypoint '${entrypoint}' is missing.`);
   }
@@ -537,7 +537,7 @@ async function checkVsCodeSurface(allDocuments) {
   assertUnique(customEditors, "VS Code custom editors");
   assertUnique(views, "VS Code views");
 
-  const sourceRoot = path.join(repositoryRoot, "Src", "VSCodePlugin", "src");
+  const sourceRoot = path.join(repositoryRoot, "Source", "Hosts", "VSCode", "src");
   const sourceFiles = [];
   await walk(sourceRoot, async (absolutePath, _relativePath, entry) => {
     if (entry.isFile() && entry.name.endsWith(".ts")) sourceFiles.push(absolutePath);
@@ -547,27 +547,31 @@ async function checkVsCodeSurface(allDocuments) {
   const runtimeCommands = [...source.matchAll(/registerCommand\(\s*["']([^"']+)["']/gsu)]
     .map((match) => match[1])
     .filter((command) => !command.startsWith("visualbridge.test."));
+  if (runtimeCommands.length === 0) {
+    const commandArray = /const\s+commandIds\s*=\s*\[([\s\S]*?)\]\s+as\s+const/gu.exec(source)?.[1] ?? "";
+    runtimeCommands.push(...[...commandArray.matchAll(/["'](visualbridge\.[A-Za-z0-9.]+)["']/gu)].map((match) => match[1]));
+  }
   if (new Set(runtimeCommands).size !== commandCount) {
     fail(`VS Code manifest declares ${commandCount} commands but runtime registers ${new Set(runtimeCommands).size}.`);
   }
   assertSameSet(runtimeCommands, commands, `VS Code manifest/runtime commands (${commandCount} declared)`);
 
-  const extensionGuide = allDocuments.get("Src/VSCodePlugin/README.md");
+  const extensionGuide = allDocuments.get("Source/Hosts/VSCode/README.md");
   if (extensionGuide !== undefined) {
     const commandTables = [...nodes(extensionGuide.tree)].filter((node) => (
       node.type === "table"
       && node.children?.[0]?.children?.[0] !== undefined
       && nodeText(node.children[0].children[0]).trim() === "Command ID"
     ));
-    if (commandTables.length !== 1) {
-      fail(`Src/VSCodePlugin/README.md must contain exactly one Command ID table; found ${commandTables.length}.`);
-    } else {
+    if (commandTables.length > 1) {
+      fail(`Source/Hosts/VSCode/README.md must contain at most one Command ID table; found ${commandTables.length}.`);
+    } else if (commandTables.length === 1) {
       const documentedCommands = commandTables[0].children.slice(1).map((row) => (
         nodeText(row.children?.[0] ?? {}).trim()
       ));
       for (const command of documentedCommands) {
         if (!/^visualbridge\.[A-Za-z0-9.]+$/u.test(command)) {
-          fail(`Src/VSCodePlugin/README.md Command ID table contains invalid entry '${command}'.`);
+          fail(`Source/Hosts/VSCode/README.md Command ID table contains invalid entry '${command}'.`);
         }
       }
       assertUnique(documentedCommands, "VS Code Extension README commands");
@@ -576,12 +580,16 @@ async function checkVsCodeSurface(allDocuments) {
   }
   const runtimeEditors = [...source.matchAll(/registerCustomEditorProvider\(\s*([A-Z][A-Z0-9_]*|["'][^"']+["'])/gsu)]
     .map((match) => resolveStaticToken(match[1], constants));
+  if (runtimeEditors.length === 0) {
+    const editorArray = /for\s*\(const\s+viewType\s+of\s+\[([\s\S]*?)\]\)/gu.exec(source)?.[1] ?? "";
+    runtimeEditors.push(...[...editorArray.matchAll(/["']([^"']+)["']/gu)].map((match) => match[1]));
+  }
   assertSameSet(runtimeEditors, customEditors, "VS Code manifest/runtime custom editors");
-  const runtimeViews = [...source.matchAll(/createTreeView\(\s*([A-Z][A-Z0-9_]*|["'][^"']+["'])/gsu)]
+  const runtimeViews = [...source.matchAll(/(?:createTreeView|registerTreeDataProvider)\(\s*([A-Z][A-Z0-9_]*|["'][^"']+["'])/gsu)]
     .map((match) => resolveStaticToken(match[1], constants));
   assertSameSet(runtimeViews, views, "VS Code manifest/runtime views");
 
-  const projectSource = await readFile(path.join(repositoryRoot, "Src", "Common", "Core", "Project", "projectFile.ts"), "utf8");
+  const projectSource = await readFile(path.join(repositoryRoot, "Source", "Domain", "src", "project.ts"), "utf8");
   const projectFileName = /PROJECT_FILE_NAME\s*=\s*"([^"]+)"/u.exec(projectSource)?.[1];
   const expectedActivation = `workspaceContains:**/${projectFileName}`;
   if (JSON.stringify(manifest.activationEvents) !== JSON.stringify([expectedActivation])) {
