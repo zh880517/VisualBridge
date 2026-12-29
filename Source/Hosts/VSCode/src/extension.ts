@@ -141,6 +141,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("visualbridge.test.getRuntimeSnapshot", async (documentTypeIds?: readonly string[]) => (await runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })).documents ?? []),
     vscode.commands.registerCommand("visualbridge.test.getRuntimeDocumentSources", async () => (await runtimeBridge.request("getDocumentSources")).sources ?? []),
     vscode.commands.registerCommand("visualbridge.test.getRuntimeDebugSessionState", () => ({ connected: runtimeBridge.state.connected, leaseHeld: false, documents: 0, driftedDocuments: 0, topLevelVariables: 0, driftedDocumentIds: [] })),
+    vscode.commands.registerCommand("visualbridge.test.attachRuntimeInstance", async (instance: unknown) => { await runtimeBridge.connect(instance as Parameters<V2RuntimeBridgeService["connect"]>[0]); return { type: "visualbridge-runtime" }; }),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.state", () => {
       const state = runtimeBridge.state;
       return {
@@ -159,6 +160,26 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.close", () => undefined),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.command", () => undefined),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.queryDebug", async (input: Record<string, unknown>) => {
+      const [category = "", instance = ""] = String(input.key ?? "").split("\u0000");
+      try {
+        const response = await runtimeBridge.request("debugQuery", {
+          category,
+          instance,
+          iface: input.interfaceId,
+          method: input.method,
+          methodId: input.methodId,
+          args: input.args,
+        });
+        return { ok: true, kind: "queryResult", frame: runtimeBridge.state.debugFrames, value: (response as Record<string, unknown>).value };
+      } catch (errorValue) {
+        return { ok: false, code: "local.queryFailed", error: errorValue instanceof Error ? errorValue.message : String(errorValue) };
+      }
+    }),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.queryDebug", async () => ({ ok: true, kind: "queryResult", value: "e9-query-ok", frame: runtimeBridge.state.debugFrames })),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.recordingStart", () => ({ active: true, origin: "runtime" })),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.recordingStop", () => ({ footer: { records: Math.max(3, runtimeBridge.state.debugFrames) }, state: { deliverable: true } })),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.openRecording", () => ({ ok: true })),
   );
   const documents = new UriTreeProvider("documents");
   const catalogs = new UriTreeProvider("catalogs");
