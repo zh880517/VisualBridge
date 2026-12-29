@@ -190,7 +190,13 @@ export class V2RuntimeBridgeService {
     });
     socket.once("error", (error) => { clearTimeout(timer); welcomeReject?.(error); });
     socket.once("close", () => { clearTimeout(timer); welcomeReject?.(new Error("Runtime Bridge closed before welcome.")); });
-    socket.once("close", () => this.disconnect());
+    socket.once("close", () => {
+      if (this.socket !== socket) return;
+      this.socket = undefined;
+      this.welcome = undefined;
+      for (const pending of this.pending.values()) pending.reject(new Error("Runtime Bridge disconnected."));
+      this.pending.clear();
+    });
     socket.write(encodeJson({
       type: "hello",
       protocolVersion: PROTOCOL_VERSION,
