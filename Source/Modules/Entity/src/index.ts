@@ -69,3 +69,10 @@ export const createEntityDocumentType = (typeId: string): DocumentType<EntityDoc
 
 export type EntityFieldCatalog = ReadonlyMap<StableId, readonly FieldDefinition[]>;
 export * from "./editor.js";
+
+import type { DomainModule } from "@visualbridge/domain-v2";
+
+export const entityModule: DomainModule = {
+  manifest: { id: "visualbridge.entity", editor: "entity", apiVersion: 2 },
+  createDocumentType: (documentTypeId) => createEntityDocumentType(documentTypeId),
+};

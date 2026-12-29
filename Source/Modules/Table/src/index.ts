@@ -54,4 +54,11 @@ export const createTableDocumentType = (typeId: string): DocumentType<TableDocum
   if (!parsed.ok) throw new Error(parsed.error.message);
   return { id: parsed.value, editor: "table", codec: tableDocumentCodec, operations: { apply: ({ document, operation }) => applyTableOperation(document, operation) } };
 };
+
+import type { DomainModule } from "@visualbridge/domain-v2";
+
+export const tableModule: DomainModule = {
+  manifest: { id: "visualbridge.table", editor: "table", apiVersion: 2 },
+  createDocumentType: (documentTypeId) => createTableDocumentType(documentTypeId),
+};
 export * from "./editor.js";

@@ -51,3 +51,10 @@ export const createStructuredDocumentType = (typeId: string): DocumentType<Struc
 
 export type StructuredFieldCatalog = readonly FieldDefinition[];
 export * from "./editor.js";
+
+import type { DomainModule } from "@visualbridge/domain-v2";
+
+export const structuredModule: DomainModule = {
+  manifest: { id: "visualbridge.structured", editor: "structured", apiVersion: 2 },
+  createDocumentType: (documentTypeId) => createStructuredDocumentType(documentTypeId),
+};

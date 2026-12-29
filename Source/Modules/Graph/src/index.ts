@@ -3,6 +3,13 @@ export * from "./model.js";
 export * from "./operations.js";
 export * from "./editor.js";
 
+import type { DomainModule } from "@visualbridge/domain-v2";
+
+export const graphModule: DomainModule = {
+  manifest: { id: "visualbridge.graph", editor: "graph", apiVersion: 2 },
+  createDocumentType: (documentTypeId) => createGraphDocumentType(documentTypeId),
+};
+
 import { parseDocumentTypeId } from "@visualbridge/kernel-v2";
 import type { DocumentType } from "@visualbridge/domain-v2";
 import { graphDocumentCodec } from "./codec.js";
