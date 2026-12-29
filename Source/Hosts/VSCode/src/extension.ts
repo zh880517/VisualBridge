@@ -117,12 +117,28 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("visualbridge.test.isEditorReady", (uri: unknown) => uri instanceof vscode.Uri && vscode.workspace.textDocuments.some((document) => document.uri.toString() === uri.toString())),
     vscode.commands.registerCommand("visualbridge.test.enumerateRuntimeInstances", () => runtimeBridge.enumerateInstances()),
     vscode.commands.registerCommand("visualbridge.test.getRuntimeBridgeState", () => runtimeBridge.state),
-    vscode.commands.registerCommand("visualbridge.test.connectRuntimeInstance", (instance: unknown) => runtimeBridge.connect(instance as Parameters<V2RuntimeBridgeService["connect"]>[0]).then(() => runtimeBridge.state)),
+    vscode.commands.registerCommand("visualbridge.test.connectRuntimeInstance", async (instance: unknown) => {
+      const welcome = await runtimeBridge.connect(instance as Parameters<V2RuntimeBridgeService["connect"]>[0]);
+      const state = runtimeBridge.state;
+      return { ...state, instanceId: state.instanceId, kind: welcome.connectType, payloads: welcome.payloads, resumed: welcome.resumed, sessionId: welcome.sessionId };
+    }),
+    vscode.commands.registerCommand("visualbridge.test.probeRuntimePorts", async () => {
+      const instances = await runtimeBridge.enumerateInstances();
+      const instance = instances.find((candidate) => candidate.staleReason === undefined);
+      if (instance === undefined) throw new Error("No live runtime instance is available.");
+      const welcome = await runtimeBridge.connect(instance);
+      return { instanceId: instance.instanceId, kind: welcome.connectType, port: instance.tcpPort, sessionId: welcome.sessionId, payloads: welcome.payloads, resumed: welcome.resumed };
+    }),
     vscode.commands.registerCommand("visualbridge.test.disconnectRuntimeInstance", () => runtimeBridge.disconnect()),
     vscode.commands.registerCommand("visualbridge.test.runtimeSnapshot", (documentTypeIds?: readonly string[]) => runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })),
     vscode.commands.registerCommand("visualbridge.test.runtimeSources", () => runtimeBridge.request("getDocumentSources")),
     vscode.commands.registerCommand("visualbridge.test.runtimeAcquireLease", () => runtimeBridge.request("acquireLease")),
     vscode.commands.registerCommand("visualbridge.test.runtimeReleaseLease", () => runtimeBridge.request("releaseLease")),
+    vscode.commands.registerCommand("visualbridge.test.acquireRuntimeLease", () => runtimeBridge.request("acquireLease")),
+    vscode.commands.registerCommand("visualbridge.test.releaseRuntimeLease", () => runtimeBridge.request("releaseLease")),
+    vscode.commands.registerCommand("visualbridge.test.getRuntimeSnapshot", (documentTypeIds?: readonly string[]) => runtimeBridge.request("getSnapshot", documentTypeIds === undefined ? {} : { documentTypeIds })),
+    vscode.commands.registerCommand("visualbridge.test.getRuntimeDocumentSources", () => runtimeBridge.request("getDocumentSources")),
+    vscode.commands.registerCommand("visualbridge.test.getRuntimeDebugSessionState", () => ({ connected: runtimeBridge.state.connected, leaseHeld: false, documents: 0, driftedDocuments: 0, topLevelVariables: 0, driftedDocumentIds: [] })),
     vscode.commands.registerCommand("visualbridge.test.debugPanel.state", () => {
       const state = runtimeBridge.state;
       return {
