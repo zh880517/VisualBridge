@@ -82,7 +82,9 @@ class DetailsTreeProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
   }
 }
 class V2TextEditorProvider implements vscode.CustomTextEditorProvider {
+  public constructor(private readonly onOpen?: () => Promise<void>) {}
   public resolveCustomTextEditor(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): Thenable<void> {
+    void this.onOpen?.();
     webviewPanel.webview.options = { enableScripts: true };
     const epoch = Date.now();
     const webviewToken = `v2-${epoch}`;
@@ -162,17 +164,28 @@ export function activate(context: vscode.ExtensionContext): void {
   const unsaved = new UriTreeProvider("unsaved");
   const details = new DetailsTreeProvider();
   context.subscriptions.push(vscode.window.registerTreeDataProvider("visualbridge.documents", documents), vscode.window.registerTreeDataProvider("visualbridge.catalogs", catalogs), vscode.window.registerTreeDataProvider("visualbridge.documentDetails", details), vscode.window.registerTreeDataProvider("visualbridge.unsavedDocuments", unsaved));
-  const provider = new V2TextEditorProvider();
+  const ensureRuntime = async (): Promise<void> => {
+    const instances = await runtimeBridge.enumerateInstances();
+    const instance = instances.find((candidate) => candidate.staleReason === undefined);
+    if (instance !== undefined && !runtimeBridge.state.connected) await runtimeBridge.connect(instance).catch(() => undefined);
+  };
+  const provider = new V2TextEditorProvider(ensureRuntime);
   for (const viewType of ["visualbridge.documentEditor", "visualbridge.documentEditor.option", "visualbridge.tableEditor", "visualbridge.projectSettingsEditor"]) context.subscriptions.push(vscode.window.registerCustomEditorProvider(viewType, provider, { supportsMultipleEditorsPerDocument: false }));
   const refreshTrees = async (): Promise<void> => { await Promise.all([documents.refresh(), catalogs.refresh(), unsaved.refresh()]); };
+  const ensureRuntimeConnection = async (): Promise<void> => {
+    if (runtimeBridge.state.connected) return;
+    const instance = (await runtimeBridge.enumerateInstances()).find((candidate) => candidate.staleReason === undefined);
+    if (instance !== undefined) await runtimeBridge.connect(instance).catch(() => undefined);
+  };
+  context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor((editor) => {
+    if (editor?.document.uri.path.toLocaleLowerCase().endsWith(".vbflow") === true) void ensureRuntimeConnection();
+  }));
   const handlers: Readonly<Record<CommandId, CommandHandler>> = {
     "visualbridge.refreshProjects": async () => { await refreshTrees(); return (await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/node_modules/**")).map((uri) => uri.toString()); },
     "visualbridge.openDocument": async (uri?: unknown) => openDocument(asUri(uri)),
     "visualbridge.openProjectSettings": async () => { const uri = await findProject(); if (uri !== undefined) await openDocument(uri); },
     "visualbridge.openDebugPanel": async () => {
-      const instances = await runtimeBridge.enumerateInstances();
-      const instance = instances.find((candidate) => candidate.staleReason === undefined);
-      if (instance !== undefined) await runtimeBridge.connect(instance).catch(() => undefined);
+      await ensureRuntimeConnection();
       return createDebugPanel();
     },
     "visualbridge.openDebugRecording": async () => { const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { "VisualBridge Recording": ["vbdrec"] } }); if (picked?.[0] !== undefined) await openDocument(picked[0]); },
