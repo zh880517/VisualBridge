@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -31,10 +31,21 @@ function readUnityProjectVersion(projectPath) {
 }
 
 const temporaryPath = await mkdtemp(path.join(tmpdir(), "visualbridge-runtime-e2e-"));
+const testExtensionPath = path.join(temporaryPath, "extension");
 const userDataPath = path.join(temporaryPath, "user-data");
 const extensionsPath = path.join(temporaryPath, "extensions");
 const quitPath = path.join(temporaryPath, "quit.txt");
-await Promise.all([mkdir(userDataPath, { recursive: true }), mkdir(extensionsPath, { recursive: true }), mkdir(cachePath, { recursive: true })]);
+await Promise.all([mkdir(userDataPath, { recursive: true }), mkdir(extensionsPath, { recursive: true }), mkdir(cachePath, { recursive: true }), mkdir(testExtensionPath, { recursive: true })]);
+const testManifest = JSON.parse(await readFile(path.join(extensionPath, "package.json"), "utf8"));
+testManifest.name = "visualbridge";
+testManifest.private = false;
+testManifest.activationEvents = ["*"];
+testManifest.type = "commonjs";
+await Promise.all([
+  writeFile(path.join(testExtensionPath, "package.json"), JSON.stringify(testManifest, null, 2) + "\n", "utf8"),
+  cp(path.join(extensionPath, "dist"), path.join(testExtensionPath, "dist"), { recursive: true }),
+  cp(path.join(extensionPath, "assets"), path.join(testExtensionPath, "assets"), { recursive: true }),
+]);
 
 console.log("[runtime-e2e] launching the real Unity Editor in hosted play mode");
 // 显式开启 trace 时把 Unity 日志放到运行前面创建的目录（临时目录在 finally 里会被删，失败现场需要它）。
@@ -93,7 +104,7 @@ try {
   await runTests({
     version: TEST_VERSION,
     cachePath,
-    extensionDevelopmentPath: extensionPath,
+    extensionDevelopmentPath: testExtensionPath,
     extensionTestsPath: path.join(testDirectory, "e2e", "runtimeE2ESuite.cjs"),
     extensionTestsEnv: {
       // T3/CodeX shell 会注入这个 Electron 变量。继承它会让 Code.exe 进入
