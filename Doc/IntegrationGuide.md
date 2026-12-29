@@ -32,11 +32,11 @@ flowchart TD
 Protocol -> Core -> Modules -> VS Code / MCP Host
 ```
 
-Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core / 领域模块（`Extensions/Modules/`）中实现一次。VS Code 与 MCP 仅提供宿主生命周期和持久化适配；Provider 只能增加 Reference kind 与 Validator，不能复制或绕过领域 Operation。
+Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core / 领域模块（`Source/Modules/`）中实现一次。VS Code 与 MCP 仅提供宿主生命周期和持久化适配；Provider 只能增加 Reference kind 与 Validator，不能复制或绕过领域 Operation。
 
 ## 3. Project File 与文件路由
 
-每个 Project 使用一个 `VisualBridge.vbproject`。正式结构由 [`visualbridge-project.schema.json`](../Src/Protocol/Schema/visualbridge-project.schema.json) 固定，完整样例是 [`UnityProject/VisualBridgeAuthoring/VisualBridge.vbproject`](../UnityProject/VisualBridgeAuthoring/VisualBridge.vbproject)。关键字段如下：
+每个 Project 使用一个 `VisualBridge.vbproject`。正式结构由 [`visualbridge-project.schema.json`](../Source/Contracts/Schema/visualbridge-project.schema.json) 固定，完整样例是 [`UnityProject/VisualBridgeAuthoring/VisualBridge.vbproject`](../UnityProject/VisualBridgeAuthoring/VisualBridge.vbproject)。关键字段如下：
 
 | 字段 | 约束 |
 | --- | --- |
@@ -75,7 +75,7 @@ Entity、Structured、Graph 属性与 Table 单元格共享 [`Form Field`](FormF
 
 ## 6. Project Provider V2
 
-只有内置 Reference / Validator 无法表达的工程语义才需要 Provider。详细协议见 [`ProjectProvider.md`](ProjectProvider.md)，JSON-RPC Schema 见 [`visualbridge-project-provider.schema.json`](../Src/Protocol/Schema/visualbridge-project-provider.schema.json)。
+只有内置 Reference / Validator 无法表达的工程语义才需要 Provider。详细协议见 [`ProjectProvider.md`](ProjectProvider.md)，JSON-RPC Schema 见 [`visualbridge-project-provider.schema.json`](../Source/Contracts/Schema/visualbridge-project-provider.schema.json)。
 
 Provider 必须是已经构建的 Project 相对 `.mjs` 文件，以独立 Node 进程运行，stdout 只输出单行 JSON-RPC 2.0，日志写 stderr。当前仅允许：
 
@@ -88,7 +88,7 @@ VS Code 只有在本地文件工作区已信任时启动 Project 声明的入口
 
 ## 7. MCP 接入
 
-构建和启动方式见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。统一 `Src/CLI` 产品入口同时提供 shell/CI 的 `visualbridge export` 与 stdio MCP 的 `visualbridge mcp`。MCP 固定八个工具：Project、Catalog、Document、Apply Operations、References、Reference Refactor、Document Lifecycle 和 Runtime 检查（`visualbridge_runtime`）。两者共享 NodeHost 业务服务。
+构建和启动方式见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。统一 `Source/Hosts/CLI` 产品入口同时提供 shell/CI 的 `visualbridge export` 与 stdio MCP 的 `visualbridge mcp`。MCP 固定八个工具：Project、Catalog、Document、Apply Operations、References、Reference Refactor、Document Lifecycle 和 Runtime 检查（`visualbridge_runtime`）。两者共享 NodeHost 业务服务。
 
 ```mermaid
 sequenceDiagram

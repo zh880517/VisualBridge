@@ -64,7 +64,7 @@ Node CLI 负责模块 Export Facet 的配置导出，Unity batchmode 负责四�
 
 验证分为五层：
 
-1. **Src/Protocol/Node gate**：生成漂移、Schema/manifest、现有 Parser/Registry、共享 Field parity 和文档检查。
+1. **Source/Contracts/Node gate**：生成漂移、Schema/manifest、现有 Parser/Registry、共享 Field parity 和文档检查。
 2. **dotnet 快速编译**：对 Unity 生成的 C# project 执行 `dotnet build`，用于快速发现类型和程序集错误；它不等价于 Unity 导入成功。
 3. **Unity batchmode refresh/import**：使用固定 Unity Editor 版本真实打开 `UnityProject`、解析本地 Package、刷新 AssetDatabase 并完成脚本编译。
 4. **Unity EditMode 与 batch command**：运行 EditMode tests，并以 batch entry point 实际执行四域 Compile，检查 test results、日志、退出码和输出 Hash。

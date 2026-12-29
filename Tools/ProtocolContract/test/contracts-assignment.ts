@@ -2,7 +2,7 @@ import type {
   VisualBridgeEntityCatalog,
   VisualBridgeGraphCatalog,
   VisualBridgeTableCatalog,
-} from "../../../Src/Protocol/Generated/contracts";
+} from "@visualbridge/contracts-v2/generated";
 
 const entityFieldWithoutOptionalProperties: VisualBridgeEntityCatalog.Field = {
   id: "health",

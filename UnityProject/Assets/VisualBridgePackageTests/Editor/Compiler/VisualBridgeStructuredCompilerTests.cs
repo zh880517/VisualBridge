@@ -407,7 +407,7 @@ namespace VisualBridge.Editor.Tests
                         VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectInvalidModule"));
 
-                // entry 的盘符与控制字符由路径校验拒绝（与 Src/Common/Core/Schema 同构）。
+                // entry 的盘符与控制字符由路径校验拒绝（与 Source/Contracts/Schema 同构）。
                 foreach (var invalidEntry in new[] { "C:/outside.vbmodule.js", "Modules/bad\\u0001d.vbmodule.js" })
                 {
                     fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
@@ -438,7 +438,7 @@ namespace VisualBridge.Editor.Tests
                         VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectInvalidModuleHash"));
 
-                // .NET 的 '$' 允许末尾换行，hash 必须用 \z 才与 Src/Common/Core/Schema 同构。
+                // .NET 的 '$' 允许末尾换行，hash 必须用 \z 才与 Source/Contracts/Schema 同构。
                 fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
                     "tests.compiler.project",
                     "\"Config\"",

@@ -1,0 +1,591 @@
+{
+  "$defs": {
+    "cellEncoding": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "scalar"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "json"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/cellEncoding"
+            },
+            "kind": {
+              "const": "delimited"
+            },
+            "separator": {
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]+$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "separator"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "column": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/valueShape"
+        }
+      ],
+      "properties": {
+        "aliases": {
+          "$ref": "#/$defs/identifierArray",
+          "default": []
+        },
+        "cellEncoding": {
+          "$ref": "#/$defs/cellEncoding"
+        },
+        "dataTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "defaultValue": true,
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "dictionary": {
+          "$ref": "#/$defs/dictionary"
+        },
+        "editor": {
+          "$ref": "#/$defs/editor"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "item": {
+          "$ref": "#/$defs/valueDefinition"
+        },
+        "nameKey": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "nameKeyAliases": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "reference": {
+          "$ref": "#/$defs/reference"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "valueType": {
+          "$ref": "#/$defs/valueType"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "valueType",
+        "defaultValue",
+        "nameKey",
+        "cellEncoding"
+      ],
+      "type": "object"
+    },
+    "csv": {
+      "additionalProperties": false,
+      "properties": {
+        "delimiter": {
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "delimiter"
+      ],
+      "type": "object"
+    },
+    "dictionary": {
+      "additionalProperties": false,
+      "properties": {
+        "keyFieldId": {
+          "const": "key"
+        },
+        "valueFieldId": {
+          "const": "value"
+        }
+      },
+      "required": [
+        "keyFieldId",
+        "valueFieldId"
+      ],
+      "type": "object"
+    },
+    "editor": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "properties": {
+              "options": false
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "select"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "options": true
+            },
+            "required": [
+              "options"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "integer": {
+          "default": false,
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "multiline",
+            "number",
+            "checkbox",
+            "select",
+            "color",
+            "reference",
+            "json"
+          ]
+        },
+        "max": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/editorOption"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "readOnly": {
+          "default": false,
+          "type": "boolean"
+        },
+        "step": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "editorOption": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "value": true
+      },
+      "required": [
+        "title",
+        "value"
+      ],
+      "type": "object"
+    },
+    "field": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/valueShape"
+        }
+      ],
+      "properties": {
+        "aliases": {
+          "$ref": "#/$defs/identifierArray",
+          "default": []
+        },
+        "dataTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "defaultValue": true,
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "editor": {
+          "$ref": "#/$defs/editor"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "item": {
+          "$ref": "#/$defs/valueDefinition"
+        },
+        "reference": {
+          "$ref": "#/$defs/reference"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "valueType": {
+          "$ref": "#/$defs/valueType"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "valueType",
+        "defaultValue"
+      ],
+      "type": "object"
+    },
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "identifierArray": {
+      "items": {
+        "$ref": "#/$defs/identifier"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "nonEmptyString": {
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "partition": {
+      "additionalProperties": false,
+      "properties": {
+        "deduplicateByColumnId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "duplicatePolicy": {
+          "enum": [
+            "error",
+            "keepFirst",
+            "keepLast"
+          ]
+        },
+        "namePattern": {
+          "pattern": "^[^{}]*\\{part\\}[^{}]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "namePattern",
+        "deduplicateByColumnId",
+        "duplicatePolicy"
+      ],
+      "type": "object"
+    },
+    "reference": {
+      "additionalProperties": false,
+      "properties": {
+        "allowMissing": {
+          "default": false,
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/identifier"
+        },
+        "target": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "type": "object"
+    },
+    "sheet": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "$ref": "#/$defs/identifierArray",
+          "default": []
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/column"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "keyColumnId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "nameAliases": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "partition": {
+          "$ref": "#/$defs/partition"
+        },
+        "rowDisplayNamePattern": {
+          "pattern": "^(?=.*\\{[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\})[^{}]*(?:\\{[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\}[^{}]*)+$",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "name",
+        "rowDisplayNamePattern",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "providerId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "typeName": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      },
+      "required": [
+        "providerId",
+        "typeName"
+      ],
+      "type": "object"
+    },
+    "tableType": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "$ref": "#/$defs/identifierArray",
+          "default": []
+        },
+        "csv": {
+          "$ref": "#/$defs/csv"
+        },
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "sheets": {
+          "items": {
+            "$ref": "#/$defs/sheet"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "sheets"
+      ],
+      "type": "object"
+    },
+    "valueDefinition": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/valueShape"
+        }
+      ],
+      "properties": {
+        "dataTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "defaultValue": true,
+        "editor": {
+          "$ref": "#/$defs/editor"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "type": "array"
+        },
+        "item": {
+          "$ref": "#/$defs/valueDefinition"
+        },
+        "reference": {
+          "$ref": "#/$defs/reference"
+        },
+        "valueType": {
+          "$ref": "#/$defs/valueType"
+        }
+      },
+      "required": [
+        "valueType",
+        "defaultValue"
+      ],
+      "type": "object"
+    },
+    "valueShape": {
+      "else": {
+        "else": {
+          "properties": {
+            "fields": false,
+            "item": false
+          },
+          "type": "object"
+        },
+        "if": {
+          "properties": {
+            "valueType": {
+              "const": "array"
+            }
+          },
+          "required": [
+            "valueType"
+          ],
+          "type": "object"
+        },
+        "then": {
+          "properties": {
+            "fields": false,
+            "item": true
+          },
+          "required": [
+            "item"
+          ],
+          "type": "object"
+        }
+      },
+      "if": {
+        "properties": {
+          "valueType": {
+            "const": "object"
+          }
+        },
+        "required": [
+          "valueType"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "properties": {
+          "fields": true,
+          "item": false
+        },
+        "required": [
+          "fields"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "valueType": {
+      "enum": [
+        "string",
+        "number",
+        "boolean",
+        "object",
+        "array",
+        "json"
+      ]
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-table-catalog.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "catalogId": {
+      "$ref": "#/$defs/identifier"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "source": {
+      "$ref": "visualbridge-catalog-source.schema.json"
+    },
+    "tableTypes": {
+      "items": {
+        "$ref": "#/$defs/tableType"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "title": {
+      "$ref": "#/$defs/nonEmptyString"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "catalogId",
+    "title",
+    "source",
+    "tableTypes"
+  ],
+  "title": "VisualBridge Table Catalog",
+  "type": "object"
+}

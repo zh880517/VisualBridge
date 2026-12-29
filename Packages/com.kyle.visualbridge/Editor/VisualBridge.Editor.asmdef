@@ -3,6 +3,7 @@
   "rootNamespace": "VisualBridge.Editor",
   "references": [
     "VisualBridge.Runtime",
+    "VisualBridge.Protocol",
     "VisualBridge.Debug",
     "VisualBridge.Debug.Bridge",
     "Unity.Pipeline",

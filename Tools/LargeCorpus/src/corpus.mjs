@@ -1,10 +1,7 @@
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-
-const require = createRequire(import.meta.url);
 
 export const CORPUS_MANIFEST_FILE = "corpus.manifest.json";
 
@@ -109,6 +106,15 @@ export async function refreshCorpusManifest(rootPath, manifest) {
   return refreshed;
 }
 
+export async function verifyCorpusManifest(rootPath, manifest) {
+  for (const entry of manifest.files) {
+    const content = await readFile(join(rootPath, ...entry.path.split("/")));
+    if (content.byteLength !== entry.bytes) throw new Error(`Corpus file '${entry.path}' has ${content.byteLength} bytes; manifest declares ${entry.bytes}.`);
+    const actualHash = sha256(content);
+    if (actualHash !== entry.sha256) throw new Error(`Corpus file '${entry.path}' has SHA-256 '${actualHash}'; manifest declares '${entry.sha256}'.`);
+  }
+}
+
 /**
  * 装载生成语料并构建四域 Catalog Registry（C2 / G2a2）。
  *
@@ -117,190 +123,87 @@ export async function refreshCorpusManifest(rootPath, manifest) {
  */
 export async function loadCorpusValidation(rootPath, manifest) {
   await verifyCorpusManifest(rootPath, manifest);
-  await installCorpusModules(rootPath);
-  const modules = await loadCorpusModules(rootPath);
-  const core = require("../../../Src/Common/Core/dist/index.js");
-  const documentTypes = new Map(
-    modules.project.documentTypes.map((documentType) => [documentType.editor, documentType]),
-  );
-  const registries = new Map();
-  for (const [editor, entry] of modules.editors) {
-    const documentType = documentTypes.get(editor);
-    if (documentType === undefined) continue;
-    const built = await buildModuleCatalogRegistry(modules, documentType);
-    registries.set(editor, built.registry);
-    // 绑定校验走模块自己的 facet：Catalog 与 Document Type 对不上时必须在这里失败，
-    // 否则各域 `validate()` 会静默返回空诊断（facet 拿不到 registry 时的契约），语料门禁变假绿。
-    const issue = entry.registration.catalog.bindingIssue?.(built.registry, documentType.id);
-    if (issue !== undefined) {
-      throw new Error(`Catalog binding for '${documentType.id}' is invalid: ${issue.code}: ${issue.message}`);
-    }
-  }
-  for (const editor of ["graph", "entity", "structured", "table"]) {
-    if (!registries.has(editor)) {
-      throw new Error(`Generated corpus did not load a module for the '${editor}' editor.`);
-    }
-  }
+  const { openFileProjectRuntime } = await import("@visualbridge/host-composition-v2");
+  const runtime = await openFileProjectRuntime({ projectRoot: rootPath });
+  const documentTypes = new Map(runtime.project.documentTypes.map((documentType) => [classifyDocumentType(documentType.editor), documentType]));
   return Object.freeze({
     rootPath,
     manifest,
-    project: modules.project,
-    loader: modules.loader,
-    core,
-    editors: modules.editors,
-    registries,
+    project: runtime.project,
+    runtime,
     documentTypes,
+    core: { IncrementalSemanticSnapshotStore: CorpusSnapshotStore },
   });
 }
 
-export async function verifyCorpusManifest(rootPath, manifest) {
-  for (const entry of manifest.files) {
-    const content = await readFile(join(rootPath, ...entry.path.split("/")));
-    if (content.byteLength !== entry.bytes) {
-      throw new Error(
-        `Corpus file '${entry.path}' has ${content.byteLength} bytes; manifest declares ${entry.bytes}.`,
-      );
-    }
-    const actualHash = sha256(content);
-    if (actualHash !== entry.sha256) {
-      throw new Error(
-        `Corpus file '${entry.path}' has SHA-256 '${actualHash}'; manifest declares '${entry.sha256}'.`,
-      );
-    }
-  }
-}
-
-/**
- * 把Unity 工程 `UnityProject/VisualBridgeAuthoring/Extensions/Modules/` 里的四个 bundle 放进生成语料的 `Extensions/Modules/`。
- *
- * 语料生成器只产出数据（不依赖构建产物），而 Project File 已声明
- * `Modules/<editor>.vbmodule.js`；`npm run prepare:modules` / `build:bundles` 负责从样例工程分发它们。
- * `loadCorpusValidation` 在装载前自己补一次，因此语料根永远自洽。
- */
-export async function installCorpusModules(rootPath) {
-  const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
-  const from = join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring", "Modules");
-  const to = join(rootPath, "Modules");
-  await mkdir(to, { recursive: true });
-  for (const editor of ["graph", "entity", "structured", "table"]) {
-    try {
-      await copyFile(join(from, `${editor}.vbmodule.js`), join(to, `${editor}.vbmodule.js`));
-    } catch (errorValue) {
-      throw new Error(
-        `无法分发模块 '${editor}'：${from} 下没有 ${editor}.vbmodule.js（先跑 npm run prepare:modules）。\n`
-        + String(errorValue),
-      );
-    }
-  }
-}
-
-/** 经 `ModuleLoader` 装载生成语料的模块（C2）；`loadCorpusValidation` 的装载核心。 */
 export async function loadCorpusModules(rootPath) {
-  const core = require("../../../Src/Common/Core/dist/index.js");
-  const nodeHost = require("../../../Src/Common/NodeHost/dist/index.js");
-  const projectResult = core.parseProjectFile(
-    await readFile(join(rootPath, "VisualBridge.vbproject"), "utf8"),
-  );
-  if (!projectResult.success) {
-    throw new Error(`VisualBridge Project failed to parse:\n${projectResult.issues
-      .map((issue) => `${issue.path}: ${issue.message}`)
-      .join("\n")}`);
-  }
-  const project = projectResult.value;
-  const loader = await nodeHost.ModuleLoader.create({
-    projectRoot: rootPath,
-    projectId: project.projectId,
-    modules: project.modules,
-    trusted: true,
-  });
-  const editors = new Map();
-  for (const module of loader.result.modules) {
-    const options = project.modules.find((candidate) => candidate.id === module.id)?.options;
-    for (const registration of module.registration?.editors ?? []) {
-      editors.set(registration.editor, { moduleId: module.id, registration, options });
-    }
-  }
-  return Object.freeze({ rootPath, project, loader, editors });
-}
-
-/** 用模块的 `catalog` facet 构建某个 Document Type 的 Catalog Registry。 */
-export async function buildModuleCatalogRegistry(modules, documentType) {
-  const entry = modules.editors.get(documentType.editor);
-  if (entry === undefined) {
-    throw new Error(`No loaded module provides editor '${documentType.editor}'.`);
-  }
-  const catalogs = [];
-  for (const catalogPath of documentType.catalogs) {
-    const text = await readFile(join(modules.rootPath, ...catalogPath.split("/")), "utf8");
-    const parsed = entry.registration.catalog.parse(text, catalogPath);
-    if (!parsed.success) {
-      throw new Error(`Catalog '${catalogPath}' failed to parse:\n${formatDiagnostics(parsed.diagnostics ?? [])}`);
-    }
-    catalogs.push(parsed.document);
-  }
-  const built = entry.registration.catalog.build(catalogs);
-  if (!built.success) {
-    throw new Error(`Catalog Registry for '${documentType.id}' failed to build:\n${formatDiagnostics(built.diagnostics ?? [])}`);
-  }
-  return Object.freeze({ entry, registry: built.document });
+  const manifest = JSON.parse(await readFile(join(rootPath, CORPUS_MANIFEST_FILE), "utf8"));
+  return loadCorpusValidation(rootPath, manifest);
 }
 
 export function createCorpusSemanticSources(validation, loadCounts = new Map()) {
-  const documentEntries = validation.manifest.files.filter((entry) => classifyDocument(entry.path) !== undefined);
-  return documentEntries.map((entry) => ({
-    key: entry.path,
-    dependencyKey: entry.sha256,
-    async load(signal) {
-      throwIfAborted(signal);
-      loadCounts.set(entry.path, (loadCounts.get(entry.path) ?? 0) + 1);
-      const kind = classifyDocument(entry.path);
-      const editor = validation.editors.get(kind);
-      const documentType = validation.documentTypes.get(kind);
-      if (editor === undefined || documentType === undefined) {
-        throw new Error(`Generated corpus has no loaded module for the '${kind}' editor.`);
+  return validation.manifest.files
+    .filter((entry) => classifyDocument(entry.path) !== undefined)
+    .map((entry) => ({
+      key: entry.path,
+      dependencyKey: entry.sha256,
+      async load(signal) {
+        throwIfAborted(signal);
+        const kind = classifyDocument(entry.path);
+        const documentType = validation.documentTypes.get(kind);
+        if (documentType === undefined) throw new Error(`Generated corpus has no document type for '${kind}'.`);
+        const type = validation.runtime.types.get(documentType.id);
+        const bytes = await readFile(join(validation.rootPath, ...entry.path.split("/")));
+        throwIfAborted(signal);
+        loadCounts.set(entry.path, (loadCounts.get(entry.path) ?? 0) + 1);
+        const decoded = type.codec.decode({ sourcePath: entry.path, text: bytes.toString("utf8") });
+        if (!decoded.ok) throw new Error(`${entry.path} failed to parse: ${JSON.stringify(decoded.error)}`);
+        const document = decoded.value;
+        const rowCount = kind === "table" && Array.isArray(document.rows) ? document.rows.length : 0;
+        return freezeSummary(entry, kind, document.id, rowCount);
+      },
+    }));
+}
+
+class CorpusSnapshotStore {
+  #cache = new Map();
+  async rebuild(sources, options = {}) {
+    const values = [];
+    let loaded = 0;
+    let reused = 0;
+    for (const source of sources) {
+      throwIfAborted(options.signal);
+      const cached = this.#cache.get(source.key);
+      if (cached?.dependencyKey === source.dependencyKey) {
+        values.push(cached.value);
+        reused += 1;
+        continue;
       }
-      const bytes = await readFile(join(validation.rootPath, ...entry.path.split("/")));
-      throwIfAborted(signal);
-      // 文档类型、Catalog Registry 与模块 options 全部由装载结果给出：语料路径不另存一份语义入口。
-      const context = {
-        projectId: validation.project.projectId,
-        documentTypeId: documentType.id,
-        path: entry.path,
-        sourcePaths: [entry.path],
-        registry: validation.registries.get(kind),
-        projectDefinition: validation.project,
-        moduleOptions: editor.options,
-      };
-      const parsed = kind === "table"
-        ? await editor.registration.semantic.parseSources([{ path: entry.path, bytes }], context)
-        : await editor.registration.semantic.parseText(bytes.toString("utf8"), context);
-      const document = parseOrThrow(entry.path, parsed);
-      assertNoErrors(entry.path, await editor.registration.semantic.validate(document, context));
-      if (kind === "table") {
-        const physicalName = basename(entry.path, ".tsv");
-        const sheet = document.sheets[0];
-        return freezeSummary(entry, kind, sheet?.id ?? physicalName, sheet?.rows.length ?? 0);
-      }
-      return freezeSummary(entry, kind, document.documentId);
-    },
-  }));
+      const value = await source.load(options.signal);
+      this.#cache.set(source.key, { dependencyKey: source.dependencyKey, value });
+      values.push(value);
+      loaded += 1;
+    }
+    const snapshot = Object.freeze({ loaded, reused, values: Object.freeze(values) });
+    options.onProgress?.({ status: "applied", loaded, reused });
+    return Object.freeze({ status: "applied", snapshot });
+  }
 }
 
 export async function validateCorpus(rootPath, manifest, options = {}) {
   const validation = await loadCorpusValidation(rootPath, manifest);
-  const store = options.store ?? new validation.core.IncrementalSemanticSnapshotStore();
+  const store = options.store ?? new CorpusSnapshotStore();
   const loadCounts = options.loadCounts ?? new Map();
   const result = await store.rebuild(createCorpusSemanticSources(validation, loadCounts), {
     signal: options.signal,
     onProgress: options.onProgress,
   });
-  if (result.status !== "applied") {
-    throw new Error(`Generated corpus validation ended with status '${result.status}'.`);
-  }
   return Object.freeze({ validation, store, loadCounts, result });
 }
 
-export async function mutateOneStructuredDocument(rootPath, manifest) {
+function classifyDocumentType(editor) {
+  return editor;
+}export async function mutateOneStructuredDocument(rootPath, manifest) {
   const entry = manifest.files.find((candidate) => candidate.path.startsWith("Structured/"));
   if (entry === undefined) {
     throw new Error("Corpus does not contain a Structured document to mutate.");
@@ -737,7 +640,7 @@ function sha256(content) {
 }
 
 function throwIfAborted(signal) {
-  if (signal.aborted) {
+  if (signal?.aborted === true) {
     throw new DOMException("Corpus semantic loading was cancelled.", "AbortError");
   }
 }

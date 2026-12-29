@@ -1,0 +1,492 @@
+{
+  "name": "@visualbridge/vscode-host-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "files": [
+    "dist/**",
+    "assets/**",
+    "cjs.d.cts",
+    "package.json"
+  ],
+  "publisher": "kyl",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zh880517/VisualBridge.git"
+  },
+  "homepage": "https://github.com/zh880517/VisualBridge#readme",
+  "displayName": "VisualBridge",
+  "description": "VisualBridge V2 document authoring host",
+  "engines": {
+    "vscode": "^1.105.1"
+  },
+  "activationEvents": [
+    "workspaceContains:**/VisualBridge.vbproject"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "visualbridge.refreshProjects",
+        "title": "VisualBridge: Refresh Projects"
+      },
+      {
+        "command": "visualbridge.openDocument",
+        "title": "VisualBridge: Open Document",
+        "enablement": "visualbridge.hasProjects"
+      },
+      {
+        "command": "visualbridge.openProjectSettings",
+        "title": "VisualBridge: Open Project Settings",
+        "enablement": "visualbridge.hasProjects",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "visualbridge.openDebugPanel",
+        "title": "VisualBridge: Open Debug Panel",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "visualbridge.openDebugRecording",
+        "title": "VisualBridge: Open Debug Recording",
+        "icon": "$(history)"
+      },
+      {
+        "command": "visualbridge.reloadModules",
+        "title": "VisualBridge: Reload Modules",
+        "enablement": "visualbridge.hasProjects"
+      },
+      {
+        "command": "visualbridge.createGraphDocument",
+        "title": "VisualBridge: Create Graph Document",
+        "enablement": "visualbridge.hasProjects"
+      },
+      {
+        "command": "visualbridge.createEntityDocument",
+        "title": "VisualBridge: Create Entity Document",
+        "enablement": "visualbridge.hasProjects"
+      },
+      {
+        "command": "visualbridge.createStructuredDocument",
+        "title": "VisualBridge: Create Structured Config",
+        "enablement": "visualbridge.hasProjects"
+      },
+      {
+        "command": "visualbridge.createTableDocument",
+        "title": "VisualBridge: Create Table Document",
+        "enablement": "visualbridge.hasProjects"
+      },
+      {
+        "command": "visualbridge.createDocument",
+        "title": "VisualBridge: Create Document",
+        "enablement": "visualbridge.hasProjects",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "visualbridge.safeDeleteElement",
+        "title": "VisualBridge: Safe Delete Element",
+        "enablement": "visualbridge.hasProjects",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "visualbridge.manageUnsavedDocuments",
+        "title": "VisualBridge: Show Unsaved Documents",
+        "enablement": "visualbridge.hasProjects",
+        "icon": "$(save-all)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.refresh",
+        "title": "Refresh Documents",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.search",
+        "title": "Search Documents",
+        "icon": "$(search)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.validateAll",
+        "title": "Validate All Documents",
+        "icon": "$(pass)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.open",
+        "title": "Open Document",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.create",
+        "title": "Create Document",
+        "icon": "$(add)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.copy",
+        "title": "Copy Document (Remap Stable IDs)",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.renamePath",
+        "title": "Rename Path (Keep Stable IDs)",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.move",
+        "title": "Move Document (Keep Stable IDs)",
+        "icon": "$(move)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.safeDelete",
+        "title": "Safe Delete Document",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.showProblems",
+        "title": "查看 Problems",
+        "icon": "$(issues)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.showReferences",
+        "title": "查看 References",
+        "icon": "$(references)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.copyProblem",
+        "title": "复制问题详情",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.revealReference",
+        "title": "Reveal Reference",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "visualbridge.documentBrowser.renameReferenceTarget",
+        "title": "Rename Reference Target",
+        "icon": "$(replace)"
+      },
+      {
+        "command": "visualbridge.catalogBrowser.refresh",
+        "title": "Refresh Catalogs",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "visualbridge.catalogBrowser.open",
+        "title": "Open Catalog",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "visualbridge.unsavedDocuments.refresh",
+        "title": "Refresh Unsaved Documents",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "visualbridge.unsavedDocuments.saveAll",
+        "title": "Save All Unsaved Documents",
+        "icon": "$(save-all)",
+        "enablement": "visualbridge.hasProjects"
+      },
+      {
+        "command": "visualbridge.unsavedDocuments.discardAll",
+        "title": "Discard All Unsaved Changes",
+        "icon": "$(discard)",
+        "enablement": "visualbridge.hasProjects"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "visualbridge",
+          "title": "VisualBridge",
+          "icon": "assets/visualbridge-view.svg"
+        }
+      ]
+    },
+    "views": {
+      "visualbridge": [
+        {
+          "id": "visualbridge.documents",
+          "name": "Documents"
+        },
+        {
+          "id": "visualbridge.catalogs",
+          "name": "Catalogs"
+        },
+        {
+          "id": "visualbridge.documentDetails",
+          "name": "Problems / References"
+        },
+        {
+          "id": "visualbridge.unsavedDocuments",
+          "name": "Unsaved Documents"
+        }
+      ]
+    },
+    "customEditors": [
+      {
+        "viewType": "visualbridge.projectSettingsEditor",
+        "displayName": "VisualBridge Project Settings",
+        "selector": [
+          {
+            "filenamePattern": "VisualBridge.vbproject"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "visualbridge.documentEditor",
+        "displayName": "VisualBridge Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.vbgraph"
+          },
+          {
+            "filenamePattern": "*.vbentity"
+          },
+          {
+            "filenamePattern": "*.vbconfig"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "visualbridge.documentEditor.option",
+        "displayName": "VisualBridge Editor",
+        "selector": [
+          {
+            "filenamePattern": "*"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "visualbridge.tableEditor",
+        "displayName": "VisualBridge Table Editor",
+        "selector": [
+          {
+            "filenamePattern": "*"
+          }
+        ],
+        "priority": "option"
+      }
+    ],
+    "viewsWelcome": [
+      {
+        "view": "visualbridge.documents",
+        "contents": "No valid VisualBridge Project was found.\n[Refresh Projects](command:visualbridge.refreshProjects)",
+        "when": "!visualbridge.hasProjects"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "visualbridge.openDocument",
+          "when": "visualbridge.hasProjects && resourceScheme == file",
+          "group": "navigation@50"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "visualbridge.documentBrowser.search",
+          "when": "view == visualbridge.documents",
+          "group": "navigation@1"
+        },
+        {
+          "command": "visualbridge.documentBrowser.create",
+          "when": "view == visualbridge.documents && visualbridge.hasProjects",
+          "group": "navigation@2"
+        },
+        {
+          "command": "visualbridge.documentBrowser.validateAll",
+          "when": "view == visualbridge.documents && visualbridge.hasProjects",
+          "group": "navigation@3"
+        },
+        {
+          "command": "visualbridge.documentBrowser.refresh",
+          "when": "view == visualbridge.documents",
+          "group": "navigation@4"
+        },
+        {
+          "command": "visualbridge.openProjectSettings",
+          "when": "view == visualbridge.catalogs && visualbridge.hasProjects",
+          "group": "navigation@1"
+        },
+        {
+          "command": "visualbridge.catalogBrowser.refresh",
+          "when": "view == visualbridge.catalogs",
+          "group": "navigation@2"
+        },
+        {
+          "command": "visualbridge.unsavedDocuments.saveAll",
+          "when": "view == visualbridge.unsavedDocuments",
+          "group": "navigation"
+        },
+        {
+          "command": "visualbridge.unsavedDocuments.discardAll",
+          "when": "view == visualbridge.unsavedDocuments",
+          "group": "navigation"
+        },
+        {
+          "command": "visualbridge.unsavedDocuments.refresh",
+          "when": "view == visualbridge.unsavedDocuments",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "visualbridge.documentBrowser.create",
+          "when": "view == visualbridge.documents && viewItem == visualbridge.documentType.creatable",
+          "group": "inline@1"
+        },
+        {
+          "command": "visualbridge.documentBrowser.open",
+          "when": "(view == visualbridge.documents && viewItem == visualbridge.document) || (view == visualbridge.documentDetails && (viewItem == visualbridge.diagnostic || viewItem == visualbridge.incomingReference))",
+          "group": "inline@1"
+        },
+        {
+          "command": "visualbridge.documentBrowser.showProblems",
+          "when": "view == visualbridge.documents && viewItem == visualbridge.document",
+          "group": "inline@2"
+        },
+        {
+          "command": "visualbridge.documentBrowser.showReferences",
+          "when": "view == visualbridge.documents && viewItem == visualbridge.document",
+          "group": "inline@3"
+        },
+        {
+          "command": "visualbridge.documentBrowser.copy",
+          "when": "view == visualbridge.documents && viewItem == visualbridge.document",
+          "group": "visualbridge.lifecycle@1"
+        },
+        {
+          "command": "visualbridge.documentBrowser.renamePath",
+          "when": "view == visualbridge.documents && viewItem == visualbridge.document",
+          "group": "visualbridge.lifecycle@2"
+        },
+        {
+          "command": "visualbridge.documentBrowser.move",
+          "when": "view == visualbridge.documents && viewItem == visualbridge.document",
+          "group": "visualbridge.lifecycle@3"
+        },
+        {
+          "command": "visualbridge.documentBrowser.safeDelete",
+          "when": "view == visualbridge.documents && viewItem == visualbridge.document",
+          "group": "visualbridge.lifecycle@4"
+        },
+        {
+          "command": "visualbridge.documentBrowser.revealReference",
+          "when": "view == visualbridge.documentDetails && (viewItem == visualbridge.outgoingReference || viewItem == visualbridge.incomingReference)",
+          "group": "inline@1"
+        },
+        {
+          "command": "visualbridge.documentBrowser.renameReferenceTarget",
+          "when": "view == visualbridge.documentDetails && (viewItem == visualbridge.outgoingReference || viewItem == visualbridge.incomingReference)",
+          "group": "inline@2"
+        },
+        {
+          "command": "visualbridge.documentBrowser.copyProblem",
+          "when": "view == visualbridge.documentDetails && viewItem == visualbridge.diagnostic",
+          "group": "navigation@1"
+        }
+      ]
+    },
+    "debuggers": [
+      {
+        "type": "visualbridge-runtime",
+        "label": "VisualBridge Runtime Attach",
+        "configurationAttributes": {
+          "attach": {
+            "properties": {
+              "instanceId": {
+                "type": "string",
+                "description": "Discovered VisualBridge Runtime instance identifier (editor-<pid> or player-<pid>)."
+              }
+            }
+          }
+        }
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "**/VisualBridge.vbproject",
+        "url": "./dist/schemas/visualbridge-project.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbgraph",
+        "url": "./dist/schemas/visualbridge-graph.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbgraphcatalog",
+        "url": "./dist/schemas/visualbridge-graph-catalog.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbentity",
+        "url": "./dist/schemas/visualbridge-entity.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbentitycatalog",
+        "url": "./dist/schemas/visualbridge-entity-catalog.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbtablecatalog",
+        "url": "./dist/schemas/visualbridge-table-catalog.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbconfig",
+        "url": "./dist/schemas/visualbridge-structured.schema.json"
+      },
+      {
+        "fileMatch": "**/*.vbstructuredcatalog",
+        "url": "./dist/schemas/visualbridge-structured-catalog.schema.json"
+      }
+    ],
+    "configuration": {
+      "title": "VisualBridge",
+      "properties": {
+        "visualbridge.debug.contractDirectories": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "scope": "window",
+          "description": "额外的调试契约目录。"
+        }
+      }
+    }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "dependencies": {
+    "@visualbridge/application-v2": "*",
+    "@visualbridge/adapters-v2": "*",
+    "@visualbridge/contracts-v2": "*",
+    "@visualbridge/domain-v2": "*",
+    "@visualbridge/host-composition-v2": "*",
+    "@visualbridge/kernel-v2": "*",
+    "@visualbridge/ui-v2": "*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "@types/vscode": "1.105.0",
+    "esbuild": "0.28.2",
+    "@vscode/test-electron": "3.1.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./cjs": {
+      "types": "./cjs.d.cts",
+      "require": "./dist/index.cjs",
+      "default": "./dist/index.cjs"
+    }
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "npm run build --workspace @visualbridge/ui-v2 && tsc -p tsconfig.json && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --external:@aws-sdk/client-s3 --outfile=dist/extension.cjs --sourcemap && esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/index.cjs --sourcemap && node ../../../Tools/Release/stage-vscode.mjs",
+    "check": "tsc -p tsconfig.json --noEmit"
+  },
+  "license": "UNLICENSED"
+}

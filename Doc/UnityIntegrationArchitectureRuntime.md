@@ -31,7 +31,7 @@
 
 ### 13.8 Node CLI 与 Unity 编译产物
 
-游戏配置导出由 [Node CLI](../Src/CLI/README.md) 调用模块的 `Export Facet`。命令使用 `visualbridge export --project Config/VisualBridge.vbproject --module <模块 ID>`。Project File 的 `externRoot` 指向外置工具根目录，模块 `entry` 相对于该根目录。CLI 运行所需的 Node 环境和工程布局见[外部工程目录布局](ExternalProjectLayout.md)。
+游戏配置导出由 [Node CLI](../Source/Hosts/CLI/README.md) 调用模块的 `Export Facet`。命令使用 `visualbridge export --project Config/VisualBridge.vbproject --module <模块 ID>`。Project File 的 `externRoot` 指向外置工具根目录，模块 `entry` 相对于该根目录。CLI 运行所需的 Node 环境和工程布局见[外部工程目录布局](ExternalProjectLayout.md)。
 
 1. NodeHost 从 Project File 的 `externRoot` 定位模块 bundle 和类型 metadata。源文档与 `documentTypes[].catalogs` 以 Project File 所在目录为根。
 2. 模块通过 `plan` 选择格式和源文件。NodeHost 读取文件快照和相关 Catalog，向模块的 `export` 传入类型注册表、源数据和导出选项。
@@ -143,7 +143,7 @@ DAP 适配器以**只检查会话**形态落地（范围裁定与 18.3 一致—
 
 ### 19.5 VS Code 页面交互
 
-- **调试入口在 Graph 编辑器页内**：工具栏「执行调试」按钮打开面板；面板数据来自 Graph 模块的 `debug` facet（`Extensions/Modules/Graph/src/graphDebugFacet.ts`），不再向 Runtime Bridge 订阅。面板的「刷新」发 `debugFacetResync` 让宿主按当前 store/关键帧重建增量。
+- **调试入口在 Graph 编辑器页内**：工具栏「执行调试」按钮打开面板；面板数据来自 Graph 模块的 `debug` facet（`Source/Modules/Graph/src/graphDebugFacet.ts`），不再向 Runtime Bridge 订阅。面板的「刷新」发 `debugFacetResync` 让宿主按当前 store/关键帧重建增量。
 - **实时态**：当前执行节点持续高亮（描边/呼吸），刚经过的边短暂流光，数据边旁显示最近值；时间轴默认跟随最新。
 - **回放态**：扩展宿主留存本会话渲染增量（内存，每分类最多 5000 条，不落盘）；拖动时间轴或步进（事件级/帧级）暂停实时进入回放，可「回到实时」；实例停止时自动停在记录末尾，可从实例列表切换新实例。会话录制与 `.vbdrec` 回看见 [`DebugArchitecture.md`](DebugArchitecture.md) §6。
 - **断开语义**：面板关闭不断开连接（只收 UI、保留模型与缓存）；连接收尾归扩展停用与 DAP。

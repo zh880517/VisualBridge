@@ -1,0 +1,87 @@
+{
+  "$defs": {
+    "catalogExport": {
+      "additionalProperties": false,
+      "properties": {
+        "catalogId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "output": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/projectRelativePath"
+            },
+            {
+              "description": "The file extension identifies the external Catalog consumed by the corresponding Compiler.",
+              "pattern": "\\.(vbstructuredcatalog|vbentitycatalog|vbgraphcatalog|vbtablecatalog)$",
+              "type": "string"
+            }
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "types": {
+          "items": {
+            "description": "An explicitly registered assembly-qualified CLR type name.",
+            "pattern": "^(?!.*[\\u0000-\\u001F\\u007F-\\u009F])\\S(?:.*\\S)?,\\s*\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "catalogId",
+        "title",
+        "output",
+        "types"
+      ],
+      "type": "object"
+    },
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "nonEmptyString": {
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "projectRelativePath": {
+      "description": "A normalized forward-slash path resolved lexically from the Unity project root. Absolute paths, dot segments, empty segments, backslashes and root aliases are forbidden.",
+      "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//)(?:[^/]+/)*[^/]+$",
+      "type": "string"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-unity-integration-profile.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "ProjectSettings profile for Unity Catalog validation and deterministic derived-data compilation.",
+  "properties": {
+    "authoringProject": {
+      "$ref": "#/$defs/projectRelativePath"
+    },
+    "catalogExports": {
+      "items": {
+        "$ref": "#/$defs/catalogExport"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "compileOutputRoot": {
+      "$ref": "#/$defs/projectRelativePath"
+    },
+    "formatVersion": {
+      "const": 1
+    }
+  },
+  "required": [
+    "formatVersion",
+    "authoringProject",
+    "catalogExports",
+    "compileOutputRoot"
+  ],
+  "title": "VisualBridge Unity Integration Profile V1",
+  "type": "object"
+}

@@ -55,7 +55,7 @@ VisualBridgeCore
 └─ MCP Adapter
 ```
 
-MCP 不自行重复实现文档规则。VisualBridgeCore 提供 Project、Document Adapter、Field、Reference 等宿主无关公共契约；`Extensions/Modules/` 的四个领域模块提供各自的 Parser、Catalog Registry、Operation、Validator、Reference Collector 和 Serializer；MCP 只负责路由与 Host 事务。统一的 `Src/CLI` 产品入口同时提供 `visualbridge export` 与 `visualbridge mcp`。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义，分别承担 shell/CI 导出与 AI Host 的 stdio JSON-RPC 入口。
+MCP 不自行重复实现文档规则。VisualBridgeCore 提供 Project、Document Adapter、Field、Reference 等宿主无关公共契约；`Source/Modules/` 的四个领域模块提供各自的 Parser、Catalog Registry、Operation、Validator、Reference Collector 和 Serializer；MCP 只负责路由与 Host 事务。统一的 `Source/Hosts/CLI` 产品入口同时提供 `visualbridge export` 与 `visualbridge mcp`。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义，分别承担 shell/CI 导出与 AI Host 的 stdio JSON-RPC 入口。
 
 ### MCP Server 生命周期
 
@@ -70,7 +70,7 @@ AI Host
 
 当前 MCP Server 独立加载 Authoring Project，不要求 VS Code 正在运行；对 Unity 的唯一连接面是只读的 `visualbridge_runtime` 检查工具（Runtime Bridge，本机临时目录发现）。多个 AI Agent 启动各自的 MCP Server，通过 `baseHash`、Project 锁、依赖 Hash 和原子文件事务协调。Unity 调试并发模型属于后续 Unity/Debug 阶段。
 
-当前已落地的 `Src/CLI` V2 是仅面向本地 Authoring Project 的 stdio 入口。它从进程工作目录或 `VISUALBRIDGE_WORKSPACE` 环境变量确定发现根目录，只保留 Project、Catalog、Document、Apply Operations、Document Lifecycle、Reference、Refactor 和 Runtime 检查八个稳定工具；旧的 Graph、Entity、Structured、Table 专用工具不保留兼容别名。Project read/listDocuments 会保留所有合法稳定 `editor` ID，并以 `adapterAvailable` 明确当前 MCP 是否注册对应 Adapter。除 Project discover 外，所有工具都按各自 strict Schema 显式携带 `projectFile`；Catalog、Document 与 Apply Operations 还必须携带 `documentTypeId` 和 `editor`，Reference、Refactor 与 Lifecycle 则使用各自的 kind/target 或 source/target 结构。最终领域 Adapter 仍由 Project Registry 解析出的 `DocumentType.editor` 决定；未注册 ID 的语义操作返回不支持，调用方也不能借请求字段绕过文件归属或自定义扩展名规则。
+当前已落地的 `Source/Hosts/CLI` V2 是仅面向本地 Authoring Project 的 stdio 入口。它从进程工作目录或 `VISUALBRIDGE_WORKSPACE` 环境变量确定发现根目录，只保留 Project、Catalog、Document、Apply Operations、Document Lifecycle、Reference、Refactor 和 Runtime 检查八个稳定工具；旧的 Graph、Entity、Structured、Table 专用工具不保留兼容别名。Project read/listDocuments 会保留所有合法稳定 `editor` ID，并以 `adapterAvailable` 明确当前 MCP 是否注册对应 Adapter。除 Project discover 外，所有工具都按各自 strict Schema 显式携带 `projectFile`；Catalog、Document 与 Apply Operations 还必须携带 `documentTypeId` 和 `editor`，Reference、Refactor 与 Lifecycle 则使用各自的 kind/target 或 source/target 结构。最终领域 Adapter 仍由 Project Registry 解析出的 `DocumentType.editor` 决定；未注册 ID 的语义操作返回不支持，调用方也不能借请求字段绕过文件归属或自定义扩展名规则。
 
 Core 定义宿主无关的 `SemanticDocumentAdapter`、`DocumentCodec` 与 `CatalogAdapter` 契约，四个领域模块只组合各自既有 Parser、Catalog Registry、Validator、Operation、Reference Collector 和 Serializer。MCP Host 的 Document Adapter Registry 负责路由；没有注册项时只在 Project 能力清单中报告 `adapterAvailable: false`，不会提供 Catalog、Document、Operation、Reference、Refactor 或 Lifecycle 语义。文件系统、安全路径、锁、Hash 和持久化仍留在 Host；Table 的 CSV family 与 XLSX 保持多来源/二进制 Codec，不伪装成单文本文件。MCP 支持按来源 `baseHash` 原子执行普通 Operation，并按完整依赖清单预览和提交 Document Lifecycle 与项目级引用重构。Project Provider V2 可在启动时授权后提供自定义 Reference 和 Validator，但不提供写能力。CLI 与 MCP 共享业务服务和源码工作区。CLI 提供 `visualbridge export`，MCP 通过统一的 `visualbridge mcp` 子命令提供 stdio Server 和八个稳定工具，不包含编辑器内 Debug/DAP 会话；Runtime 集成仅限只读的 `visualbridge_runtime` 检查工具。具体工具、结果信封与写入流程见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。
 
@@ -87,7 +87,7 @@ MCP 提供少量稳定的项目级能力：
 - 预览并执行 Document 创建、复制、移动和安全删除。
 - 只读检查本机 Unity Runtime 实例（发现记录、运行时快照、Source 映射与漂移）。
 
-断点、执行控制、调用栈与变量求值经项目方裁定**不进入协议**（只观察、不做断点）；Graph 执行过程观察已按第 19 章冻结并落地。当前 `Src/CLI` 通过 `visualbridge_runtime` 提供只读 Runtime 检查，其余执行语义归游戏侧执行引擎，不是本仓库的完成条件。
+断点、执行控制、调用栈与变量求值经项目方裁定**不进入协议**（只观察、不做断点）；Graph 执行过程观察已按第 19 章冻结并落地。当前 `Source/Hosts/CLI` 通过 `visualbridge_runtime` 提供只读 Runtime 检查，其余执行语义归游戏侧执行引擎，不是本仓库的完成条件。
 
 不为每个节点或属性操作创建大量顶层 Tool。领域差异通过 Document Operation Schema 表达。
 
@@ -95,7 +95,7 @@ MCP 提供少量稳定的项目级能力：
 
 ## Unity 连接与 Debug 边界
 
-本机回环的 Unity 连接与只读检查已落地并冻结：Editor Bridge（Unity 请求 VS Code 打开/定位文档）与 Runtime Bridge（实例发现、文档快照、Source 映射、调试租约），Graph 执行观察走统一调试通道。字段、错误码与状态机以 `Src/Protocol/Schema/visualbridge-editor-bridge.schema.json`、`visualbridge-runtime-bridge.schema.json` 与 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 第 12、17、18、19 章为权威，本文不重复定义。
+本机回环的 Unity 连接与只读检查已落地并冻结：Editor Bridge（Unity 请求 VS Code 打开/定位文档）与 Runtime Bridge（实例发现、文档快照、Source 映射、调试租约），Graph 执行观察走统一调试通道。字段、错误码与状态机以 `Source/Contracts/Schema/visualbridge-editor-bridge.schema.json`、`visualbridge-runtime-bridge.schema.json` 与 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 第 12、17、18、19 章为权威，本文不重复定义。
 
 ### 实例发现与通信：已冻结的答复
 
@@ -131,12 +131,12 @@ VisualBridge/
 │  ├─ README.md
 │  ├─ VisualBridgeArchitecture.md
 │  └─ Temp/
-├─ Src/Protocol/
+├─ Source/Contracts/
 │  ├─ Schema/
 │  ├─ Messages/
 │  ├─ Generated/
 │  └─ contract-manifest.json
-├─ Src/Common/Core/
+├─ Source/Domain/
 │  ├─ Catalog/
 │  ├─ Debug/
 │  ├─ Diagnostics/
@@ -148,13 +148,13 @@ VisualBridge/
 │  ├─ Project/
 │  ├─ Provider/
 │  └─ Reference/
-├─ Src/Common/
+├─ Source/
 │  ├─ NodeHost/
 │  ├─ Project/
 │  └─ Ui/
-├─ Src/VSCodePlugin/
-├─ Src/CLI/
-├─ Extensions/
+├─ Source/Hosts/VSCode/
+├─ Source/Hosts/CLI/
+├─ Source/Modules/
 │  ├─ Sdk/
 │  └─ Modules/
 │     ├─ Graph/
@@ -164,7 +164,7 @@ VisualBridge/
 │     └─ Shared/
 │        ├─ Ui/
 │        └─ Form/
-├─ Products/Extensions/
+├─ Products/Modules/
 ├─ Tools/
 │  ├─ DependencyPolicy/
 │  ├─ Documentation/
@@ -304,13 +304,13 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 - VS Code 和 MCP 共享 VisualBridgeCore。
 - MCP 是 AI 进行受校验语义查询与写入的正式 API；普通文本可作为只读上下文，但直接改写不属于受支持流程，Table 载体必须始终经 MCP。
 - stdio MCP Server 由 AI Host 按会话启动。
-- Project Provider V2 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider、CLI 和 MCP V2 固定使用 Node.js `26.13.1`。MCP 运行 `Src/CLI/dist/cli.js mcp`，CLI 导出运行 `Src/CLI/dist/cli.js export`。
+- Project Provider V2 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider、CLI 和 MCP V2 固定使用 Node.js `26.13.1`。MCP 运行 `Source/Hosts/CLI/dist/cli.js mcp`，CLI 导出运行 `Source/Hosts/CLI/dist/cli.js export`。
 - 项目 `.ts` 不直接加载到 VS Code Extension Host。
 - 自定义 Webview TypeScript/TSX 仍需要构建为 JavaScript/CSS。
 - 内置 Graph Canvas 使用 React 与 React Flow；React Flow 的节点和连线数据由 Graph Document 派生，用户交互必须转换为 Graph Operation 后才能写入源文档。
 - 内置 Entity Editor 使用 Entity Catalog V1 组织 Entity、Component Group 与 Component Type；Entity JSON 是权威数据且不依赖 `ScriptableObject`。Entity Operation 批量应用具有原子性，Serializer 确定性输出。
 - Core Form Field 与共享 Form Editor 是跨 Graph、Entity、Structured 和 Table 的公共字段基础，保留 JSON 形态与运行时 `dataTypeId` 的区别，并递归支持普通自定义结构和 List。
-- Graph Catalog V4 支持多 Catalog Registry、节点 Catalog 归属、显示根名、Graph Type 支持 Catalog、允许节点精筛、输入/输出连接数量规则、直接节点数量约束和 typed subgraph 调用契约；节点的 `menuPath` 是相对所属 Catalog 显示根名的扩展路径。当前 Parser 只接受 V4，并与其他领域共用 `Src/Common/Core/Form` 字段契约，不读取旧 Catalog V1-V3 或旧 `required` 字段方言。Graph Document 继续保持 V3，并为根图和每个内嵌图保存独立 `graphTypeId`。
+- Graph Catalog V4 支持多 Catalog Registry、节点 Catalog 归属、显示根名、Graph Type 支持 Catalog、允许节点精筛、输入/输出连接数量规则、直接节点数量约束和 typed subgraph 调用契约；节点的 `menuPath` 是相对所属 Catalog 显示根名的扩展路径。当前 Parser 只接受 V4，并与其他领域共用 `Source/Modules/Shared/Form` 字段契约，不读取旧 Catalog V1-V3 或旧 `required` 字段方言。Graph Document 继续保持 V3，并为根图和每个内嵌图保存独立 `graphTypeId`。
 - Graph Type 一经设置暂不允许任意修改；节点和子图创建、删除及安全替换必须保持数量约束，子图调用节点的静态数据端口与子图公开接口共同形成父图端口契约。
 - 声明式扩展优先，项目 Provider 处理复杂逻辑。
 - Unity/Player 的发现、传输、认证、多客户端调试模型和运行时身份字段均留待 Unity/Debug 阶段以真实垂直切片决定；当前 Authoring 协议不冻结 Project Discovery File、WebSocket、Controller/Observer 或 Debug ID 组合。
@@ -319,7 +319,7 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 
 ## 留待实施阶段确定
 
-Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File v2、Project Provider V2、MCP V2、Unity Integration Profile V1、Editor Bridge 和 Runtime Bridge 统一连接层 v4 已由各自正式文档与 Schema 定义。平台与扩展 Schema 根当前冻结 17 份正式 JSON Schema，并确定性生成四个产物：`Src/Protocol/Generated/contracts.d.ts`、`schema-index.json`、`contracts.g.cs`，以及 Package 内的 `VisualBridgeProtocolContracts.g.cs`。两份 C# 输出是 wire/data bags，不是语义 validator；Unity Profile/Project/Catalog/Document consumer 以 strict `JObject` validator 执行 unknown-field、版本、union/value shape、ID/path/hash 与 Registry 约束。以下条目是尚未落地的扩展，不表示现有格式与工具字段未定义：
+Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File v2、Project Provider V2、MCP V2、Unity Integration Profile V1、Editor Bridge 和 Runtime Bridge 统一连接层 v4 已由各自正式文档与 Schema 定义。平台与扩展 Schema 根当前冻结 17 份正式 JSON Schema，并确定性生成四个产物：`Products/Generated/Protocol/contracts.d.ts`、`schema-index.json`、`contracts.g.cs`，以及 Package 内的 `VisualBridgeProtocolContracts.g.cs`。两份 C# 输出是 wire/data bags，不是语义 validator；Unity Profile/Project/Catalog/Document consumer 以 strict `JObject` validator 执行 unknown-field、版本、union/value shape、ID/path/hash 与 Registry 约束。以下条目是尚未落地的扩展，不表示现有格式与工具字段未定义：
 
 - Protocol、C# 生成物、Unity Package 与 Compiler/Bridge 的完整发布兼容矩阵；当前生成闭包、Schema Hash 与 Package `0.1.0` 基线已由 Protocol gate 固定。
 - 新类型的稳定 ID 生成、alias 迁移与旧数据导入策略；当前内置类型的稳定 ID/alias 规则保持由各领域文档定义。

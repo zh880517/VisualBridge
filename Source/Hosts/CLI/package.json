@@ -1,0 +1,31 @@
+{
+  "name": "@visualbridge/cli-host-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "visualbridge-v2": "dist/main.js" },
+  "dependencies": {
+    "@visualbridge/application-v2": "*",
+    "@visualbridge/adapters-v2": "*",
+    "@visualbridge/contracts-v2": "*",
+    "@visualbridge/domain-v2": "*",
+    "@visualbridge/host-composition-v2": "*",
+    "@visualbridge/kernel-v2": "*",
+    "@visualbridge/mcp-host-v2": "*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit"
+  },
+  "license": "UNLICENSED"
+}

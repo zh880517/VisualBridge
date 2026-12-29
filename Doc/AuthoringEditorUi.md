@@ -8,13 +8,13 @@
 
 ## 包与依赖边界
 
-`Src/Common/Ui` 是宿主侧 workspace 包 `@visualbridge/editor-ui`，拥有主题 Token、基础控件外观、编辑器外壳、布局、状态反馈和通用图标。`Extensions/Modules/Shared/Ui` 是它的逐字节副本（`Extensions/Modules/` 是独立 npm root，不能反向依赖主仓库），`Extensions/Modules/Shared/Form`（`@visualbridge/form-editor`）在模块侧提供字段值语义、Reference、List、Object、Color 和 JSON 编辑。领域编辑器（`Extensions/Modules/Graph`、`Entity`、`Structured`、`Table`）与宿主侧的 Project Settings（`Src/Common/Project`）组合这些层级，不复制全局控件样式。
+`Source/UI` 是宿主侧 workspace 包 `@visualbridge/editor-ui`，拥有主题 Token、基础控件外观、编辑器外壳、布局、状态反馈和通用图标。`Source/Modules/Shared/Ui` 是它的逐字节副本（`Source/Modules/` 是独立 npm root，不能反向依赖主仓库），`Source/Modules/Shared/Form`（`@visualbridge/form-editor`）在模块侧提供字段值语义、Reference、List、Object、Color 和 JSON 编辑。领域编辑器（`Source/Modules/Graph`、`Entity`、`Structured`、`Table`）与宿主侧的 Project Settings（`Source/Hosts/Composition`）组合这些层级，不复制全局控件样式。
 
 ```mermaid
 flowchart LR
     Ui["@visualbridge/editor-ui\n主题 / Shell / 布局 / 图标 / 反馈"]
     Form["@visualbridge/form-editor\n字段语义 / Reference / List / Color"]
-    Editors["Extensions/Modules/Graph · Extensions/Modules/Entity · Extensions/Modules/Structured · Extensions/Modules/Table\nSrc/Common/Project"]
+    Editors["Source/Modules/Graph · Source/Modules/Entity · Source/Modules/Structured · Source/Modules/Table\nSource/Hosts/Composition"]
     Core["Core + Modules\nDocument / Operation / Catalog"]
 
     Ui --> Form
@@ -24,11 +24,11 @@ flowchart LR
     Core --> Editors
 ```
 
-`@visualbridge/editor-ui` 不得依赖任何 `@visualbridge/*` 领域包、VS Code API、Webview Host 消息或 Document 状态。根依赖门禁检查这一方向，并要求 `Src/Common/Project` 显式依赖共享 UI 包；模块侧（`Modules/*`）的依赖由 `Extensions/Modules/scripts/check-dependencies.mjs` 单独约束。公共组件采用 children/slot 组合；它们不能自行发送 Operation。
+`@visualbridge/editor-ui` 不得依赖任何 `@visualbridge/*` 领域包、VS Code API、Webview Host 消息或 Document 状态。根依赖门禁检查这一方向，并要求 `Source/Hosts/Composition` 显式依赖共享 UI 包；模块侧（`Modules/*`）的依赖由 `Source/Modules/scripts/check-dependencies.mjs` 单独约束。公共组件采用 children/slot 组合；它们不能自行发送 Operation。
 
 ## 主题契约
 
-`Src/Common/Ui/src/styles.css` 是基础视觉的唯一所有者。`--vb-*` 语义 Token 在 `:root` 中映射到当前 `--vscode-*`：
+`Source/UI/src/styles.css` 是基础视觉的唯一所有者。`--vb-*` 语义 Token 在 `:root` 中映射到当前 `--vscode-*`：
 
 - `--vb-font-ui` 与 `--vb-font-code` 分离普通界面和机器信息字体。
 - `--vb-color-background`、`--vb-color-surface`、`--vb-color-sidebar`、`--vb-color-toolbar` 表达表面层级。
@@ -52,7 +52,7 @@ Webview 不读取或缓存主题 ID。VS Code 在主题切换时更新 `--vscode
 - `CommonIcon`、`IconButton`、`ListItemActions`：通用图标与列表项操作顺序。
 - `FeedbackSurface`：Empty、Loading、Notice 和 Error 表面。
 
-公共 CSS 统一拥有 `body`、字体、Button、Focus、基础 Input Token、Shell、状态栏和 `.vb-field*` 布局。字段控件的 Object/List/Reference/Color 细节由 `Extensions/Modules/Shared/Form` 拥有（宿主侧由 `Src/Common/Project` 直接使用 `@visualbridge/editor-ui`）。领域 CSS 只保留 Canvas、卡片、记录导航、对话框和领域状态等特有结构。
+公共 CSS 统一拥有 `body`、字体、Button、Focus、基础 Input Token、Shell、状态栏和 `.vb-field*` 布局。字段控件的 Object/List/Reference/Color 细节由 `Source/Modules/Shared/Form` 拥有（宿主侧由 `Source/Hosts/Composition` 直接使用 `@visualbridge/editor-ui`）。领域 CSS 只保留 Canvas、卡片、记录导航、对话框和领域状态等特有结构。
 
 ## 属性密度
 

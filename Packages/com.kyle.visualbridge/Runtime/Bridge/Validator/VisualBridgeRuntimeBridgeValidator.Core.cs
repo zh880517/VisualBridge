@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using RuntimeWire = VisualBridge.Protocol.Generated.VisualBridgeRuntimeBridge;
 
 namespace VisualBridge.Runtime
 {
     /// <summary>
     /// Runtime Bridge V1 消息与发现记录的严格 JSON 校验器。
-    /// 与 Src/Protocol/Schema/visualbridge-runtime-bridge.schema.json 保持镜像；
+    /// 与 Source/Contracts/Schema/visualbridge-runtime-bridge.schema.json 保持镜像；
     /// 共享 parity fixture 同时由 AJV（generator）、Unity EditMode 测试
     /// 与扩展宿主测试执行。JSON 解析固定 DateParseHandling.None +
     /// FloatParseHandling.Decimal（Editor Bridge 同款教训：禁止日期伪装与浮点精度漂移）。
@@ -203,107 +206,80 @@ namespace VisualBridge.Runtime
             switch (message.Type)
             {
                 case VisualBridgeRuntimeBridgeMessageType.Hello:
-                    value["type"] = "hello";
-                    value["protocolVersion"] = message.ProtocolVersion;
-                    value["role"] = message.Role;
-                    value["clientEndpointId"] = message.ClientEndpointId;
-                    if (message.Token != null)
+                    value = SerializeWire(new RuntimeWire.HelloMessage
                     {
-                        value["token"] = message.Token;
-                    }
-                    value["contractHash"] = message.ContractHash ?? string.Empty;
-                    value["payloads"] = new JArray(message.Payloads);
-                    if (message.DebugCategories != null)
-                    {
-                        value["debugCategories"] = new JArray(message.DebugCategories);
-                    }
-                    if (message.DebugInstances != null)
-                    {
-                        value["debugInstances"] = new JArray(message.DebugInstances);
-                    }
-                    if (message.ResumeSessionId != null)
-                    {
-                        value["resumeSessionId"] = message.ResumeSessionId;
-                    }
+                        Type = "hello",
+                        ProtocolVersion = message.ProtocolVersion,
+                        Role = message.Role,
+                        ClientEndpointId = message.ClientEndpointId,
+                        Token = message.Token,
+                        ContractHash = message.ContractHash ?? string.Empty,
+                        Payloads = message.Payloads,
+                        DebugCategories = message.DebugCategories,
+                        DebugInstances = message.DebugInstances,
+                        ResumeSessionId = message.ResumeSessionId,
+                    });
                     break;
                 case VisualBridgeRuntimeBridgeMessageType.Welcome:
-                    value["type"] = "welcome";
-                    value["protocolVersion"] = message.ProtocolVersion;
-                    value["endpointId"] = message.EndpointId;
-                    value["sessionId"] = message.SessionId;
-                    value["resumed"] = message.Resumed;
-                    value["connectType"] = message.ConnectType;
-                    value["generation"] = message.Generation;
-                    value["bootId"] = message.BootId;
-                    value["contractHash"] = message.ContractHash ?? string.Empty;
-                    value["payloads"] = new JArray(message.Payloads);
-                    value["debugEnabled"] = message.DebugEnabled;
-                    value["startedAt"] = message.StartedAt;
+                    value = SerializeWire(new RuntimeWire.WelcomeMessage
+                    {
+                        Type = "welcome",
+                        ProtocolVersion = message.ProtocolVersion,
+                        EndpointId = message.EndpointId,
+                        SessionId = message.SessionId,
+                        Resumed = message.Resumed,
+                        ConnectType = message.ConnectType,
+                        Generation = message.Generation,
+                        BootId = message.BootId,
+                        ContractHash = message.ContractHash ?? string.Empty,
+                        Payloads = message.Payloads,
+                        DebugEnabled = message.DebugEnabled,
+                        StartedAt = message.StartedAt,
+                    });
                     break;
                 case VisualBridgeRuntimeBridgeMessageType.Request:
-                    value["type"] = "request";
-                    value["requestId"] = message.RequestId;
-                    value["action"] = message.Action;
-                    if (message.DocumentTypeIds != null)
+                    value = SerializeWire(new RuntimeWire.Root
                     {
-                        value["documentTypeIds"] = new JArray(message.DocumentTypeIds);
-                    }
+                        Type = "request",
+                        RequestId = message.RequestId,
+                        Action = message.Action,
+                        DocumentTypeIds = message.DocumentTypeIds,
+                    });
                     break;
                 case VisualBridgeRuntimeBridgeMessageType.Response:
-                    value["type"] = "response";
-                    value["requestId"] = message.RequestId;
-                    value["status"] = message.IsOk ? "ok" : "error";
-                    if (message.IsOk)
+                    value = SerializeWire(new RuntimeWire.ResponseMessage
                     {
-                        // documents / sources 互斥；都缺省为租约控制的 ok（无载荷）。
-                        if (message.Sources != null)
-                        {
-                            var sources = new JArray();
-                            foreach (var source in message.Sources)
-                            {
-                                sources.Add(source.ToJson());
-                            }
-
-                            value["sources"] = sources;
-                        }
-                        else if (message.Documents != null)
-                        {
-                            var documents = new JArray();
-                            foreach (var document in message.Documents)
-                            {
-                                documents.Add(document.ToJson());
-                            }
-
-                            value["documents"] = documents;
-                        }
+                        Type = "response",
+                        RequestId = message.RequestId,
+                        Status = message.IsOk ? "ok" : "error",
+                        Error = message.IsOk ? null : message.ErrorCode,
+                        Detail = message.IsOk ? null : message.ErrorDetail,
+                    });
+                    // 动态编译数据由领域产物定义。外层响应仍由生成 DTO 产生，动态文档载荷在此单一适配点挂接。
+                    if (message.IsOk && message.Sources != null)
+                    {
+                        value["sources"] = new JArray(message.Sources.Select(source => source.ToJson()));
                     }
-                    else
+                    else if (message.IsOk && message.Documents != null)
                     {
-                        value["error"] = message.ErrorCode;
-                        if (message.ErrorDetail != null)
-                        {
-                            value["detail"] = message.ErrorDetail;
-                        }
+                        value["documents"] = new JArray(message.Documents.Select(document => document.ToJson()));
                     }
                     break;
                 case VisualBridgeRuntimeBridgeMessageType.Event:
-                    value["type"] = "event";
-                    value["event"] = message.EventName;
-                    var eventDocuments = new JArray();
-                    foreach (var document in message.Documents ?? Array.Empty<VisualBridgeRuntimeDocumentSnapshot>())
+                    value = SerializeWire(new RuntimeWire.EventMessage
                     {
-                        eventDocuments.Add(document.ToJson());
-                    }
-
-                    value["documents"] = eventDocuments;
+                        Type = "event",
+                        Event = message.EventName,
+                    });
+                    value["documents"] = new JArray((message.Documents ?? Array.Empty<VisualBridgeRuntimeDocumentSnapshot>()).Select(document => document.ToJson()));
                     break;
                 case VisualBridgeRuntimeBridgeMessageType.Error:
-                    value["type"] = "error";
-                    value["code"] = message.ErrorCode;
-                    if (message.ErrorDetail != null)
+                    value = SerializeWire(new RuntimeWire.ErrorMessage
                     {
-                        value["detail"] = message.ErrorDetail;
-                    }
+                        Type = "error",
+                        Code = message.ErrorCode,
+                        Detail = message.ErrorDetail,
+                    });
                     break;
                 default:
                     throw Error("runtime.invalidMessage", "$.type", "Cannot serialize an unknown message type.");
@@ -311,6 +287,48 @@ namespace VisualBridge.Runtime
 
             ValidateMessage(value);
             return value;
+        }
+
+        private static JObject SerializeWire<TWire>(TWire message)
+        {
+            using (var reader = new JsonTextReader(new StringReader(JsonConvert.SerializeObject(message, Formatting.None))))
+            {
+                reader.DateParseHandling = DateParseHandling.None;
+                return OrderWireProperties(JObject.Load(reader));
+            }
+        }
+
+        private static JObject OrderWireProperties(JObject value)
+        {
+            var order = value["type"]?.Value<string>() switch
+            {
+                "hello" => new[] { "type", "protocolVersion", "role", "clientEndpointId", "token", "contractHash", "payloads", "debugCategories", "debugInstances", "resumeSessionId" },
+                "welcome" => new[] { "type", "protocolVersion", "endpointId", "sessionId", "resumed", "connectType", "generation", "bootId", "contractHash", "payloads", "debugEnabled", "startedAt" },
+                "request" => new[] { "type", "requestId", "action", "documentTypeIds" },
+                "response" => new[] { "type", "requestId", "status", "error", "detail", "documents", "sources" },
+                "event" => new[] { "type", "event", "documents" },
+                "error" => new[] { "type", "code", "detail" },
+                _ => Array.Empty<string>(),
+            };
+            var ordered = new JObject();
+            foreach (var name in order)
+            {
+                var property = value.Property(name, StringComparison.Ordinal);
+                if (property != null)
+                {
+                    ordered.Add(property.Name, property.Value);
+                }
+            }
+
+            foreach (var property in value.Properties())
+            {
+                if (ordered.Property(property.Name, StringComparison.Ordinal) == null)
+                {
+                    ordered.Add(property.Name, property.Value);
+                }
+            }
+
+            return ordered;
         }
 
         /// <summary>加载器错误码是否可作为 wire 错误码回发（Schema errorCode 枚举成员）。</summary>

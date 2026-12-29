@@ -2,7 +2,7 @@
 
 ## 1. 状态与范围
 
-本文定义 Unity 接入前使用的本地 Project Transaction 契约。实现位于 `Src/Common/NodeHost`，由 VS Code 宿主和 `Src/CLI` 共享；两个宿主都不维护私有的事务实现。
+本文定义 Unity 接入前使用的本地 Project Transaction 契约。实现位于 `Source/Adapters`，由 VS Code 宿主和 `Source/Hosts/CLI` 共享；两个宿主都不维护私有的事务实现。
 
 Project Transaction 保护单个本地 VisualBridge Project 根目录内一组确定性的物理 Authoring 来源。它被以下场景使用：
 
@@ -173,7 +173,7 @@ Host/MCP 接入方应把结构化 conflict 与不确定 failure 分开处理，�
 
 ```text
 npm test --workspace @visualbridge/node-host
-npm test --workspace @visualbridge/cli
+npm run test:v2
 npm run test:vscode:host
 npm run check:docs
 ```

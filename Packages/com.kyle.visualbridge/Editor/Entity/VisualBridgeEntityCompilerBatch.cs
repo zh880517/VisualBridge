@@ -35,37 +35,28 @@ namespace VisualBridge.Editor
 
         private static void RunBatch(VisualBridgeEntityCompileMode mode)
         {
-            try
-            {
-                var result = VisualBridgeEntityCompiler.Compile(ProjectRoot(), mode);
-                LogResult(result);
-                EditorApplication.Exit(mode == VisualBridgeEntityCompileMode.Check && result.DriftDetected
-                    ? DriftExitCode
-                    : SuccessExitCode);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogError("VisualBridge Entity compile failed: " + exception);
-                EditorApplication.Exit(FailureExitCode);
-            }
+            VisualBridgeCompileBatchRunner.RunBatch(
+                "Entity", ProjectRoot(), mode, mode == VisualBridgeEntityCompileMode.Check,
+                VisualBridgeEntityCompiler.Compile,
+                result => result.DriftDetected,
+                result => result.Outputs,
+                result => result.StaleOutputs,
+                output => output.Changed,
+                output => output.Path,
+                output => output.ExpectedSha256);
         }
 
         private static void RunMenu(VisualBridgeEntityCompileMode mode)
         {
-            try
-            {
-                var result = VisualBridgeEntityCompiler.Compile(ProjectRoot(), mode);
-                LogResult(result);
-                if (mode == VisualBridgeEntityCompileMode.Check && result.DriftDetected)
-                {
-                    EditorUtility.DisplayDialog("VisualBridge", "Entity compiled data has drift. See the Console for details.", "OK");
-                }
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-                EditorUtility.DisplayDialog("VisualBridge", "Entity compile failed. See the Console for details.", "OK");
-            }
+            VisualBridgeCompileBatchRunner.RunMenu(
+                "Entity", ProjectRoot(), mode, mode == VisualBridgeEntityCompileMode.Check,
+                VisualBridgeEntityCompiler.Compile,
+                result => result.DriftDetected,
+                result => result.Outputs,
+                result => result.StaleOutputs,
+                output => output.Changed,
+                output => output.Path,
+                output => output.ExpectedSha256);
         }
 
         private static string ProjectRoot()
@@ -73,20 +64,5 @@ namespace VisualBridge.Editor
             return Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
         }
 
-        private static void LogResult(VisualBridgeEntityCompileResult result)
-        {
-            foreach (var output in result.Outputs)
-            {
-                var status = output.Changed
-                    ? result.Mode == VisualBridgeEntityCompileMode.Check ? "drift" : "generated"
-                    : "unchanged";
-                Debug.Log($"VisualBridge Entity compiled output {status}: {output.Path} ({output.ExpectedSha256})");
-            }
-
-            foreach (var staleOutput in result.StaleOutputs)
-            {
-                Debug.Log($"VisualBridge Entity stale output {(result.Mode == VisualBridgeEntityCompileMode.Check ? "detected" : "removed")}: {staleOutput}");
-            }
-        }
     }
 }

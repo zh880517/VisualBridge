@@ -68,7 +68,8 @@ namespace VisualBridge.Editor.Tests
             var path = Path.GetFullPath(Path.Combine(
                 VisualBridgeEditorBridgeService.UnityProjectRoot(),
                 "..",
-                "Protocol",
+                "Source",
+                "Contracts",
                 "Schema",
                 "visualbridge-editor-bridge.schema.json"));
             Assert.That(File.Exists(path), Is.True, "The protocol schema is the single source of the switch contract: " + path);

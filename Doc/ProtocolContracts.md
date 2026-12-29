@@ -2,7 +2,7 @@
 
 ## 1. 定位与范围
 
-本文冻结公开 Authoring 协议、Unity 四领域 offline Export/Compile 使用的 Integration Profile 契约、Editor Bridge 的本机消息与 discovery 契约，以及 Runtime Bridge 连接层 v4 的本机发现记录、消息与调试租约契约。平台 `Src/Protocol/Schema` 与领域模块 `Extensions/Modules/*/schema` 中的 17 份 JSON Schema 是跨进程、跨语言传输结构的单一事实来源；`Src/Protocol/contract-manifest.json` 是版本、C# 生成闭包、Hash 域、游标上限、状态和错误码的机器可检查登记表。
+本文冻结公开 Authoring 协议、Unity 四领域 offline Export/Compile 使用的 Integration Profile 契约、Editor Bridge 的本机消息与 discovery 契约，以及 Runtime Bridge 连接层 v4 的本机发现记录、消息与调试租约契约。平台 `Source/Contracts/Schema` 与领域模块 `Source/Modules/*/schema` 中的 17 份 JSON Schema 是跨进程、跨语言传输结构的单一事实来源；`Source/Contracts/contract-manifest.json` 是版本、C# 生成闭包、Hash 域、游标上限、状态和错误码的机器可检查登记表。
 
 当前冻结范围包括：通用 primitive、Project/Catalog/Document、Graph/Entity/Structured/Table Operation、Reference、Reference Refactor、Document Lifecycle、Project Transaction 的公开输入/结果、Project Provider V2、八个 MCP Tool 的输入/输出、Unity Integration Profile V1、Editor Bridge 的统一 v4 hello/welcome 握手、open/reveal 请求、response/error 消息与 per-window discovery 记录，以及 Runtime Bridge v4 的本机发现记录与消息契约。Unity Compiler 派生产物和 mapping/manifest 当前是 Editor 内部格式，不是公开跨语言 Schema；WebSocket 不在本协议中，断点/调用栈/变量求值等执行级 Debug 语义经项目方裁定不进入协议（只观察、不做断点），重开条件见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) §18.3。Editor Bridge 不复用 stdio MCP Tool envelope，其传输选型与信任边界见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 12 章。
 
@@ -11,17 +11,17 @@ Project Transaction 的 journal 与 lock 文件是 Node Host 私有的持久恢�
 ## 2. 契约源与生成物
 
 ```text
-Src/Protocol/Schema/*.schema.json 与 Extensions/Modules/*/schema/*.schema.json
+Source/Contracts/Schema/*.schema.json 与 Source/Modules/*/schema/*.schema.json
         │
         ├── AJV 2020-12 编译与正反例
-        ├── Src/Protocol/Generated/schema-index.json
-        ├── Src/Protocol/Generated/contracts.d.ts
-        ├── Src/Protocol/Generated/contracts.g.cs
+        ├── Products/Generated/Protocol/schema-index.json
+        ├── Products/Generated/Protocol/contracts.d.ts
+        ├── Products/Generated/Protocol/contracts.g.cs
         ├── Packages/com.kyle.visualbridge/Editor/Generated/
         │   └── VisualBridgeProtocolContracts.g.cs
         └── MCP tools/list 递归一致性检查
 
-Src/Protocol/contract-manifest.json
+Source/Contracts/contract-manifest.json
         ├── 版本、C# Schema closure 与输出路径
         ├── Hash 域
         ├── 状态、冲突和错误码
@@ -54,7 +54,7 @@ Src/Protocol/contract-manifest.json
 | `visualbridge-runtime-bridge` | Runtime Bridge v4：Unity Runtime 实例与宿主客户端间的统一帧消息（hello/welcome、快照/租约/Source 映射请求响应、artifactsChanged 事件、连接级 error）与 per-instance 发现记录。Graph 执行观察**不在本协议内**：G1b 已删除旧的 `graphExecution` 能力/事件，现行链路经同一条连接的调试通道 ch1，见 [`DebugArchitecture.md`](DebugArchitecture.md)。语义冻结在 Unity 接入架构第 17/18 章。 |
 | `visualbridge-mcp-tools` | 八个 stdio MCP Tool 的严格输入/输出信封。 |
 
-Graph、Entity、Structured、Table Catalog 中重复出现的 Field/value-shape 序列化定义是冻结后的公共 wire shape；编辑器语义只有一份，权威字段模型位于 Core Form model，共享控件实现位于 `Extensions/Modules/Shared/Form`（原 `Editors` 下的领域编辑器包已随领域实现搬到 `Extensions/Modules/`）。Schema parity 不是四个文件的文本或 bytes 相等检查：生成器会把四个 Catalog 的 10 个共享 `$defs` 解析后做结构 `deepEqual`，还会以同一组正反例行为矩阵分别执行四个 validator。最小 scalar、递归 object/array、结构化 select 和 number Reference 等正例必须全部接受；空白标题、重复 alias、错误递归 shape、缺失 select option 等反例必须全部拒绝。结构不同或任一 validator 的接受/拒绝结果不同都构成 drift。Host 或 Unity 不得据此复制另一套字段编辑规则。Table 的语义传输仍是 JSON 值，但 CSV family 与 XLSX 是 Host Codec 边界，其物理格式不由 JSON Schema 描述。
+Graph、Entity、Structured、Table Catalog 中重复出现的 Field/value-shape 序列化定义是冻结后的公共 wire shape；编辑器语义只有一份，权威字段模型位于 Core Form model，共享控件实现位于 `Source/Modules/Shared/Form`（原 `Editors` 下的领域编辑器包已随领域实现搬到 `Source/Modules/`）。Schema parity 不是四个文件的文本或 bytes 相等检查：生成器会把四个 Catalog 的 10 个共享 `$defs` 解析后做结构 `deepEqual`，还会以同一组正反例行为矩阵分别执行四个 validator。最小 scalar、递归 object/array、结构化 select 和 number Reference 等正例必须全部接受；空白标题、重复 alias、错误递归 shape、缺失 select option 等反例必须全部拒绝。结构不同或任一 validator 的接受/拒绝结果不同都构成 drift。Host 或 Unity 不得据此复制另一套字段编辑规则。Table 的语义传输仍是 JSON 值，但 CSV family 与 XLSX 是 Host Codec 边界，其物理格式不由 JSON Schema 描述。
 
 ## 3. 通用 primitive
 
@@ -141,7 +141,7 @@ Document Lifecycle 的 Core contract 允许领域 Adapter 拥有 create paramete
 - transaction conflict、failure 与 maintenance；
 - Lifecycle blocker、plan conflict 和最终 MCP conflict；
 - Refactor 最终 MCP conflict；
-- Reference/Src/Common/Core/Provider business status；
+- Reference/Source/Domain/Provider business status；
 - Provider JSON-RPC numeric error 与 Host structured error；
 - 八个 MCP Tool 的 public Tool Error code 和 output status。
 
@@ -173,6 +173,6 @@ npm run check:mcp --workspace @visualbridge/protocol-contract
 npm run test --workspace @visualbridge/protocol-contract
 ```
 
-变更流程为：先修改 Schema/manifest，再重新生成四个产物；随后运行 drift check、TypeScript/C# 声明编译、AJV 正反例、Unity strict `JObject` validator parity 和真实 stdio MCP 一致性检查。CI 必须先构建 MCP，因为 live check 检查的是实际 `Src/CLI/dist/mcp.js`。C# generator 只读取 manifest 登记的 Schema closure 与输出路径，并已加入相同 deterministic generation/drift gate；不得另建手写 Unity DTO 作为第二事实来源，也不得把 wire/data bags 的反序列化成功误报为语义校验成功。
+变更流程为：先修改 Schema/manifest，再重新生成四个产物；随后运行 drift check、TypeScript/C# 声明编译、AJV 正反例、Unity strict `JObject` validator parity 和真实 stdio MCP 一致性检查。CI 必须先构建 MCP，因为 live check 检查的是实际 `Source/Hosts/CLI/dist/mcp.js`。C# generator 只读取 manifest 登记的 Schema closure 与输出路径，并已加入相同 deterministic generation/drift gate；不得另建手写 Unity DTO 作为第二事实来源，也不得把 wire/data bags 的反序列化成功误报为语义校验成功。
 
 完整的外部 Host/MCP 接入步骤见 [`IntegrationGuide.md`](IntegrationGuide.md)，最终文档与验证覆盖矩阵见 [`DocumentationCompleteness.md`](DocumentationCompleteness.md)。

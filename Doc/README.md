@@ -7,7 +7,7 @@
 - [安装与快速开始](GettingStarted.md)：固定工具链、VSIX 构建、隔离安装验证、样例、Project 发现、激活和任意扩展名路由。
 - [Authoring 使用手册](AuthoringUserGuide.md)：Graph、Entity、Structured、Table、Document Browser、Lifecycle、Reference/Refactor、Project Settings、Catalog Browser、冲突恢复和 Restricted Mode。
 - [项目接入与运维手册](IntegrationGuide.md)：Catalog、Document Type、任意扩展名、Provider、MCP、锁与 Hash、日志、授权和故障恢复。
-- [VS Code Extension README](../Src/VSCodePlugin/README.md)：生产 Command ID（以 `contributes.commands` 为准）、4 个 Custom Editor viewType、4 个 View ID、安装和 Host 自动化。
+- [VS Code Extension README](../Source/Hosts/VSCode/README.md)：V2 生产 Command ID、4 个 Custom Editor viewType、4 个 View ID、安装和 Host 自动化。
 - [Unity 接入手册](UnityIntegrationManual.md)：环境与兼容矩阵、Integration Profile 配置、三领域 外置 metadata 与 CLI Export Facet、四领域 Compile、Runtime Bridge、日志、冲突恢复和 Editor Bridge 使用。
 - [外部工程目录布局](ExternalProjectLayout.md)：工具源码/产物与项目配置分离、`externRoot` 配置和 CLI 的 Node.js 运行边界。
 - [Unity Package README](../Packages/com.kyle.visualbridge/README.md)：`com.kyle.visualbridge` 的程序集边界、metadata 标注、外置 metadata 与 CLI Export Facet 与四领域 Compile、Editor Bridge 与 Runtime Bridge、菜单/batch 入口和边界说明。
@@ -16,6 +16,12 @@
 
 ## 总体架构与共享平台
 
+- [Architecture V2 破坏性重构目标架构](ArchitectureV2.md)：新实现的六边形分层、契约边界、目录布局、参数约束、测试与发布规则。
+- [V2 与现有架构对比](ArchitectureV2Comparison.md)：旧目录职责、结构问题、V2 变化和保留/重写边界。
+- [V2 契约与生成闭环](ArchitectureV2Contracts.md)：Schema 唯一源、跨语言生成物、版本和边界校验。
+- [V2 宿主组合根](ArchitectureV2Hosts.md)：VS Code、CLI、MCP 的组合根、会话、权限和 Application 接线。
+- [V2 Unity 契约适配](ArchitectureV2Unity.md)：UPM Runtime/Editor 分层、Bridge、Compiler 与生成契约消费。
+- [V2 发布目录与旧实现退场](ArchitectureV2Release.md)：Products 输出、发布门禁和旧源码删除条件。
 - [VisualBridge 架构设计](VisualBridgeArchitecture.md)：索引与总览；平台定位、模块边界、数据所有权、Authoring/Unity 分工和长期演进边界。
   - [核心领域模型与事务](VisualBridgeArchitectureCore.md)：产品定位、核心原则、总体架构、Authoring Project、Document System、Catalog 与 Reference System。
   - [Authoring、编辑器与扩展机制](VisualBridgeArchitectureAuthoring.md)：编辑器原语、VS Code 基础插件、Extension System 与安全边界。
@@ -54,12 +60,12 @@
 
 - [Project Provider V2](ProjectProvider.md)：stdio JSON-RPC、Reference/Validator、分页快照、Trust、MCP allowlist、进程生命周期和故障处理。
 - [VisualBridge MCP Server V2](VisualBridgeMcp.md)：八个稳定工具、发现、查询、Operation、Lifecycle、Refactor、Runtime 检查、并发控制和原子写入。
-- [工具与扩展目录迁移方案](ToolingAndExtensionMigrationPlan.md)：已完成的 `Src`、`Extensions`、统一 CLI/MCP 和 `Products/Extensions` 迁移方案。
+- [工具与扩展目录迁移方案](ToolingAndExtensionMigrationPlan.md)：已完成的 `Src`、`Extensions`、统一 CLI/MCP 和独立 SDK、模块产品目录迁移方案。
 - [VisualBridge 协议契约](ProtocolContracts.md)：17 份平台与扩展 Schema/manifest 单一事实源、TypeScript/C# 四个生成产物、版本、Hash、Cursor、状态、错误和生成一致性。
 
 ## 附录（契约与决策记录）
 
-五份附录中，**附录 A–D 是规范性契约**（协议、调试、消费、模块平台），**附录 E 是决策记录**；章节编号（A.1–E.5）被代码注释直接引用，不得改号。附录与实现冲突时，以**修订后的契约**与 `Src/Protocol/Schema` 为准并修正对应文档；决策记录只解释“为什么这样设计”，不单独作为实现依据。
+五份附录中，**附录 A–D 是规范性契约**（协议、调试、消费、模块平台），**附录 E 是决策记录**；章节编号（A.1–E.5）被代码注释直接引用，不得改号。附录与实现冲突时，以**修订后的契约**与 `Source/Contracts/Schema` 为准并修正对应文档；决策记录只解释“为什么这样设计”，不单独作为实现依据。
 
 - [附录 A · 线上协议契约](Contracts/Appendix-A-Protocol.md)：6 字节帧头与 CRC16、通道与消息表、握手字段与拒绝层级、二进制载荷与 type 码表、语义消息与 `dropped` 计数、错误码、发现记录、配置默认值、队列与筛选。
 - [附录 B · Unity 调试契约](Contracts/Appendix-B-DebugContract.md)：特性、枚举与宏边界、`VisualBridgeDebug` 静态 API、实例与槽位、编码器接口、生成器产物、查询运行期与错误码。

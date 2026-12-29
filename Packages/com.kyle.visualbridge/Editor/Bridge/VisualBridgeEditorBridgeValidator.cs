@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using EditorWire = VisualBridge.Protocol.Generated.VisualBridgeEditorBridge;
 
 namespace VisualBridge.Editor
 {
@@ -122,7 +125,7 @@ namespace VisualBridge.Editor
 
     /// <summary>
     /// 统一连接协议（协议版本 4）的 Editor 腿消息与发现记录 v2 的严格 JSON 校验器。
-    /// 与 Src/Protocol/Schema/visualbridge-editor-bridge.schema.json 保持镜像；
+    /// 与 Source/Contracts/Schema/visualbridge-editor-bridge.schema.json 保持镜像；
     /// 共享 parity fixture 同时由 AJV（generator）与 Unity EditMode 测试执行。
     /// </summary>
     public static class VisualBridgeEditorBridgeValidator
@@ -287,85 +290,87 @@ namespace VisualBridge.Editor
             switch (message.Type)
             {
                 case VisualBridgeBridgeMessageType.Hello:
-                    value["type"] = "hello";
-                    value["protocolVersion"] = message.ProtocolVersion;
-                    value["role"] = message.Role;
-                    value["clientEndpointId"] = message.ClientEndpointId;
-                    if (message.Token != null)
+                    value = SerializeWire(new EditorWire.HelloMessage
                     {
-                        value["token"] = message.Token;
-                    }
-
-                    value["contractHash"] = message.ContractHash;
-                    value["payloads"] = new JArray(message.Payloads);
-                    if (message.DebugCategories != null)
-                    {
-                        value["debugCategories"] = new JArray(message.DebugCategories);
-                    }
-
-                    if (message.DebugInstances != null)
-                    {
-                        value["debugInstances"] = new JArray(message.DebugInstances);
-                    }
-
-                    if (message.ResumeSessionId != null)
-                    {
-                        value["resumeSessionId"] = message.ResumeSessionId;
-                    }
-
+                        Type = "hello",
+                        ProtocolVersion = message.ProtocolVersion,
+                        Role = message.Role,
+                        ClientEndpointId = message.ClientEndpointId,
+                        Token = message.Token,
+                        ContractHash = message.ContractHash,
+                        Payloads = message.Payloads,
+                        DebugCategories = message.DebugCategories,
+                        DebugInstances = message.DebugInstances,
+                        ResumeSessionId = message.ResumeSessionId,
+                    });
                     break;
                 case VisualBridgeBridgeMessageType.Welcome:
-                    value["type"] = "welcome";
-                    value["protocolVersion"] = message.ProtocolVersion;
-                    value["endpointId"] = message.EndpointId;
-                    value["sessionId"] = message.SessionId;
-                    value["resumed"] = message.Resumed;
-                    value["connectType"] = message.ConnectType;
-                    value["generation"] = message.Generation;
-                    value["bootId"] = message.BootId;
-                    value["contractHash"] = message.ContractHash;
-                    value["payloads"] = new JArray(message.Payloads);
-                    value["debugEnabled"] = message.DebugEnabled;
-                    value["startedAt"] = message.StartedAt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
+                    value = SerializeWire(new EditorWire.WelcomeMessage
+                    {
+                        Type = "welcome",
+                        ProtocolVersion = message.ProtocolVersion,
+                        EndpointId = message.EndpointId,
+                        SessionId = message.SessionId,
+                        Resumed = message.Resumed,
+                        ConnectType = message.ConnectType,
+                        Generation = message.Generation,
+                        BootId = message.BootId,
+                        ContractHash = message.ContractHash,
+                        Payloads = message.Payloads,
+                        DebugEnabled = message.DebugEnabled,
+                        StartedAt = message.StartedAt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture),
+                    });
                     break;
                 case VisualBridgeBridgeMessageType.Open:
-                    value["type"] = "open";
-                    value["requestId"] = message.RequestId;
-                    value["documentPath"] = message.DocumentPath;
+                    value = SerializeWire(new EditorWire.OpenRequest
+                    {
+                        Type = "open",
+                        RequestId = message.RequestId,
+                        DocumentPath = message.DocumentPath,
+                    });
                     break;
                 case VisualBridgeBridgeMessageType.Reveal:
-                    value["type"] = "reveal";
-                    value["requestId"] = message.RequestId;
-                    value["reference"] = message.ReferenceIsNumber ? (JToken)new JValue(long.Parse(message.ReferenceValue)) : new JValue(message.ReferenceValue);
+                    value = SerializeWire(new EditorWire.RevealRequest
+                    {
+                        Type = "reveal",
+                        RequestId = message.RequestId,
+                        Reference = message.ReferenceIsNumber
+                            ? (object)long.Parse(message.ReferenceValue, System.Globalization.CultureInfo.InvariantCulture)
+                            : message.ReferenceValue,
+                    });
                     break;
                 case VisualBridgeBridgeMessageType.Response:
-                    value["type"] = "response";
-                    value["requestId"] = message.RequestId;
-                    value["status"] = message.IsOk ? "ok" : "error";
-                    if (!message.IsOk)
+                    value = SerializeWire(new EditorWire.ResponseMessage
                     {
-                        value["error"] = message.ErrorCode;
-                    }
-
+                        Type = "response",
+                        RequestId = message.RequestId,
+                        Status = message.IsOk ? "ok" : "error",
+                        Error = message.IsOk ? null : message.ErrorCode,
+                    });
                     break;
                 case VisualBridgeBridgeMessageType.Error:
-                    value["type"] = "error";
-                    value["code"] = message.ErrorCode;
-                    if (message.ErrorDetail != null)
+                    value = SerializeWire(new EditorWire.ErrorMessage
                     {
-                        value["detail"] = message.ErrorDetail;
-                    }
-
+                        Type = "error",
+                        Code = message.ErrorCode,
+                        Detail = message.ErrorDetail,
+                    });
                     break;
 
                 case VisualBridgeBridgeMessageType.DebugSetEnabled:
-                    value["type"] = "debugSetEnabled";
-                    value["enabled"] = message.Enabled;
+                    value = SerializeWire(new EditorWire.DebugSetEnabledMessage
+                    {
+                        Type = "debugSetEnabled",
+                        Enabled = message.Enabled,
+                    });
                     break;
 
                 case VisualBridgeBridgeMessageType.DebugEnabled:
-                    value["type"] = "debugEnabled";
-                    value["enabled"] = message.Enabled;
+                    value = SerializeWire(new EditorWire.DebugEnabledMessage
+                    {
+                        Type = "debugEnabled",
+                        Enabled = message.Enabled,
+                    });
                     break;
 
                 default:
@@ -375,6 +380,49 @@ namespace VisualBridge.Editor
             // 序列化输出必须通过与 wire 输入相同的严格校验。
             ValidateMessage(value);
             return value;
+        }
+
+        private static JObject SerializeWire<TWire>(TWire message)
+        {
+            using (var reader = new JsonTextReader(new StringReader(JsonConvert.SerializeObject(message, Formatting.None))))
+            {
+                reader.DateParseHandling = DateParseHandling.None;
+                return OrderWireProperties(JObject.Load(reader));
+            }
+        }
+
+        private static JObject OrderWireProperties(JObject value)
+        {
+            var order = value["type"]?.Value<string>() switch
+            {
+                "hello" => new[] { "type", "protocolVersion", "role", "clientEndpointId", "token", "contractHash", "payloads", "debugCategories", "debugInstances", "resumeSessionId" },
+                "welcome" => new[] { "type", "protocolVersion", "endpointId", "sessionId", "resumed", "connectType", "generation", "bootId", "contractHash", "payloads", "debugEnabled", "startedAt" },
+                "open" => new[] { "type", "requestId", "documentPath" },
+                "reveal" => new[] { "type", "requestId", "reference" },
+                "response" => new[] { "type", "requestId", "status", "error" },
+                "error" => new[] { "type", "code", "detail" },
+                "debugSetEnabled" or "debugEnabled" => new[] { "type", "enabled" },
+                _ => Array.Empty<string>(),
+            };
+            var ordered = new JObject();
+            foreach (var name in order)
+            {
+                var property = value.Property(name, StringComparison.Ordinal);
+                if (property != null)
+                {
+                    ordered.Add(property.Name, property.Value);
+                }
+            }
+
+            foreach (var property in value.Properties())
+            {
+                if (ordered.Property(property.Name, StringComparison.Ordinal) == null)
+                {
+                    ordered.Add(property.Name, property.Value);
+                }
+            }
+
+            return ordered;
         }
 
         internal static VisualBridgeBridgeMessage CreateHello(

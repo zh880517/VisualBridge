@@ -1,0 +1,582 @@
+{
+  "$defs": {
+    "bootId": {
+      "description": "每次进程启动随机生成；Domain Reload 不改变。",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "capability": {
+      "description": "仅用于 v1 运行时发现记录；握手改为按 protocolVersion 4 隐含完整能力集，不再协商 capabilities。",
+      "enum": [
+        "snapshot",
+        "events",
+        "lease",
+        "sources"
+      ]
+    },
+    "capabilityList": {
+      "items": {
+        "$ref": "#/$defs/capability"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "connectType": {
+      "description": "监听方实际承载的连接拓扑；editor-player 对应 Editor Play 模式实例。",
+      "enum": [
+        "editor-player",
+        "player"
+      ]
+    },
+    "contractHash": {
+      "description": "调试契约指纹：16 位小写十六进制，无契约时为空串。",
+      "pattern": "^([0-9a-f]{16})?$",
+      "type": "string"
+    },
+    "coreVersion": {
+      "const": 1,
+      "description": "仅用于 v1 运行时发现记录（formatVersion 1）；握手消息不再携带 coreVersion。"
+    },
+    "debugFilter": {
+      "description": "调试筛选：空数组/省略表示全部；服务端在入队前过滤。",
+      "items": {
+        "maxLength": 256,
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "discoveryRecord": {
+      "additionalProperties": false,
+      "description": "Per-instance discovery record published at <temp>/visualbridge-runtime/<instanceId>.json; heartbeat is the file modification time. Staleness is heartbeat older than 5 seconds or a dead pid.",
+      "properties": {
+        "capabilities": {
+          "$ref": "#/$defs/capabilityList"
+        },
+        "coreVersion": {
+          "$ref": "#/$defs/coreVersion"
+        },
+        "formatVersion": {
+          "const": 1
+        },
+        "generation": {
+          "$ref": "#/$defs/generation"
+        },
+        "instanceId": {
+          "$ref": "#/$defs/instanceId"
+        },
+        "kind": {
+          "$ref": "#/$defs/instanceKind"
+        },
+        "pid": {
+          "$ref": "#/$defs/processId"
+        },
+        "protocolVersion": {
+          "$ref": "#/$defs/protocolVersion"
+        },
+        "startedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "tcpPort": {
+          "$ref": "#/$defs/tcpPort"
+        },
+        "token": {
+          "$ref": "#/$defs/token"
+        }
+      },
+      "required": [
+        "formatVersion",
+        "protocolVersion",
+        "coreVersion",
+        "instanceId",
+        "kind",
+        "capabilities",
+        "tcpPort",
+        "token",
+        "pid",
+        "generation",
+        "startedAt"
+      ],
+      "type": "object"
+    },
+    "documentSnapshot": {
+      "additionalProperties": false,
+      "description": "One compiled artifact as served by the runtime instance; the data value is the parsed compiled artifact content.",
+      "properties": {
+        "data": {
+          "type": "object"
+        },
+        "documentId": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+          "type": "string"
+        },
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "kind": {
+          "pattern": "^visualbridge\\.(structured|entity|table|graph)\\.(compiled)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "documentTypeId",
+        "documentId",
+        "kind",
+        "data"
+      ],
+      "type": "object"
+    },
+    "documentSource": {
+      "additionalProperties": false,
+      "description": "Authoring source mapping for one runtime document, derived from the compiled artifact inputs.",
+      "properties": {
+        "documentId": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+          "type": "string"
+        },
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "sourcePath": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "sourceSha256": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+        }
+      },
+      "required": [
+        "documentTypeId",
+        "documentId",
+        "sourcePath",
+        "sourceSha256"
+      ],
+      "type": "object"
+    },
+    "endpointId": {
+      "description": "端点标识（不是调试实例 id）：editor-<pid> / player-<pid>。",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "errorCode": {
+      "enum": [
+        "runtime.alreadyConnected",
+        "runtime.internalError",
+        "runtime.invalidJson",
+        "runtime.invalidMessage",
+        "runtime.invalidToken",
+        "runtime.leaseDenied",
+        "runtime.leaseNotHeld",
+        "runtime.leaseRequired",
+        "runtime.protocolVersionMismatch",
+        "runtime.unknownMessageType",
+        "runtime.unknownRequest"
+      ]
+    },
+    "errorMessage": {
+      "additionalProperties": false,
+      "description": "Connection-level failure report sent before the instance closes the connection.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/errorCode"
+        },
+        "detail": {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "error"
+        }
+      },
+      "required": [
+        "type",
+        "code"
+      ],
+      "type": "object"
+    },
+    "eventMessage": {
+      "additionalProperties": false,
+      "description": "Compiled artifact change notification pushed to a connected client with the events capability.",
+      "properties": {
+        "documents": {
+          "items": {
+            "$ref": "#/$defs/documentSnapshot"
+          },
+          "type": "array"
+        },
+        "event": {
+          "const": "artifactsChanged"
+        },
+        "type": {
+          "const": "event"
+        }
+      },
+      "required": [
+        "type",
+        "event",
+        "documents"
+      ],
+      "type": "object"
+    },
+    "generation": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "helloMessage": {
+      "additionalProperties": false,
+      "description": "First message sent by the VS Code client after connecting (Appendix A.3): the same handshake shape as the editor leg. role identifies the dialer, clientEndpointId is the dialer endpoint, resumeSessionId asks the listener to resume an existing session.",
+      "properties": {
+        "clientEndpointId": {
+          "$ref": "#/$defs/endpointId"
+        },
+        "contractHash": {
+          "$ref": "#/$defs/contractHash"
+        },
+        "debugCategories": {
+          "$ref": "#/$defs/debugFilter"
+        },
+        "debugInstances": {
+          "$ref": "#/$defs/debugFilter"
+        },
+        "payloads": {
+          "$ref": "#/$defs/payloadList"
+        },
+        "protocolVersion": {
+          "$ref": "#/$defs/protocolVersion"
+        },
+        "resumeSessionId": {
+          "$ref": "#/$defs/sessionId"
+        },
+        "role": {
+          "$ref": "#/$defs/role"
+        },
+        "token": {
+          "$ref": "#/$defs/token"
+        },
+        "type": {
+          "const": "hello"
+        }
+      },
+      "required": [
+        "type",
+        "protocolVersion",
+        "role",
+        "clientEndpointId",
+        "contractHash",
+        "payloads"
+      ],
+      "type": "object"
+    },
+    "instanceId": {
+      "description": "Runtime instance identifier: editor-<pid> for Editor Play mode, player-<pid> for a Player process.",
+      "pattern": "^(editor|player)-[0-9]+$",
+      "type": "string"
+    },
+    "instanceKind": {
+      "enum": [
+        "editor-play",
+        "player"
+      ]
+    },
+    "payload": {
+      "description": "协商的载荷类型；json 必选（Runtime 腿目前只实现 JSON）。",
+      "enum": [
+        "json",
+        "binary"
+      ]
+    },
+    "payloadList": {
+      "contains": {
+        "const": "json"
+      },
+      "items": {
+        "$ref": "#/$defs/payload"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "processId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "protocolVersion": {
+      "const": 4
+    },
+    "requestId": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "responseMessage": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Successful response: exactly one payload shape - documents (snapshot), sources (source mapping), or no payload (lease control).",
+          "oneOf": [
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "sources"
+                    ]
+                  }
+                ]
+              },
+              "required": [
+                "documents"
+              ]
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "documents"
+                    ]
+                  }
+                ]
+              },
+              "required": [
+                "sources"
+              ]
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "documents"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "sources"
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "properties": {
+            "documents": {
+              "items": {
+                "$ref": "#/$defs/documentSnapshot"
+              },
+              "type": "array"
+            },
+            "requestId": {
+              "$ref": "#/$defs/requestId"
+            },
+            "sources": {
+              "items": {
+                "$ref": "#/$defs/documentSource"
+              },
+              "type": "array"
+            },
+            "status": {
+              "const": "ok"
+            },
+            "type": {
+              "const": "response"
+            }
+          },
+          "required": [
+            "type",
+            "requestId",
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "detail": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "error": {
+              "$ref": "#/$defs/errorCode"
+            },
+            "requestId": {
+              "$ref": "#/$defs/requestId"
+            },
+            "status": {
+              "const": "error"
+            },
+            "type": {
+              "const": "response"
+            }
+          },
+          "required": [
+            "type",
+            "requestId",
+            "status",
+            "error"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "role": {
+      "description": "拨号方身份；监听方据此拒绝错配（方向层）。Runtime 腿的拨号方恒为 VS Code。",
+      "enum": [
+        "vscode"
+      ]
+    },
+    "sessionId": {
+      "description": "endpointId#bootId；跨 Domain Reload 稳定，generation 不参与。",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}#[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "snapshotRequest": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "required": [
+                "documentTypeIds"
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "action": {
+                "const": "getSnapshot"
+              }
+            }
+          },
+          "then": {}
+        }
+      ],
+      "description": "Client request paired with a response by requestId: snapshot queries, debug lease control, and document source mapping.",
+      "properties": {
+        "action": {
+          "enum": [
+            "getSnapshot",
+            "acquireLease",
+            "releaseLease",
+            "getDocumentSources"
+          ]
+        },
+        "documentTypeIds": {
+          "items": {
+            "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "requestId": {
+          "$ref": "#/$defs/requestId"
+        },
+        "type": {
+          "const": "request"
+        }
+      },
+      "required": [
+        "type",
+        "requestId",
+        "action"
+      ],
+      "type": "object"
+    },
+    "tcpPort": {
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "token": {
+      "description": "Hex-encoded per-instance authentication token of at least 192 bits. Editor Play mode always publishes one and requires it in hello; a Player without authentication leaves it empty and accepts hello without a token (附录 E.3: token 只用于 editor 模式).",
+      "pattern": "^([0-9a-f]{48,64})?$",
+      "type": "string"
+    },
+    "welcomeMessage": {
+      "additionalProperties": false,
+      "description": "Instance reply to a valid hello message (Appendix A.3): identifies the listening endpoint, its session identity and the negotiated payloads.",
+      "properties": {
+        "bootId": {
+          "$ref": "#/$defs/bootId"
+        },
+        "connectType": {
+          "$ref": "#/$defs/connectType"
+        },
+        "contractHash": {
+          "$ref": "#/$defs/contractHash"
+        },
+        "debugEnabled": {
+          "type": "boolean"
+        },
+        "endpointId": {
+          "$ref": "#/$defs/endpointId"
+        },
+        "generation": {
+          "$ref": "#/$defs/generation"
+        },
+        "payloads": {
+          "$ref": "#/$defs/payloadList"
+        },
+        "protocolVersion": {
+          "$ref": "#/$defs/protocolVersion"
+        },
+        "resumed": {
+          "type": "boolean"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/sessionId"
+        },
+        "startedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "const": "welcome"
+        }
+      },
+      "required": [
+        "type",
+        "protocolVersion",
+        "endpointId",
+        "sessionId",
+        "resumed",
+        "connectType",
+        "generation",
+        "bootId",
+        "contractHash",
+        "payloads",
+        "debugEnabled",
+        "startedAt"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-runtime-bridge.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Runtime-mode leg of the unified VisualBridge connection protocol (protocolVersion 4) between the VS Code runtime bridge client and a Unity Runtime instance listener (Editor Play mode or same-machine Player), plus the current per-instance discovery record published at <temp>/visualbridge-runtime/<instanceId>.json. The hello/welcome handshake is the same shape as the editor leg (Appendix A.3): role, clientEndpointId, contractHash, payloads, resumeSessionId on hello; endpointId, sessionId, resumed, connectType, generation, bootId, contractHash, payloads, debugEnabled, startedAt on welcome. This leg still carries the runtime snapshot and artifact-change messages.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/helloMessage"
+    },
+    {
+      "$ref": "#/$defs/welcomeMessage"
+    },
+    {
+      "$ref": "#/$defs/snapshotRequest"
+    },
+    {
+      "$ref": "#/$defs/responseMessage"
+    },
+    {
+      "$ref": "#/$defs/eventMessage"
+    },
+    {
+      "$ref": "#/$defs/errorMessage"
+    }
+  ],
+  "title": "VisualBridge Runtime Bridge V2"
+}
