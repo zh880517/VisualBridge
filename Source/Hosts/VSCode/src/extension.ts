@@ -123,6 +123,22 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("visualbridge.test.runtimeSources", () => runtimeBridge.request("getDocumentSources")),
     vscode.commands.registerCommand("visualbridge.test.runtimeAcquireLease", () => runtimeBridge.request("acquireLease")),
     vscode.commands.registerCommand("visualbridge.test.runtimeReleaseLease", () => runtimeBridge.request("releaseLease")),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.state", () => {
+      const state = runtimeBridge.state;
+      return {
+        connection: {
+          state: state.connected ? "connected" : "disconnected",
+          sources: { runtime: state.connected, editor: false },
+          endpointId: state.instanceId,
+          target: state.tcpPort === undefined ? undefined : `127.0.0.1:${state.tcpPort}`,
+          frame: state.debugFrames,
+        },
+        instances: [],
+        query: { available: state.connected },
+      };
+    }),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.close", () => undefined),
+    vscode.commands.registerCommand("visualbridge.test.debugPanel.command", () => undefined),
   );
   const documents = new UriTreeProvider("documents");
   const catalogs = new UriTreeProvider("catalogs");
