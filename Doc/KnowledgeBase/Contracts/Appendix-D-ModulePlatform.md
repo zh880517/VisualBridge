@@ -10,8 +10,8 @@
   "projectId": "visualbridge.entity-semantics",
   "documentRoots": ["Config", "Tables"],
   "modules": [
-    { "id": "visualbridge.entity", "entry": "Modules/entity.vbmodule.js" },
-    { "id": "visualbridge.table", "entry": "Modules/table.vbmodule.js",
+    { "id": "visualbridge.entity", "entry": "Generated/modules.vbmodule.js" },
+    { "id": "visualbridge.table", "entry": "Generated/modules.vbmodule.js",
       "options": { "tableLayout": { "nameKeyRow": 2, "dataStartRow": 3 } } }
   ],
   "documentTypes": [

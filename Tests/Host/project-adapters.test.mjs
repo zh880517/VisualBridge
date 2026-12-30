@@ -11,7 +11,7 @@ import {
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { createMcpServer } from "@visualbridge/mcp-host/stdio";
-import { createMcpPorts } from "../../Source/Hosts/CLI/dist/runtime.js";
+import { createMcpPorts } from "../../Source/Hosts/MCP/dist/runtime.js";
 
 async function sandbox(context) {
   const root = await mkdtemp(join(tmpdir(), "visualbridge-host-adapters-"));

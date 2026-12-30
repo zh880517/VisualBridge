@@ -26,7 +26,7 @@ if (process.argv[2] === "--serve") {
     process.send({ rss, heapUsed });
   });
   process.on("disconnect", () => process.exit(0));
-  await import("../../../Source/Hosts/CLI/dist/main.js");
+  await import("../../../Source/Hosts/MCP/dist/main.js");
 } else {
   const temporary = await mkdtemp(path.join(os.tmpdir(), "vb-module-cost-"));
   try {

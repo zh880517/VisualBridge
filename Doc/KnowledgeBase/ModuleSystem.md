@@ -179,7 +179,7 @@ npm run check:dependencies --prefix Source/Modules  # 校验 Modules 可独立�
 
 ## Runtime Config CLI 迁移状态
 
-当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+当前工程运行时配置导出由 MCP Host 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
 
 共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Meta/modules`，bundle 位于 `VisualBridge/Generated`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
 

@@ -61,7 +61,7 @@
 
 - [Project Provider](ProjectProvider.md)：stdio JSON-RPC、Reference/Validator、分页快照、Trust、MCP allowlist、进程生命周期和故障处理。
 - [VisualBridge MCP Server](VisualBridgeMcp.md)：八个稳定工具、发现、查询、Operation、Lifecycle、Refactor、Runtime 检查、并发控制和原子写入。
-- [工具与扩展目录迁移方案](ToolingAndExtensionMigrationPlan.md)：已完成的 `Src`、`Extensions`、统一 CLI/MCP 和独立 SDK、模块产品目录迁移方案。
+- [工具与扩展目录迁移方案](ToolingAndExtensionMigrationPlan.md)：已完成的 `Src`、`Extensions`、统一 MCP Host 和独立 SDK、模块产品目录迁移方案。
 - [VisualBridge 协议契约](ProtocolContracts.md)：17 份平台与扩展 Schema/manifest 单一事实源、TypeScript/C# 四个生成产物、版本、Hash、Cursor、状态、错误和生成一致性。
 
 ## 附录（契约与决策记录）
@@ -95,7 +95,7 @@
 
 ## Runtime Config CLI 迁移状态
 
-当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+当前工程运行时配置导出由 MCP Host 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
 
 共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Meta/modules`，bundle 位于 `VisualBridge/Generated`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
 

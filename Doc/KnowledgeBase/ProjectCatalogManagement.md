@@ -28,10 +28,10 @@ Project 根目录用固定文件名 `VisualBridge.vbproject` 标识。格式版�
   "typeMetadata": [],
   "documentRoots": ["Config", "Tables"],
   "modules": [
-    { "id": "visualbridge.entity", "entry": "Modules/entity.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.entity.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } },
+    { "id": "visualbridge.entity", "entry": "Generated/modules.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.entity.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } },
     {
       "id": "visualbridge.table",
-      "entry": "Modules/table.vbmodule.js",
+      "entry": "Generated/modules.vbmodule.js",
       "typeMetadata": [],
       "export": { "formatId": "visualbridge.table.runtime.bytes", "outputRoot": "Compiled/Table", "extension": ".bytes" },
       "options": {

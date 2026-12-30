@@ -1,6 +1,6 @@
 # 与现有架构对比
 
-关键词：`Source/Domain`、`Source/Adapters`、`Source/Hosts/VSCode`、`Source/Hosts/CLI`、`Source/Contracts`、`Source/Modules`、`Packages/com.kyle.visualbridge`、`Source/Domain`、`Source/Application`、`Source/Adapters`。
+关键词：`Source/Domain`、`Source/Adapters`、`Source/Hosts/VSCode`、`Source/Hosts/MCP`、`Source/Contracts`、`Source/Modules`、`Packages/com.kyle.visualbridge`、`Source/Domain`、`Source/Application`、`Source/Adapters`。
 
 ## 1. 现有结构观察
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `Source/Domain` | Project、Document、Catalog、Reference、Transaction、领域模块接口 | 领域模型、校验、宿主可复用协调逻辑和历史兼容路径在同一 workspace 中演进，无法从目录直接判断端口与实现的所有权 |
 | `Source/Hosts/Composition`、`Source/Adapters` | 文本编辑、文件、锁、journal、Provider、模块加载 | 事务与基础设施边界存在，但部分调用由 CLI/VS Code 直接组合，业务流程容易在宿主重复 |
-| `Source/Hosts/CLI`、`Source/Hosts/VSCode` | CLI、MCP、Extension Host、Custom Editor、UX 会话 | 宿主组合、协议映射、缓存、模块 facet 和部分业务选择集中在宿主 workspace，替换宿主时影响面大 |
+| `Source/Hosts/MCP`、`Source/Hosts/VSCode` | CLI、MCP、Extension Host、Custom Editor、UX 会话 | 宿主组合、协议映射、缓存、模块 facet 和部分业务选择集中在宿主 workspace，替换宿主时影响面大 |
 | `Source/Contracts/Schema`、`Generated` | Schema 与生成契约 | 生成物紧邻源码，插件同步副本和 Unity C# 产物存在多处发布接线，生成边界需要额外门禁维护 |
 | `Source/Modules/<domain>` | 领域 bundle、Webview、测试和 dist | 领域实现、宿主适配、测试和 bundle 产物同层，模块内部无法清楚表达 domain/application/codec/editor/export 的依赖方向 |
 | `Packages/com.kyle.visualbridge` | Unity Runtime、Editor、Compiler、Bridge | Unity 侧边界较清晰，但跨语言消费由现有 Protocol 路径直接接线，发布产物与源码所有权需要在 统一 |

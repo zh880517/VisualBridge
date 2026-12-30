@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -8,6 +8,8 @@ import { dependencies, indexProject, openFileProjectRuntime } from "@visualbridg
 
 async function makeProject(): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), "visualbridge-unity-asset-"));
+  await mkdir(path.join(root, "Generated"), { recursive: true });
+  for (const artifact of ["shared.js", "modules.vbmodule.js", "mcp.js"]) await cp(path.join("Products", "Modules", artifact), path.join(root, "Generated", artifact));
   await mkdir(path.join(root, "Meta"), { recursive: true });
   await mkdir(path.join(root, "Assets/Game/Icons/Nested"), { recursive: true });
   await writeFile(path.join(root, "Assets/Game/Icons/hero.png"), "hero", "utf8");
@@ -49,12 +51,21 @@ async function makeProject(): Promise<string> {
     }],
   }, undefined, 2) + "\n", "utf8");
   await writeFile(path.join(root, "VisualBridge.vbproject"), JSON.stringify({
-    formatVersion: 2,
     projectId: "unity.asset.test",
     externRoot: "Generated",
+    artifacts: {
+      shared: { entry: "shared.js", hash: `sha256:${createHash("sha256").update(await readFile(path.join(root, "Generated/shared.js"))).digest("hex")}` },
+      modules: { entry: "modules.vbmodule.js", hash: `sha256:${createHash("sha256").update(await readFile(path.join(root, "Generated/modules.vbmodule.js"))).digest("hex")}` },
+      mcp: { entry: "mcp.js", hash: `sha256:${createHash("sha256").update(await readFile(path.join(root, "Generated/mcp.js"))).digest("hex")}` },
+    },
     typeMetadata: [{ namespace: "Game", path: "Meta/Game.vbtypes.json" }],
     documentRoots: ["Config"],
-    modules: [],
+    modules: [
+      { id: "visualbridge.graph", typeMetadata: [], export: { formatId: "visualbridge.graph.runtime.bytes", outputRoot: "Compiled/Graph", extension: ".bytes" } },
+      { id: "visualbridge.entity", typeMetadata: [], export: { formatId: "visualbridge.entity.runtime.bytes", outputRoot: "Compiled/Entity", extension: ".bytes" } },
+      { id: "visualbridge.structured", typeMetadata: [], export: { formatId: "visualbridge.structured.runtime.bytes", outputRoot: "Compiled/Structured", extension: ".bytes" } },
+      { id: "visualbridge.table", typeMetadata: [], export: { formatId: "visualbridge.table.runtime.bytes", outputRoot: "Compiled/Table", extension: ".bytes" } },
+    ],
     documentTypes: [],
   }, undefined, 2) + "\n", "utf8");
   return root;

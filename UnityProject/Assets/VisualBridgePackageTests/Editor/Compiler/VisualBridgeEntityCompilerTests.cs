@@ -392,7 +392,7 @@ namespace VisualBridge.Editor.Tests
                         ProjectId,
                         roots,
                         string.Join(",", documentTypes),
-                        new[] { VisualBridgeProjectFixture.Module("visualbridge.entity", "Modules/entity.vbmodule.js") }),
+                        new[] { VisualBridgeProjectFixture.Module("visualbridge.entity", "Generated/modules.vbmodule.js") }),
                     Utf8WithoutBom);
             }
 

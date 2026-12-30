@@ -14,7 +14,7 @@ Graph Document V3 与 Graph Catalog V4 为语义编辑器带来了多 Catalog �
   "typeMetadata": [],
   "documentRoots": ["Graph"],
   "modules": [
-    { "id": "visualbridge.graph", "entry": "Modules/graph.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.graph.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } }
+    { "id": "visualbridge.graph", "entry": "Generated/modules.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.graph.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } }
   ],
   "documentTypes": [
     {

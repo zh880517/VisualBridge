@@ -29,9 +29,9 @@
 
 **边界与遗留项**：独立 Player 构建不含工程的 `Library` 目录，产物进入构建（如 StreamingAssets 拷贝或构建后处理）属独立 Player 产物接线的工程工作，已登记在 [`Backlog.md`](Backlog.md)；此项不影响本格式决策。
 
-### 13.8 Node CLI 与 Unity 编译产物
+### 13.8 MCP Host 与 Unity 编译产物
 
-游戏配置导出由 [Node CLI](../../Source/Hosts/CLI/README.md) 调用模块的 `Export Facet`。命令使用 `visualbridge export --project Config/VisualBridge.vbproject --module <模块 ID>`。Project File 的 `externRoot` 指向外置工具根目录，模块 `entry` 相对于该根目录。CLI 运行所需的 Node 环境和工程布局见[外部工程目录布局](ExternalProjectLayout.md)。
+游戏配置导出由 [MCP Host](../../Source/Hosts/MCP/README.md) 调用模块的 `Export Facet`。命令使用 `MCP export tool --project Config/VisualBridge.vbproject --module <模块 ID>`。Project File 的 `externRoot` 指向外置工具根目录，模块 `entry` 相对于该根目录。CLI 运行所需的 Node 环境和工程布局见[外部工程目录布局](ExternalProjectLayout.md)。
 
 1. NodeHost 从 Project File 的 `externRoot` 定位模块 bundle 和类型 metadata。源文档与 `documentTypes[].catalogs` 以 Project File 所在目录为根。
 2. 模块通过 `plan` 选择格式和源文件。NodeHost 读取文件快照和相关 Catalog，向模块的 `export` 传入类型注册表、源数据和导出选项。
@@ -39,7 +39,7 @@
 
 Unity V1 编译独立读取 Integration Profile、Unity 工程内的 Authoring Project、外置 Catalog 和文档。四域 Compiler 生成 [JSON 编译产物和 Source Mapping](UnityIntegrationArchitectureContracts.md#102-派生产物)。Editor Play 的 Runtime Bridge 从 `Library/VisualBridge/Compiled` 读取这些产物，不会查找 CLI 的导出目录。Player 运行时从 `StreamingAssets/VisualBridge/Compiled` 解析产物根，构建期拷贝仍见 [Backlog](Backlog.md)。
 
-两条流程都需要项目事先提供 Catalog。Unity 编译不会启动 Node CLI，也不会执行模块 bundle。游戏侧读取模块导出文件的方式由对应格式和使用方决定。
+两条流程都需要项目事先提供 Catalog。Unity 编译不会启动 MCP Host，也不会执行模块 bundle。游戏侧读取模块导出文件的方式由对应格式和使用方决定。
 
 ## 17. Runtime 实例发现（冻结设计，VB-UX-08，2026-08-31）
 

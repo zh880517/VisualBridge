@@ -2,7 +2,7 @@
 
 ## 定位与范围
 
-`Source/Hosts/CLI` 是唯一 Node 产品入口。它提供 `visualbridge export` 导出命令和 `visualbridge mcp` stdio MCP 服务。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义。它让 AI 通过与 VS Code 相同的 Project、Catalog、Document Operation 和 Reference 语义访问工程已授权的领域模块。四个标准领域为 Graph、Entity、Structured、Table。新增领域通过模块注册同一套接口。
+`Source/Hosts/MCP` 是唯一 Node 产品入口。它提供 `MCP export tool` 导出命令和 `visualbridge-mcp` stdio MCP 服务。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义。它让 AI 通过与 VS Code 相同的 Project、Catalog、Document Operation 和 Reference 语义访问工程已授权的领域模块。四个标准领域为 Graph、Entity、Structured、Table。新增领域通过模块注册同一套接口。
 
 当前范围：
 
@@ -16,7 +16,7 @@
 - 在启动时显式授权后，复用 Project Provider 的自定义 Reference 与 Validator。
 - 使用 `baseHash`、锁、临时载体、替换前复查、原子替换和冲突拒绝保护写入。
 
-统一产品入口中的两个子命令职责不同。CLI 面向 shell、CI 和人工脚本，使用 `visualbridge export` 的命令行参数并输出 JSON。MCP 面向 AI Host，使用 JSON-RPC stdio 传输。两者共享模块加载、Export Facet、ArtifactSink、路径校验和错误语义，不复制业务实现。MCP 不提供 Catalog 生产、Importer、编辑器内 Debug/DAP 会话或 WebSocket 功能。唯一的 Unity 连接面是只读的 `visualbridge_runtime` 检查工具：它通过本机 Runtime Bridge 发现目录连接 Unity Runtime 实例（发现层与协议见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 17/18 章），每次调用独立建连并在断开时释放调试租约。Project Provider 默认禁用，只有 Server 启动环境显式启用并给出规范化绝对入口 allowlist 后才运行；Tool 请求不能提升权限。
+统一产品入口中的两个子命令职责不同。CLI 面向 shell、CI 和人工脚本，使用 `MCP export tool` 的命令行参数并输出 JSON。MCP 面向 AI Host，使用 JSON-RPC stdio 传输。两者共享模块加载、Export Facet、ArtifactSink、路径校验和错误语义，不复制业务实现。MCP 不提供 Catalog 生产、Importer、编辑器内 Debug/DAP 会话或 WebSocket 功能。唯一的 Unity 连接面是只读的 `visualbridge_runtime` 检查工具：它通过本机 Runtime Bridge 发现目录连接 Unity Runtime 实例（发现层与协议见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 17/18 章），每次调用独立建连并在断开时释放调试租约。Project Provider 默认禁用，只有 Server 启动环境显式启用并给出规范化绝对入口 allowlist 后才运行；Tool 请求不能提升权限。
 
 ## 架构
 
@@ -54,42 +54,10 @@ AI Host 每个会话启动一个进程，通过 stdin/stdout 通信。发现根�
 
 ```text
 npm ci
-npm run build --workspace @visualbridge/cli-host
+npm run build --workspace @visualbridge/mcp-host
 ```
 
-当前构建后的 MCP 入口：
-
-```text
-node Source/Hosts/CLI/dist/main.js mcp
-```
-
-CLI 导出入口仍然是：
-
-```text
-node Source/Hosts/CLI/dist/main.js export --project Config/VisualBridge.vbproject --module <module-id>
-```
-
-`visualbridge mcp` 已是统一 MCP 入口。
-
-通用 AI Host 配置形态如下；这是 Host-specific template，不是 VisualBridge 协议契约，实际配置文件位置由 Host 决定：
-
-```text
-{
-  "mcpServers": {
-    "visualbridge": {
-      "command": "node",
-      "args": ["D:/GitHub/VisualBridge/Source/Hosts/CLI/dist/cli.js", "mcp"],
-      "env": {
-        "VISUALBRIDGE_WORKSPACE": "D:/GameAuthoring"
-      }
-    }
-  }
-}
-```
-
-目标项目不保存 MCP 源码、CLI 源码、`node_modules` 或 VSIX。可以把 `Source/Hosts/CLI/dist`、`Source/Adapters/dist` 和模块 bundle 放在独立的 VisualBridge 工具目录。当前 AI Host 的 `args` 指向 MCP 的 `mcp.js`，`VISUALBRIDGE_WORKSPACE` 指向配置工程或其上级工作区。VSIX 通过 GitHub Release 安装到用户级 VS Code，CLI 和 MCP 仍需要本机 Node.js 26.13.1。
-
-stdout 只承载 MCP 协议。Transport 错误和 Provider stderr 写入进程 stderr；Project 发现、路径、Schema 与工具执行失败通过结构化 MCP Tool Error 返回，不承诺额外 stderr 副本。发现过程递归查找 `VisualBridge.vbproject`，跳过 `.git`、`.codegraph`、`node_modules` 和 Unity `Library`。无效 Project 与重复 `projectId` 返回发现问题，不成为可选择上下文。
+当前构建后的 MCP 入口：`node Source/Hosts/MCP/dist/main.js`，也可以使用 `visualbridge-mcp` executable。AI Host 的 command 指向该 MCP Host，参数只提供目标工程环境变量。目标项目不保存 MCP 源码、node_modules 或 VSIX。`stdout` 只承载 MCP 协议。Transport 错误和 Provider stderr 写入进程 stderr；Project 发现、路径、Schema 与工具执行失败通过结构化 MCP Tool Error 返回，不承诺额外 stderr 副本。发现过程递归查找 `VisualBridge.vbproject`，跳过 `.git`、`.codegraph`、`node_modules` 和 Unity `Library`。无效 Project 与重复 `projectId` 返回发现问题，不成为可选择上下文。
 
 ### 模块授权与重载
 
@@ -225,7 +193,7 @@ Apply 请求必须重复完全相同的 operation：
       "kind": "project",
       "key": "sample.game",
       "hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "paths": ["Modules/entity.vbmodule.js", "VisualBridge.vbproject"]
+      "paths": ["Generated/modules.vbmodule.js", "VisualBridge.vbproject"]
     },
     {
       "kind": "catalog",

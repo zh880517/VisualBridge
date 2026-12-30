@@ -132,6 +132,42 @@
         "outputRoot": "Compiled/visualbridge.fixture.call",
         "extension": ".bytes"
       }
+    },
+    {
+      "id": "visualbridge.graph",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.graph.runtime.bytes",
+        "outputRoot": "Compiled/graph",
+        "extension": ".bytes"
+      }
+    },
+    {
+      "id": "visualbridge.entity",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.entity.runtime.bytes",
+        "outputRoot": "Compiled/entity",
+        "extension": ".bytes"
+      }
+    },
+    {
+      "id": "visualbridge.structured",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.structured.runtime.bytes",
+        "outputRoot": "Compiled/structured",
+        "extension": ".bytes"
+      }
+    },
+    {
+      "id": "visualbridge.table",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.table.runtime.bytes",
+        "outputRoot": "Compiled/table",
+        "extension": ".bytes"
+      }
     }
   ],
   "documentTypes": [

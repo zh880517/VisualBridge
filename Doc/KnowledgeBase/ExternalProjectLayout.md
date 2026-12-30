@@ -42,7 +42,7 @@ GameProject/                           # 目标项目根目录
 
 Unity 的 `Project/VisualBridge` 设置页默认把 SDK、源码包和 Module Builder 放到 `VisualBridge/Tools`，MCP 工具放到 `VisualBridge/MCP`，把目标项目生成的模块 bundle 与 MCP 产物放到 `VisualBridge/Generated`。构建完成后再把 `externRoot` 和 `modules[].entry` 写入 Project File。当前 Project File 必须显式声明 `externRoot`。
 
-VS Code 扩展运行在 VS Code 自带的 Extension Host 中，不需要用户单独安装 Node.js。当前 CLI/MCP 是 Node 进程，直接运行源码或 Node 产物需要 Node.js 26.13.1。若产品要求完全免装 Node，需要另行交付包含 Node Runtime 的独立 CLI 可执行文件。
+VS Code 扩展运行在 VS Code 自带的 Extension Host 中，不需要用户单独安装 Node.js。当前 MCP Host 是 Node 进程，直接运行源码或 Node 产物需要 Node.js 26.13.1。若产品要求完全免装 Node，需要另行交付包含 Node Runtime 的独立 CLI 可执行文件。
 
 VSIX 安装使用 GitHub Release 清单。Unity 工具链把 SDK、内置模块源码包和 Module Builder 解包到 `VisualBridge/Tools`，先在目标项目中生成最终模块 bundle，再让 Project File 声明 `externRoot` 和模块 entry：
 
@@ -54,7 +54,7 @@ https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-r
 
 ## Runtime Config CLI 迁移状态
 
-当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+当前工程运行时配置导出由 MCP Host 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
 
 共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Meta/modules`，目标项目编译出的最终 bundle 位于 `VisualBridge/Generated`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
 

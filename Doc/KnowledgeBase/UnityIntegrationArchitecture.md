@@ -7,7 +7,7 @@
 当前已落地的范围：
 
 - 从现有 JSON Schema 与 contract manifest 确定性生成 Unity C# wire/data bags，并由 strict `JObject` validator 执行语义校验。
-- Unity 读取外置 Catalog，离线编译 Structured、Entity、Table（CSV family）和 Graph 文档。运行时配置导出由 Node CLI 和模块负责。
+- Unity 读取外置 Catalog，离线编译 Structured、Entity、Table（CSV family）和 Graph 文档。运行时配置导出由 MCP Host 和模块负责。
 - 本机回环 Editor Bridge（Unity 请求 VS Code 打开/定位文档）与 Runtime Bridge（实例发现、快照、事件、调试租约、Source 映射、Graph 执行观察）。
 - 断点、调用栈、变量求值与执行控制不进入协议；Player 产物接线与远程/设备连接仍未实现，见 [Backlog](Backlog.md)。
 
@@ -85,7 +85,7 @@
 
 #### [13.7 Runtime 产物形态冻结决策（VB-UX-07，2026-08-31）](UnityIntegrationArchitectureRuntime.md#137-runtime-产物形态冻结决策vb-ux-072026-08-31)
 
-#### [13.8 Node CLI 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)
+#### [13.8 MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)
 
 ### [14. 命令与验证层级](UnityIntegrationArchitectureEditorBridge.md#14-命令与验证层级)
 

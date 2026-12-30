@@ -140,7 +140,7 @@ $entry = (Resolve-Path '.\Tools\TestSupport\fixtures\ProviderSemanticProject\Pro
 $env:VISUALBRIDGE_PROVIDER_ENABLED = '1'
 $env:VISUALBRIDGE_PROVIDER_ALLOWLIST = ConvertTo-Json -Compress @($entry)
 $env:VISUALBRIDGE_WORKSPACE = (Resolve-Path '.\Tools\TestSupport\fixtures\ProviderSemanticProject').Path
-node .\Source/Hosts/CLI\dist\server.js
+node .\Source/Hosts/MCP\dist\server.js
 ```
 
 `VISUALBRIDGE_PROVIDER_ENABLED` 只接受 `0`/未设置或 `1`。启用时 allowlist 必须是非空 JSON 数组，元素必须是无冗余段的规范化绝对路径。授权在 Server 启动时读取；`visualbridge_project` 或其他 Tool 的输入均没有提升权限字段。

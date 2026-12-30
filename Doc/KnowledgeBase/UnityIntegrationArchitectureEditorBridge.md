@@ -53,7 +53,7 @@ Catalog 由项目外部流程提供。Integration Profile 的 `catalogExports[]`
 公开注册点没有现实第三方消费者，且各域输入和校验语义仍然不同。保持固定 Compiler 入口可以避免为外部 API 冻结内部生命周期。若未来出现第三方扩展需求，应先完成独立设计、契约版本和跨域验证，再新增公开 API。
 ## 14. 命令与验证层级
 
-Node CLI 负责模块 Export Facet 的配置导出，Unity CLI 负责控制 Editor 并通过临时脚本调用四域 Compile。两条命令使用相同的 Project、Catalog 和 Authoring 输入，但不共享输出目录。菜单和 CLI 脚本只调用对应的 Compiler 服务，不建立第二套业务规则：
+MCP Host 负责模块 Export Facet 的配置导出，Unity CLI 负责控制 Editor 并通过临时脚本调用四域 Compile。两条命令使用相同的 Project、Catalog 和 Authoring 输入，但不共享输出目录。菜单和 CLI 脚本只调用对应的 Compiler 服务，不建立第二套业务规则：
 
 - `npm run generate:protocol` / `npm run check:protocol`：生成或检查四个 Protocol 产物；
 - Unity CLI 门禁：`Tools/Unity/run-compilers.mjs` 在系统临时目录生成脚本，调用四个 Compiler 的 `Generate` 或 `Check`。Compiler `Check` 发现 drift 时由 Node 门禁失败；

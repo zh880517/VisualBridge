@@ -25,7 +25,7 @@ Unity 包与 VS Code 扩展之间通过两类交接面通信。
 | TypeScript Core | `Core` | 否 | 宿主无关的 Project、Document、Catalog、Reference 和事务能力 |
 | VS Code UI | `Source/UI`、`Modules` | 否 | Webview 和领域编辑器 |
 | VS Code Extension | `Source/Hosts/VSCode` | 否 | 激活、命令、Custom Editor、Bridge 消费和 DAP 检查适配器 |
-| MCP Server | `Source/Hosts/CLI` | 否 | AI 使用的 Project、Document、Operation、Reference 和 Runtime 检查入口 |
+| MCP Server | `Source/Hosts/MCP` | 否 | AI 使用的 Project、Document、Operation、Reference 和 Runtime 检查入口 |
 | Node Host | `Source/Adapters` | 否 | Project Transaction 和文件系统宿主能力 |
 | 协议 Schema | `Source/Contracts/Schema` | 否 | Unity、VS Code 和 MCP 共同遵守的协议单一事实来源 |
 | 生成的 C# 契约 | `Packages/com.kyle.visualbridge/Editor/Generated` | 是 | Unity 编译时使用的协议 C# 投影 |
@@ -112,7 +112,7 @@ VS Code 扩展打包时，TypeScript Core 会作为扩展构建依赖被打入�
 
 本地路径只用于开发联调。稳定分支和发布流程应固定 VisualBridge 的提交或版本。
 
-`Source/Hosts/CLI/package-lock.json` 建议记录：
+`Source/Hosts/MCP/package-lock.json` 建议记录：
 
 ```json visualbridge-schema=visualbridge-primitives.schema.json#/$defs/jsonObject
 {
@@ -142,7 +142,7 @@ VisualBridge 开发仓库同时保存源码依赖、构建工具和运行时产�
 | 源码 | `Editors`、`Modules/*/src` | 编辑器和领域模块源码 |
 | 源码 | `Source/Contracts/Schema` | 协议单一事实来源 |
 | 源码 | `Source/Hosts/VSCode/src` | VS Code 扩展源码 |
-| 源码 | `Source/Hosts/CLI`、`Source/Adapters` | MCP 和 Node 宿主源码 |
+| 源码 | `Source/Hosts/MCP`、`Source/Adapters` | MCP 和 Node 宿主源码 |
 | Unity 源码包 | `Packages/com.kyle.visualbridge` | Unity C# Runtime 和 Editor |
 | 成品 | `Products/SDK/Module/*.tgz`、`Products/SDK/MCP/*.tgz` | 模块作者和 MCP 集成使用的独立 SDK 产品 |
 | 成品 | `Products/ModuleSources`、`Products/ModuleBuilder` | 目标项目编译所需的内置模块源码包和构建工具 |
@@ -184,7 +184,7 @@ ActionEditor 的正式链接也应指向 VisualBridge 的 Unity 成品包目录�
 
 ## 7. MCP 的额外边界
 
-当前 `Source/Hosts/CLI` 是 Node 进程。使用 Unity 包和已安装的 VS Code 扩展时，使用者不需要单独安装 Node。若产品包还要求提供 VisualBridge MCP，则需要单独选择一种交付方式：
+当前 `Source/Hosts/MCP` 是 Node 进程。使用 Unity 包和已安装的 VS Code 扩展时，使用者不需要单独安装 Node。若产品包还要求提供 VisualBridge MCP，则需要单独选择一种交付方式：
 
 - 要求用户安装固定版本 Node
 - 发布包含 Node Runtime 的独立 MCP 可执行文件

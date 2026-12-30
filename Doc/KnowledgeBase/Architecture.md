@@ -266,7 +266,7 @@ Packages/com.kyle.visualbridge -> UPM package archive
 - `@visualbridge/application`：打开/保存 Document command 和文件读写端口。
 - `@visualbridge/adapters`：Project File codec、文件文档存储和 SHA-256 前置校验。
 - `@visualbridge/graph-module`、`@visualbridge/entity-module`、`@visualbridge/structured-module`、`@visualbridge/table-module`：四域核心语义与 codec 的第一版纵向切片。
-- `@visualbridge/form-module`、`@visualbridge/ui`、`@visualbridge/vscode-host`、`@visualbridge/mcp-host`、`@visualbridge/cli-host`：共享字段校验、UX Interaction Contract 和宿主组合根骨架。
+- `@visualbridge/form-module`、`@visualbridge/ui`、`@visualbridge/vscode-host`、`@visualbridge/mcp-host`、`@visualbridge/mcp-host`：共享字段校验、UX Interaction Contract 和宿主组合根骨架。
 
 这些包已经接入 `npm run build`、`npm run check`、`npm run test`。它们尚未替换现有 VS Code、MCP、Unity 和发布入口，后续阶段必须继续完成宿主接线、契约迁移、UX 回归和旧实现删除。
 

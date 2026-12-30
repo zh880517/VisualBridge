@@ -65,10 +65,10 @@ Target Project
   ├─ project module extension source
   ├─ project build configuration
   └─ generated module Bundle
-       ├─ graph.vbmodule.js
-       ├─ entity.vbmodule.js
-       ├─ structured.vbmodule.js
-       └─ table.vbmodule.js
+       ├─ modules.vbmodule.js
+       ├─ modules.vbmodule.js
+       ├─ modules.vbmodule.js
+       └─ modules.vbmodule.js
 ```
 
 目标项目生成的 Bundle 是运行时唯一的模块代码输入。VisualBridge Release 中的 Bundle 可以作为仓库测试基线或迁移辅助文件保留，但不再是目标项目的规范输入，也不能替代目标项目构建。
@@ -278,7 +278,7 @@ Unity Editor 可以负责检查 Builder 是否成功、最终 Bundle Hash、模�
 以下事项需要在实现阶段单独冻结：
 
 1. 内置模块源码的发布粒度，是按四个领域发布，还是提供一个可拆分的源码集合。
-2. Module Builder 的交付形式，是 npm 包、独立 Node CLI，还是包含 Node Runtime 的可执行文件。
+2. Module Builder 的交付形式，是 npm 包、独立 MCP Host，还是包含 Node Runtime 的可执行文件。
 3. 目标项目扩展点的最小集合、生命周期和版本兼容策略。
 4. 构建期合成配置和扩展排序的锁文件格式。
 5. 目标项目源码包的许可证、第三方依赖和离线镜像策略。

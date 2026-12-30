@@ -51,9 +51,9 @@ VisualBridge/
    └─ Temp/
 ```
 
-## CLI 与 MCP
+## MCP Host
 
-`Source/Hosts/CLI` 是唯一 Node 产品工作区。`visualbridge export` 负责 shell 和 CI 导出，`visualbridge mcp` 负责 stdio MCP JSON-RPC。两条入口共享 `Source/Adapters` 的模块加载、Project Transaction、路径校验、Hash、导出和 ArtifactSink 服务。MCP 保留八个工具 Schema，传输和错误外壳独立于 CLI 参数解析。
+`Source/Hosts/MCP` 是唯一 Node 产品工作区。`MCP export tool` 负责 shell 和 CI 导出，`visualbridge-mcp` 负责 stdio MCP JSON-RPC。两条入口共享 `Source/Adapters` 的模块加载、Project Transaction、路径校验、Hash、导出和 ArtifactSink 服务。MCP 保留八个工具 Schema，传输和错误外壳独立于 CLI 参数解析。
 
 ## 构建与发布
 
@@ -67,7 +67,7 @@ VisualBridge/
 
 1. 平台共享源码已移动到 `Source`，协议源码已移动到 `Source/Contracts`，VS Code 宿主已移动到 `Source/Hosts/VSCode`。
 2. 领域模块与 SDK 已移动到 `Extensions`，模块构建脚本已随工作区移动。
-3. CLI 与 MCP 源码、测试和依赖已合并到 `Source/Hosts/CLI`，两个旧 workspace 已删除。
+3. MCP Host 源码、测试和依赖已合并到 `Source/Hosts/MCP`，两个旧 workspace 已删除。
 4. 根 workspace、lockfile、TypeScript 配置、文档、依赖策略、发布清单、Release workflow、VS Code 脚本、Unity 安装器和 LargeCorpus 引用均指向当前路径。
 5. 旧目录、旧入口和旧配置引用已删除，源码目录不保存 bundle 副本。
 
@@ -77,4 +77,4 @@ VisualBridge/
 
 ## MCP Host 入口更新
 
-VisualBridge 产品工具运行时统一到 MCP Host。旧的独立 Node CLI 入口在清理阶段删除。
+VisualBridge 产品工具运行时统一到 MCP Host。旧的独立 MCP Host 入口在清理阶段删除。

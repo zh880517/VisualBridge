@@ -56,7 +56,7 @@ namespace VisualBridge.Editor.Tests
             }
         }
 
-        private static string Project() => "{\n  \"formatVersion\": 2,\n  \"projectId\": \"asset.index.tests\",\n  \"externRoot\": \"Generated\",\n  \"typeMetadata\": [{\"namespace\": \"Game\", \"path\": \"Meta/Game.vbtypes.json\"}],\n  \"documentRoots\": [\"Config\"],\n  \"modules\": [],\n  \"documentTypes\": []\n}\n";
+        private static string Project() => "{\n  \"projectId\": \"asset.index.tests\",\n  \"externRoot\": \"Generated\",\n  \"artifacts\": { \"shared\": { \"entry\": \"shared.js\", \"hash\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\" }, \"modules\": { \"entry\": \"modules.vbmodule.js\", \"hash\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\" }, \"mcp\": { \"entry\": \"mcp.js\", \"hash\": \"sha256:0000000000000000000000000000000000000000000000000000000000000000\" } },\n  \"typeMetadata\": [{\"namespace\": \"Game\", \"path\": \"Meta/Game.vbtypes.json\"}],\n  \"documentRoots\": [\"Config\"],\n  \"modules\": [],\n  \"documentTypes\": []\n}\n";
 
         private static string Metadata()
         {

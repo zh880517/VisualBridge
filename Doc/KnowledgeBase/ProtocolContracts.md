@@ -173,7 +173,7 @@ npm run check:mcp --workspace @visualbridge/protocol-contract
 npm run test --workspace @visualbridge/protocol-contract
 ```
 
-变更流程为：先修改 Schema/manifest，再重新生成四个产物；随后运行 drift check、TypeScript/C# 声明编译、AJV 正反例、Unity strict `JObject` validator parity 和真实 stdio MCP 一致性检查。CI 必须先构建 MCP，因为 live check 检查的是实际 `Source/Hosts/CLI/dist/mcp.js`。C# generator 只读取 manifest 登记的 Schema closure 与输出路径，并已加入相同 deterministic generation/drift gate；不得另建手写 Unity DTO 作为第二事实来源，也不得把 wire/data bags 的反序列化成功误报为语义校验成功。
+变更流程为：先修改 Schema/manifest，再重新生成四个产物；随后运行 drift check、TypeScript/C# 声明编译、AJV 正反例、Unity strict `JObject` validator parity 和真实 stdio MCP 一致性检查。CI 必须先构建 MCP，因为 live check 检查的是实际 `Source/Hosts/MCP/dist/mcp.js`。C# generator 只读取 manifest 登记的 Schema closure 与输出路径，并已加入相同 deterministic generation/drift gate；不得另建手写 Unity DTO 作为第二事实来源，也不得把 wire/data bags 的反序列化成功误报为语义校验成功。
 
 完整的外部 Host/MCP 接入步骤见 [`IntegrationGuide.md`](IntegrationGuide.md)，最终文档与验证覆盖矩阵见 [`DocumentationCompleteness.md`](DocumentationCompleteness.md)。
 

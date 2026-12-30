@@ -636,6 +636,10 @@ async function verifyImplementationRegistry() {
 function verifySchemaVersion(fileName, manifestKey) {
   const schema = schemas.find((entry) => entry.name === fileName)?.schema;
   const version = schema?.properties?.formatVersion?.const;
+  if (fileName === "visualbridge-project.schema.json") {
+    assert.equal(version, undefined, "Project File must not expose a formatVersion field.");
+    return;
+  }
   assert.equal(version, contractManifest.versions[manifestKey], `${manifestKey} version registry drift.`);
 }
 

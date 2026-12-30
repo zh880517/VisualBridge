@@ -119,7 +119,7 @@ export async function verifyCorpusManifest(rootPath, manifest) {
 /**
  * 装载生成语料并构建四域 Catalog Registry（C2 / G2a2）。
  *
- * 领域能力**只经分发产物**取得：`UnityProject/VisualBridge/Generated/*.vbmodule.js` 由目标工程构建流程生成，
+ * 领域能力只经三份分发产物取得：`Generated/shared.js`、`Generated/modules.vbmodule.js` 与 `Generated/mcp.js` 由目标工程构建流程生成，
  * 再经 `ModuleLoader` 求值拿 facet。生成器本身仍只产数据，装载前先补 bundle。
  */
 export async function loadCorpusValidation(rootPath, manifest) {
@@ -145,10 +145,10 @@ export async function loadCorpusModules(rootPath) {
 async function installCorpusModules(rootPath) {
   const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
   const sourceRoot = join(repositoryRoot, "Products", "Modules");
-  const outputRoot = join(rootPath, "Modules");
+  const outputRoot = join(rootPath, "Generated");
   await mkdir(outputRoot, { recursive: true });
-  for (const editor of ["graph", "entity", "structured", "table"]) {
-    await copyFile(join(sourceRoot, `${editor}.vbmodule.js`), join(outputRoot, `${editor}.vbmodule.js`));
+  for (const artifact of ["shared.js", "modules.vbmodule.js", "mcp.js"]) {
+    await copyFile(join(sourceRoot, artifact), join(outputRoot, artifact));
   }
 }
 
@@ -344,38 +344,22 @@ function createCatalogFiles() {
 }
 
 function createProjectFile() {
+  const hash = `sha256:${"0".repeat(64)}`;
   return {
-    formatVersion: 2,
     projectId: "visualbridge.large-corpus",
     externRoot: ".",
+    artifacts: {
+      shared: { entry: "Generated/shared.js", hash },
+      modules: { entry: "Generated/modules.vbmodule.js", hash },
+      mcp: { entry: "Generated/mcp.js", hash },
+    },
     typeMetadata: [],
     documentRoots: ["Graph", "Entity", "Structured", "Table"],
     modules: [
-      {
-        id: "visualbridge.graph",
-        entry: "Modules/graph.vbmodule.js",
-        typeMetadata: [],
-        export: { formatId: "visualbridge.graph.runtime.bytes", outputRoot: "Compiled/Graph", extension: ".bytes" },
-      },
-      {
-        id: "visualbridge.entity",
-        entry: "Modules/entity.vbmodule.js",
-        typeMetadata: [],
-        export: { formatId: "visualbridge.entity.runtime.bytes", outputRoot: "Compiled/Entity", extension: ".bytes" },
-      },
-      {
-        id: "visualbridge.structured",
-        entry: "Modules/structured.vbmodule.js",
-        typeMetadata: [],
-        export: { formatId: "visualbridge.structured.runtime.bytes", outputRoot: "Compiled/Structured", extension: ".bytes" },
-      },
-      {
-        id: "visualbridge.table",
-        entry: "Modules/table.vbmodule.js",
-        typeMetadata: [],
-        export: { formatId: "visualbridge.table.runtime.bytes", outputRoot: "Compiled/Table", extension: ".bytes" },
-        options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } },
-      },
+      { id: "visualbridge.graph", typeMetadata: [], export: { formatId: "visualbridge.graph.runtime.bytes", outputRoot: "Compiled/Graph", extension: ".bytes" } },
+      { id: "visualbridge.entity", typeMetadata: [], export: { formatId: "visualbridge.entity.runtime.bytes", outputRoot: "Compiled/Entity", extension: ".bytes" } },
+      { id: "visualbridge.structured", typeMetadata: [], export: { formatId: "visualbridge.structured.runtime.bytes", outputRoot: "Compiled/Structured", extension: ".bytes" } },
+      { id: "visualbridge.table", typeMetadata: [], export: { formatId: "visualbridge.table.runtime.bytes", outputRoot: "Compiled/Table", extension: ".bytes", }, options: { tableLayout: { nameKeyRow: 2, dataStartRow: 3 } } },
     ],
     documentTypes: [
       {

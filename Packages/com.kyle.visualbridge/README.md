@@ -37,7 +37,7 @@ Catalog 是项目提供的外部输入。`catalogExports[]` 只登记 Catalog �
 
 Compiler 读取 Project、Catalog 和 Authoring 文档，输出到 `Library/VisualBridge/Compiled`。Generate 写入确定性 JSON、Source Mapping 和 manifest。Check 只比较并报告 drift。失败不会破坏上一次有效产物。
 
-Unity Compiler 不启动 Node CLI，也不执行模块 bundle。Node CLI 负责模块 `Export Facet` 的运行时配置导出，两条流程共享 Project File、Catalog 和 Authoring 输入，但输出目录和消费方由各自流程决定。
+Unity Compiler 不启动 MCP Host，也不执行模块 bundle。MCP Host 负责模块 `Export Facet` 的运行时配置导出，两条流程共享 Project File、Catalog 和 Authoring 输入，但输出目录和消费方由各自流程决定。
 
 ## Editor Bridge
 

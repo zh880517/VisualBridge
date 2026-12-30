@@ -30,6 +30,24 @@
           "dataStartRow": 3
         }
       }
+    },
+    {
+      "id": "visualbridge.graph",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.graph.runtime.bytes",
+        "outputRoot": "Compiled/graph",
+        "extension": ".bytes"
+      }
+    },
+    {
+      "id": "visualbridge.structured",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.structured.runtime.bytes",
+        "outputRoot": "Compiled/structured",
+        "extension": ".bytes"
+      }
     }
   ],
   "documentTypes": [

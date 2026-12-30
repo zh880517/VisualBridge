@@ -83,7 +83,7 @@ npm run build:release
 
 该脚本先执行 `npm run package:vscode` 重新生成 VSIX，再由 `Source/Hosts/VSCode/scripts/install-local.mjs` 以 `code --install-extension <VSIX> --force` 安装。它要求 `code` CLI 位于 `PATH`；若本机 VS Code 可执行文件不在 `PATH` 上，用 `CODE_CLI` 环境变量指向它。
 
-安装成功只证明扩展包存在；只有打开包含有效 `VisualBridge.vbproject` 的工作区后，Project 功能才会激活。CLI/MCP 仍需要 Node.js `26.13.1`，安装方式见 [MCP 使用说明](VisualBridgeMcp.md)。
+安装成功只证明扩展包存在；只有打开包含有效 `VisualBridge.vbproject` 的工作区后，Project 功能才会激活。MCP Host 仍需要 Node.js `26.13.1`，安装方式见 [MCP 使用说明](VisualBridgeMcp.md)。
 
 ## 4. 打开维护样例
 

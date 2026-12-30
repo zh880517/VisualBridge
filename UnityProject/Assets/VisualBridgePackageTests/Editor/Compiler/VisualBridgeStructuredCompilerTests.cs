@@ -348,30 +348,26 @@ namespace VisualBridge.Editor.Tests
         }
 
         [Test]
-        public void ProjectModuleStructureAndOptionalHashAreValidated()
+        public void ProjectModuleStructureAndArtifactsAreValidated()
         {
             using (var fixture = new CompilerFixture())
             {
-                var validHash = "sha256:" + new string('a', 64);
                 fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
                     "tests.compiler.project",
                     "\"Config\"",
                     string.Empty,
                     new[]
                     {
-                        VisualBridgeProjectFixture.Module("visualbridge.structured", "Modules/structured.vbmodule.js"),
-                        VisualBridgeProjectFixture.Module(
-                            "visualbridge.table",
-                            VisualBridgeProjectFixture.TableModuleEntry,
-                            "{ \"tableLayout\": " + VisualBridgeProjectFixture.DefaultTableLayoutJson + " }",
-                            validHash),
+                        VisualBridgeProjectFixture.Module("visualbridge.structured", VisualBridgeProjectFixture.TableModuleEntry),
+                        VisualBridgeProjectFixture.TableModule("{ \"nameKeyRow\": 2, \"dataStartRow\": 3 }")
                     }));
-                var project = VisualBridgeAuthoringProjectParser.Parse(
-                    Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"));
+                var project = VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"));
                 Assert.That(project.Modules.Count, Is.EqualTo(2));
                 Assert.That(project.Modules[1].Id, Is.EqualTo("visualbridge.table"));
-                Assert.That(project.Modules[1].Hash, Is.EqualTo(validHash));
                 Assert.That(project.Modules[1].Options["tableLayout"]["nameKeyRow"].Value<int>(), Is.EqualTo(2));
+                Assert.That(project.Artifacts["shared"].Entry, Is.EqualTo("shared.js"));
+                Assert.That(project.Artifacts["modules"].Entry, Is.EqualTo("modules.vbmodule.js"));
+                Assert.That(project.Artifacts["mcp"].Entry, Is.EqualTo("mcp.js"));
 
                 fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
                     "tests.compiler.project",
@@ -379,85 +375,15 @@ namespace VisualBridge.Editor.Tests
                     string.Empty,
                     new[]
                     {
-                        VisualBridgeProjectFixture.Module("duplicate", "Modules/one.vbmodule.js"),
-                        VisualBridgeProjectFixture.Module("duplicate", "Modules/two.vbmodule.js"),
+                        VisualBridgeProjectFixture.Module("duplicate", VisualBridgeProjectFixture.TableModuleEntry),
+                        VisualBridgeProjectFixture.Module("duplicate", VisualBridgeProjectFixture.TableModuleEntry),
                     }));
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
                         VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectDuplicateModule"));
-
-                fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
-                    "tests.compiler.project",
-                    "\"Config\"",
-                    string.Empty,
-                    new[] { VisualBridgeProjectFixture.Module("visualbridge.table", "Modules/table.vbmodule.bundle.js") }));
-                Assert.That(
-                    Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
-                    Is.EqualTo("compile.projectInvalidModule"));
-
-                fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
-                    "tests.compiler.project",
-                    "\"Config\"",
-                    string.Empty,
-                    new[] { VisualBridgeProjectFixture.Module("visualbridge.table", "Modules/table.vbmodule.js", "[]") }));
-                Assert.That(
-                    Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
-                    Is.EqualTo("compile.projectInvalidModule"));
-
-                // entry 的盘符与控制字符由路径校验拒绝（与 Source/Contracts/Schema 同构）。
-                foreach (var invalidEntry in new[] { "C:/outside.vbmodule.js", "Modules/bad\\u0001d.vbmodule.js" })
-                {
-                    fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
-                        "tests.compiler.project",
-                        "\"Config\"",
-                        string.Empty,
-                        new[] { VisualBridgeProjectFixture.Module("visualbridge.table", invalidEntry) }));
-                    var invalidPath = Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject")));
-                    Assert.That(invalidPath.Code, Is.EqualTo("compile.projectInvalidPath"));
-                    Assert.That(invalidPath.JsonPath, Is.EqualTo("$.modules[0].entry"));
-                }
-
-                fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
-                    "tests.compiler.project",
-                    "\"Config\"",
-                    string.Empty,
-                    new[]
-                    {
-                        VisualBridgeProjectFixture.Module(
-                            "visualbridge.table",
-                            "Modules/table.vbmodule.js",
-                            null,
-                            "sha256:ABC"),
-                    }));
-                Assert.That(
-                    Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
-                    Is.EqualTo("compile.projectInvalidModuleHash"));
-
-                // .NET 的 '$' 允许末尾换行，hash 必须用 \z 才与 Source/Contracts/Schema 同构。
-                fixture.WriteRawProject(VisualBridgeProjectFixture.Project(
-                    "tests.compiler.project",
-                    "\"Config\"",
-                    string.Empty,
-                    new[]
-                    {
-                        VisualBridgeProjectFixture.Module(
-                            "visualbridge.table",
-                            "Modules/table.vbmodule.js",
-                            null,
-                            validHash + "\\n"),
-                    }));
-                Assert.That(
-                    Assert.Throws<VisualBridgeIntegrationException>(() =>
-                        VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
-                    Is.EqualTo("compile.projectInvalidModuleHash"));
             }
         }
-
         [Test]
         public void FailedGeneratePreservesLastValidOutputsAndAuthoringBytes()
         {
@@ -615,7 +541,7 @@ namespace VisualBridge.Editor.Tests
                     "tests.compiler.project",
                     "\"Config\"",
                     string.Join(",", documentTypes),
-                    new[] { VisualBridgeProjectFixture.Module("visualbridge.structured", "Modules/structured.vbmodule.js") }));
+                    new[] { VisualBridgeProjectFixture.Module("visualbridge.structured", "Generated/modules.vbmodule.js") }));
             }
 
             public void WriteRawProject(string text)

@@ -1,8 +1,8 @@
 # 宿主组合根
 
-关键词 `@visualbridge/vscode-host`、`@visualbridge/cli-host`、`@visualbridge/mcp-host`、`EditorSession`、`WebviewEpoch`、`WorkspaceTrust`、`McpToolName`
+关键词 `@visualbridge/vscode-host`、`@visualbridge/mcp-host`、`@visualbridge/mcp-host`、`EditorSession`、`WebviewEpoch`、`WorkspaceTrust`、`McpToolName`
 
-入口分别是 `Source/Hosts/VSCode/src/index.ts`、`Source/Hosts/CLI/src/index.ts` 和 `Source/Hosts/MCP/src/index.ts`。
+入口分别是 `Source/Hosts/VSCode/src/index.ts`、`Source/Hosts/MCP/src/index.ts` 和 `Source/Hosts/MCP/src/index.ts`。
 
 依赖方向是 Host 到 UI、Application、Adapters，再到 Domain、Kernel 和 Contracts。宿主只负责生命周期、权限、协议映射和组合根，不实现文档规则。
 

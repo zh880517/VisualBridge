@@ -556,7 +556,7 @@ namespace VisualBridge.Editor.Tests
                         ProjectId,
                         "\"Graphs\"",
                         "{\"id\": \"tests.root\", \"editor\": \"graph\", \"include\": [\"Graphs/**/*.vbflow\"], \"exclude\": [], \"catalogs\": [\"Catalog/Test.vbgraphcatalog\"]}",
-                        new[] { VisualBridgeProjectFixture.Module("visualbridge.graph", "Modules/graph.vbmodule.js") }),
+                        new[] { VisualBridgeProjectFixture.Module("visualbridge.graph", "Generated/modules.vbmodule.js") }),
                     Utf8WithoutBom);
             }
 

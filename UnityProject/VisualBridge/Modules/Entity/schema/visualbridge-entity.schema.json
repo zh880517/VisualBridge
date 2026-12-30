@@ -1,0 +1,72 @@
+{
+  "$defs": {
+    "component": {
+      "additionalProperties": false,
+      "properties": {
+        "componentTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "properties": {
+          "$ref": "#/$defs/propertyValues"
+        }
+      },
+      "required": [
+        "id",
+        "componentTypeId",
+        "enabled",
+        "properties"
+      ],
+      "type": "object"
+    },
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "propertyValues": {
+      "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-entity.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "components": {
+      "items": {
+        "$ref": "#/$defs/component"
+      },
+      "type": "array"
+    },
+    "documentId": {
+      "$ref": "#/$defs/identifier"
+    },
+    "entityTypeId": {
+      "$ref": "#/$defs/identifier"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "properties": {
+      "$ref": "#/$defs/propertyValues"
+    },
+    "title": {
+      "pattern": "\\S",
+      "type": "string"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "documentId",
+    "entityTypeId",
+    "title",
+    "properties",
+    "components"
+  ],
+  "title": "VisualBridge Entity Document",
+  "type": "object"
+}

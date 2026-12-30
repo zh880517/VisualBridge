@@ -126,7 +126,7 @@ flowchart TB
     Form["Source/Modules/Shared/Form\nfield semantics"]
     NodeHost["Source/Adapters\nProject Transaction"]
     VSCode["Source/Hosts/VSCode\nhuman authoring"]
-    MCP["Source/Hosts/CLI\nAI authoring"]
+    MCP["Source/Hosts/MCP\nAI authoring"]
     UnityOffline["Unity Package\nStructured / Entity / Graph / Table offline export and compile"]
     Bridge["Editor Bridge / Runtime Bridge\ndiscovery, snapshot, lease; debug channel for graph execution"]
     Future["Future Player build wiring\nremote / device connection"]

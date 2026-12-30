@@ -28,6 +28,24 @@
         "outputRoot": "Compiled/visualbridge.table",
         "extension": ".bytes"
       }
+    },
+    {
+      "id": "visualbridge.entity",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.entity.runtime.bytes",
+        "outputRoot": "Compiled/entity",
+        "extension": ".bytes"
+      }
+    },
+    {
+      "id": "visualbridge.structured",
+      "typeMetadata": [],
+      "export": {
+        "formatId": "visualbridge.structured.runtime.bytes",
+        "outputRoot": "Compiled/structured",
+        "extension": ".bytes"
+      }
     }
   ],
   "documentTypes": [

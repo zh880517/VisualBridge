@@ -97,10 +97,10 @@ if ($LASTEXITCODE -ne 0) { throw 'VSIX 安装失败' }
 
 | Bundle 文件 | Project module ID | editor |
 | --- | --- | --- |
-| `graph.vbmodule.js` | `visualbridge.graph` | `graph` |
-| `entity.vbmodule.js` | `visualbridge.entity` | `entity` |
-| `structured.vbmodule.js` | `visualbridge.structured` | `structured` |
-| `table.vbmodule.js` | `visualbridge.table` | `table` |
+| `modules.vbmodule.js` | `visualbridge.graph` | `graph` |
+| `modules.vbmodule.js` | `visualbridge.entity` | `entity` |
+| `modules.vbmodule.js` | `visualbridge.structured` | `structured` |
+| `modules.vbmodule.js` | `visualbridge.table` | `table` |
 
 复制前核对目标路径位于 `externRoot` 内，文件名与 `entry` 完全一致，且 Bundle 的 manifest ID 与 Project module ID 相同。已有项目扩展时不要覆盖最终 Bundle，改用下面的确定性 Builder 流程在空输出目录构建，再由项目流程审查替换。
 
@@ -121,7 +121,7 @@ node $builder --source-root $source --output ../Generated --no-distribute --chec
 ```json visualbridge-schema=visualbridge-project.schema.json#/$defs/module
 {
   "id": "visualbridge.graph",
-  "entry": "graph.vbmodule.js",
+  "entry": "modules.vbmodule.js",
   "typeMetadata": [],
   "export": {
     "formatId": "visualbridge.graph.runtime.bytes",
@@ -144,7 +144,7 @@ node $builder --source-root $source --output ../Generated --no-distribute --chec
   "mcpServers": {
     "visualbridge": {
       "command": "node",
-      "args": ["D:/Tools/VisualBridgeTools/Source/Hosts/CLI/dist/main.js", "mcp"],
+      "args": ["D:/Tools/VisualBridgeTools/Source/Hosts/MCP/dist/main.js", "mcp"],
       "env": {
         "VISUALBRIDGE_WORKSPACE": "D:/Game",
         "VISUALBRIDGE_PROJECT_FILE": "Config/VisualBridge.vbproject"

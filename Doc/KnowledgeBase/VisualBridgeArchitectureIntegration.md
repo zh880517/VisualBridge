@@ -55,7 +55,7 @@ VisualBridgeCore
 └─ MCP Adapter
 ```
 
-MCP 不自行重复实现文档规则。VisualBridgeCore 提供 Project、Document Adapter、Field、Reference 等宿主无关公共契约；`Source/Modules/` 的四个领域模块提供各自的 Parser、Catalog Registry、Operation、Validator、Reference Collector 和 Serializer；MCP 只负责路由与 Host 事务。统一的 `Source/Hosts/CLI` 产品入口同时提供 `visualbridge export` 与 `visualbridge mcp`。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义，分别承担 shell/CI 导出与 AI Host 的 stdio JSON-RPC 入口。
+MCP 不自行重复实现文档规则。VisualBridgeCore 提供 Project、Document Adapter、Field、Reference 等宿主无关公共契约；`Source/Modules/` 的四个领域模块提供各自的 Parser、Catalog Registry、Operation、Validator、Reference Collector 和 Serializer；MCP 只负责路由与 Host 事务。统一的 `Source/Hosts/MCP` 产品入口同时提供 `MCP export tool` 与 `visualbridge-mcp`。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义，分别承担 shell/CI 导出与 AI Host 的 stdio JSON-RPC 入口。
 
 ### MCP Server 生命周期
 
@@ -70,9 +70,9 @@ AI Host
 
 当前 MCP Server 独立加载 Authoring Project，不要求 VS Code 正在运行；对 Unity 的唯一连接面是只读的 `visualbridge_runtime` 检查工具（Runtime Bridge，本机临时目录发现）。多个 AI Agent 启动各自的 MCP Server，通过 `baseHash`、Project 锁、依赖 Hash 和原子文件事务协调。Unity 调试并发模型属于后续 Unity/Debug 阶段。
 
-当前已落地的 `Source/Hosts/CLI` 是仅面向本地 Authoring Project 的 stdio 入口。它从进程工作目录或 `VISUALBRIDGE_WORKSPACE` 环境变量确定发现根目录，只保留 Project、Catalog、Document、Apply Operations、Document Lifecycle、Reference、Refactor 和 Runtime 检查八个稳定工具；旧的 Graph、Entity、Structured、Table 专用工具不保留兼容别名。Project read/listDocuments 会保留所有合法稳定 `editor` ID，并以 `adapterAvailable` 明确当前 MCP 是否注册对应 Adapter。除 Project discover 外，所有工具都按各自 strict Schema 显式携带 `projectFile`；Catalog、Document 与 Apply Operations 还必须携带 `documentTypeId` 和 `editor`，Reference、Refactor 与 Lifecycle 则使用各自的 kind/target 或 source/target 结构。最终领域 Adapter 仍由 Project Registry 解析出的 `DocumentType.editor` 决定；未注册 ID 的语义操作返回不支持，调用方也不能借请求字段绕过文件归属或自定义扩展名规则。
+当前已落地的 `Source/Hosts/MCP` 是仅面向本地 Authoring Project 的 stdio 入口。它从进程工作目录或 `VISUALBRIDGE_WORKSPACE` 环境变量确定发现根目录，只保留 Project、Catalog、Document、Apply Operations、Document Lifecycle、Reference、Refactor 和 Runtime 检查八个稳定工具；旧的 Graph、Entity、Structured、Table 专用工具不保留兼容别名。Project read/listDocuments 会保留所有合法稳定 `editor` ID，并以 `adapterAvailable` 明确当前 MCP 是否注册对应 Adapter。除 Project discover 外，所有工具都按各自 strict Schema 显式携带 `projectFile`；Catalog、Document 与 Apply Operations 还必须携带 `documentTypeId` 和 `editor`，Reference、Refactor 与 Lifecycle 则使用各自的 kind/target 或 source/target 结构。最终领域 Adapter 仍由 Project Registry 解析出的 `DocumentType.editor` 决定；未注册 ID 的语义操作返回不支持，调用方也不能借请求字段绕过文件归属或自定义扩展名规则。
 
-Core 定义宿主无关的 `SemanticDocumentAdapter`、`DocumentCodec` 与 `CatalogAdapter` 契约，四个领域模块只组合各自既有 Parser、Catalog Registry、Validator、Operation、Reference Collector 和 Serializer。MCP Host 的 Document Adapter Registry 负责路由；没有注册项时只在 Project 能力清单中报告 `adapterAvailable: false`，不会提供 Catalog、Document、Operation、Reference、Refactor 或 Lifecycle 语义。文件系统、安全路径、锁、Hash 和持久化仍留在 Host；Table 的 CSV family 与 XLSX 保持多来源/二进制 Codec，不伪装成单文本文件。MCP 支持按来源 `baseHash` 原子执行普通 Operation，并按完整依赖清单预览和提交 Document Lifecycle 与项目级引用重构。Project Provider 可在启动时授权后提供自定义 Reference 和 Validator，但不提供写能力。CLI 与 MCP 共享业务服务和源码工作区。CLI 提供 `visualbridge export`，MCP 通过统一的 `visualbridge mcp` 子命令提供 stdio Server 和八个稳定工具，不包含编辑器内 Debug/DAP 会话；Runtime 集成仅限只读的 `visualbridge_runtime` 检查工具。具体工具、结果信封与写入流程见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。
+Core 定义宿主无关的 `SemanticDocumentAdapter`、`DocumentCodec` 与 `CatalogAdapter` 契约，四个领域模块只组合各自既有 Parser、Catalog Registry、Validator、Operation、Reference Collector 和 Serializer。MCP Host 的 Document Adapter Registry 负责路由；没有注册项时只在 Project 能力清单中报告 `adapterAvailable: false`，不会提供 Catalog、Document、Operation、Reference、Refactor 或 Lifecycle 语义。文件系统、安全路径、锁、Hash 和持久化仍留在 Host；Table 的 CSV family 与 XLSX 保持多来源/二进制 Codec，不伪装成单文本文件。MCP 支持按来源 `baseHash` 原子执行普通 Operation，并按完整依赖清单预览和提交 Document Lifecycle 与项目级引用重构。Project Provider 可在启动时授权后提供自定义 Reference 和 Validator，但不提供写能力。MCP Host 共享业务服务和源码工作区。CLI 提供 `MCP export tool`，MCP 通过统一的 `visualbridge-mcp` 子命令提供 stdio Server 和八个稳定工具，不包含编辑器内 Debug/DAP 会话；Runtime 集成仅限只读的 `visualbridge_runtime` 检查工具。具体工具、结果信封与写入流程见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。
 
 ### MCP 能力边界
 
@@ -87,7 +87,7 @@ MCP 提供少量稳定的项目级能力：
 - 预览并执行 Document 创建、复制、移动和安全删除。
 - 只读检查本机 Unity Runtime 实例（发现记录、运行时快照、Source 映射与漂移）。
 
-断点、执行控制、调用栈与变量求值经项目方裁定**不进入协议**（只观察、不做断点）；Graph 执行过程观察已按第 19 章冻结并落地。当前 `Source/Hosts/CLI` 通过 `visualbridge_runtime` 提供只读 Runtime 检查，其余执行语义归游戏侧执行引擎，不是本仓库的完成条件。
+断点、执行控制、调用栈与变量求值经项目方裁定**不进入协议**（只观察、不做断点）；Graph 执行过程观察已按第 19 章冻结并落地。当前 `Source/Hosts/MCP` 通过 `visualbridge_runtime` 提供只读 Runtime 检查，其余执行语义归游戏侧执行引擎，不是本仓库的完成条件。
 
 不为每个节点或属性操作创建大量顶层 Tool。领域差异通过 Document Operation Schema 表达。
 
@@ -155,7 +155,7 @@ VisualBridge/
 │  ├─ Project/
 │  └─ Ui/
 ├─ Source/Hosts/VSCode/
-├─ Source/Hosts/CLI/
+├─ Source/Hosts/MCP/
 ├─ Source/Modules/
 │  ├─ Sdk/
 │  └─ Modules/
@@ -308,7 +308,7 @@ Domain Reload 会使 Unity 连接和运行时身份失效。Runtime Bridge 已�
 - VS Code 和 MCP 共享 VisualBridgeCore。
 - MCP 是 AI 进行受校验语义查询与写入的正式 API；普通文本可作为只读上下文，但直接改写不属于受支持流程，Table 载体必须始终经 MCP。
 - stdio MCP Server 由 AI Host 按会话启动。
-- Project Provider 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider、CLI 和 MCP 固定使用 Node.js `26.13.1`。MCP 运行 `Source/Hosts/CLI/dist/cli.js mcp`，CLI 导出运行 `Source/Hosts/CLI/dist/cli.js export`。
+- Project Provider 固定运行 Project 声明的构建后 `.mjs` 入口，不直接执行 `.ts`；当前仓库、Provider、CLI 和 MCP 固定使用 Node.js `26.13.1`。MCP 运行 `Source/Hosts/MCP/dist/cli.js mcp`，CLI 导出运行 `Source/Hosts/MCP/dist/cli.js export`。
 - 内置 Graph、Entity、Structured 和 Table 模块与目标项目扩展都作为源码构建输入，由目标项目的 Module Builder 在构建期合成为每个 editor 的单一最终 `.vbmodule.js`。VS Code、MCP 和 CLI 只装载该最终 Bundle，运行时不编译 TypeScript，也不使用第二个同 editor Bundle 做 overlay。
 - 项目 `.ts` 不直接加载到 VS Code Extension Host。
 - 自定义 Webview TypeScript/TSX 仍需要构建为 JavaScript/CSS。
@@ -344,7 +344,7 @@ Graph V3、Graph Catalog V4、Entity/Structured/Table V1、Project File、Projec
 
 ## Runtime Config CLI 迁移状态
 
-当前工程运行时配置导出由 Node CLI 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+当前工程运行时配置导出由 MCP Host 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
 
 共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Meta/modules`，bundle 位于 `VisualBridge/Generated`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
 
@@ -358,4 +358,4 @@ MCP 工具运行时由 `Source/Hosts/MCP` 提供。领域模块工具和导出�
 
 ## MCP Host 入口更新
 
-Source/Hosts/MCP 是 VisualBridge 工具运行时。产品文档不再把独立 Node CLI 作为模块导出或 MCP 的中间入口。
+Source/Hosts/MCP 是 VisualBridge 工具运行时。产品文档不再把独立 MCP Host 作为模块导出或 MCP 的中间入口。

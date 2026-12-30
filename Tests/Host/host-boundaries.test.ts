@@ -1,7 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { McpToolRouter, mcpToolNames, type McpApplicationPorts } from "../../Source/Hosts/MCP/dist/index.js";
-import { decodeCliOpenCommand } from "../../Source/Hosts/CLI/dist/index.js";
 import { EditorSessionController, WebviewEpoch, editorRoute, isCurrentEditorRoute, isWebviewMessage } from "../../Source/Hosts/VSCode/dist/index.js";
 import { DocumentSession } from "../../Source/Domain/dist/index.js";
 import { parseContentHash, parseDocumentId, parseDocumentTypeId, parseProjectId, parseSourcePath } from "../../Source/Kernel/dist/index.js";
@@ -19,13 +18,6 @@ test("MCP router exposes the eight stable Current tools and rejects unknown name
   assert.equal(rejected.status, "error");
   if (rejected.status === "error") assert.equal(rejected.error.code, "invalidRequest");
 });
-
-test("CLI decoder keeps invalid identifiers at the host boundary", () => {
-  const result = decodeCliOpenCommand({ projectId: "project", documentId: "document", documentTypeId: "type", sourcePath: "../outside.vbgraph" });
-  assert.equal(result.ok, false);
-  if (!result.ok) assert.equal(result.error.code, "invalidCommand");
-});
-
 test("VS Code session controller gates epoch, trust and operation dispatch", async () => {
   const projectId = parseProjectId("project");
   const documentId = parseDocumentId("document");

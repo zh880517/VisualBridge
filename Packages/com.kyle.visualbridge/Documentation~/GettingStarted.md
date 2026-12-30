@@ -22,7 +22,7 @@ Catalog 由项目的 Authoring 工具或其它受信任流程提供。Unity Pack
 
 ## 4. 安装 VSIX 与选择工具链
 
-VSIX 不写入目标 Unity 工程。工具链默认从 `https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json` 读取 GitHub Release 清单，选择并校验 `kind` 为 `vsix` 的资产后安装到用户级 VS Code 环境。CLI/MCP 仍由 Node.js 26.13.1 运行。
+VSIX 不写入目标 Unity 工程。工具链默认从 `https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json` 读取 GitHub Release 清单，选择并校验 `kind` 为 `vsix` 的资产后安装到用户级 VS Code 环境。MCP Host 仍由 Node.js 26.13.1 运行。
 
 在 SDK 区域选择 SDK 版本并导入。在模块区域选择内置或项目模块，校验 API 版本和 SHA-256 后导入。模块导入会更新 `externRoot` 与 `modules[].entry`，目标工程无需保存 VSIX。修改两个根目录后，工具会移动目录并刷新 Project File 与 Unity Integration Profile 中的引用。
 

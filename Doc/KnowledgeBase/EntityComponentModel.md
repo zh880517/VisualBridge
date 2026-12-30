@@ -43,7 +43,7 @@ VisualBridge 插件按少量稳定的编辑器大类注册能力。当前已落�
   "typeMetadata": [],
   "documentRoots": ["Config"],
   "modules": [
-    { "id": "visualbridge.entity", "entry": "Modules/entity.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.entity.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } }
+    { "id": "visualbridge.entity", "entry": "Generated/modules.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.entity.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } }
   ],
   "documentTypes": [
     {
