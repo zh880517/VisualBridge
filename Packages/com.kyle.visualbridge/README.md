@@ -11,11 +11,11 @@
 | 程序集 | 平台 | 职责 |
 | --- | --- | --- |
 | `VisualBridge.Runtime` | 全平台、noEngineReferences | Metadata Attribute、Runtime Bridge、编译产物只读加载和 Graph 执行采集门面。 |
-| `VisualBridge.Editor` | Editor only | Integration Profile、外置 Catalog 校验、Structured / Entity / Table / Graph Compiler、Editor Bridge、Runtime Bridge Play 模式宿主和 batch 入口。 |
+| `VisualBridge.Editor` | Editor only | Integration Profile、外置 Catalog 校验、Structured / Entity / Table / Graph Compiler、Editor Bridge、Runtime Bridge Play 模式宿主和 Unity CLI 脚本入口。 |
 | `VisualBridge.Debug` | 全平台、noEngineReferences | 调试契约、编码和查询模型。 |
 | `VisualBridge.Debug.Bridge` | 全平台 | Runtime Bridge 与调试通道的连接实现。 |
 
-EditMode 测试统一放在开发宿主的 [`UnityProject/Assets/VisualBridgePackageTests`](../../UnityProject/Assets/VisualBridgePackageTests) 中，不进入 UPM 包。
+EditMode 测试统一放在开发宿主的 [`UnityProject/Assets/VisualBridgePackageTests`](../../UnityProject/Assets/VisualBridgePackageTests) 中，不进入 UPM 包。自动化通过 Unity CLI Pipeline 命令运行，临时检查脚本写入系统临时目录，不进入 Unity `Assets`。
 
 ## Authoring Project 与 Catalog
 

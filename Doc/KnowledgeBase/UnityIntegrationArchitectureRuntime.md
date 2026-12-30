@@ -43,7 +43,7 @@ Unity V1 编译独立读取 Integration Profile、Unity 工程内的 Authoring P
 
 ## 17. Runtime 实例发现（冻结设计，VB-UX-08，2026-08-31）
 
-本节由 spike 实测冻结，是阶段 B 各任务（含已关闭的 VB-UX-09）实现 Runtime 通道的发现层契约；实测证据为本机 Windows 10 + Unity 6000.7.1f1 batchmode 驱动。
+本节由 spike 实测冻结，是阶段 B 各任务（含已关闭的 VB-UX-09）实现 Runtime 通道的发现层契约；当前 Editor 验证由 Unity CLI 驱动 Unity 6000.7.1f1。
 
 ### 17.1 注册记录
 
@@ -58,7 +58,7 @@ Unity V1 编译独立读取 Integration Profile、Unity 工程内的 Authoring P
 - **关键否定事实**：mid-play domain reload（如 play 中脚本重编译）**不会**重跑 `RuntimeInitializeOnLoadMethod`——监听与心跳线程随 `ThreadAbortException` 全灭，记录泄漏且 pid 仍活。冻结对策：实现（VB-UX-09，已完成）由编辑器侧 `[InitializeOnLoad]` 兜底——reload 后检测「记录存在但监听已死」并标记失效或重新拉起；V1 允许的最坏行为是记录短暂泄漏、由心跳超时判定陈旧。
 - **禁 Domain Reload 场景**：statics 跨 Play 周期存活且 `RuntimeInitializeOnLoadMethod` 仍每次执行（实测 Run B）——实现必须带 static 守卫防双重初始化，且每次 init 重置生命周期标志（否则心跳/accept 线程立即退出、记录泄漏——实测直接复现）。
 - **generation 必须持久在磁盘记录中**，不能只存 static（mid-play reload 清空 statics；跨会话恢复靠磁盘，同 Editor Bridge 的 server generation 模式）。
-- **Player 实例**：进程启动约 1 秒内注册；干净退出（`Application.quitting`）回收并删记录；强杀由 pid 死 + 心跳冻结双信号检测（实测 `taskkill /F` 后 mtime 冻结于死亡时刻）。Windows x64 Player 构建实测 97.5 MB / 36.7 秒（空场景），注册、TCP 监听、心跳与定时退出在 `-batchmode -nographics` 下全部正常。
+- **Player 实例**：进程启动约 1 秒内注册；干净退出（`Application.quitting`）回收并删记录；强杀由 pid 死 + 心跳冻结双信号检测（实测 `taskkill /F` 后 mtime 冻结于死亡时刻）。Windows x64 Player 构建实测 97.5 MB / 36.7 秒（空场景），注册、TCP 监听、心跳与定时退出行为由 Player 运行时验证。
 - **多实例**：Play 与 Player 实例并发注册实测并存（instanceId/kind/端口互不冲突，心跳独立），VS Code 侧枚举后由调用方显式指定 `instanceId`（不设全局「当前实例」、不弹选择 UI），沿用 Editor Bridge 的「无全局当前实例」原则。
 
 ### 17.3 威胁模型（本机信任边界）

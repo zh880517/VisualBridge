@@ -8,4 +8,4 @@ Runtime 层只包含 noEngineReferences 的 metadata、协议数据袋、编译�
 
 产物是 UPM package archive、Editor Bridge discovery record、Runtime Bridge artifact 和四域编译输出。测试留在 `UnityProject/Assets/VisualBridgePackageTests`，不进入 UPM 包。
 
-验证顺序是 `dotnet build .\\UnityProject\\Assembly-CSharp.csproj`、`dotnet build .\\UnityProject\\VisualBridge.Editor.csproj`、Unity batchmode Compile/Check、EditMode、`npm run test:bridge-e2e` 和 `npm run test:runtime-e2e`。本机缺少指定 Unity Editor 时必须记录受限验证范围。
+验证顺序是 `dotnet build .\\UnityProject\\Assembly-CSharp.csproj`、`dotnet build .\\UnityProject\\VisualBridge.Editor.csproj`、`npm run test:unity:cli`、`npm run test:bridge-e2e` 和 `npm run test:runtime-e2e`。本机缺少 Unity CLI 或指定 Unity Editor 时必须记录受限验证范围。

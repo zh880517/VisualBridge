@@ -15,7 +15,7 @@ VisualBridge 是一个基于 VS Code 的游戏语义内容创作平台。当前�
 - 通过 Project 锁、SHA-256 前置条件、阶段化写入、journal 和条件回滚保护 VS Code 与 MCP 的并发修改。
 - 通过八个稳定的 stdio MCP 工具读取、校验和修改同一套 Authoring 数据；其中 `visualbridge_runtime` 是只读的 Runtime 检查入口（实例枚举、快照与文档 Source 漂移）。
 - 在 Unity `6000.7.1f1` 中按 `ProjectSettings/VisualBridgeIntegration.json` 登记项目提供的 Catalog 与普通 C# 类型绑定；Unity 只读取和校验 Catalog，不再生成 Catalog。首期 Profile V1 只关联 Unity Project 内的一个 Authoring Project。
-- 将 Structured、Entity、Table（CSV family）与 Graph 四类文档离线编译到 `Library/VisualBridge/Compiled`：四域均提供 Generate/Check 编译菜单与 `VisualBridge*CompilerBatch.Generate/.Check` batchmode 入口（退出码 `0`/`1`/`2`），失败不破坏上次有效产物；Table 为纯消费方，`.vbtablecatalog` 由项目侧提供，XLSX 载体编译不在 V1 范围。
+- 将 Structured、Entity、Table（CSV family）与 Graph 四类文档离线编译到 `Library/VisualBridge/Compiled`：四域均提供 Generate/Check 编译菜单，Unity CLI 门禁通过系统临时 C# 脚本调用同一 Compiler 服务，失败不破坏上次有效产物；Table 为纯消费方，`.vbtablecatalog` 由项目侧提供，XLSX 载体编译不在 V1 范围。
 - Unity Editor 可以通过 Editor Bridge（**Tools / VisualBridge / Editor Bridge / Open in VS Code…**）请求 VS Code 打开或定位 Authoring Document。Bridge 使用统一 6 字节帧协议。进入 Play 模式后，Runtime Bridge（**Tools / VisualBridge / Runtime Bridge / Start in Play Mode**、**Status**）提供本机实例发现、编译产物快照、产物变更事件、单控制者租约与 Source 映射（漂移由 VS Code / MCP 侧对照工作区字节计算）。Graph 执行观察经统一调试通道提供。VS Code 侧配套 `visualbridge-runtime` DAP 只检查会话与 Graph 编辑器「执行调试」页面（实例选择、实时高亮与时间轴回放）；执行事件需由游戏侧引擎经采集门面主动上报，VisualBridge 不实现执行器，接入方式见 [Unity Graph 执行过程调试接入指南](Doc/KnowledgeBase/UnityGraphExecutionDebug.md)。
 
 ## 快速开始
@@ -100,33 +100,19 @@ git diff --check
 Unity 开发宿主固定为 `UnityProject/ProjectSettings/ProjectVersion.txt` 记录的 `6000.7.1f1`。以下 PowerShell 命令从该文件读取版本并解析默认 Editor 路径，分别执行刷新/编译、Structured/Entity/Table/Graph Compile Generate/Check 与 EditMode tests；日志和结果写入临时目录，不进入产品 diff：
 
 ```powershell
-$unityProject = (Resolve-Path .\UnityProject).Path
-$unityVersionMatch = Get-Content (Join-Path $unityProject 'ProjectSettings/ProjectVersion.txt') |
-  Select-String '^m_EditorVersion:\s*(\S+)' | Select-Object -First 1
-if ($null -eq $unityVersionMatch) { throw 'ProjectVersion.txt does not declare m_EditorVersion.' }
-$unityVersion = $unityVersionMatch.Matches.Groups[1].Value
-$unityEditor = if ($env:VISUALBRIDGE_UNITY_EDITOR) {
-  $env:VISUALBRIDGE_UNITY_EDITOR
+$unityCli = if ($env:VISUALBRIDGE_UNITY_CLI) {
+  $env:VISUALBRIDGE_UNITY_CLI
 } else {
-  "C:\Program Files\Unity $unityVersion\Editor\Unity.exe"
+  Join-Path $env:LOCALAPPDATA 'Unity\bin\unity.exe'
 }
-if (!(Test-Path -LiteralPath $unityEditor)) { throw "Unity Editor not found at $unityEditor" }
+if (!(Test-Path -LiteralPath $unityCli)) { throw "Unity CLI not found at $unityCli" }
 
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -logFile "$env:TEMP\visualbridge-refresh.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-compile-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Check -logFile "$env:TEMP\visualbridge-compile-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-entity-compile-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Check -logFile "$env:TEMP\visualbridge-entity-compile-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-table-compile-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCompilerBatch.Check -logFile "$env:TEMP\visualbridge-table-compile-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-graph-compile-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Check -logFile "$env:TEMP\visualbridge-graph-compile-check.log"
-& $unityEditor -batchmode -nographics -runTests -testPlatform EditMode -projectPath $unityProject -testResults "$env:TEMP\visualbridge-editmode.xml" -logFile "$env:TEMP\visualbridge-editmode.log"
+npm run test:unity:cli
 ```
 
-Catalog 与 Compiler batch 统一返回 `0` 表示成功、`1` 表示执行失败、`2` 表示 Check 发现 drift。退出码之外还必须检查日志与 EditMode XML。Unity 生成的 `.csproj` 可再用 `dotnet build` 做快速编译检查，但不能替代 batchmode import 或 EditMode tests。
+`test:unity:cli` 通过 `unity open` 打开普通 Unity Editor，再用 `unity command test run` 运行 EditMode 测试，并用 `unity command script run` 在系统临时目录编译和执行四域 Compiler 检查脚本。临时脚本不写入 Unity `Assets`，整个仓库测试编排不再直接启动 `Unity.exe`、传递 `-batchmode` 或使用 `-executeMethod`。Unity 生成的 `.csproj` 可再用 `dotnet build` 做快速编译检查。
 
-Editor Bridge 的端到端验证在真实 Unity Editor（非 batchmode）与隔离 VS Code Extension Host 之间执行 open/reveal 往返；Runtime Bridge 的端到端验证在 batchmode Play 模式与隔离 Extension Host 之间执行发现/快照/事件往返：
+Editor Bridge 和 Runtime Bridge 的端到端验证都由 Unity CLI 控制真实 Unity Editor，并与隔离 VS Code Extension Host 执行 open/reveal、发现/快照/事件往返：
 
 ```powershell
 npm run test:bridge-e2e
@@ -134,4 +120,4 @@ npm run test:bridge-e2e
 npm run test:runtime-e2e
 ```
 
-两条命令各自同时启动两个进程（Unity 编辑器需已安装在本机，可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖路径），完成后双方各自退出并校验结果。完整边界见 [Unity Editor 接入架构](Doc/KnowledgeBase/UnityIntegrationArchitecture.md)、[Unity Editor 接入任务清单（已归档）](Doc/KnowledgeBase/Archive/UnityIntegrationRoadmap.md) 与 [Release Quality](Doc/KnowledgeBase/ReleaseQuality.md)。
+两条命令各自同时启动两个进程（Unity CLI 和隔离 VS Code Extension Host），完成后校验结果。可用 `VISUALBRIDGE_UNITY_CLI` 指定 CLI 路径。完整边界见 [Unity Editor 接入架构](Doc/KnowledgeBase/UnityIntegrationArchitecture.md)、[Unity Editor 接入任务清单（已归档）](Doc/KnowledgeBase/Archive/UnityIntegrationRoadmap.md) 与 [Release Quality](Doc/KnowledgeBase/ReleaseQuality.md)。

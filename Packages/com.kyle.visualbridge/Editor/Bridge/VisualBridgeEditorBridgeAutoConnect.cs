@@ -64,7 +64,7 @@ namespace VisualBridge.Editor
     /// 编辑器模式的重连交换机（E5）：每次 Domain Reload 后检查 SessionState，
     /// 有活跃会话且发现记录新鲜时立刻重连，<c>hello</c> 带 <c>resumeSessionId</c>；
     /// 没有窗口可连时按 1 s / 2 s / 4 s 退避 3 次，然后放弃并清空持久化会话。
-    /// 只在交互式 Editor 会话里运行（batchmode 的自动化编排自己决定连接时机），
+    /// 只在交互式 Editor 会话里运行（CLI 自动化编排自己决定连接时机），
     /// 需要时可用 <c>VISUALBRIDGE_BRIDGE_AUTOCONNECT=1</c> 强制打开。
     /// </summary>
     [InitializeOnLoad]

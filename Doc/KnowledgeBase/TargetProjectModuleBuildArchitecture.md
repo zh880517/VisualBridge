@@ -236,7 +236,7 @@ Unity UPM 包继续只包含 Unity C# Runtime、Editor、协议生成载荷和 U
 目标项目可以通过以下方式触发 Module Builder：
 
 - Unity Editor 菜单或 Project Settings 调用外部 Node Builder。
-- Unity batchmode 在 CI 中调用 Builder。
+- Unity CLI 在 CI 中控制 Editor 并调用 Builder。
 - 目标项目自己的 Node 构建任务先生成 Bundle，再运行 Unity Compile 或导出任务。
 
 Unity Editor 可以负责检查 Builder 是否成功、最终 Bundle Hash、模块 API 版本、Catalog 输入和导出目录。Unity Compiler 与 Runtime 只消费最终 Bundle 通过 CLI/NodeHost 产生的受校验产物，不直接读取 TypeScript 源码。

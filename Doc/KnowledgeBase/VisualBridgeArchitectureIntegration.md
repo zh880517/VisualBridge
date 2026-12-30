@@ -12,7 +12,7 @@
 - Package metadata marker 以 Attribute 显式登记普通 C# `class` / `struct`、Catalog/Config/Field stable ID、alias、默认值和 editor hint；
 - Editor Compiler 校验 Structured Catalog V1，不执行配置类型构造函数或业务初始化；
 - Editor Compiler 严格读取 Project、Catalog 与 Document，按 `documentRoots`/`include`/`exclude` 和 Document Type ID 唯一路由，在 `Library/VisualBridge/Compiled` 生成可重建 artifact、source mapping 与 managed manifest；
-- 菜单、Unity batchmode Generate/Check 与 EditMode tests 复用同一 Export/Compile 服务，VS Code 和 Bridge 均不是前置。
+- 菜单、Unity CLI 临时脚本 Generate/Check 与 EditMode tests 复用同一 Export/Compile 服务，VS Code 和 Bridge 均不是前置。
 
 Graph Catalog V4、Entity Catalog V1 和 Table Catalog V1 的项目侧 Catalog，以及 Structured / Entity / Table / Graph 四域的离线 Compile 均已落地。Catalog 记录稳定 `catalogId`/显示根 `title`、Graph/Node Type 的显式全局无歧义 ID、节点 Catalog 归属、Graph 用途、`supportedCatalogIds`、`portConnectionRules`、允许节点 selector、实例数量约束、初始节点以及 typed subgraph 目标类型；C# 全名只作为 `source` 追踪信息，不能充当持久身份。Unity Compiler 只校验项目提供的 Catalog，不引入 `ScriptableObject` 包装层；Unity 编译阶段仍只支持 CSV family（XLSX 载体编译不在 V1 范围）。
 
@@ -203,7 +203,7 @@ VisualBridge/
 
 阶段目标是证明“文本源文件 -> VisualBridgeCore -> 校验与确定性修改”。
 
-Project、Graph Core、Entity Core、Structured Core、Table Core、共享 Form Field、Reference System、Project Refactoring、Document Index 和 stdio MCP 垂直切片现已落地。四类文档分别由 `Tools/TestSupport/fixtures` 固定样例及 Node 自动化测试持续验证；随后新增的 Unity Structured offline slice 由独立 Profile/Package/Catalog 校验/Compiler 与 Unity EditMode/batchmode 门槛验证。Runtime、Debug、DAP、Player 和其他三个领域的 Unity 实现仍不在当前能力内。
+Project、Graph Core、Entity Core、Structured Core、Table Core、共享 Form Field、Reference System、Project Refactoring、Document Index 和 stdio MCP 垂直切片现已落地。四类文档分别由 `Tools/TestSupport/fixtures` 固定样例及 Node 自动化测试持续验证；随后新增的 Unity Structured offline slice 由独立 Profile/Package/Catalog 校验/Compiler 与 Unity CLI EditMode 门槛验证。Runtime、Debug、DAP、Player 和其他三个领域的 Unity 实现仍不在当前能力内。
 
 ### 阶段二：VS Code 编辑闭环
 

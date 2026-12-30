@@ -10,7 +10,7 @@
 - [VS Code Extension README](../../Source/Hosts/VSCode/README.md)：生产 Command ID、4 个 Custom Editor viewType、4 个 View ID、安装和 Host 自动化。
 - [Unity 接入手册](UnityIntegrationManual.md)：环境与兼容矩阵、Integration Profile 配置、三领域 外置 metadata 与 CLI Export Facet、四领域 Compile、Runtime Bridge、日志、冲突恢复和 Editor Bridge 使用。
 - [外部工程目录布局](ExternalProjectLayout.md)：工具源码/产物与项目配置分离、`externRoot` 配置和 CLI 的 Node.js 运行边界。
-- [Unity Package README](../../Packages/com.kyle.visualbridge/README.md)：`com.kyle.visualbridge` 的程序集边界、metadata 标注、外置 metadata 与 CLI Export Facet 与四领域 Compile、Editor Bridge 与 Runtime Bridge、菜单/batch 入口和边界说明。
+- [Unity Package README](../../Packages/com.kyle.visualbridge/README.md)：`com.kyle.visualbridge` 的程序集边界、metadata 标注、外置 metadata 与 CLI Export Facet 与四领域 Compile、Editor Bridge 与 Runtime Bridge、菜单/Unity CLI 入口和边界说明。
 - [ActionEditor 外部接入与本地联调方案](ActionEditorExternalIntegration.md)：Unity Package、TypeScript Core、VS Code 扩展、MCP、协议生成物的所有权边界，以及外部链接、本地联调和 Unity 导入边界。
 - [Unity Authoring Project](../../UnityProject/VisualBridgeAuthoring/README.md)：四类 Authoring 文档、四类 Catalog 和可选 Provider 的维护样例。
 

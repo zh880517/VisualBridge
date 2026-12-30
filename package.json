@@ -44,7 +44,7 @@
   "scripts": {
     "build": "npm run build:all",
     "check": "npm run check:dependencies && npm run check:protocol && npm run build:all && npm run check:all && npm run check:large-corpus && npm run check:docs && npm run check:sdk",
-    "test": "npm run test:all && node Tests/Host/VSCode/runHost.mjs && npm run test:bridge-e2e && npm run test:runtime-e2e",
+    "test": "npm run test:all && npm run test:unity:cli && node Tests/Host/VSCode/runHost.mjs && npm run test:bridge-e2e && npm run test:runtime-e2e",
     "test:node": "npm run test:all",
     "test:coverage": "npm run build:all && node Tools/Coverage/run-coverage.mjs",
     "check:dependencies": "node Tools/DependencyPolicy/check-dependencies.mjs",
@@ -70,6 +70,9 @@
     "package:vscode": "npm run build:release",
     "test:bridge-e2e": "npm run build --workspace @visualbridge/vscode-host && node Tests/Host/VSCode/runBridgeE2E.mjs",
     "test:runtime-e2e": "npm run build --workspace @visualbridge/vscode-host && node Tests/Host/VSCode/runRuntimeE2E.mjs",
+    "test:unity:cli": "node Tools/Unity/run-unity-tests.mjs",
+    "generate:unity:cli": "node Tools/Unity/run-compilers.mjs --mode generate",
+    "check:unity:cli": "node Tools/Unity/run-compilers.mjs --mode check",
     "release:manifest": "node Tools/Release/generate-manifest.mjs",
     "test:module-packaging": "npm run test --workspace @visualbridge/module-packaging",
     "check:architecture": "node Tools/Architecture/check-dependencies.mjs && node Tools/Architecture/check-layout.mjs",

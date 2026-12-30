@@ -12,10 +12,10 @@ using VisualBridge.Runtime;
 namespace VisualBridge.Editor
 {
     /// <summary>
-    /// Runtime Bridge Play 模式 E2E 的 batch 入口（供 -executeMethod）。
+    /// Runtime Bridge Play 模式 E2E 的 Editor 编排入口。
     /// 通过 SessionState 跨进入 Play 触发的 domain reload 保存编排状态：
     /// 进入 Play → host 启动 server → 内联简客户端连接自身完成
-    /// hello/welcome/getSnapshot 往返 → 写结构化结果文件后退出。
+    /// hello/welcome/getSnapshot 往返 → 写结构化结果文件。兼容入口随后退出，CLI 入口保持 Editor 由外部管理。
     /// 事件链路（artifactsChanged）由 EditMode 测试覆盖：编译产物在
     /// Play 会话中不变，E2E 内改产物目录不可行。托管模式（RunHostedPlayMode）
     /// 另挂一个 Play 模式执行模拟器：持续上报编译图的节点/边执行事件，
@@ -43,6 +43,8 @@ namespace VisualBridge.Editor
         private const string HostedControlConsumedKey = "VisualBridge.RuntimeBridgeHostedE2E.ControlConsumed";
         private const string HostedDeadlineKey = "VisualBridge.RuntimeBridgeHostedE2E.DeadlineTicks";
         private const string HostedStoppingKey = "VisualBridge.RuntimeBridgeHostedE2E.Stopping";
+        private const string HostedCliModeKey = "VisualBridge.RuntimeBridgeHostedE2E.CliMode";
+        private const string HostedResultPathKey = "VisualBridge.RuntimeBridgeHostedE2E.ResultPath";
 
         // Play 模式执行模拟器（VB-UX-16 E2E）：从编译产物取真实图身份与节点 ID，
         // 周期上报节点/边事件直到退出信号；实例保持存活供切换订阅测试。
@@ -68,10 +70,10 @@ namespace VisualBridge.Editor
             }
         }
 
-        [MenuItem("Tools/VisualBridge/Runtime Bridge/Run Play Mode E2E (batch)")]
+        [MenuItem("Tools/VisualBridge/Runtime Bridge/Run Play Mode E2E (legacy)")]
         private static void RunFromMenu()
         {
-            UnityEngine.Debug.LogWarning("[runtime-bridge] RunPlayModeE2E 是 batchmode -executeMethod 入口，会在完成后退出 Unity Editor。请通过自动化编排调用。");
+            UnityEngine.Debug.LogWarning("[runtime-bridge] 该菜单仅保留兼容入口。自动化请使用 Unity CLI 的 test:runtime-e2e 编排。");
         }
 
         /// <summary>
@@ -103,16 +105,36 @@ namespace VisualBridge.Editor
         /// </summary>
         public static void RunHostedPlayMode()
         {
+            if (!StartHostedPlayMode(false))
+            {
+                EditorApplication.Exit(FailureExitCode);
+            }
+        }
+
+        /// <summary>
+        /// Unity CLI 的临时脚本入口。它只启动托管 Play 会话并立即返回，
+        /// 后续由 Editor update 处理退出信号，Editor 生命周期交给 Unity CLI。
+        /// </summary>
+        public static int StartHostedPlayModeForCli()
+        {
+            return StartHostedPlayMode(true) ? SuccessExitCode : FailureExitCode;
+        }
+
+        private static bool StartHostedPlayMode(bool cliMode)
+        {
             var quitPath = Environment.GetEnvironmentVariable("VISUALBRIDGE_RUNTIME_E2E_QUIT");
             if (string.IsNullOrEmpty(quitPath))
             {
                 UnityEngine.Debug.LogError("[runtime-bridge] VISUALBRIDGE_RUNTIME_E2E_QUIT is required for the hosted runtime bridge E2E run.");
-                EditorApplication.Exit(FailureExitCode);
-                return;
+                return false;
             }
 
             SessionState.SetBool(HostedActiveKey, true);
+            SessionState.SetBool(HostedCliModeKey, cliMode);
             SessionState.SetString(HostedQuitPathKey, quitPath);
+            SessionState.SetString(
+                HostedResultPathKey,
+                Environment.GetEnvironmentVariable("VISUALBRIDGE_RUNTIME_E2E_RESULT") ?? string.Empty);
             var controlPath = Environment.GetEnvironmentVariable("VISUALBRIDGE_RUNTIME_E2E_CONTROL");
             if (!string.IsNullOrEmpty(controlPath))
             {
@@ -124,6 +146,7 @@ namespace VisualBridge.Editor
             ConfigurePortRangeFromEnvironment();
             EditorApplication.update += HostedStep;
             EditorApplication.isPlaying = true;
+            return true;
         }
 
         /// <summary>
@@ -166,7 +189,7 @@ namespace VisualBridge.Editor
                 EditorApplication.update -= HostedStep;
                 VisualBridgeRuntimeBridgeHost.StopServer("hosted e2e timed out");
                 UnityEngine.Debug.LogError("[runtime-bridge] hosted play mode E2E timed out.");
-                EditorApplication.Exit(FailureExitCode);
+                FinishHosted(FailureExitCode, "hosted=timeout");
                 return;
             }
 
@@ -192,7 +215,7 @@ namespace VisualBridge.Editor
                 EditorApplication.update -= HostedStep;
                 VisualBridgeRuntimeBridgeHost.StopServer("hosted e2e finished");
                 UnityEngine.Debug.Log("[runtime-bridge] hosted play mode E2E finished.");
-                EditorApplication.Exit(SuccessExitCode);
+                FinishHosted(SuccessExitCode, "hosted=ok");
                 return;
             }
 
@@ -204,8 +227,30 @@ namespace VisualBridge.Editor
             }
         }
 
+        private static void FinishHosted(int exitCode, string result)
+        {
+            var resultPath = SessionState.GetString(HostedResultPathKey, string.Empty);
+            if (!string.IsNullOrEmpty(resultPath))
+            {
+                try
+                {
+                    File.WriteAllText(resultPath, result + "\n");
+                }
+                catch (Exception exception)
+                {
+                    UnityEngine.Debug.LogError("[runtime-bridge] failed to write hosted CLI result: " + exception.Message);
+                    exitCode = FailureExitCode;
+                }
+            }
+
+            if (!SessionState.GetBool(HostedCliModeKey, false))
+            {
+                EditorApplication.Exit(exitCode);
+            }
+        }
+
         /// <summary>
-        /// 托管 E2E 的控制文件（仅 batchmode 托管运行使用）：测试进程追加一行命令，本进程执行后把结果
+        /// 托管 E2E 的控制文件（仅 CLI 托管运行使用）：测试进程追加一行命令，本进程执行后把结果
         /// 追加到 <c>&lt;control&gt;.result</c>。目前只有 <c>create &lt;instanceId&gt;</c>：
         /// E10 需要"临时连接关闭之后让探针**新建**一个实例"，用来断言会话仍可写（Detach 时 Create 会被挡）。
         /// 用文件而不是新协议：E2E 编排进程与 Unity 之间没有其它命令通道，且此入口不进入生产路径。

@@ -12,7 +12,7 @@ Editor Bridge 不是 Structured offline slice 的前置，也不能成为 Export
 | --- | --- |
 | 独立进程传输矩阵（Node ↔ C#） | named pipe connect 0–3ms、往返 6–7ms；loopback TCP connect 9–15ms、往返 9–15ms；无效 token 与非 JSON 均被拒绝；不存在的管道超时（慢失败），死端口立即拒绝（快速失败） |
 | 服务器重启与崩溃 | 正常重启替换记录（新管道名/token/pid/generation）并支持重连；崩溃后记录残留，由心跳陈旧性（实测 10.7s 拒绝）兜底 |
-| 真实 Unity 编辑器进程（batchmode） | pipe connect 1ms、往返 2ms；TCP 4ms/5ms；无效 token 被拒。C# `NamedPipeClientStream` 需要裸管道名（剥除 `\\.\pipe\` 前缀），JSON 转义必须严格——正式实现必须用生成契约解析记录 |
+| 真实 Unity 编辑器进程（Unity CLI 控制） | pipe connect 1ms、往返 2ms；TCP 4ms/5ms；无效 token 被拒。C# `NamedPipeClientStream` 需要裸管道名（剥除 `\\.\pipe\` 前缀），JSON 转义必须严格——正式实现必须用生成契约解析记录 |
 | Domain Reload（真实编辑器） | reload 时服务器观察到断开、静态连接状态清零、reload 后立即重连成功——Unity 侧连接不能跨 Domain Reload 存活 |
 | 隔离 VS Code 1.105.1 扩展宿主 | 扩展宿主内 named pipe 服务器接受外部本机进程的 `open` 交换并正确响应 |
 | 多窗口 discovery | 陈旧心跳与死 pid 记录被过滤，候选按 `windowId` 显式选择后正确路由 |
@@ -40,7 +40,7 @@ Runtime、Debug 和 Player 仍需各自独立架构、身份模型、权限与�
 
 ### 12.4 实施与验证（2026-08-31）
 
-- **Unity 侧**：`Packages/com.kyle.visualbridge/Editor/Bridge/` 提供严格校验器、discovery 枚举器、同步请求/响应客户端与服务门面；`Tools/VisualBridge/Editor Bridge/Open in VS Code…` 菜单提供显式窗口选择的最小 UI；`VisualBridge.Editor.VisualBridgeBridgeBatch.RunE2E` 供真实编辑器 E2E 使用。
+- **Unity 侧**：`Packages/com.kyle.visualbridge/Editor/Bridge/` 提供严格校验器、discovery 枚举器、同步请求/响应客户端与服务门面；`Tools/VisualBridge/Editor Bridge/Open in VS Code…` 菜单提供显式窗口选择的最小 UI；Unity CLI 临时脚本调用 `VisualBridge.Editor.VisualBridgeBridgeBatch.RunE2EForCli` 完成真实 Editor E2E。
 - **VS Code 侧**：扩展激活并完成项目/文档索引后启动 `EditorBridgeServer`（named pipe + loopback TCP 双端点、per-window discovery 记录与心跳、token 握手）；open 经 Project Registry 唯一解析，reveal 经文档索引唯一解析后复用 `revealReference` 命令；多候选一律显式拒绝（`bridge.documentAmbiguous`），不做最近连接猜测。
 - **验证**：24 例三方 parity fixture（AJV / Unity strict validator / 扩展宿主解析）一致；Unity EditMode 覆盖握手、generation、能力、非法 JSON、断开、discovery 过滤与多窗口显式选择；扩展宿主集成测试覆盖无效 token、非 JSON、非 hello 首消息、unresolved/ambiguous open 与 reveal 全链路；真实 Unity Editor 6000.7.1f1 与隔离 VS Code 1.105.1 Extension Host 完成 open/reveal E2E（`npm run test:bridge-e2e`）；Bridge 关闭时 Compiler Check 与四域 Compile Generate/Check 独立通过。
 
@@ -53,22 +53,22 @@ Catalog 由项目外部流程提供。Integration Profile 的 `catalogExports[]`
 公开注册点没有现实第三方消费者，且各域输入和校验语义仍然不同。保持固定 Compiler 入口可以避免为外部 API 冻结内部生命周期。若未来出现第三方扩展需求，应先完成独立设计、契约版本和跨域验证，再新增公开 API。
 ## 14. 命令与验证层级
 
-Node CLI 负责模块 Export Facet 的配置导出，Unity batchmode 负责四域 Compile。两条命令使用相同的 Project、Catalog 和 Authoring 输入，但不共享输出目录。菜单和 batch wrapper 只调用对应的 Compiler 服务，不建立第二套业务规则：
+Node CLI 负责模块 Export Facet 的配置导出，Unity CLI 负责控制 Editor 并通过临时脚本调用四域 Compile。两条命令使用相同的 Project、Catalog 和 Authoring 输入，但不共享输出目录。菜单和 CLI 脚本只调用对应的 Compiler 服务，不建立第二套业务规则：
 
 - `npm run generate:protocol` / `npm run check:protocol`：生成或检查四个 Protocol 产物；
-- Unity Compiler batch 入口：`VisualBridge.Editor.VisualBridgeStructuredCompilerBatch`、`VisualBridge.Editor.VisualBridgeEntityCompilerBatch`、`VisualBridge.Editor.VisualBridgeTableCompilerBatch` 和 `VisualBridge.Editor.VisualBridgeGraphCompilerBatch`，各自提供 `Generate` 与 `Check`。Compiler `Check` 以 `0` 表示无 drift、`1` 表示执行失败、`2` 表示发现 drift；
+- Unity CLI 门禁：`Tools/Unity/run-compilers.mjs` 在系统临时目录生成脚本，调用四个 Compiler 的 `Generate` 或 `Check`。Compiler `Check` 发现 drift 时由 Node 门禁失败；
 
-- Unity Test Framework `-runTests -testPlatform EditMode`：运行 Package Editor tests。
+- Unity CLI Pipeline `unity command test run --mode editor`：运行 Package Editor tests。
 
-所有 Unity 调用都必须显式提供 `-projectPath`、独立 `-logFile`，测试还需 `-testResults`；仅检查进程退出码不够，还要审计日志与 XML。根 README 给出从 `ProjectVersion.txt` 解析当前 Unity `6000.7.1f1` 的可直接运行 PowerShell 命令。
+所有自动化 Unity 调用都必须显式指定工程路径并使用结构化 JSON 结果；仅检查进程退出码不够，还要审计 CLI 响应和 Editor Console。根 README 给出 Unity CLI 驱动的可直接运行命令。
 
 验证分为五层：
 
 1. **Source/Contracts/Node gate**：生成漂移、Schema/manifest、现有 Parser/Registry、共享 Field parity 和文档检查。
 2. **dotnet 快速编译**：对 Unity 生成的 C# project 执行 `dotnet build`，用于快速发现类型和程序集错误；它不等价于 Unity 导入成功。
-3. **Unity batchmode refresh/import**：使用固定 Unity Editor 版本真实打开 `UnityProject`、解析本地 Package、刷新 AssetDatabase 并完成脚本编译。
-4. **Unity EditMode 与 batch command**：运行 EditMode tests，并以 batch entry point 实际执行四域 Compile，检查 test results、日志、退出码和输出 Hash。
-5. **Bridge E2E**：已于 2026-08-31 在真实 Unity Editor 与隔离 VS Code Extension Host 之间完成 open/reveal 验证，命令为 `npm run test:bridge-e2e`（见 [`ReleaseQuality.md`](ReleaseQuality.md)）；仅有协议单元测试或 batchmode 不能替代此证明。
+3. **Unity CLI Editor**：使用 Unity CLI 打开 `UnityProject`、解析本地 Package、刷新 AssetDatabase 并完成脚本编译。
+4. **Unity CLI EditMode 与 Compile**：运行 EditMode tests，并以临时 `script.run` 脚本执行四域 Compile，检查 JSON 结果、Console 和输出 Hash。
+5. **Bridge E2E**：已于 2026-08-31 在真实 Unity Editor 与隔离 VS Code Extension Host 之间完成 open/reveal 验证，命令为 `npm run test:bridge-e2e`（见 [`ReleaseQuality.md`](ReleaseQuality.md)）；仅有协议单元测试不能替代此证明。
 
 当前开发宿主固定记录为 Unity `6000.7.1f1`。改变验证版本或声明更低最低版本前，必须重新执行 Package import、编译、EditMode 和垂直切片验证。完整版本兼容矩阵与使用者操作手册见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
 
@@ -86,7 +86,7 @@ Node CLI 负责模块 Export Facet 的配置导出，Unity batchmode 负责四�
 - Compiler 不执行配置类型构造函数或业务初始化方法获取默认值。
 - Compiler 不修改 Authoring Project/File/Document，失败不破坏上次有效派生物。
 - `VisualBridge.Runtime` 是 player-visible、无 Unity API 的程序集；它最初只允许无行为的 metadata marker，后按 §13.7 决策 B 升级为可进 Player 构建的运行时加载库并承载 Runtime Bridge（见 §5）。始终不建立的是 Unity Adapter public API（§13.3 决策 B）与 `ScriptableObject` Authoring 工作流。
-- dotnet 只是快速编译；真实 Unity batchmode import、EditMode 和垂直切片执行是独立发布门槛。
+- dotnet 只是快速编译；真实 Unity CLI Editor import、EditMode 和垂直切片执行是独立发布门槛。
 - Runtime 实例发现采用「实例自写临时目录注册记录 + 心跳/pid 双信号陈旧判定 + 磁盘持久 generation + 显式选择」模型（第 17 章，VB-UX-08 实测冻结）；mid-play domain reload 的监听失效窗口由编辑器侧兜底处理。
 
 ## 16. 已关闭与仍待关闭的决策

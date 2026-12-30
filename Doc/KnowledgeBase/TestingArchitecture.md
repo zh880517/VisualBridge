@@ -16,7 +16,7 @@
 | `Tools/ModulePackaging/test` | 模块 bundle 打包和加载测试 | `npm run test` |
 | `Tools/ProtocolContract/test` | 协议契约分配与生成校验输入 | `npm run test:protocol` |
 | `Tools/TestSupport/fixtures` | 跨工作区共享的自动化输入夹具 | 由各测试入口复制或读取 |
-| `UnityProject/Assets/VisualBridgePackageTests/Editor` | Unity Package EditMode 测试 | Unity batchmode EditMode |
+| `UnityProject/Assets/VisualBridgePackageTests/Editor` | Unity Package EditMode 测试 | `npm run test:unity:cli`（Unity CLI Pipeline `test run`） |
 | `UnityProject/Assets/VisualBridgePackageTests/Fixtures` | Unity 与 Node 共享的 parity fixture | 被测试间接读取 |
 | `Source/Hosts/VSCode/diagnostics` | 需要人工连接活体 Unity 的诊断工具 | 手工运行，不属于自动化门禁 |
 
@@ -34,7 +34,7 @@
 2. 运行受影响 workspace 的 `check` 和 `test`。
 3. 运行 `npm run check` 和 `npm test`。
 4. VS Code Host 或 Bridge 改动再运行对应的 `npm run test:vscode:host`、`npm run test:vscode:cli`、`npm run test:bridge-e2e` 和 `npm run test:runtime-e2e`。
-5. Unity 变更再执行 Unity 接入手册中的四域 Compile Generate/Check、EditMode 和 dotnet 快速编译门槛。
+5. Unity 变更再执行 Unity 接入手册中的 Unity CLI 四域 Compile Generate/Check、EditMode 和 dotnet 快速编译门槛。
 6. 最后运行 `git diff --check` 和目录结构门禁。
 
 ## 删除判定

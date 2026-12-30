@@ -75,7 +75,7 @@ Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，`catalogExpor
 输入是 Authoring Project（Project File + Structured 文档）+ 已提交 Catalog + Integration Profile。入口：
 
 - 菜单：**Tools / VisualBridge / Generate Structured Compiled Data**、**Check Structured Compiled Data**
-- batchmode：`VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2` 同上，Check 把陈旧输出也计为 drift）
+- Unity CLI：`npm run test:unity:cli` 通过临时 `script.run` 脚本调用 Structured Compiler 的 Generate/Check（Check 把陈旧输出也计为 drift）。
 
 输出布局（`Library/VisualBridge/Compiled`，内部 Editor 格式、可随时删除重建）：
 
@@ -95,7 +95,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 
 `.vbentity` 文档由 `VisualBridgeEntityCompiler` 编译到同一输出根：
 
-- 入口：菜单 **Tools / VisualBridge / Generate Entity Compiled Data**、**Check Entity Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
+- 入口：菜单 **Tools / VisualBridge / Generate Entity Compiled Data**、**Check Entity Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Entity Compiler。
 - 前置：Entity Catalog 必须可读取且通过校验（`compile.catalogDrift` 表示输入 Catalog 与绑定类型不一致）。
 - 语义：文档按 entity DocumentType 唯一路由；`entityTypeId`/`componentTypeId` 必须在声明的 Catalog 中唯一解析，组件组必须在 entityType 的 `allowedComponentGroupIds` 白名单内（空白名单即全不允许）；缺失字段以 Catalog 默认值物化进产物；产物布局与 Structured 相同（`documents/`、`mappings/`），但使用独立的 `manifest.entity.json`，两套编译互不接管对方托管集。失败不破坏上次有效产物；stale 产物在 Generate 时清理、Check 时计为 drift。
 
@@ -103,7 +103,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 
 `.vbflow` 等 graph 文档由 `VisualBridgeGraphCompiler` 编译：
 
-- 入口：菜单 **Tools / VisualBridge / Generate Graph Compiled Data**、**Check Graph Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
+- 入口：菜单 **Tools / VisualBridge / Generate Graph Compiled Data**、**Check Graph Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Graph Compiler。
 - 前置：Graph Catalog 必须可读取且通过校验（`compile.catalogDrift` 表示输入 Catalog 与绑定类型不一致）。
 - 语义：文档按 graph DocumentType 唯一路由（不要求 documentType.id 对应 graphType——root 图的 `graphTypeId` 自行解析校验）；VS Code 侧的全部 error 级文档校验在编译器为 fail-closed（身份唯一、边方向/kind/dataType/连接上限、节点允许性、subgraph 白名单与调用类型匹配、实例约束、动态端口、接口端口），warning 级类型别名静默 canonical 化进产物；缺失节点/图属性物化 Catalog 默认值（mapping 记 `origin: metadataDefault`）。
 - 产物：`documents/{projectId}/{documentTypeId}/{documentId}.vbcompiled.json`（保留节点 position 与 subgraphId，节点/边按 id 排序）+ mapping + `manifest.graph.json`，与其他三域 manifest 共存。
@@ -112,7 +112,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 
 Table Catalog 由项目侧提供，VS Code、MCP 和 Table Compiler 只读取 `.vbtablecatalog`；Unity 只编译 CSV family 文档（`.xlsx` 以 `table.xlsxUnsupported` 拒绝——OOXML 解析不在 V1 依赖边界内）：
 
-- 编译入口：菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**；batchmode `VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate` / `.Check`（退出码 `0`/`1`/`2`）。
+- 编译入口：菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Table Compiler。
 - 前置：Project File 需在 `id` 为 `visualbridge.table` 的模块里声明 `options.tableLayout {nameKeyRow, dataStartRow}`（缺失报 `compile.tableLayoutMissing`，形状非法报 `compile.projectInvalidTableLayout`）；table documentType 的 id 必须在其声明 catalog 中唯一解析到 tableType。
 - 语义：nameKey 列映射、cell encoding（scalar/json/delimited）、key column 与 rowId（`{sheetDefinitionId}:{物理名}:key-{值}`）、跨分区有效行去重（error/keepFirst/keepLast）全部复刻 VS Code 权威语义；产物按 documentType 聚合为 `documents/{projectId}/{documentTypeId}/{tableTypeId}.vbcompiled.json` + mapping + `manifest.table.json`。
 - 注意：Project File 任何变更都会改变 `projectSha256`，四个编译器（Structured/Entity/Graph/Table）都会按输入 Hash 报 drift，需统一重新 Generate。
@@ -125,7 +125,7 @@ Table Catalog 由项目侧提供，VS Code、MCP 和 Table Compiler 只读取 `.
 - 协议：本机 TCP。Editor Play 连接只监听 `127.0.0.1`，Player 连接按 Player 端点策略监听。所有 Runtime 控制面消息使用 6 字节帧头、CRC16 和 JSON 载荷，首条业务消息是统一 `protocolVersion 4` hello，Editor Play 端点继续要求 token。消息集为 hello/welcome、request/response 配对（`getSnapshot`、`acquireLease`/`releaseLease`、`getDocumentSources`）、event（`artifactsChanged`）与连接级 error（`runtime.*`）；未知 action 是请求级错误（回 `runtime.unknownRequest`，连接保持）。同一条连接上还承载统一调试通道的 ch1 帧，Graph 执行观察经它传输。
 - 能力：`snapshot`（读取 `Library/VisualBridge/Compiled` 下四域 manifest 登记的编译产物，可按 documentTypeIds 过滤）、`events`（客户端在 hello 的 `capabilities` 中声明即订阅；服务端每 1 秒轮询产物 digest——覆盖四域 manifest 与 documents 树——变化时推送 `artifactsChanged`）、`lease`/`sources`（调试语义：单控制者租约 + 文档级 Source 映射，见下）。产物根由调用方解析：Editor Play 宿主固定为 `<project>/Library/VisualBridge/Compiled`；Player 使用 `StreamingAssets/VisualBridge/Compiled`，运行时引导已落地，但构建期产物拷贝和构建隔离仍未完成（见第 11 节）。
 - 调试语义（VB-UX-10）：`acquireLease`/`releaseLease` 管理单控制者租约（绑定连接、断开自动释放、他人持有时 `runtime.leaseDenied`）；`getDocumentSources`（需持租约）返回每个运行中文档的 Authoring 源路径与 SHA-256（structured/entity/graph 取产物 `inputs.document`，table 取其 sourceMapping 的 `sources[]`）；VS Code 侧对照工作区当前文档字节检测漂移——漂移必须显式呈现，防止把新 Authoring 身份映射到旧 Runtime 数据。断点/调用栈/变量求值消息按「不以占位 Schema 伪装成已完成能力」原则未进入协议：Graph 执行引擎出现后只冻结了执行**观察**语义（架构文档第 19 章），项目方明确不做断点，重开条件见架构文档 §18.3。
-- 菜单：**Tools / VisualBridge / Runtime Bridge / Start in Play Mode**（服务器实际由进入 Play 模式自动启动，未处于 Play 模式时该菜单只弹出提示）、**Status**（打印 instanceId / kind / port / generation / 记录路径 / 产物根）。E2E：`npm run test:runtime-e2e`（batchmode 托管 Play + 隔离 Extension Host，覆盖发现与连接、产物快照、租约与 Source 映射漂移、`artifactsChanged` 事件、DAP 检查会话与 Graph 执行调试）。
+- 菜单：**Tools / VisualBridge / Runtime Bridge / Start in Play Mode**（服务器实际由进入 Play 模式自动启动，未处于 Play 模式时该菜单只弹出提示）、**Status**（打印 instanceId / kind / port / generation / 记录路径 / 产物根）。E2E：`npm run test:runtime-e2e`（Unity CLI 控制 Play 模式 + 隔离 Extension Host，覆盖发现与连接、产物快照、租约与 Source 映射漂移、`artifactsChanged` 事件、DAP 检查会话与 Graph 执行调试）。
 - DAP 检查会话：VS Code 调试 UI 以 `visualbridge-runtime` 类型 attach 到 Runtime 实例（attach 时获取调试租约、断开时释放），会话为单伪线程，变量树展示运行时文档快照与 `__sourcePath`/`__sourceDrifted`；不支持断点/单步/求值，`setBreakpoints` 一律回 `verified: false`（只检查会话，见架构文档 §18.3/18.5）。
 - MCP 检查工具：stdio MCP Server 暴露只读的 `visualbridge_runtime` 工具（`listInstances` / `getSnapshot` / `getDocumentSources`），漂移由 MCP 侧对照工作区 Authoring 字节计算；每次调用独立连接、断开即释放租约，与 DAP 检查会话并存（并发时后来者得到 `runtime.leaseDenied`）。
 - Graph 执行观察（阶段 D 的现行形态）：不再走 Runtime Bridge 订阅——游戏侧引擎经 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md) 描述的采集门面 `VisualBridgeGraphExecutionCapture` 上报执行事件，UnityProject 的 `VisualBridgeGraphDebugEmitter` 把它们转成 `category = "graph"` 的调试契约事件，经调试通道 ch1 到达 VS Code；Graph 编辑器页内「执行调试」入口的实例列表、实时高亮/边流光/数据边值显示与时间轴回放（事件级/帧级步进）由 Graph 模块的 `debug` facet 提供。协议与已知边界见 [`DebugArchitecture.md`](DebugArchitecture.md)。
@@ -148,8 +148,8 @@ Unity 侧操作：
 ## 8. 日志与诊断
 
 - Unity 菜单操作：输出进入 Editor.log（`%LOCALAPPDATA%\Unity\Editor\Editor.log`）；Bridge 窗口内另有独立日志面板。
-- batchmode：必须显式 `-logFile`；退出码之外要检查日志中的编译/导入结果与未处理异常。
-- EditMode 测试：`-testResults` 写出的 XML 需审计，不只看退出码。
+- Unity CLI：通过 `unity command --project-path <UnityProject> ...` 执行 Pipeline 命令，结果以 JSON 返回；失败时同时检查 CLI 响应和 Editor Console。
+- EditMode 测试：使用 `unity command test run --mode editor`，结果由 Pipeline 返回，不再传递 `-runTests` 或生成 batchmode XML。
 - VS Code 侧：Project 刷新、事务与 Bridge 相关日志写入 **Output / VisualBridge**。
 
 ## 9. 冲突恢复
@@ -165,34 +165,13 @@ Unity 侧操作：
 
 ## 10. 验证门槛命令
 
-以下 PowerShell 命令逐条执行刷新/导入、Structured/Entity/Table/Graph 的 Compile Generate 与 Check，以及 EditMode tests；日志与测试结果写入临时目录，不进入产品 diff：
+以下命令通过 Unity CLI 打开普通 Editor，再执行四域 Compile Check 和 EditMode tests。Compiler 的临时 C# 脚本写入系统临时目录，不进入 Unity `Assets`，也不传递 `-batchmode`：
 
 ```powershell
-$unityProject = (Resolve-Path .\UnityProject).Path
-$unityVersionMatch = Get-Content (Join-Path $unityProject 'ProjectSettings/ProjectVersion.txt') |
-  Select-String '^m_EditorVersion:\s*(\S+)' | Select-Object -First 1
-if ($null -eq $unityVersionMatch) { throw 'ProjectVersion.txt does not declare m_EditorVersion.' }
-$unityVersion = $unityVersionMatch.Matches.Groups[1].Value
-$unityEditor = if ($env:VISUALBRIDGE_UNITY_EDITOR) {
-  $env:VISUALBRIDGE_UNITY_EDITOR
-} else {
-  "C:\Program Files\Unity $unityVersion\Editor\Unity.exe"
-}
-if (!(Test-Path -LiteralPath $unityEditor)) { throw "Unity Editor not found at $unityEditor" }
-
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -logFile "$env:TEMP\visualbridge-refresh.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-compile-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeStructuredCompilerBatch.Check -logFile "$env:TEMP\visualbridge-compile-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-entity-compile-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeEntityCompilerBatch.Check -logFile "$env:TEMP\visualbridge-entity-compile-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-table-compile-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeTableCompilerBatch.Check -logFile "$env:TEMP\visualbridge-table-compile-check.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Generate -logFile "$env:TEMP\visualbridge-graph-compile-generate.log"
-& $unityEditor -batchmode -nographics -quit -projectPath $unityProject -executeMethod VisualBridge.Editor.VisualBridgeGraphCompilerBatch.Check -logFile "$env:TEMP\visualbridge-graph-compile-check.log"
-& $unityEditor -batchmode -nographics -runTests -testPlatform EditMode -projectPath $unityProject -testResults "$env:TEMP\visualbridge-editmode.xml" -logFile "$env:TEMP\visualbridge-editmode.log"
+npm run test:unity:cli
 ```
 
-Compiler batch 统一返回 `0` 表示成功、`1` 表示执行失败、`2` 表示 Check 发现 drift；退出码之外还必须审计日志与 EditMode XML（见第 8 节）。
+`test:unity:cli` 先调用 `unity open` 并等待 Pipeline ready，再调用 `unity command test run --mode editor` 和 `unity command script run`。需要重建产物时使用 `npm run generate:unity:cli`，只检查漂移时使用 `npm run check:unity:cli`。CLI 命令失败返回非零退出码，Compiler Check 发现 drift 时脚本也会失败；结果和诊断输出以结构化 JSON 返回。
 
 Node 侧配套门槛：`npm run check`、`npm test`、`npm run build`、`npm run package:vscode`、`npm run test:vscode:host`、`npm run test:vscode:cli`、`npm run check:docs`、`npm run test:bridge-e2e`、`npm run test:runtime-e2e`，以及 `dotnet build .\UnityProject\VisualBridge.Editor.csproj` 快速编译检查。完整矩阵与发布边界见 [Release Quality](ReleaseQuality.md)。
 

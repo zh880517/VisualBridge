@@ -192,4 +192,4 @@ flowchart LR
 
 ## 8. 自动化验证
 
-Core 测试覆盖 Catalog 来源联合类型、Hash 规则、安全 glob、Project Operation 严格负载、原子性、重命名关联更新与确定性序列化。真实 Extension Host 测试覆盖 Project Settings Custom Editor 激活、陈旧 Hash 拒绝、分屏并发串行化、当前及未来 glob 歧义拒绝、Structured/Table 类型绑定、目录链接越界拒绝、WorkspaceEdit/Undo，以及 Catalog Browser 的过期状态、内容 Hash、类型查询和只读字节不变。VS Code CLI 门禁安装最终 VSIX，并显式检查 Project Editor 的 JS/CSS 和 Catalog Source Schema 均存在。Catalog 来源状态的 Unity 侧计算由 EditMode 测试与 batchmode Generate/Check 覆盖，命令见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md) 第 10 节。
+Core 测试覆盖 Catalog 来源联合类型、Hash 规则、安全 glob、Project Operation 严格负载、原子性、重命名关联更新与确定性序列化。真实 Extension Host 测试覆盖 Project Settings Custom Editor 激活、陈旧 Hash 拒绝、分屏并发串行化、当前及未来 glob 歧义拒绝、Structured/Table 类型绑定、目录链接越界拒绝、WorkspaceEdit/Undo，以及 Catalog Browser 的过期状态、内容 Hash、类型查询和只读字节不变。VS Code CLI 门禁安装最终 VSIX，并显式检查 Project Editor 的 JS/CSS 和 Catalog Source Schema 均存在。Catalog 来源状态的 Unity 侧计算由 Unity CLI 控制的 EditMode 测试与 Compiler Check 覆盖，命令见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md) 第 10 节。

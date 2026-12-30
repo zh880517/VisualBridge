@@ -6,9 +6,9 @@ using UnityEngine;
 namespace VisualBridge.Editor
 {
     /// <summary>
-    /// Editor Bridge 的 batch 入口。E2E 方法在真实（非 batchmode）Unity Editor 会话中
-    /// 经 -executeMethod 与隔离的 VS Code Extension Host 一起运行，并写出结构化结果文件
-    /// 供编排测试读取；菜单入口复用同一服务。
+    /// Editor Bridge 的自动化编排入口。Unity CLI 通过临时脚本调用 CLI 版本的方法，
+    /// 并与隔离的 VS Code Extension Host 一起运行，写出结构化结果文件供编排测试读取。
+    /// 旧的 RunE2E 仍保留为兼容入口，CLI 路径不主动退出 Editor。
     /// </summary>
     public static class VisualBridgeBridgeBatch
     {
@@ -34,14 +34,27 @@ namespace VisualBridge.Editor
         /// </summary>
         public static void RunE2E()
         {
+            EditorApplication.Exit(RunE2ECore());
+        }
+
+        /// <summary>
+        /// Unity CLI 的临时脚本入口。CLI 负责 Editor 生命周期，方法只返回结果，
+        /// 不主动退出 Editor，避免把一次脚本执行变成 batchmode 生命周期。
+        /// </summary>
+        public static int RunE2EForCli()
+        {
+            return RunE2ECore();
+        }
+
+        private static int RunE2ECore()
+        {
             var documentPath = Environment.GetEnvironmentVariable("VISUALBRIDGE_BRIDGE_E2E_DOCUMENT") ?? "Config/Game.gamesettings";
             var referenceValue = Environment.GetEnvironmentVariable("VISUALBRIDGE_BRIDGE_E2E_REFERENCE") ?? "sample.unity.game.settings.default";
             var resultPath = Environment.GetEnvironmentVariable("VISUALBRIDGE_BRIDGE_E2E_RESULT");
             if (string.IsNullOrEmpty(resultPath))
             {
                 UnityEngine.Debug.LogError("[bridge] VISUALBRIDGE_BRIDGE_E2E_RESULT is required for the bridge E2E run.");
-                EditorApplication.Exit(FailureExitCode);
-                return;
+                return FailureExitCode;
             }
 
             var result = new System.Text.StringBuilder();
@@ -91,11 +104,10 @@ namespace VisualBridge.Editor
             catch (Exception exception)
             {
                 UnityEngine.Debug.LogError($"[bridge] failed to write the E2E result: {exception.Message}");
-                EditorApplication.Exit(FailureExitCode);
-                return;
+                return FailureExitCode;
             }
 
-            EditorApplication.Exit(exitCode);
+            return exitCode;
         }
     }
 }

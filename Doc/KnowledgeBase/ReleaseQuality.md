@@ -1,6 +1,6 @@
 # 发布质量
 
-本文定义 Node.js monorepo 与私有 VS Code 包的可复现 PU-07 发布门槛，并登记两个需要本机 Unity Editor 才能运行的端到端门槛。它不新增公共许可证，也不新增 Unity 侧的编译与测试门槛：Unity batchmode Catalog/Compiler 门槛、EditMode tests 与 Node 侧配套命令由 [Unity 接入手册](UnityIntegrationManual.md) 定义，本文只引用。
+本文定义 Node.js monorepo 与私有 VS Code 包的可复现 PU-07 发布门槛，并登记两个需要本机 Unity Editor 才能运行的端到端门槛。它不新增公共许可证，也不新增 Unity 侧的编译与测试门槛：Unity CLI Catalog/Compiler 门槛、EditMode tests 与 Node 侧配套命令由 [Unity 接入手册](UnityIntegrationManual.md) 定义，本文只引用。
 
 ## 固定工具链与依赖
 
@@ -71,16 +71,16 @@ npm run test:bridge-e2e
 npm run test:runtime-e2e
 ```
 
-- `npm run test:bridge-e2e` 先构建 Extension Host 依赖与扩展（`dist/`，不产出 VSIX），再同时启动真实 Unity Editor（非 batchmode）与隔离 VS Code Extension Host，完成 Editor Bridge 的 open/reveal 往返。
-- `npm run test:runtime-e2e` 先构建扩展（`dist/`，不构建 Extension Host 依赖），再同时启动 batchmode Play 模式的 Unity Editor 与隔离 Extension Host，完成 Runtime Bridge 的发现/快照/事件往返。
+- `npm run test:bridge-e2e` 先构建 Extension Host 依赖与扩展（`dist/`，不产出 VSIX），再通过 Unity CLI 打开并控制真实 Unity Editor，与隔离 VS Code Extension Host 完成 Editor Bridge 的 open/reveal 往返。
+- `npm run test:runtime-e2e` 先构建扩展（`dist/`，不构建 Extension Host 依赖），再通过 Unity CLI 控制普通 Editor 的 Play 模式，与隔离 Extension Host 完成 Runtime Bridge 的发现/快照/事件往返。
 
-两者都要求 `UnityProject/` 与项目 `ProjectVersion.txt` 对应的 Unity Editor 可执行文件同时存在，缺失即失败；Editor 路径从 `ProjectVersion.txt` 的 `m_EditorVersion` 解析为 `C:\Program Files\Unity <version>\Editor\Unity.exe`，可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖。两者都会先重建 `dist/` 与 `Products/.staging/VSCode`，因此不能插入上面的干净复现序列。Unity 侧的 batchmode Catalog/Compiler 门槛与 EditMode tests 见 [验证门槛命令](UnityIntegrationManual.md#10-验证门槛命令)。当前开发宿主版本为 `6000.7.1f1`。
+两者都要求 `UnityProject/`、Unity CLI 和项目声明的 Unity Editor 可用，缺失即失败；默认 CLI 路径为 `%LOCALAPPDATA%/Unity/bin/unity.exe`，可用 `VISUALBRIDGE_UNITY_CLI` 覆盖，Editor 路径可用 `VISUALBRIDGE_UNITY_EDITOR` 覆盖。两者都会先重建 `dist/` 与 `Products/.staging/VSCode`，因此不能插入上面的干净复现序列。Unity CLI 的 Catalog/Compiler 门槛与 EditMode tests 见 [验证门槛命令](UnityIntegrationManual.md#10-验证门槛命令)。当前开发宿主版本为 `6000.7.1f1`。
 
 ### 非规范的手工诊断客户端
 
 `Source/Hosts/VSCode/diagnostics/bridge-test.mjs` 是零依赖的 Runtime Bridge 手工诊断客户端，提供 `discover` / `comm` / `watch` 三个子命令。它**不是发布门槛**：不被任何 npm script、CI 或测试引用，需要活体 Unity Editor 手工驱动，因此无法进入自动化。
 
-它的唯一不可替代价值是 `watch`：观测**真实 domain reload** 下的连接行为（generation 递增、端口重绑、旧 token 失效、活体重连）。现有自动化都覆盖不到这一场景——EditMode 测试在进程内无法产生真实 reload，`test:runtime-e2e` 的 batchmode Play 不触发 reload，宿主测试使用假实例。其余覆盖与正式门槛重叠：`discover` 的心跳/pid 双信号陈旧判定由 EditMode 的 Runtime Bridge 测试覆盖，`comm` 的握手与错误码负路径同样由 EditMode 逐条覆盖，快照/租约/事件正路径由 `test:runtime-e2e` 覆盖。
+它的唯一不可替代价值是 `watch`：观测**真实 domain reload** 下的连接行为（generation 递增、端口重绑、旧 token 失效、活体重连）。现有自动化都覆盖不到这一场景——EditMode 测试在进程内无法产生真实 reload，`test:runtime-e2e` 的 CLI Play 控制流程不会主动触发 reload，宿主测试使用假实例。其余覆盖与正式门槛重叠：`discover` 的心跳/pid 双信号陈旧判定由 EditMode 的 Runtime Bridge 测试覆盖，`comm` 的握手与错误码负路径同样由 EditMode 逐条覆盖，快照/租约/事件正路径由 `test:runtime-e2e` 覆盖。
 
 使用前必须注意：脚本内的协议常量与校验正则是 `Packages/com.kyle.visualbridge/Runtime/Bridge/VisualBridgeRuntimeBridgeValidator.cs` 的**手写镜像**，不受 Protocol 的 parity 门禁保护（正式 fixture 由 `npm run generate:protocol` 生成、AJV 与 Unity 校验器共享，该脚本不在其列）。Runtime Bridge Schema 演进后它会静默漂移，因此它只能用于本机排障，其结论不能作为协议一致性证据；排障前应先与 `Source/Contracts/Schema/visualbridge-runtime-bridge.schema.json` 和上述 Validator 对照。
 
