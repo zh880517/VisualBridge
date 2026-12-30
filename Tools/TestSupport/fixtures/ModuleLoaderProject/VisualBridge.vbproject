@@ -1,5 +1,4 @@
 {
-  "formatVersion": 2,
   "projectId": "visualbridge.module-loader-fixture",
   "documentRoots": [
     "Docs"
@@ -7,7 +6,6 @@
   "modules": [
     {
       "id": "visualbridge.fixture.good",
-      "entry": "Modules/good.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.good.runtime.bytes",
@@ -17,7 +15,6 @@
     },
     {
       "id": "visualbridge.fixture.builtin",
-      "entry": "Modules/builtin.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.builtin.runtime.bytes",
@@ -27,7 +24,6 @@
     },
     {
       "id": "visualbridge.fixture.conflict",
-      "entry": "Modules/conflict.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.conflict.runtime.bytes",
@@ -37,7 +33,6 @@
     },
     {
       "id": "visualbridge.fixture.reference-conflict",
-      "entry": "Modules/reference-conflict.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.reference-conflict.runtime.bytes",
@@ -47,7 +42,6 @@
     },
     {
       "id": "visualbridge.fixture.debug-conflict",
-      "entry": "Modules/debug-conflict.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.debug-conflict.runtime.bytes",
@@ -57,8 +51,6 @@
     },
     {
       "id": "visualbridge.fixture.hash",
-      "entry": "Modules/hash.vbmodule.js",
-      "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.hash.runtime.bytes",
@@ -68,7 +60,6 @@
     },
     {
       "id": "visualbridge.fixture.require",
-      "entry": "Modules/require.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.require.runtime.bytes",
@@ -78,7 +69,6 @@
     },
     {
       "id": "visualbridge.fixture.activate",
-      "entry": "Modules/activate.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.activate.runtime.bytes",
@@ -88,7 +78,6 @@
     },
     {
       "id": "visualbridge.fixture.api",
-      "entry": "Modules/api.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.api.runtime.bytes",
@@ -98,7 +87,6 @@
     },
     {
       "id": "visualbridge.fixture.id",
-      "entry": "Modules/id.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.id.runtime.bytes",
@@ -108,7 +96,6 @@
     },
     {
       "id": "visualbridge.fixture.manifest",
-      "entry": "Modules/manifest.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.manifest.runtime.bytes",
@@ -118,7 +105,6 @@
     },
     {
       "id": "visualbridge.fixture.registration",
-      "entry": "Modules/registration.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.registration.runtime.bytes",
@@ -128,7 +114,6 @@
     },
     {
       "id": "visualbridge.fixture.options",
-      "entry": "Modules/options.vbmodule.js",
       "options": {
         "bad": true
       },
@@ -141,7 +126,6 @@
     },
     {
       "id": "visualbridge.fixture.call",
-      "entry": "Modules/call.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.fixture.call.runtime.bytes",
@@ -161,6 +145,20 @@
       "catalogs": []
     }
   ],
-  "externRoot": ".",
-  "typeMetadata": []
+  "externRoot": "Generated",
+  "typeMetadata": [],
+  "artifacts": {
+    "shared": {
+      "entry": "shared.js",
+      "hash": "sha256:25d46d43e4f5d26fbf605aa775a0d31befc119eeea6a583a4238369c274a6708"
+    },
+    "modules": {
+      "entry": "modules.vbmodule.js",
+      "hash": "sha256:0bfefa5444aa16e41949c83995662ebc925d15cefc8e3552f1a115bfd73c6630"
+    },
+    "mcp": {
+      "entry": "mcp.js",
+      "hash": "sha256:6e519e518cc49c73a0b8e659a7f0121db21ae341d72d04e0aa4b04d22a6b8d06"
+    }
+  }
 }

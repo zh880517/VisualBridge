@@ -1,0 +1,510 @@
+{
+  "$defs": {
+    "mcpLifecycleCreateOperation": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "create"
+        },
+        "parameters": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+        },
+        "target": {
+          "$ref": "#/$defs/mcpLifecycleSelector"
+        }
+      },
+      "required": [
+        "kind",
+        "target",
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "mcpLifecycleDeleteTarget": {
+      "additionalProperties": true,
+      "properties": {
+        "kind": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "mcpLifecycleOperation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/mcpLifecycleCreateOperation"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "copy"
+            },
+            "source": {
+              "$ref": "#/$defs/mcpLifecycleSelector"
+            },
+            "stableIdRemap": {
+              "items": {
+                "$ref": "#/$defs/mcpLifecycleStableIdentityRemap"
+              },
+              "maxItems": 100000,
+              "type": "array"
+            },
+            "target": {
+              "$ref": "#/$defs/mcpLifecycleSelector"
+            }
+          },
+          "required": [
+            "kind",
+            "source",
+            "target",
+            "stableIdRemap"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "move"
+            },
+            "source": {
+              "$ref": "#/$defs/mcpLifecycleSelector"
+            },
+            "target": {
+              "$ref": "#/$defs/mcpLifecycleSelector"
+            }
+          },
+          "required": [
+            "kind",
+            "source",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "delete"
+            },
+            "source": {
+              "$ref": "#/$defs/mcpLifecycleSelector"
+            },
+            "target": {
+              "$ref": "#/$defs/mcpLifecycleDeleteTarget"
+            }
+          },
+          "required": [
+            "kind",
+            "source",
+            "target"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "mcpLifecycleSelector": {
+      "$ref": "visualbridge-authoring-contracts.schema.json#/$defs/lifecycleSelector"
+    },
+    "mcpLifecycleStableIdentityRemap": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/mcpLifecycleStableIdentityValue"
+        },
+        "identityKey": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        "to": {
+          "$ref": "#/$defs/mcpLifecycleStableIdentityValue"
+        }
+      },
+      "required": [
+        "identityKey",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "mcpLifecycleStableIdentityValue": {
+      "oneOf": [
+        {
+          "maxLength": 4096,
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "toolOutput": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "contractVersion": {
+              "const": 2
+            },
+            "data": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+            },
+            "status": {
+              "enum": [
+                "ok",
+                "preview",
+                "applied",
+                "unchanged",
+                "invalid",
+                "blocked",
+                "conflict"
+              ]
+            }
+          },
+          "required": [
+            "contractVersion",
+            "status",
+            "data"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "contractVersion": {
+              "const": 2
+            },
+            "error": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/error"
+            },
+            "status": {
+              "const": "error"
+            }
+          },
+          "required": [
+            "contractVersion",
+            "status",
+            "error"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "visualbridge_apply_operations.input": {
+      "$ref": "visualbridge-authoring-contracts.schema.json#/$defs/applyOperationsRequest"
+    },
+    "visualbridge_apply_operations.output": {
+      "$ref": "#/$defs/toolOutput"
+    },
+    "visualbridge_catalog.input": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "read",
+            "search"
+          ]
+        },
+        "cursor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/shortCursor"
+        },
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "editor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "kind": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "limit": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/pageLimit",
+          "default": 50
+        },
+        "projectFile": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "query": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/query",
+          "default": ""
+        },
+        "selector": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject",
+          "default": {}
+        }
+      },
+      "required": [
+        "action",
+        "projectFile",
+        "documentTypeId",
+        "editor"
+      ],
+      "type": "object"
+    },
+    "visualbridge_catalog.output": {
+      "$ref": "#/$defs/toolOutput"
+    },
+    "visualbridge_document_lifecycle.input": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "preview"
+            },
+            "operation": {
+              "$ref": "#/$defs/mcpLifecycleOperation"
+            },
+            "projectFile": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "action",
+            "projectFile",
+            "operation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "apply"
+            },
+            "baseHashes": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/hashManifest"
+            },
+            "dependencies": {
+              "items": {
+                "$ref": "visualbridge-primitives.schema.json#/$defs/dependency"
+              },
+              "maxItems": 100000,
+              "type": "array"
+            },
+            "operation": {
+              "$ref": "#/$defs/mcpLifecycleOperation"
+            },
+            "planPayload": {
+              "maxLength": 16777216,
+              "minLength": 1,
+              "type": "string"
+            },
+            "previewHash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            },
+            "projectFile": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "action",
+            "projectFile",
+            "operation",
+            "previewHash",
+            "planPayload",
+            "baseHashes",
+            "dependencies"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "visualbridge_document_lifecycle.output": {
+      "$ref": "#/$defs/toolOutput"
+    },
+    "visualbridge_document.input": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "read",
+            "search",
+            "validate"
+          ]
+        },
+        "cursor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/shortCursor"
+        },
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "editor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "limit": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/documentPageLimit",
+          "default": 100
+        },
+        "path": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "projectFile": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "query": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/query",
+          "default": ""
+        },
+        "selector": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject",
+          "default": {}
+        }
+      },
+      "required": [
+        "action",
+        "projectFile",
+        "documentTypeId",
+        "editor",
+        "path"
+      ],
+      "type": "object"
+    },
+    "visualbridge_document.output": {
+      "$ref": "#/$defs/toolOutput"
+    },
+    "visualbridge_project.input": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "discover",
+            "read",
+            "listDocuments"
+          ]
+        },
+        "cursor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/shortCursor"
+        },
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "editor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "limit": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/pageLimit",
+          "default": 50
+        },
+        "projectFile": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "query": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/query",
+          "default": ""
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "visualbridge_project.output": {
+      "$ref": "#/$defs/toolOutput"
+    },
+    "visualbridge_refactor_reference.input": {
+      "anyOf": [
+        {
+          "$ref": "visualbridge-authoring-contracts.schema.json#/$defs/refactorPreviewStringRequest"
+        },
+        {
+          "$ref": "visualbridge-authoring-contracts.schema.json#/$defs/refactorPreviewNumberRequest"
+        },
+        {
+          "$ref": "visualbridge-authoring-contracts.schema.json#/$defs/refactorApplyStringRequest"
+        },
+        {
+          "$ref": "visualbridge-authoring-contracts.schema.json#/$defs/refactorApplyNumberRequest"
+        }
+      ]
+    },
+    "visualbridge_refactor_reference.output": {
+      "$ref": "#/$defs/toolOutput"
+    },
+    "visualbridge_references.input": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "search",
+            "resolve"
+          ]
+        },
+        "allowMissing": {
+          "default": false,
+          "type": "boolean"
+        },
+        "cursor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/cursor"
+        },
+        "kind": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "limit": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/pageLimit",
+          "default": 50
+        },
+        "projectFile": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "query": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/query"
+        },
+        "target": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject",
+          "default": {}
+        },
+        "value": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+        }
+      },
+      "required": [
+        "projectFile",
+        "action",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "visualbridge_references.output": {
+      "$ref": "#/$defs/toolOutput"
+    },
+    "visualbridge_runtime.input": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "listInstances",
+            "getSnapshot",
+            "getDocumentSources"
+          ]
+        },
+        "documentTypeIds": {
+          "items": {
+            "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "instanceId": {
+          "pattern": "^(editor|player)-[0-9]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "visualbridge_runtime.output": {
+      "$ref": "#/$defs/toolOutput"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-mcp-tools.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VisualBridge MCP Current Tool Contracts"
+}

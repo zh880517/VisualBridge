@@ -234,7 +234,7 @@ async function patchManifest(file, manifest) {
   const source = await readFile(file, "utf8");
   const json = JSON.stringify(manifest);
   await writeFile(file, `${source}
-if (module.exports && typeof module.exports === "object") module.exports.manifest = ${json};
+if (module.exports && module.exports.manifest && typeof module.exports.manifest === "object") Object.assign(module.exports.manifest, ${json});
 `, "utf8");
 }
 

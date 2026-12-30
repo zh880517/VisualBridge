@@ -1,0 +1,2 @@
+import type { ModuleExportSerializer } from "@visualbridge/module-runtime";
+export const serializer: ModuleExportSerializer = { moduleId: "visualbridge.structured", version: "1.0.0", formatId: "visualbridge.structured.runtime.bytes", extension: ".bytes", serialize: ({ document }) => ({ formatId: "visualbridge.structured.runtime.bytes", extension: ".bytes", bytes: Buffer.from(JSON.stringify(document) + "\n"), diagnostics: [] }) };

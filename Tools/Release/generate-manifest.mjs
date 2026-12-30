@@ -27,7 +27,11 @@ const productModuleSourcesDirectory = path.join(repositoryRoot, "Products", "Mod
 const productModuleBuilderDirectory = path.join(repositoryRoot, "Products", "ModuleBuilder");
 for (const file of await safeReadDir(productModuleSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productModuleSdkDirectory, file), "module-sdk", file, configuredSdkVersion);
 for (const file of await safeReadDir(productMcpSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productMcpSdkDirectory, file), "mcp-sdk", file, configuredSdkVersion);
-for (const file of await safeReadDir(productModulesDirectory)) if (file.endsWith(".vbmodule.js")) await addIfFile(path.join(productModulesDirectory, file), "module", file);
+for (const file of await safeReadDir(productModulesDirectory)) {
+  if (file === "shared.js") await addIfFile(path.join(productModulesDirectory, file), "module-shared", file);
+  if (file === "modules.vbmodule.js") await addIfFile(path.join(productModulesDirectory, file), "module-bundle", file);
+  if (file === "mcp.js") await addIfFile(path.join(productModulesDirectory, file), "mcp-bundle", file);
+}
 for (const file of await safeReadDir(productModuleSourcesDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip")) await addIfFile(path.join(productModuleSourcesDirectory, file), "module-source", file);
 for (const file of await safeReadDir(productModuleBuilderDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip") || file.endsWith(".js")) await addIfFile(path.join(productModuleBuilderDirectory, file), "module-builder", file);
 

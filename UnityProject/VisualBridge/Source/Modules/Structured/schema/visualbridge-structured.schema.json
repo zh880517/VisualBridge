@@ -1,0 +1,29 @@
+{
+  "$defs": {
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-structured.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "documentId": {
+      "$ref": "#/$defs/identifier"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "properties": {
+      "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "documentId",
+    "properties"
+  ],
+  "title": "VisualBridge Structured Document V1",
+  "type": "object"
+}

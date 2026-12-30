@@ -1,0 +1,365 @@
+{
+  "$defs": {
+    "atomicNode": {
+      "additionalProperties": false,
+      "properties": {
+        "dynamicPorts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/dynamicPort"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "kind": {
+          "const": "node"
+        },
+        "nodeTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
+        "properties": {
+          "$ref": "#/$defs/properties"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "nodeTypeId",
+        "title",
+        "position",
+        "properties"
+      ],
+      "type": "object"
+    },
+    "dynamicPort": {
+      "additionalProperties": false,
+      "properties": {
+        "groupId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonValue"
+        }
+      },
+      "required": [
+        "id",
+        "groupId",
+        "title",
+        "value"
+      ],
+      "type": "object"
+    },
+    "edge": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "kind": {
+          "enum": [
+            "flow",
+            "data"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/endpoint"
+        },
+        "target": {
+          "$ref": "#/$defs/endpoint"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "source",
+        "target"
+      ],
+      "type": "object"
+    },
+    "endpoint": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/nodeEndpoint"
+        },
+        {
+          "$ref": "#/$defs/interfaceEndpoint"
+        }
+      ]
+    },
+    "graph": {
+      "additionalProperties": false,
+      "properties": {
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/edge"
+          },
+          "type": "array"
+        },
+        "graphTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "interfacePorts": {
+          "items": {
+            "$ref": "#/$defs/interfacePort"
+          },
+          "type": "array"
+        },
+        "nodes": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/atomicNode"
+              },
+              {
+                "$ref": "#/$defs/subgraphNode"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "properties": {
+          "$ref": "#/$defs/properties"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "properties",
+        "interfacePorts",
+        "nodes",
+        "edges"
+      ],
+      "type": "object"
+    },
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "interfaceEndpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "interface"
+        },
+        "portId": {
+          "$ref": "#/$defs/identifier"
+        }
+      },
+      "required": [
+        "kind",
+        "portId"
+      ],
+      "type": "object"
+    },
+    "interfacePort": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "dataTypeId"
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "properties": {
+                    "dynamic": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "dynamic"
+                  ]
+                }
+              }
+            ]
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "data"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "dataTypeId"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "dataTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "direction": {
+          "enum": [
+            "input",
+            "output"
+          ]
+        },
+        "dynamic": {
+          "default": false,
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "kind": {
+          "enum": [
+            "flow",
+            "data"
+          ]
+        },
+        "maxConnections": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "direction"
+      ],
+      "type": "object"
+    },
+    "nodeEndpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "node"
+        },
+        "nodeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "portId": {
+          "$ref": "#/$defs/identifier"
+        }
+      },
+      "required": [
+        "kind",
+        "nodeId",
+        "portId"
+      ],
+      "type": "object"
+    },
+    "position": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "properties": {
+      "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+    },
+    "subgraphNode": {
+      "additionalProperties": false,
+      "properties": {
+        "dynamicPorts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/dynamicPort"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "kind": {
+          "const": "subgraph"
+        },
+        "nodeTypeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
+        "properties": {
+          "$ref": "#/$defs/properties"
+        },
+        "subgraphId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "subgraphId",
+        "title",
+        "position",
+        "properties"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-graph.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "documentId": {
+      "$ref": "#/$defs/identifier"
+    },
+    "formatVersion": {
+      "const": 3
+    },
+    "graphs": {
+      "items": {
+        "$ref": "#/$defs/graph"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "rootGraphId": {
+      "$ref": "#/$defs/identifier"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "documentId",
+    "rootGraphId",
+    "graphs"
+  ],
+  "title": "VisualBridge Graph Document",
+  "type": "object"
+}

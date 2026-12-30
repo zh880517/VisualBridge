@@ -1,0 +1,1690 @@
+{
+  "$defs": {
+    "applyOperationsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "baseHash": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+        },
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "editor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "operations": {
+          "items": {
+            "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "path": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "projectFile": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        }
+      },
+      "required": [
+        "projectFile",
+        "documentTypeId",
+        "editor",
+        "path",
+        "baseHash",
+        "operations"
+      ],
+      "type": "object"
+    },
+    "documentOperation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/graphOperation"
+        },
+        {
+          "$ref": "#/$defs/entityOperation"
+        },
+        {
+          "$ref": "#/$defs/structuredOperation"
+        },
+        {
+          "$ref": "#/$defs/tableOperation"
+        }
+      ]
+    },
+    "documentTransport": {
+      "additionalProperties": false,
+      "properties": {
+        "baseHash": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+        },
+        "catalogHash": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "visualbridge-primitives.schema.json#/$defs/diagnostic"
+          },
+          "type": "array"
+        },
+        "document": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonValue"
+        },
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "editor": {
+          "enum": [
+            "graph",
+            "entity",
+            "structured",
+            "table"
+          ]
+        },
+        "path": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "projectId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        }
+      },
+      "required": [
+        "projectId",
+        "documentTypeId",
+        "editor",
+        "path",
+        "baseHash",
+        "document",
+        "diagnostics"
+      ],
+      "type": "object"
+    },
+    "entityOperation": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "type": {
+              "const": "entity.setTitle"
+            }
+          },
+          "required": [
+            "type",
+            "title"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "propertyId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "type": {
+              "const": "entity.setProperty"
+            },
+            "value": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/jsonValue"
+            }
+          },
+          "required": [
+            "type",
+            "propertyId",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "componentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "componentTypeId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "index": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "entity.addComponent"
+            }
+          },
+          "required": [
+            "type",
+            "componentId",
+            "componentTypeId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "componentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "newComponentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "type": {
+              "const": "entity.renameComponent"
+            }
+          },
+          "required": [
+            "type",
+            "componentId",
+            "newComponentId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "componentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "type": {
+              "const": "entity.removeComponent"
+            }
+          },
+          "required": [
+            "type",
+            "componentId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "componentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "index": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "entity.moveComponent"
+            }
+          },
+          "required": [
+            "type",
+            "componentId",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "componentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "type": {
+              "const": "entity.setComponentEnabled"
+            }
+          },
+          "required": [
+            "type",
+            "componentId",
+            "enabled"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "componentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "propertyId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "type": {
+              "const": "entity.setComponentProperty"
+            },
+            "value": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/jsonValue"
+            }
+          },
+          "required": [
+            "type",
+            "componentId",
+            "propertyId",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "componentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "index": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "newComponentId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "type": {
+              "const": "entity.duplicateComponent"
+            }
+          },
+          "required": [
+            "type",
+            "componentId",
+            "newComponentId"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "graphAddDynamicPort": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "port": {
+          "$ref": "visualbridge-graph.schema.json#/$defs/dynamicPort"
+        },
+        "type": {
+          "const": "graph.addDynamicPort"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "nodeId",
+        "port"
+      ],
+      "type": "object"
+    },
+    "graphAddEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "edge": {
+          "$ref": "visualbridge-graph.schema.json#/$defs/edge"
+        },
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "graph.addEdge"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "edge"
+      ],
+      "type": "object"
+    },
+    "graphAddInterfacePort": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "port": {
+          "$ref": "visualbridge-graph.schema.json#/$defs/interfacePort"
+        },
+        "type": {
+          "const": "graph.addInterfacePort"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "port"
+      ],
+      "type": "object"
+    },
+    "graphAddNode": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "node": {
+          "$ref": "visualbridge-graph.schema.json#/$defs/atomicNode"
+        },
+        "type": {
+          "const": "graph.addNode"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "node"
+      ],
+      "type": "object"
+    },
+    "graphAddSubgraph": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "node": {
+          "$ref": "visualbridge-graph.schema.json#/$defs/subgraphNode"
+        },
+        "subgraph": {
+          "$ref": "visualbridge-graph.schema.json#/$defs/graph"
+        },
+        "type": {
+          "const": "graph.addSubgraph"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "node",
+        "subgraph"
+      ],
+      "type": "object"
+    },
+    "graphAssignType": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "graphTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "graph.assignType"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "graphTypeId"
+      ],
+      "type": "object"
+    },
+    "graphMoveNode": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "position": {
+          "$ref": "visualbridge-graph.schema.json#/$defs/position"
+        },
+        "type": {
+          "const": "graph.moveNode"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "nodeId",
+        "position"
+      ],
+      "type": "object"
+    },
+    "graphNodeIdOperation": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "graph.removeNode"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "nodeId"
+      ],
+      "type": "object"
+    },
+    "graphOperation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/graphRenameElement"
+        },
+        {
+          "$ref": "#/$defs/graphAddNode"
+        },
+        {
+          "$ref": "#/$defs/graphAddSubgraph"
+        },
+        {
+          "$ref": "#/$defs/graphRemoveNode"
+        },
+        {
+          "$ref": "#/$defs/graphMoveNode"
+        },
+        {
+          "$ref": "#/$defs/graphUpdateNode"
+        },
+        {
+          "$ref": "#/$defs/graphReplaceNodeType"
+        },
+        {
+          "$ref": "#/$defs/graphAddDynamicPort"
+        },
+        {
+          "$ref": "#/$defs/graphUpdateDynamicPort"
+        },
+        {
+          "$ref": "#/$defs/graphRemoveDynamicPort"
+        },
+        {
+          "$ref": "#/$defs/graphReorderDynamicPorts"
+        },
+        {
+          "$ref": "#/$defs/graphAddEdge"
+        },
+        {
+          "$ref": "#/$defs/graphRemoveEdge"
+        },
+        {
+          "$ref": "#/$defs/graphAssignType"
+        },
+        {
+          "$ref": "#/$defs/graphUpdateGraph"
+        },
+        {
+          "$ref": "#/$defs/graphAddInterfacePort"
+        },
+        {
+          "$ref": "#/$defs/graphUpdateInterfacePort"
+        },
+        {
+          "$ref": "#/$defs/graphRemoveInterfacePort"
+        },
+        {
+          "$ref": "#/$defs/graphReorderInterfacePorts"
+        }
+      ]
+    },
+    "graphRemoveDynamicPort": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "portId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "graph.removeDynamicPort"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "nodeId",
+        "portId"
+      ],
+      "type": "object"
+    },
+    "graphRemoveEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "edgeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "graph.removeEdge"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "edgeId"
+      ],
+      "type": "object"
+    },
+    "graphRemoveInterfacePort": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "portId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "graph.removeInterfacePort"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "portId"
+      ],
+      "type": "object"
+    },
+    "graphRemoveNode": {
+      "$ref": "#/$defs/graphNodeIdOperation"
+    },
+    "graphRenameElement": {
+      "additionalProperties": false,
+      "properties": {
+        "elementId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "elementKind": {
+          "enum": [
+            "graph",
+            "node",
+            "interfacePort",
+            "dynamicPort"
+          ]
+        },
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "newElementId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "graph.renameElement"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "elementKind",
+        "elementId",
+        "newElementId"
+      ],
+      "type": "object"
+    },
+    "graphReorderDynamicPorts": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "portIds": {
+          "items": {
+            "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "graph.reorderDynamicPorts"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "nodeId",
+        "portIds"
+      ],
+      "type": "object"
+    },
+    "graphReorderInterfacePorts": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "portIds": {
+          "items": {
+            "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "graph.reorderInterfacePorts"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "portIds"
+      ],
+      "type": "object"
+    },
+    "graphReplaceNodeType": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "graph.replaceNodeType"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "nodeId",
+        "nodeTypeId"
+      ],
+      "type": "object"
+    },
+    "graphUpdateDynamicPort": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "portId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "const": "graph.updateDynamicPort"
+        },
+        "value": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonValue"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "nodeId",
+        "portId",
+        "title",
+        "value"
+      ],
+      "type": "object"
+    },
+    "graphUpdateGraph": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "properties": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "const": "graph.updateGraph"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "title",
+        "properties"
+      ],
+      "type": "object"
+    },
+    "graphUpdateInterfacePort": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "portId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "const": "graph.updateInterfacePort"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "portId",
+        "title"
+      ],
+      "type": "object"
+    },
+    "graphUpdateNode": {
+      "additionalProperties": false,
+      "properties": {
+        "graphId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "nodeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "properties": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "const": "graph.updateNode"
+        }
+      },
+      "required": [
+        "type",
+        "graphId",
+        "nodeId",
+        "title",
+        "properties"
+      ],
+      "type": "object"
+    },
+    "lifecycleOperation": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "create"
+            },
+            "parameters": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+            },
+            "target": {
+              "$ref": "#/$defs/lifecycleSelector"
+            }
+          },
+          "required": [
+            "kind",
+            "target",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "copy"
+            },
+            "source": {
+              "$ref": "#/$defs/lifecycleSelector"
+            },
+            "stableIdRemap": {
+              "items": {
+                "$ref": "#/$defs/stableIdentityRemap"
+              },
+              "maxItems": 100000,
+              "type": "array"
+            },
+            "target": {
+              "$ref": "#/$defs/lifecycleSelector"
+            }
+          },
+          "required": [
+            "kind",
+            "source",
+            "target",
+            "stableIdRemap"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "move"
+            },
+            "source": {
+              "$ref": "#/$defs/lifecycleSelector"
+            },
+            "target": {
+              "$ref": "#/$defs/lifecycleSelector"
+            }
+          },
+          "required": [
+            "kind",
+            "source",
+            "target"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "delete"
+            },
+            "source": {
+              "$ref": "#/$defs/lifecycleSelector"
+            },
+            "target": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+            }
+          },
+          "required": [
+            "kind",
+            "source",
+            "target"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "lifecycleRequest": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "preview"
+            },
+            "operation": {
+              "$ref": "#/$defs/lifecycleOperation"
+            },
+            "projectFile": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "action",
+            "projectFile",
+            "operation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "apply"
+            },
+            "baseHashes": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/hashManifest"
+            },
+            "dependencies": {
+              "items": {
+                "$ref": "visualbridge-primitives.schema.json#/$defs/dependency"
+              },
+              "maxItems": 100000,
+              "type": "array"
+            },
+            "operation": {
+              "$ref": "#/$defs/lifecycleOperation"
+            },
+            "planPayload": {
+              "maxLength": 16777216,
+              "minLength": 1,
+              "type": "string"
+            },
+            "previewHash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            },
+            "projectFile": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "action",
+            "projectFile",
+            "operation",
+            "previewHash",
+            "planPayload",
+            "baseHashes",
+            "dependencies"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "lifecycleSelector": {
+      "additionalProperties": false,
+      "properties": {
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "editor": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "path": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "projectId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        }
+      },
+      "required": [
+        "projectId",
+        "documentTypeId",
+        "editor",
+        "path"
+      ],
+      "type": "object"
+    },
+    "refactorApplyNumberRequest": {
+      "$ref": "#/$defs/refactorApplyRequest",
+      "properties": {
+        "newValue": {
+          "type": "number"
+        },
+        "oldValue": {
+          "type": "number"
+        }
+      }
+    },
+    "refactorApplyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "apply"
+        },
+        "baseHashes": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/hashManifest"
+        },
+        "kind": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "newValue": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+        },
+        "oldValue": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+        },
+        "previewHash": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+        },
+        "projectFile": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "target": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+        }
+      },
+      "required": [
+        "projectFile",
+        "action",
+        "kind",
+        "target",
+        "oldValue",
+        "newValue",
+        "previewHash",
+        "baseHashes"
+      ],
+      "type": "object"
+    },
+    "refactorApplyStringRequest": {
+      "$ref": "#/$defs/refactorApplyRequest",
+      "properties": {
+        "newValue": {
+          "type": "string"
+        },
+        "oldValue": {
+          "type": "string"
+        }
+      }
+    },
+    "refactorPreviewNumberRequest": {
+      "$ref": "#/$defs/refactorPreviewRequest",
+      "properties": {
+        "newValue": {
+          "type": "number"
+        },
+        "oldValue": {
+          "type": "number"
+        }
+      }
+    },
+    "refactorPreviewRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "const": "preview"
+        },
+        "kind": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "newValue": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+        },
+        "oldValue": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+        },
+        "projectFile": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "target": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+        }
+      },
+      "required": [
+        "projectFile",
+        "action",
+        "kind",
+        "target",
+        "oldValue",
+        "newValue"
+      ],
+      "type": "object"
+    },
+    "refactorPreviewStringRequest": {
+      "$ref": "#/$defs/refactorPreviewRequest",
+      "properties": {
+        "newValue": {
+          "type": "string"
+        },
+        "oldValue": {
+          "type": "string"
+        }
+      }
+    },
+    "refactorRequest": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/refactorPreviewStringRequest"
+        },
+        {
+          "$ref": "#/$defs/refactorPreviewNumberRequest"
+        },
+        {
+          "$ref": "#/$defs/refactorApplyStringRequest"
+        },
+        {
+          "$ref": "#/$defs/refactorApplyNumberRequest"
+        }
+      ]
+    },
+    "referenceCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "location": {
+          "$ref": "#/$defs/referenceLocation"
+        },
+        "target": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+        },
+        "title": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+        }
+      },
+      "required": [
+        "kind",
+        "target",
+        "value",
+        "title"
+      ],
+      "type": "object"
+    },
+    "referenceDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "allowMissing": {
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "target": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+        }
+      },
+      "required": [
+        "kind",
+        "target",
+        "allowMissing"
+      ],
+      "type": "object"
+    },
+    "referenceLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "componentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "documentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "documentTypeId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "elementId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "elementKind": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "graphId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "nodeId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "path": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+        },
+        "portId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "projectId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "rowId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "sheetId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "documentTypeId",
+        "path"
+      ],
+      "type": "object"
+    },
+    "referenceSearchCursor": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "additionalProperties": false,
+          "properties": {
+            "candidateKey": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+            },
+            "valueType": {
+              "enum": [
+                "number",
+                "string"
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "valueType",
+            "value",
+            "candidateKey"
+          ],
+          "type": "object"
+        },
+        "canonicalTarget": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "providerContinuation": {
+          "additionalProperties": false,
+          "properties": {
+            "cursor": {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            "entryHash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "instanceId": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "providerId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "snapshotHash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            }
+          },
+          "required": [
+            "providerId",
+            "instanceId",
+            "generation",
+            "entryHash",
+            "cursor",
+            "snapshotHash"
+          ],
+          "type": "object"
+        },
+        "query": {
+          "type": "string"
+        },
+        "snapshotDependencyKey": {
+          "type": "string"
+        },
+        "version": {
+          "const": 2
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "canonicalTarget",
+        "query",
+        "snapshotDependencyKey",
+        "after"
+      ],
+      "type": "object"
+    },
+    "referenceSearchPage": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "candidates": {
+              "items": {
+                "$ref": "#/$defs/referenceCandidate"
+              },
+              "maxItems": 200,
+              "type": "array"
+            },
+            "nextCursor": {
+              "$ref": "#/$defs/referenceSearchCursor"
+            },
+            "status": {
+              "const": "ok"
+            }
+          },
+          "required": [
+            "status",
+            "candidates"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "candidates": {
+              "maxItems": 0,
+              "type": "array"
+            },
+            "message": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "invalidTarget",
+                "providerUnavailable",
+                "cursor.invalid",
+                "cursor.queryMismatch",
+                "cursor.snapshotChanged"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "candidates",
+            "message"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "stableIdentityRemap": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+        },
+        "identityKey": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        "to": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/referenceValue"
+        }
+      },
+      "required": [
+        "identityKey",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "structuredOperation": {
+      "additionalProperties": false,
+      "properties": {
+        "fieldId": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+        },
+        "type": {
+          "const": "structured.setField"
+        },
+        "value": {
+          "$ref": "visualbridge-primitives.schema.json#/$defs/jsonValue"
+        }
+      },
+      "required": [
+        "type",
+        "fieldId",
+        "value"
+      ],
+      "type": "object"
+    },
+    "tableOperation": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "columnId": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/stableId"
+            },
+            "rowId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "sheetId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "table.setCell"
+            },
+            "value": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/jsonValue"
+            }
+          },
+          "required": [
+            "type",
+            "sheetId",
+            "rowId",
+            "columnId",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "cells": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/jsonObject"
+            },
+            "index": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rowId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "sheetId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "table.insertRow"
+            }
+          },
+          "required": [
+            "type",
+            "sheetId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "rowId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "sheetId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "table.removeRow"
+            }
+          },
+          "required": [
+            "type",
+            "sheetId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "index": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rowId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "sheetId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "table.moveRow"
+            }
+          },
+          "required": [
+            "type",
+            "sheetId",
+            "rowId",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "index": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "newRowId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "rowId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "sheetId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "table.duplicateRow"
+            }
+          },
+          "required": [
+            "type",
+            "sheetId",
+            "rowId",
+            "newRowId"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "transactionMutation": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "afterHash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            },
+            "beforeHash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            },
+            "path": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "path",
+            "beforeHash",
+            "afterHash"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "afterHash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            },
+            "path": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "path",
+            "afterHash"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "beforeHash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            },
+            "path": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "path",
+            "beforeHash"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "transactionPrecondition": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hash": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/sha256"
+            },
+            "path": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "path",
+            "hash"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expectedAbsent": {
+              "const": true
+            },
+            "path": {
+              "$ref": "visualbridge-primitives.schema.json#/$defs/normalizedPath"
+            }
+          },
+          "required": [
+            "path",
+            "expectedAbsent"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "transactionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "maintenance": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "const": "transaction.finalizationPending"
+            },
+            "message": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "type": "object"
+        },
+        "mutations": {
+          "items": {
+            "$ref": "#/$defs/transactionMutation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "mutations"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-authoring-contracts.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VisualBridge Authoring Transport Contracts V1"
+}

@@ -1,7 +1,6 @@
 {
-  "formatVersion": 2,
   "projectId": "visualbridge.entity-semantics",
-  "externRoot": ".",
+  "externRoot": "Generated",
   "typeMetadata": [],
   "documentRoots": [
     "Config",
@@ -10,7 +9,6 @@
   "modules": [
     {
       "id": "visualbridge.entity",
-      "entry": "Modules/entity.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.entity.runtime.bytes",
@@ -20,7 +18,6 @@
     },
     {
       "id": "visualbridge.table",
-      "entry": "Modules/table.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.table.runtime.bytes",
@@ -59,5 +56,19 @@
         "Catalog/Skills.vbtablecatalog"
       ]
     }
-  ]
+  ],
+  "artifacts": {
+    "shared": {
+      "entry": "shared.js",
+      "hash": "sha256:25d46d43e4f5d26fbf605aa775a0d31befc119eeea6a583a4238369c274a6708"
+    },
+    "modules": {
+      "entry": "modules.vbmodule.js",
+      "hash": "sha256:0bfefa5444aa16e41949c83995662ebc925d15cefc8e3552f1a115bfd73c6630"
+    },
+    "mcp": {
+      "entry": "mcp.js",
+      "hash": "sha256:6e519e518cc49c73a0b8e659a7f0121db21ae341d72d04e0aa4b04d22a6b8d06"
+    }
+  }
 }

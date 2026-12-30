@@ -127,3 +127,7 @@ npm run test:runtime-e2e
 ## 模块构建输出
 
 目标工程构建会生成 `shared.js`、`modules.vbmodule.js` 和 `mcp.js`。MCP Host 按需加载 MCP 产物，模块导出工具使用目标工程提供的序列化器。
+
+## 三产物发布
+
+Release 清单中的模块运行时资产为 shared.js、modules.vbmodule.js 和 mcp.js。

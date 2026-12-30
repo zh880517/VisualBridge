@@ -99,3 +99,7 @@ npm run test:runtime-e2e
 `UnityProject` 是 Unity 接入前使用的正式、可文本审查的项目。它包含一个 Project 文件、自定义 Graph/Entity/Structured 文档扩展、全部四个内置 Catalog/文档家族、一个与分区兼容的 UTF-8 制表符分隔 CSV Table，以及一个可选的 Project Provider 示例。这个最小示例有意省略 XLSX；其二进制往返覆盖由 Table 测试套件负责。
 
 运行 `npm run check:docs`，针对该示例运行生产版 Project 解析器与匹配器、Graph/Entity/Structured/Table 的 Catalog 注册表与校验器、类型化 CSV 解析器以及 Project Provider 宿主。运行 `npm run check:docs`，把其文档化的入口和绑定 schema/parser 的示例与正式手册一起校验。示例 README 说明了如何从已安装的 VSIX 打开它，以及如何移除可选的可信 Provider 声明。
+
+## 三产物发布
+
+Release 清单同时记录 shared.js、modules.vbmodule.js 和 mcp.js 三份 Artifact。压缩包检查不得包含按 editor 分发的旧 Bundle。
