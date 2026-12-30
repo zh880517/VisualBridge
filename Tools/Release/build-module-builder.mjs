@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { archive } from "./sdk-archive.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -22,25 +22,22 @@ const files = {
   }, null, 2) + "\n",
   "README.md": `# VisualBridge Module Builder
 
-Module Builder 在目标工程的构建期把内置模块源码和项目扩展入口编译成确定性的 \`.vbmodule.js\`。它不在 VS Code、MCP 或 Unity 运行时编译 TypeScript。
+Module Builder 在目标工程的构建期把内置模块源码、目标工程序列化器和 MCP provider 编译成确定性的三份产物。它不在 VS Code、MCP 或 Unity 运行时编译 TypeScript。
 
 ## 基本用法
 
-源码根目录需要包含 \`Source/\` 和项目自己的 \`entries/\`。
+源码根目录需要包含 \`Source/\`、目标工程自己的 \`Source/Project/Serialization/\` 和 \`entries/\`。
 
-\`\`\`powershell
-node ./node_modules/@visualbridge/module-builder/scripts/build.mjs --source-root ./Tools/VisualBridge --entry-root ./Tools/VisualBridge/entries --output ./Tools/VisualBridge/generated/Modules --no-distribute
-\`\`\`
+\`entries/\` 提供 \`shared.ts\`、\`modules.ts\` 与 \`mcp.ts\`。其中 \`mcp.ts\` 显式导入目标工程的模块序列化器，并把它们注入对应的 MCP provider。
 
-常用参数有 \`--modules graph,entity,structured,table\`、\`--check\`、\`--clean\`、\`--source-root\`、\`--entry-root\`、\`--output\`、\`--manifest\`、\`--sdk-version\` 和 \`--protocol-version\`。Builder 会校验入口存在、Bundle 可生成、模块 API 版本和输出 manifest，并在构建摘要中记录每个 Bundle 的 SHA-256。
+\`build.mjs\` 输出 \`shared.js\`、\`modules.vbmodule.js\`、\`mcp.js\` 和 \`module-build-manifest.json\`。后两份产物 externalize 到同目录的前一份产物，目标工程的 Project File 记录三份 Artifact 入口与 SHA-256。
 
-目标工程的入口通过 \`DomainModuleExtension\` 和 \`composeDomainModule\` 扩展对应领域，扩展按稳定 ID 排序，重复 ID、editor 不匹配或改写基础 manifest 会使构建失败。运行时仍然只装载每个 editor 的一个最终 Bundle，不支持 overlay。详细说明请阅读同一 Release 的目标工程文档资产，Unity 工程也可从 Package 的 \`Documentation~/ExtensionGuide.md\` 阅读。
+常用参数有 \`--entry-root\`、\`--source-root\`、\`--output\`、\`--manifest\`、\`--check\`、\`--clean\`、\`--no-distribute\`、\`--sdk-version\` 和 \`--protocol-version\`。
 `,
 };
 
-for (const relative of ["scripts/build.mjs", "entries/graph.ts", "entries/entity.ts", "entries/structured.ts", "entries/table.ts"]) {
-  files[relative] = await readFile(path.join(builderRoot, relative), "utf8");
-}
+for (const relative of ["scripts/build.mjs"]) files[relative] = await readFile(path.join(builderRoot, relative), "utf8");
+for (const name of ["shared.ts", "modules.ts", "mcp.ts", "serializers.ts"]) files[`entries/${name}`] = await readFile(path.join(builderRoot, "entries", name), "utf8");
 
 const bytes = archive(files);
 if (process.argv.includes("--check")) {
@@ -64,35 +61,24 @@ async function checkExternal(archivePath) {
     execFileSync(process.execPath, [npm, "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "ajv@8.20.0", "exceljs@4.4.0"], { cwd, stdio: "inherit" });
     const packageRoot = path.join(cwd, "node_modules", "@visualbridge", "module-builder");
     const sourceRoot = path.join(cwd, "source");
-    await materializeSourceFixture(sourceRoot);
-    const outputRoot = path.join(cwd, "generated", "Modules");
+    await materializeSourceFixture(sourceRoot, packageRoot);
+    const outputRoot = path.join(cwd, "generated");
     const builder = path.join(packageRoot, "scripts", "build.mjs");
-    execFileSync(process.execPath, [builder, "--source-root", sourceRoot, "--output", outputRoot, "--no-distribute"], { cwd, stdio: "inherit" });
-    for (const editor of ["graph", "entity", "structured", "table"]) assert.ok(await readFile(path.join(outputRoot, `${editor}.vbmodule.js`)));
+    execFileSync(process.execPath, [builder, "--source-root", sourceRoot, "--entry-root", path.join(sourceRoot, "entries"), "--output", outputRoot, "--no-distribute"], { cwd, stdio: "inherit" });
+    for (const file of ["shared.js", "modules.vbmodule.js", "mcp.js", "module-build-manifest.json"]) assert.ok(await readFile(path.join(outputRoot, file)));
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
 }
 
-async function materializeSourceFixture(sourceRoot) {
-  for (const relative of ["Source/Contracts", "Source/Kernel", "Source/Domain", "Source/Modules"]) {
-    await mkdir(path.join(sourceRoot, relative), { recursive: true });
+async function materializeSourceFixture(sourceRoot, packageRoot) {
+  for (const relative of ["Source/Contracts", "Source/Kernel", "Source/Domain", "Source/Modules", "SDK/MCP", "entries"]) await mkdir(path.join(sourceRoot, relative), { recursive: true });
+  for (const relative of ["Source/Contracts", "Source/Kernel", "Source/Domain", "Source/UI", "Source/Modules", "SDK/MCP"]) {
+    await copyTree(path.join(root, relative), path.join(sourceRoot, relative));
   }
-  const entries = ["graph", "entity", "structured", "table"];
-  for (const editor of entries) {
-    const source = await readFile(path.join(builderRoot, "entries", `${editor}.ts`), "utf8");
-    await mkdir(path.join(sourceRoot, "Tools", "ModulePackaging", "entries"), { recursive: true });
-    await writeFile(path.join(sourceRoot, "Tools", "ModulePackaging", "entries", `${editor}.ts`), source);
-  }
-  // The external source fixture is intentionally assembled from the repository's source tree.
-  await copyTree(path.join(root, "Source", "Contracts"), path.join(sourceRoot, "Source", "Contracts"));
-  await copyTree(path.join(root, "Source", "Kernel"), path.join(sourceRoot, "Source", "Kernel"));
-  await copyTree(path.join(root, "Source", "Domain"), path.join(sourceRoot, "Source", "Domain"));
-  await copyTree(path.join(root, "Source", "UI"), path.join(sourceRoot, "Source", "UI"));
-  await copyTree(path.join(root, "Source", "Modules"), path.join(sourceRoot, "Source", "Modules"));
+  for (const name of ["shared.ts", "modules.ts", "mcp.ts", "serializers.ts"]) await cp(path.join(packageRoot, "entries", name), path.join(sourceRoot, "entries", name));
 }
 
 async function copyTree(source, destination) {
-  const { cp } = await import("node:fs/promises");
   await cp(source, destination, { recursive: true, filter: (entry) => !/[\\/](?:dist|node_modules|test|tests)[\\/]/u.test(entry) && !entry.endsWith(".tsbuildinfo") });
 }

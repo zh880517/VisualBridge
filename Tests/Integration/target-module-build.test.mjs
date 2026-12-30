@@ -23,22 +23,15 @@ test("目标项目从源码包和 Builder 编译内置模块并合入项目扩�
   const sourceRoot = path.join(target, "node_modules", "@visualbridge", "module-sources");
   const entries = path.join(sourceRoot, "entries");
   await cp(path.join(sourceRoot, "Tools", "ModulePackaging", "entries"), entries, { recursive: true });
-  await writeFile(path.join(entries, "graph.ts"), `
-import { createGraphModule } from "@visualbridge/graph-module";
-const extension = { id: "target.graph.extension", editor: "graph", apply: (base) => ({ ...base }) };
-const module = createGraphModule([extension]);
-export const manifest = module.manifest;
-export const createDocumentType = module.createDocumentType;
-`);
-  const output = path.join(target, "generated", "Modules");
+  const output = path.join(target, "generated");
   const builder = path.join(target, "node_modules", "@visualbridge", "module-builder", "scripts", "build.mjs");
   execFileSync(process.execPath, [builder, "--source-root", sourceRoot, "--output", output, "--no-distribute"], { cwd: target, stdio: "pipe" });
 
   const files = (await readdir(output)).sort();
-  assert.deepEqual(files, ["entity.vbmodule.js", "graph.vbmodule.js", "module-build-manifest.json", "structured.vbmodule.js", "table.vbmodule.js"]);
-  const graph = await import(pathToFileURL(path.join(output, "graph.vbmodule.js")).href);
-  assert.equal(graph.manifest.id, "visualbridge.graph");
+  assert.deepEqual(files, ["mcp.js", "module-build-manifest.json", "modules.vbmodule.js", "shared.js"]);
+  const modules = await import(pathToFileURL(path.join(output, "modules.vbmodule.js")).href);
+  assert.equal(modules.manifest.kind, "module-bundle");
   assert.equal(graph.manifest.editor, "graph");
   const manifest = JSON.parse(await readFile(path.join(output, "module-build-manifest.json"), "utf8"));
-  assert.equal(manifest.modules.find(entry => entry.editor === "graph")?.sha256.startsWith("sha256:"), true);
+  assert.equal(manifest.artifacts.modules.hash.startsWith("sha256:"), true);
 });

@@ -17,16 +17,16 @@ const files = {
   }, null, 2) + "\n",
   "README.md": `# VisualBridge 内置模块源码
 
-这个源码包供目标工程在构建期生成自己的 VisualBridge 模块 Bundle。包内包含 Contracts、Kernel、Domain、Graph、Entity、Structured、Table、Shared UI/Form 和 Builder 入口所需的源码与 Schema。
+这个源码包供目标工程在构建期生成自己的 VisualBridge 三份运行产物。包内包含 Contracts、Kernel、Domain、Graph、Entity、Structured、Table、Shared Runtime/Form 和 Builder 入口所需的源码与 Schema。
 
 ## 使用方式
 
 1. 将本包解压到目标工程的工具目录，使 \`Source/\` 位于源码根目录下。
-2. 在源码根目录准备 \`entries/graph.ts\`、\`entries/entity.ts\`、\`entries/structured.ts\` 和 \`entries/table.ts\`。入口可以调用对应的 \`create*Module\`，并通过 \`DomainModuleExtension\` 合入项目扩展。
-3. 使用同一 Release 中的 \`@visualbridge/module-sdk\` 与 \`@visualbridge/module-builder\` 构建四个 \`.vbmodule.js\`。
-4. 让 \`Config/VisualBridge.vbproject\` 的 \`externRoot\` 指向生成目录，并记录 Bundle SHA-256。
+2. 在源码根目录准备 \`entries/shared.ts\`、\`entries/modules.ts\` 和 \`entries/mcp.ts\`。\`modules.ts\` 注册内置模块，\`mcp.ts\` 显式导入 \`Source/Project/Serialization/\` 中每个声明模块的序列化器并注入 MCP provider。
+3. 使用同一 Release 中的 \`@visualbridge/module-builder\` 构建 \`shared.js\`、\`modules.vbmodule.js\` 和 \`mcp.js\`。
+4. 让 \`Config/VisualBridge.vbproject\` 的 \`externRoot\` 指向生成目录，并记录三份 Artifact 的 SHA-256。
 
-源码包不包含 VS Code API、Unity API、MCP Transport 或目标项目私有路径。不要在 VS Code、MCP 或 Unity 运行时读取源码并编译，运行时只使用构建出的单一模块 Bundle。详细的目录、扩展点和版本边界请阅读同一 Release 的目标工程文档资产，Unity 工程也可从 Package 的 \`Documentation~/ExtensionGuide.md\` 阅读。
+源码包不包含 VS Code API、Unity API、MCP Transport 或目标项目私有路径。不要在 VS Code、MCP 或 Unity 运行时读取源码并编译，运行时只使用构建出的三份产物。详细说明请阅读同一 Release 的目标工程文档资产，Unity 工程也可从 Package 的 \`Documentation~/ExtensionGuide.md\` 阅读。
 `,
 };
 
@@ -34,8 +34,10 @@ for (const root of [
   ["Source/Contracts/src", "Source/Contracts/Schema"],
   ["Source/Kernel/src"],
   ["Source/Domain/src"],
+  ["SDK/MCP/src", "SDK/MCP/package.json"],
   ["Source/UI/src", "Source/UI/package.json"],
   ["Source/Modules/Shared/Form/src", "Source/Modules/Shared/Form/package.json"],
+  ["Source/Modules/Shared/Runtime/src", "Source/Modules/Shared/Runtime/package.json"],
   ["Source/Modules/Graph/src", "Source/Modules/Graph/schema", "Source/Modules/Graph/package.json"],
   ["Source/Modules/Entity/src", "Source/Modules/Entity/schema", "Source/Modules/Entity/package.json"],
   ["Source/Modules/Structured/src", "Source/Modules/Structured/schema", "Source/Modules/Structured/package.json"],

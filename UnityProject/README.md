@@ -37,3 +37,7 @@ UnityProject/
 Unity 的 `ProjectSettings/VisualBridgeIntegration.json` 登记 `Config/VisualBridge.vbproject` 与 `Config/Catalog`。四域 Generate/Check 只把派生数据写入 `Library/VisualBridge/Compiled`。
 
 Unity Editor 的 Profile、Catalog 校验、四域 Compile 与 Bridge 验收命令见仓库的 [`UnityIntegrationManual.md`](../Doc/KnowledgeBase/UnityIntegrationManual.md)。
+
+## 生成模块产物
+
+样例工程使用 `Generated/shared.js`、`Generated/modules.vbmodule.js` 和 `Generated/mcp.js`。这些文件由目标工程构建流程生成，Project File 只引用三份 Artifact 及其 Hash。

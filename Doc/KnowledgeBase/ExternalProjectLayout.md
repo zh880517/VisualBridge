@@ -61,3 +61,7 @@ https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-r
 VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
 
 Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物。
+
+## 三产物构建
+
+Module Builder 只接受 `entries/shared.ts`、`entries/modules.ts` 和 `entries/mcp.ts`，输出 `shared.js`、`modules.vbmodule.js`、`mcp.js` 以及 `module-build-manifest.json`。MCP 入口必须显式注册目标工程的序列化器，清单会记录模块、工具、导出工具和序列化器。

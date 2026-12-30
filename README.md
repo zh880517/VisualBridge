@@ -123,3 +123,7 @@ npm run test:runtime-e2e
 ```
 
 两条命令各自同时启动两个进程（Unity CLI 和隔离 VS Code Extension Host），完成后校验结果。可用 `VISUALBRIDGE_UNITY_CLI` 指定 CLI 路径。完整边界见 [Unity Editor 接入架构](Doc/KnowledgeBase/UnityIntegrationArchitecture.md)、[Unity Editor 接入任务清单（已归档）](Doc/KnowledgeBase/Archive/UnityIntegrationRoadmap.md) 与 [Release Quality](Doc/KnowledgeBase/ReleaseQuality.md)。
+
+## 模块构建输出
+
+目标工程构建会生成 `shared.js`、`modules.vbmodule.js` 和 `mcp.js`。MCP Host 按需加载 MCP 产物，模块导出工具使用目标工程提供的序列化器。
