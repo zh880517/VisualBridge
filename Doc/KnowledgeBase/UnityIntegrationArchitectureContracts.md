@@ -267,3 +267,7 @@ Graph 编译镜像既有 Compiler 生命周期，由 `VisualBridgeGraphCompiler`
 Graph 编译产物保留节点的 `subgraphId`。EditMode 验证别名归一化、默认值、子图约束、失败后保留旧产物和 Check 不写盘。
 
 > 13.7 的 Runtime 产物形态冻结决策已迁移至 [Runtime Bridge 与 Graph 执行观察](UnityIntegrationArchitectureRuntime.md#137-runtime-产物形态冻结决策vb-ux-072026-08-31)。
+
+## 三产物模块运行时
+
+Authoring Project 的 Unity 读取契约包含三份 Artifact 入口与 SHA-256。

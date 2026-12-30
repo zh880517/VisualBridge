@@ -13,6 +13,7 @@ namespace VisualBridge.Editor
             string rootPath,
             string projectId,
             string externRoot,
+            IReadOnlyDictionary<string, VisualBridgeAuthoringArtifact> artifacts,
             IReadOnlyList<VisualBridgeAuthoringTypeMetadata> typeMetadata,
             IReadOnlyList<string> documentRoots,
             IReadOnlyList<VisualBridgeAuthoringModule> modules,
@@ -21,6 +22,7 @@ namespace VisualBridge.Editor
             RootPath = rootPath;
             ProjectId = projectId;
             ExternRoot = externRoot;
+            Artifacts = artifacts;
             TypeMetadata = typeMetadata;
             DocumentRoots = documentRoots;
             Modules = modules;
@@ -33,6 +35,8 @@ namespace VisualBridge.Editor
 
         // 模块 bundle 和外置 metadata 相对于 Project File 的 externRoot。
         public string ExternRoot { get; }
+
+        public IReadOnlyDictionary<string, VisualBridgeAuthoringArtifact> Artifacts { get; }
 
         public IReadOnlyList<VisualBridgeAuthoringTypeMetadata> TypeMetadata { get; }
 
@@ -57,6 +61,19 @@ namespace VisualBridge.Editor
         public string Path { get; }
     }
 
+    internal sealed class VisualBridgeAuthoringArtifact
+    {
+        public VisualBridgeAuthoringArtifact(string entry, string hash)
+        {
+            Entry = entry;
+            Hash = hash;
+        }
+
+        public string Entry { get; }
+
+        public string Hash { get; }
+    }
+
     internal sealed class VisualBridgeAuthoringModuleExport
     {
         public VisualBridgeAuthoringModuleExport(string formatId, string outputRoot, string extension)
@@ -78,23 +95,17 @@ namespace VisualBridge.Editor
     {
         public VisualBridgeAuthoringModule(
             string id,
-            string entry,
             IReadOnlyList<VisualBridgeAuthoringTypeMetadata> typeMetadata,
             VisualBridgeAuthoringModuleExport export,
-            JObject options,
-            string hash)
+            JObject options)
         {
             Id = id;
-            Entry = entry;
             TypeMetadata = typeMetadata;
             Export = export;
             Options = options;
-            Hash = hash;
         }
 
         public string Id { get; }
-
-        public string Entry { get; }
 
         public IReadOnlyList<VisualBridgeAuthoringTypeMetadata> TypeMetadata { get; }
 
@@ -102,8 +113,6 @@ namespace VisualBridge.Editor
 
         public JObject Options { get; }
 
-        // 可选的 'sha256:<hex>'。解析器只校验格式，声明值是否与 bundle 字节一致由模块加载比对。
-        public string Hash { get; }
     }
 
     internal sealed class VisualBridgeAuthoringDocumentType
@@ -135,7 +144,6 @@ namespace VisualBridge.Editor
 
     internal static class VisualBridgeAuthoringProjectParser
     {
-        internal const string ModuleEntrySuffix = ".vbmodule.js";
 
         // 与 Source/Contracts/Schema 同构：sha256 后接 64 位小写十六进制。
         // 用 \A...\z 而不是 ^...$：.NET 的 '$' 允许末尾换行，会让 "sha256:<hex>\n" 通过。
@@ -148,16 +156,14 @@ namespace VisualBridge.Editor
         public static VisualBridgeAuthoringProject Parse(string projectPath)
         {
             var root = VisualBridgeIntegrationProfileLoader.ReadStrictObject(projectPath, "compile.projectInvalidJson");
-            // 先版本后结构：v1 文件的主要失败原因是版本，必须报出 unsupportedVersion 与迁移要点，
-            // 不能被「未知的 tableLayout」或「缺 modules」抢先（与 Core 的解析顺序对齐）。
-            RequireVersion(root["formatVersion"], "$.formatVersion");
             RequireKeys(
                 root,
                 "$",
-                new[] { "formatVersion", "projectId", "externRoot", "typeMetadata", "documentRoots", "modules", "documentTypes" },
+                new[] { "projectId", "externRoot", "artifacts", "typeMetadata", "documentRoots", "modules", "documentTypes" },
                 new[] { "providers" });
             var projectId = RequireIdentifier(root["projectId"], "$.projectId");
             var externRoot = ReadExternRoot(root["externRoot"], "$.externRoot");
+            var artifacts = ReadArtifacts(root["artifacts"]);
             var typeMetadata = ReadTypeMetadata(root["typeMetadata"], "$.typeMetadata");
             var documentRoots = ReadRelativePaths(root["documentRoots"], "$.documentRoots", true, true);
             var modules = ReadModules(root["modules"]);
@@ -176,6 +182,7 @@ namespace VisualBridge.Editor
                 projectRoot,
                 projectId,
                 externRoot,
+                artifacts,
                 typeMetadata,
                 documentRoots,
                 modules,
@@ -217,6 +224,25 @@ namespace VisualBridge.Editor
             return MatchSegments(patternSegments, 0, pathSegments, 0, memo);
         }
 
+        private static IReadOnlyDictionary<string, VisualBridgeAuthoringArtifact> ReadArtifacts(JToken token)
+        {
+            if (!(token is JObject value)) throw Error("compile.projectInvalidArtifacts", "$.artifacts", "Expected shared, modules and mcp artifacts.");
+            RequireKeys(value, "$.artifacts", new[] { "shared", "modules", "mcp" }, Array.Empty<string>());
+            var result = new Dictionary<string, VisualBridgeAuthoringArtifact>(StringComparer.Ordinal);
+            foreach (var name in new[] { "shared", "modules", "mcp" })
+            {
+                var artifactPath = "$.artifacts." + name;
+                if (!(value[name] is JObject artifact)) throw Error("compile.projectInvalidArtifact", artifactPath, "Expected an artifact object.");
+                RequireKeys(artifact, artifactPath, new[] { "entry", "hash" }, Array.Empty<string>());
+                var entry = RequireString(artifact["entry"], artifactPath + ".entry");
+                ValidateRelativePath(entry, artifactPath + ".entry", false);
+                var hash = RequireString(artifact["hash"], artifactPath + ".hash");
+                if (!ModuleHashPattern.IsMatch(hash)) throw Error("compile.projectInvalidArtifactHash", artifactPath + ".hash", "Expected sha256:<lowercase hex>.");
+                result.Add(name, new VisualBridgeAuthoringArtifact(entry, hash));
+            }
+            return result;
+        }
+
         private static IReadOnlyList<VisualBridgeAuthoringModule> ReadModules(JToken token)
         {
             if (!(token is JArray array))
@@ -234,21 +260,11 @@ namespace VisualBridge.Editor
                     throw Error("compile.projectInvalidModule", path, "Expected an object.");
                 }
 
-                RequireKeys(value, path, new[] { "id", "entry", "typeMetadata", "export" }, new[] { "options", "hash" });
+                RequireKeys(value, path, new[] { "id", "typeMetadata", "export" }, new[] { "options" });
                 var id = RequireIdentifier(value["id"], path + ".id");
                 if (!ids.Add(id))
                 {
                     throw Error("compile.projectDuplicateModule", path + ".id", $"Duplicate module ID '{id}'.");
-                }
-
-                var entry = RequireString(value["entry"], path + ".entry");
-                ValidateRelativePath(entry, path + ".entry", false);
-                if (!entry.EndsWith(ModuleEntrySuffix, StringComparison.Ordinal))
-                {
-                    throw Error(
-                        "compile.projectInvalidModule",
-                        path + ".entry",
-                        $"Module entry must end with '{ModuleEntrySuffix}'.");
                 }
 
                 var typeMetadata = ReadTypeMetadata(value["typeMetadata"], path + ".typeMetadata");
@@ -264,20 +280,7 @@ namespace VisualBridge.Editor
                     options = optionsValue;
                 }
 
-                string hash = null;
-                if (value["hash"] != null)
-                {
-                    hash = RequireString(value["hash"], path + ".hash");
-                    if (!ModuleHashPattern.IsMatch(hash))
-                    {
-                        throw Error(
-                            "compile.projectInvalidModuleHash",
-                            path + ".hash",
-                            "Expected a module hash of the form 'sha256:<lowercase hex>'.");
-                    }
-                }
-
-                result.Add(new VisualBridgeAuthoringModule(id, entry, typeMetadata, export, options, hash));
+                result.Add(new VisualBridgeAuthoringModule(id, typeMetadata, export, options));
             }
 
             return result;
@@ -692,57 +695,6 @@ namespace VisualBridge.Editor
                     throw Error("compile.projectMissingProperty", path + "." + property, $"Missing property '{property}'.");
                 }
             }
-        }
-
-        private static void RequireVersion(JToken token, string path)
-        {
-            if (!TryReadFormatVersion(token, out var version) || version != 2)
-            {
-                throw Error(
-                    "compile.projectUnsupportedVersion",
-                    path,
-                    "Expected integer formatVersion 2. Projects using formatVersion 1 must add externRoot, typeMetadata, "
-                    + "the required modules array with typeMetadata/export fields, and move the top-level 'tableLayout' into "
-                    + "the 'visualbridge.table' module's 'options.tableLayout'.");
-            }
-        }
-
-        // Core 侧经 JSON.parse 后无法区分 2 与 2.0（JS 只有 number），因此 Newtonsoft 解析出的
-        // 整值浮点（如 2.0）也必须接受，避免同一文件在两侧得到不同的 formatVersion 结论。
-        private static bool TryReadFormatVersion(JToken token, out long version)
-        {
-            version = 0;
-            if (token == null)
-            {
-                return false;
-            }
-
-            if (token.Type == JTokenType.Integer)
-            {
-                try
-                {
-                    version = token.Value<long>();
-                    return true;
-                }
-                catch (OverflowException)
-                {
-                    return false;
-                }
-            }
-
-            if (token.Type != JTokenType.Float)
-            {
-                return false;
-            }
-
-            var value = token.Value<double>();
-            if (!double.IsFinite(value) || value != Math.Truncate(value) || value < long.MinValue || value > long.MaxValue)
-            {
-                return false;
-            }
-
-            version = (long)value;
-            return true;
         }
 
         private static string RequireIdentifier(JToken token, string path)

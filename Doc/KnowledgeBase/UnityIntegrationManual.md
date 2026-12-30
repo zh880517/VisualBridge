@@ -184,3 +184,7 @@ Node 侧配套门槛：`npm run check`、`npm test`、`npm run build`、`npm run
 - Editor Bridge 为 V1 最小范围（open/reveal），多窗口必须显式选择、绝不静默挑选；它与 Runtime Bridge 是两条独立通道（不同 Schema、不同发现目录），限制互不推导。
 - Table 的 XLSX 载体编译不在 V1 范围（`.xlsx` 以 `table.xlsxUnsupported` 拒绝，OOXML 解析不在依赖边界内）。
 - 本仓库验证环境若使用非声明 Node/npm 版本，`npm ci` 会因 `engine-strict` 失败；正式发布必须使用 26.13.1 与 npm 11.20.0。
+
+## 三产物模块运行时
+
+Unity Toolchain 读取 Project File 的 artifacts.shared、artifacts.modules 和 artifacts.mcp，并校验三份产物 Hash。

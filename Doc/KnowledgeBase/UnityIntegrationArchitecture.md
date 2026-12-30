@@ -126,3 +126,7 @@
 #### [19.4 Unity 侧采集缝](UnityIntegrationArchitectureRuntime.md#194-unity-侧采集缝)
 
 #### [19.5 VS Code 页面交互](UnityIntegrationArchitectureRuntime.md#195-vs-code-页面交互)
+
+## 三产物模块运行时
+
+Unity Package 只消费三份 Artifact 和模块语义，不按 editor 文件名推断模块。

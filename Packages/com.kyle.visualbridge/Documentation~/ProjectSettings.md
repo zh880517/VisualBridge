@@ -13,3 +13,7 @@ Project File 固定为 `Config/VisualBridge.vbproject`。文件中的 `externRoo
 ## 提交建议
 
 设置资产、Integration Profile、Authoring 源文件、Catalog 和需要协作的模块 bundle 应按团队策略提交。`Library/VisualBridge/Toolchain` 和 `Library/VisualBridge/Compiled` 是派生产物，不提交。
+
+## 三产物模块运行时
+
+Project Settings 选择三份 Artifact 生成目录，并记录每项 Hash。

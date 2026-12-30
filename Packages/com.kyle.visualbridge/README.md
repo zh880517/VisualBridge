@@ -63,3 +63,7 @@ Authoring Document 和项目提供的 Catalog 是权威输入。Unity Compiler �
 - [Runtime Bridge](Documentation~/RuntimeBridge.md)
 - [升级、回滚与故障排查](Documentation~/UpgradeAndRollback.md)
 - [故障排查](Documentation~/Troubleshooting.md)
+
+## 三产物模块运行时
+
+Unity Package 的 Module Builder 集成使用 Generated 下的三份 Artifact。

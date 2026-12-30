@@ -60,7 +60,6 @@ namespace VisualBridge.Editor
             settings.ModuleApiVersion = EditorGUILayout.TextField("Module API 版本", settings.ModuleApiVersion);
             if (GUILayout.Button("编译目标项目模块")) BuildModules(false);
             if (GUILayout.Button("检查目标项目模块")) BuildModules(true);
-            if (GUILayout.Button("导入模块 bundle")) ImportModule();
             if (GUILayout.Button("创建自定义模块…")) VisualBridgeCustomModuleCreator.Open();
             foreach (var module in settings.SelectedModules.ToArray())
                 EditorGUILayout.LabelField(module.Id, (module.Enabled ? "启用" : "停用") + "  " + module.Version + "  " + module.Sha256);
@@ -174,24 +173,6 @@ namespace VisualBridge.Editor
             catch (Exception exception) { status = "SDK 与内置模块产品导入失败，已回滚：" + exception.Message; }
         }
 
-        private void ImportModule()
-        {
-            var path = EditorUtility.OpenFilePanel("选择 VisualBridge 模块", string.Empty, "js");
-            if (string.IsNullOrEmpty(path)) return;
-            var moduleId = Path.GetFileName(path).Replace(".vbmodule.js", string.Empty);
-            try
-            {
-                using (var transaction = new VisualBridgeUpdateTransaction(ProjectRoot()))
-                {
-                    new VisualBridgeModuleInstaller().Import(path, moduleId, settings, transaction);
-                    transaction.Commit();
-                }
-                status = "模块已导入并写入 Project File。";
-                AssetDatabase.Refresh();
-            }
-            catch (Exception exception) { status = "模块导入失败，已回滚：" + exception.Message; }
-        }
-
         private void BuildModules(bool checkOnly)
         {
             try
@@ -293,7 +274,6 @@ namespace VisualBridge.Editor
             var modules = project["modules"] as JArray ?? new JArray();
             if (modules.OfType<JObject>().Any(item => string.Equals((string)item["id"], id, StringComparison.Ordinal))) throw new InvalidDataException("模块 ID 已存在：" + id);
             if (modules.OfType<JObject>().Any(item => string.Equals((string)item["id"], "visualbridge." + editor, StringComparison.Ordinal))) throw new InvalidDataException("Editor ID 已被模块占用：" + editor);
-            var entry = id + ".vbmodule.js";
             var moduleRoot = Path.Combine(root, "VisualBridge", "Modules", id);
             if (Directory.Exists(moduleRoot)) throw new InvalidDataException("模块目录已存在：" + moduleRoot);
             Directory.CreateDirectory(Path.Combine(moduleRoot, "src"));
@@ -305,7 +285,7 @@ namespace VisualBridge.Editor
             File.WriteAllText(Path.Combine(moduleRoot, "package.json"), JsonConvert.SerializeObject(new { name = "visualbridge-module-" + id, @private = true, type = "module" }, Formatting.Indented) + Environment.NewLine, utf8);
             File.WriteAllText(Path.Combine(moduleRoot, "src", "index.ts"), "export const moduleTitle = " + JsonConvert.SerializeObject(displayTitle) + ";\n", utf8);
             File.WriteAllText(Path.Combine(moduleRoot, "entries", editor + ".ts"), "export default { id: " + JsonConvert.SerializeObject(id) + ", editor: " + JsonConvert.SerializeObject(editor) + " };\n", utf8);
-            modules.Add(new JObject { ["id"] = id, ["entry"] = entry, ["typeMetadata"] = new JArray(), ["export"] = new JObject { ["formatId"] = "visualbridge." + editor + ".runtime.bytes", ["outputRoot"] = "Compiled/" + id, ["extension"] = ".bytes" } });
+            modules.Add(new JObject { ["id"] = id, ["typeMetadata"] = new JArray(), ["export"] = new JObject { ["formatId"] = "visualbridge." + editor + ".runtime.bytes", ["outputRoot"] = "Compiled/" + id, ["extension"] = ".bytes" } });
             project["modules"] = modules;
             File.WriteAllText(projectPath, project.ToString(Formatting.Indented) + Environment.NewLine, utf8);
             AssetDatabase.Refresh();

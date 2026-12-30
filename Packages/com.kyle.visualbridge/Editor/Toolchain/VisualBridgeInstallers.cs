@@ -138,14 +138,14 @@ namespace VisualBridge.Editor
                     if (string.IsNullOrEmpty(entry.Name)) continue;
                     var normalized = entry.FullName.Replace('\\', '/');
                     if (!normalized.StartsWith("Sdk/", StringComparison.Ordinal)
-                        && !normalized.StartsWith("Modules/", StringComparison.Ordinal)
+                        && !normalized.StartsWith("Generated/", StringComparison.Ordinal)
                         && !normalized.StartsWith("ModuleSources/", StringComparison.Ordinal)
                         && !normalized.StartsWith("ModuleBuilder/", StringComparison.Ordinal))
                         throw new InvalidDataException("产品压缩包只能包含 Sdk、Modules、ModuleSources 和 ModuleBuilder 目录。");
                     if (normalized.IndexOf("../", StringComparison.Ordinal) >= 0 || normalized.StartsWith("/", StringComparison.Ordinal))
                         throw new InvalidDataException("产品压缩包包含越界路径。");
-                    var targetRelative = normalized.StartsWith("Modules/", StringComparison.Ordinal)
-                        ? Path.Combine("Generated", normalized.Substring("Modules/".Length))
+                    var targetRelative = normalized.StartsWith("Generated/", StringComparison.Ordinal)
+                        ? normalized
                         : Path.Combine("Tools", normalized);
                     var target = Path.GetFullPath(Path.Combine(visualBridgeRoot, targetRelative.Replace('/', Path.DirectorySeparatorChar)));
                     if (!IsInside(visualBridgeRoot, target)) throw new InvalidDataException("产品压缩包包含越界路径。");
@@ -159,80 +159,6 @@ namespace VisualBridge.Editor
         }
 
         private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;
-        private static bool IsInside(string root, string candidate)
-        {
-            var canonicalRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var canonicalCandidate = Path.GetFullPath(candidate).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return string.Equals(canonicalRoot, canonicalCandidate, StringComparison.OrdinalIgnoreCase)
-                || canonicalCandidate.StartsWith(canonicalRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        }
-    }
-
-    public sealed class VisualBridgeModuleInstaller
-    {
-        public string Import(string bundlePath, string moduleId, VisualBridgeProjectSettings settings, VisualBridgeUpdateTransaction transaction)
-        {
-            if (!File.Exists(bundlePath)) throw new FileNotFoundException("模块 bundle 不存在。", bundlePath);
-            if (string.IsNullOrWhiteSpace(moduleId)) throw new ArgumentException("模块 ID 不能为空。", nameof(moduleId));
-            if (!bundlePath.EndsWith(".vbmodule.js", StringComparison.Ordinal)) throw new InvalidDataException("模块入口必须以 .vbmodule.js 结尾。");
-            var root = ProjectRoot();
-            var destinationRoot = Path.GetFullPath(Path.Combine(root, settings.ModuleOutputDirectory.Replace('/', Path.DirectorySeparatorChar)));
-            var authoringRoot = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(root, settings.AuthoringProjectPath.Replace('/', Path.DirectorySeparatorChar))));
-            var target = Path.Combine(destinationRoot, Path.GetFileName(bundlePath));
-            if (!IsInside(root, destinationRoot)) throw new InvalidDataException("模块产物目录必须位于 Unity 工程内。");
-            Directory.CreateDirectory(destinationRoot);
-            transaction.ReplaceFile(bundlePath, target);
-            var hash = VisualBridgeArtifactDownloader.Sha256(target);
-            var selected = settings.SelectedModules.FirstOrDefault(item => string.Equals(item.Id, moduleId, StringComparison.Ordinal));
-            if (selected == null) { selected = new VisualBridgeModuleSelection { Id = moduleId }; settings.SelectedModules.Add(selected); }
-            var externRoot = Path.GetDirectoryName(destinationRoot);
-            if (string.IsNullOrEmpty(externRoot) || string.IsNullOrEmpty(authoringRoot))
-                throw new InvalidDataException("无法计算 externRoot。");
-            selected.Entry = Relative(externRoot, target);
-            selected.Sha256 = "sha256:" + hash;
-            selected.Enabled = true;
-            transaction.Backup(Path.Combine(root, "ProjectSettings", "VisualBridgeSettings.asset"));
-            var projectPath = Path.GetFullPath(Path.Combine(root, settings.AuthoringProjectPath.Replace('/', Path.DirectorySeparatorChar)));
-            transaction.Backup(projectPath);
-            settings.SaveSettings();
-            UpdateProjectFile(settings, moduleId, Relative(authoringRoot, externRoot), selected.Entry, selected.Sha256);
-            return target;
-        }
-
-        private static void UpdateProjectFile(VisualBridgeProjectSettings settings, string moduleId, string externRoot, string entry, string hash)
-        {
-            var root = ProjectRoot();
-            var projectPath = Path.GetFullPath(Path.Combine(root, settings.AuthoringProjectPath.Replace('/', Path.DirectorySeparatorChar)));
-            if (!File.Exists(projectPath)) return;
-            var document = JObject.Parse(File.ReadAllText(projectPath));
-            var modules = document["modules"] as JArray ?? new JArray();
-            var existing = modules.OfType<JObject>().FirstOrDefault(item => string.Equals((string)item["id"], moduleId, StringComparison.Ordinal));
-            if (existing == null) { existing = new JObject(); modules.Add(existing); }
-            existing["id"] = moduleId;
-            existing["entry"] = entry.Replace('\\', '/');
-            existing["hash"] = hash.StartsWith("sha256:", StringComparison.Ordinal) ? hash : "sha256:" + hash;
-            existing["typeMetadata"] = existing["typeMetadata"] as JArray ?? new JArray();
-            var export = existing["export"] as JObject ?? new JObject();
-            export["formatId"] = export.Value<string>("formatId") ?? DefaultFormatId(moduleId);
-            export["outputRoot"] = export.Value<string>("outputRoot") ?? ("Compiled/" + moduleId.Replace('.', '/'));
-            export["extension"] = export.Value<string>("extension") ?? ".bytes";
-            existing["export"] = export;
-            document["externRoot"] = externRoot.Replace('\\', '/');
-            document["typeMetadata"] = document["typeMetadata"] as JArray ?? new JArray();
-            document["modules"] = modules;
-            File.WriteAllText(projectPath, document.ToString(Newtonsoft.Json.Formatting.Indented) + Environment.NewLine, new UTF8Encoding(false));
-        }
-
-        private static string DefaultFormatId(string moduleId)
-        {
-            var suffix = moduleId.StartsWith("visualbridge.", StringComparison.Ordinal)
-                ? moduleId.Substring("visualbridge.".Length)
-                : moduleId;
-            return "visualbridge." + suffix + ".runtime.bytes";
-        }
-
-        private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;
-        private static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
         private static bool IsInside(string root, string candidate)
         {
             var canonicalRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -289,7 +215,7 @@ namespace VisualBridge.Editor
 
     public sealed class VisualBridgeModuleBuilder
     {
-        private static readonly string[] RequiredEditors = { "graph", "entity", "structured", "table" };
+        private static readonly string[] RequiredArtifacts = { "shared.js", "modules.vbmodule.js", "mcp.js" };
 
         public VisualBridgeModuleBuildResult Build(VisualBridgeProjectSettings settings, bool checkOnly = false)
         {
@@ -329,10 +255,10 @@ namespace VisualBridge.Editor
                 var error = process.StandardError.ReadToEnd();
                 process.WaitForExit();
                 if (process.ExitCode != 0) return new VisualBridgeModuleBuildResult(process.ExitCode, output, error, Array.Empty<string>());
-                var bundles = RequiredEditors.Select(editor => Path.Combine(outputRoot, editor + ".vbmodule.js"))
+                var bundles = RequiredArtifacts.Select(name => Path.Combine(outputRoot, name))
                     .Where(File.Exists).ToArray();
-                if (bundles.Length != RequiredEditors.Length)
-                    return new VisualBridgeModuleBuildResult(2, output, error + "\nModule Builder 未生成全部四域 Bundle。", bundles);
+                if (bundles.Length != RequiredArtifacts.Length)
+                    return new VisualBridgeModuleBuildResult(2, output, error + "\nModule Builder 未生成三份 Artifact。", bundles);
                 if (!checkOnly) UpdateProjectFile(settings, outputRoot, bundles);
                 return new VisualBridgeModuleBuildResult(0, output, error, bundles);
             }
@@ -348,29 +274,18 @@ namespace VisualBridge.Editor
             var externRoot = Relative(authoringRoot, externRootPath);
             var document = JObject.Parse(File.ReadAllText(projectPath));
             var modules = document["modules"] as JArray ?? new JArray();
+            var artifacts = new JObject();
             foreach (var bundle in bundles)
             {
-                var editor = Path.GetFileName(bundle).Replace(".vbmodule.js", string.Empty);
-                var id = "visualbridge." + editor;
                 var entry = Path.GetFileName(bundle);
-                var item = modules.OfType<JObject>().FirstOrDefault(value => string.Equals((string)value["id"], id, StringComparison.Ordinal));
-                if (item == null) { item = new JObject(); modules.Add(item); }
-                item["id"] = id;
-                item["entry"] = entry;
-                item["hash"] = "sha256:" + VisualBridgeArtifactDownloader.Sha256(bundle);
-                item["typeMetadata"] = item["typeMetadata"] as JArray ?? new JArray();
-                var export = item["export"] as JObject ?? new JObject();
-                export["formatId"] = export.Value<string>("formatId") ?? ("visualbridge." + editor + ".runtime.bytes");
-                export["outputRoot"] = export.Value<string>("outputRoot") ?? ("Compiled/" + editor);
-                export["extension"] = export.Value<string>("extension") ?? ".bytes";
-                item["export"] = export;
-                var selected = settings.SelectedModules.FirstOrDefault(value => string.Equals(value.Id, id, StringComparison.Ordinal));
-                if (selected == null) { selected = new VisualBridgeModuleSelection { Id = id }; settings.SelectedModules.Add(selected); }
-                selected.Entry = entry;
-                selected.Sha256 = (string)item["hash"];
-                selected.Enabled = true;
+                artifacts[entry == "shared.js" ? "shared" : entry == "modules.vbmodule.js" ? "modules" : "mcp"] = new JObject
+                {
+                    ["entry"] = entry,
+                    ["hash"] = "sha256:" + VisualBridgeArtifactDownloader.Sha256(bundle),
+                };
             }
             document["externRoot"] = externRoot;
+            document["artifacts"] = artifacts;
             document["modules"] = modules;
             File.WriteAllText(projectPath, document.ToString(Newtonsoft.Json.Formatting.Indented) + Environment.NewLine, new UTF8Encoding(false));
             settings.SaveSettings();

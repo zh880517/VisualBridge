@@ -65,3 +65,7 @@ Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物
 ## 三产物构建
 
 Module Builder 只接受 `entries/shared.ts`、`entries/modules.ts` 和 `entries/mcp.ts`，输出 `shared.js`、`modules.vbmodule.js`、`mcp.js` 以及 `module-build-manifest.json`。MCP 入口必须显式注册目标工程的序列化器，清单会记录模块、工具、导出工具和序列化器。
+
+## 三产物模块运行时
+
+Unity 工具目录的生成产物统一为 shared.js、modules.vbmodule.js 和 mcp.js。
