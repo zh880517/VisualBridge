@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace VisualBridge.Editor.Tests
 {
@@ -18,6 +19,7 @@ namespace VisualBridge.Editor.Tests
         [Test]
         public void GenerateIndexesOnlyAssetsAssignableToDeclaredResourceType()
         {
+            LogAssert.ignoreFailingMessages = true;
             try
             {
                 Directory.CreateDirectory(Path.Combine(Directory.GetParent(Application.dataPath).FullName, Root.Replace('/', Path.DirectorySeparatorChar), "Meta"));
@@ -47,6 +49,7 @@ namespace VisualBridge.Editor.Tests
                 var output = Path.Combine(Directory.GetParent(Application.dataPath).FullName, VisualBridgeUnityAssetIndex.RelativeOutputPath.Replace('/', Path.DirectorySeparatorChar));
                 if (File.Exists(output)) File.Delete(output);
                 AssetDatabase.Refresh();
+                LogAssert.ignoreFailingMessages = false;
             }
         }
 

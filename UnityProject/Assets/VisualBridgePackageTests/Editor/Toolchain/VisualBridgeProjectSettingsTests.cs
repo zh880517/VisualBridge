@@ -18,23 +18,24 @@ namespace VisualBridge.Editor.Tests
 
                 Assert.That(issues, Is.Empty);
                 Assert.That(settings.ReleaseRepository, Is.EqualTo(VisualBridgeProjectSettings.DefaultReleaseRepository));
-                Assert.That(settings.AuthoringProjectPath, Is.EqualTo(VisualBridgeProjectSettings.DefaultAuthoringProject));
+                Assert.That(settings.ConfigDirectory, Is.EqualTo(VisualBridgeProjectSettings.DefaultConfigDirectory));
+                Assert.That(settings.VisualBridgeDirectory, Is.EqualTo(VisualBridgeProjectSettings.DefaultVisualBridgeDirectory));
+                Assert.That(settings.AuthoringProjectPath, Is.EqualTo("Config/VisualBridge.vbproject"));
             }
             finally { UnityEngine.Object.DestroyImmediate(settings); }
         }
 
         [Test]
-        public void AuthoringProjectMustBeInsideGameConfigDirectory()
+        public void ConfigAndVisualBridgeDirectoriesMustBeNormalized()
         {
             var settings = ScriptableObject.CreateInstance<VisualBridgeProjectSettings>();
             try
             {
-                settings.GameConfigDirectory = "Config";
-                settings.AuthoringProjectPath = "Other/VisualBridge.vbproject";
+                settings.ConfigDirectory = "..\\Outside";
 
                 var issues = VisualBridgeProjectSettingsValidator.Validate(Path.GetTempPath(), settings);
 
-                Assert.That(issues.Any(issue => issue.Code == "path.authoringOutsideGameConfig"), Is.True);
+                Assert.That(issues.Any(issue => issue.Code == "path.invalid"), Is.True);
             }
             finally { UnityEngine.Object.DestroyImmediate(settings); }
         }

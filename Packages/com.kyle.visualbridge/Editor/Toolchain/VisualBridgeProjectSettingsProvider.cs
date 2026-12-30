@@ -30,6 +30,8 @@ namespace VisualBridge.Editor
         public override void OnGUI(string searchContext)
         {
             settings = VisualBridgeProjectSettings.instance;
+            var oldConfigDirectory = settings.ConfigDirectory;
+            var oldVisualBridgeDirectory = settings.VisualBridgeDirectory;
             EditorGUI.BeginChangeCheck();
             EditorGUILayout.LabelField("版本与更新", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("Package 版本", string.IsNullOrEmpty(settings.PackageVersion) ? "未锁定" : settings.PackageVersion);
@@ -46,28 +48,29 @@ namespace VisualBridge.Editor
             }
 
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("SDK 管理", EditorStyles.boldLabel);
-            settings.SdkOutputDirectory = EditorGUILayout.TextField("SDK 产物目录", settings.SdkOutputDirectory);
+            EditorGUILayout.LabelField("VisualBridge 目录", EditorStyles.boldLabel);
+            settings.ConfigDirectory = EditorGUILayout.TextField("Config 目录", settings.ConfigDirectory);
+            settings.VisualBridgeDirectory = EditorGUILayout.TextField("VisualBridge 目录", settings.VisualBridgeDirectory);
             settings.SdkVersion = EditorGUILayout.TextField("SDK 版本", settings.SdkVersion);
             if (GUILayout.Button("导入 SDK tgz")) ImportSdk();
             if (GUILayout.Button("导入 SDK 与内置模块产品")) ImportTools();
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("模块管理", EditorStyles.boldLabel);
-            settings.ModuleSourceDirectory = EditorGUILayout.TextField("模块源码目录", settings.ModuleSourceDirectory);
-            settings.ModuleBuilderDirectory = EditorGUILayout.TextField("Module Builder 目录", settings.ModuleBuilderDirectory);
-            settings.ModuleOutputDirectory = EditorGUILayout.TextField("模块 bundle 产物目录", settings.ModuleOutputDirectory);
             settings.ModuleApiVersion = EditorGUILayout.TextField("Module API 版本", settings.ModuleApiVersion);
             if (GUILayout.Button("编译目标项目模块")) BuildModules(false);
             if (GUILayout.Button("检查目标项目模块")) BuildModules(true);
             if (GUILayout.Button("导入模块 bundle")) ImportModule();
+            if (GUILayout.Button("创建自定义模块…")) VisualBridgeCustomModuleCreator.Open();
             foreach (var module in settings.SelectedModules.ToArray())
                 EditorGUILayout.LabelField(module.Id, (module.Enabled ? "启用" : "停用") + "  " + module.Version + "  " + module.Sha256);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("工程路径", EditorStyles.boldLabel);
-            settings.GameConfigDirectory = EditorGUILayout.TextField("游戏配置目录", settings.GameConfigDirectory);
-            settings.AuthoringProjectPath = EditorGUILayout.TextField("工程配置 Project File", settings.AuthoringProjectPath);
+            EditorGUILayout.LabelField("Project File", settings.AuthoringProjectPath);
+            EditorGUILayout.LabelField("Catalog", settings.CatalogDirectory);
+            EditorGUILayout.LabelField("模块源码", settings.ModuleSourceDirectory);
+            EditorGUILayout.LabelField("模块产物", settings.ModuleOutputDirectory);
             var issues = VisualBridgeProjectSettingsValidator.Validate(ProjectRoot(), settings);
             if (issues.Count > 0) EditorGUILayout.HelpBox(string.Join("\n", issues.Select(issue => issue.ToString()).ToArray()), MessageType.Error);
             else EditorGUILayout.HelpBox("路径校验通过。", MessageType.Info);
@@ -78,7 +81,16 @@ namespace VisualBridge.Editor
             if (GUILayout.Button("从 GitHub Release 安装或更新 VSIX")) InstallReleaseVsix();
             if (GUILayout.Button("安装本地 VSIX")) InstallLocalVsix();
 
-            if (EditorGUI.EndChangeCheck()) settings.SaveSettings();
+            if (EditorGUI.EndChangeCheck())
+            {
+                if (!string.Equals(oldConfigDirectory, settings.ConfigDirectory, StringComparison.Ordinal)
+                    || !string.Equals(oldVisualBridgeDirectory, settings.VisualBridgeDirectory, StringComparison.Ordinal))
+                {
+                    try { VisualBridgeProjectLayoutSynchronizer.Apply(ProjectRoot(), oldConfigDirectory, oldVisualBridgeDirectory, settings); }
+                    catch (Exception exception) { status = "目录移动失败：" + exception.Message; }
+                }
+                settings.SaveSettings();
+            }
         }
 
         private void CheckManifest()
@@ -230,5 +242,126 @@ namespace VisualBridge.Editor
         }
 
         private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;
+    }
+}
+
+namespace VisualBridge.Editor
+{
+    /// <summary>创建目标工程自定义模块脚手架并登记 Project File。</summary>
+    public sealed class VisualBridgeCustomModuleCreator : EditorWindow
+    {
+        private static readonly System.Text.RegularExpressions.Regex Identifier = new System.Text.RegularExpressions.Regex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        private string moduleId = string.Empty;
+        private string editorId = string.Empty;
+        private string moduleTitle = string.Empty;
+        private string message = string.Empty;
+
+        public static void Open()
+        {
+            var window = GetWindow<VisualBridgeCustomModuleCreator>(true, "Create VisualBridge Module", true);
+            window.minSize = new Vector2(460, 230);
+            window.ShowUtility();
+        }
+
+        private void OnGUI()
+        {
+            EditorGUILayout.LabelField("自定义模块", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox("模块会创建到 VisualBridge/Modules，最终 bundle 直接登记到 VisualBridge/Generated。", MessageType.Info);
+            moduleId = EditorGUILayout.TextField("模块 ID", moduleId);
+            editorId = EditorGUILayout.TextField("Editor ID", editorId);
+            moduleTitle = EditorGUILayout.TextField("显示名称", moduleTitle);
+            if (!string.IsNullOrEmpty(message)) EditorGUILayout.HelpBox(message, MessageType.Error);
+            GUILayout.FlexibleSpace();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("取消")) Close();
+                if (GUILayout.Button("创建", GUILayout.Height(28)))
+                {
+                    try { Create(moduleId.Trim(), editorId.Trim(), moduleTitle.Trim()); Close(); }
+                    catch (Exception exception) { message = exception.Message; }
+                }
+            }
+        }
+
+        private static void Create(string id, string editor, string displayTitle)
+        {
+            if (!Identifier.IsMatch(id) || !Identifier.IsMatch(editor) || string.IsNullOrEmpty(displayTitle)) throw new InvalidDataException("模块 ID、Editor ID 和显示名称必须有效。");
+            var root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            var projectPath = Path.Combine(root, "Config", "VisualBridge.vbproject");
+            if (!File.Exists(projectPath)) throw new FileNotFoundException("找不到 Config/VisualBridge.vbproject。", projectPath);
+            var project = JObject.Parse(File.ReadAllText(projectPath));
+            var modules = project["modules"] as JArray ?? new JArray();
+            if (modules.OfType<JObject>().Any(item => string.Equals((string)item["id"], id, StringComparison.Ordinal))) throw new InvalidDataException("模块 ID 已存在：" + id);
+            var entry = id + ".vbmodule.js";
+            var moduleRoot = Path.Combine(root, "VisualBridge", "Modules", id);
+            if (Directory.Exists(moduleRoot)) throw new InvalidDataException("模块目录已存在：" + moduleRoot);
+            Directory.CreateDirectory(Path.Combine(moduleRoot, "src"));
+            Directory.CreateDirectory(Path.Combine(moduleRoot, "entries"));
+            Directory.CreateDirectory(Path.Combine(root, "VisualBridge", "Meta", "modules"));
+            Directory.CreateDirectory(Path.Combine(root, "VisualBridge", "Tools", "ModuleBuilder"));
+            var utf8 = new System.Text.UTF8Encoding(false);
+            File.WriteAllText(Path.Combine(moduleRoot, "README.md"), "# " + displayTitle + "\n\n模块 ID：`" + id + "`\nEditor ID：`" + editor + "`\n", utf8);
+            File.WriteAllText(Path.Combine(moduleRoot, "package.json"), JsonConvert.SerializeObject(new { name = "visualbridge-module-" + id, @private = true, type = "module" }, Formatting.Indented) + Environment.NewLine, utf8);
+            File.WriteAllText(Path.Combine(moduleRoot, "src", "index.ts"), "export const moduleTitle = " + JsonConvert.SerializeObject(displayTitle) + ";\n", utf8);
+            File.WriteAllText(Path.Combine(moduleRoot, "entries", editor + ".ts"), "export default { id: " + JsonConvert.SerializeObject(id) + ", editor: " + JsonConvert.SerializeObject(editor) + " };\n", utf8);
+            modules.Add(new JObject { ["id"] = id, ["entry"] = entry, ["typeMetadata"] = new JArray(), ["export"] = new JObject { ["formatId"] = "visualbridge." + editor + ".runtime.bytes", ["outputRoot"] = "Compiled/" + id, ["extension"] = ".bytes" } });
+            project["modules"] = modules;
+            File.WriteAllText(projectPath, project.ToString(Formatting.Indented) + Environment.NewLine, utf8);
+            AssetDatabase.Refresh();
+        }
+    }
+
+    /// <summary>移动 Config 或 VisualBridge 根目录后同步工程引用。</summary>
+    internal static class VisualBridgeProjectLayoutSynchronizer
+    {
+        public static void Apply(string unityProjectRoot, string oldConfigDirectory, string oldVisualBridgeDirectory, VisualBridgeProjectSettings settings)
+        {
+            var root = Path.GetFullPath(unityProjectRoot);
+            var oldConfig = Resolve(root, oldConfigDirectory);
+            var oldVisualBridge = Resolve(root, oldVisualBridgeDirectory);
+            var newConfig = Resolve(root, settings.ConfigDirectory);
+            var newVisualBridge = Resolve(root, settings.VisualBridgeDirectory);
+            MoveDirectory(oldConfig, newConfig);
+            MoveDirectory(oldVisualBridge, newVisualBridge);
+            Directory.CreateDirectory(newConfig);
+            Directory.CreateDirectory(newVisualBridge);
+            Directory.CreateDirectory(Path.Combine(newVisualBridge, "Generated"));
+            UpdateProjectFile(newConfig, newVisualBridge);
+            UpdateIntegrationProfile(root, oldConfigDirectory, settings.ConfigDirectory);
+            AssetDatabase.Refresh();
+        }
+
+        private static void MoveDirectory(string oldPath, string newPath)
+        {
+            if (string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase)) return;
+            if (!Directory.Exists(oldPath)) return;
+            if (Directory.Exists(newPath)) throw new InvalidOperationException("目标目录已存在，不能自动移动：" + newPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(newPath));
+            Directory.Move(oldPath, newPath);
+        }
+
+        private static void UpdateProjectFile(string configPath, string visualBridgePath)
+        {
+            var projectPath = Path.Combine(configPath, "VisualBridge.vbproject");
+            if (!File.Exists(projectPath)) return;
+            var project = JObject.Parse(File.ReadAllText(projectPath));
+            project["externRoot"] = Path.GetRelativePath(Path.GetDirectoryName(projectPath), Path.Combine(visualBridgePath, "Generated")).Replace(Path.DirectorySeparatorChar, '/');
+            File.WriteAllText(projectPath, project.ToString(Formatting.Indented) + Environment.NewLine, new System.Text.UTF8Encoding(false));
+        }
+
+        private static void UpdateIntegrationProfile(string root, string oldConfig, string newConfig)
+        {
+            var profilePath = Path.Combine(root, "ProjectSettings", "VisualBridgeIntegration.json");
+            if (!File.Exists(profilePath)) return;
+            var profile = JObject.Parse(File.ReadAllText(profilePath));
+            profile["authoringProject"] = newConfig.Trim('/').Replace('\\', '/') + "/VisualBridge.vbproject";
+            File.WriteAllText(profilePath, profile.ToString(Formatting.Indented) + Environment.NewLine, new System.Text.UTF8Encoding(false));
+        }
+
+        private static string Resolve(string root, string relative)
+        {
+            if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative) || relative.Contains("\\") || relative.Contains("..")) throw new InvalidDataException("目录必须是工程根内的规范相对路径。");
+            return Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+        }
     }
 }

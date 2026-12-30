@@ -17,12 +17,8 @@ namespace VisualBridge.Editor
         public const string FilePath = "ProjectSettings/VisualBridgeSettings.asset";
         public const int CurrentFormatVersion = 1;
         public const string DefaultReleaseRepository = "zh880517/VisualBridge";
-        public const string DefaultAuthoringDirectory = "VisualBridgeAuthoring";
-        public const string DefaultAuthoringProject = "VisualBridgeAuthoring/VisualBridge.vbproject";
-        public const string DefaultModuleOutputDirectory = "VisualBridgeExtensions/Generated/Modules";
-        public const string DefaultModuleSourceDirectory = "VisualBridgeExtensions/ModuleSources";
-        public const string DefaultModuleBuilderDirectory = "VisualBridgeExtensions/ModuleBuilder";
-        public const string DefaultSdkOutputDirectory = "VisualBridgeExtensions/Sdk";
+        public const string DefaultConfigDirectory = "Config";
+        public const string DefaultVisualBridgeDirectory = "VisualBridge";
         public const string DefaultReleaseManifestUrl = "https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json";
 
         [SerializeField] private int formatVersion = CurrentFormatVersion;
@@ -37,13 +33,8 @@ namespace VisualBridge.Editor
         [SerializeField] private string protocolContractVersion = string.Empty;
         [SerializeField] private string moduleApiVersion = string.Empty;
         [SerializeField] private string sdkVersion = string.Empty;
-        [SerializeField] private string sdkOutputDirectory = DefaultSdkOutputDirectory;
-        [SerializeField] private string moduleOutputDirectory = DefaultModuleOutputDirectory;
-        [SerializeField] private string moduleSourceDirectory = DefaultModuleSourceDirectory;
-        [SerializeField] private string moduleBuilderDirectory = DefaultModuleBuilderDirectory;
-        [SerializeField] private string gameConfigDirectory = DefaultAuthoringDirectory;
-        [SerializeField] private string authoringProjectPath = DefaultAuthoringProject;
-        [SerializeField] private string catalogDirectory = "VisualBridgeAuthoring/Catalog";
+        [SerializeField] private string configDirectory = DefaultConfigDirectory;
+        [SerializeField] private string visualBridgeDirectory = DefaultVisualBridgeDirectory;
         [SerializeField] private string compileOutputDirectory = "Library/VisualBridge/Compiled";
         [SerializeField] private List<VisualBridgeModuleSelection> selectedModules = new List<VisualBridgeModuleSelection>();
 
@@ -59,13 +50,15 @@ namespace VisualBridge.Editor
         public string ProtocolContractVersion { get { return protocolContractVersion; } set { protocolContractVersion = value ?? string.Empty; } }
         public string ModuleApiVersion { get { return moduleApiVersion; } set { moduleApiVersion = value ?? string.Empty; } }
         public string SdkVersion { get { return sdkVersion; } set { sdkVersion = value ?? string.Empty; } }
-        public string SdkOutputDirectory { get { return sdkOutputDirectory; } set { sdkOutputDirectory = value ?? string.Empty; } }
-        public string ModuleOutputDirectory { get { return moduleOutputDirectory; } set { moduleOutputDirectory = value ?? string.Empty; } }
-        public string ModuleSourceDirectory { get { return moduleSourceDirectory; } set { moduleSourceDirectory = value ?? string.Empty; } }
-        public string ModuleBuilderDirectory { get { return moduleBuilderDirectory; } set { moduleBuilderDirectory = value ?? string.Empty; } }
-        public string GameConfigDirectory { get { return gameConfigDirectory; } set { gameConfigDirectory = value ?? string.Empty; } }
-        public string AuthoringProjectPath { get { return authoringProjectPath; } set { authoringProjectPath = value ?? string.Empty; } }
-        public string CatalogDirectory { get { return catalogDirectory; } set { catalogDirectory = value ?? string.Empty; } }
+        public string ConfigDirectory { get { return configDirectory; } set { configDirectory = NormalizeDirectory(value); } }
+        public string VisualBridgeDirectory { get { return visualBridgeDirectory; } set { visualBridgeDirectory = NormalizeDirectory(value); } }
+        public string SdkOutputDirectory { get { return CombineDirectory(VisualBridgeDirectory, "Tools/Sdk"); } }
+        public string ModuleOutputDirectory { get { return CombineDirectory(VisualBridgeDirectory, "Generated"); } }
+        public string ModuleSourceDirectory { get { return CombineDirectory(VisualBridgeDirectory, "Modules"); } }
+        public string ModuleBuilderDirectory { get { return CombineDirectory(VisualBridgeDirectory, "Tools/ModuleBuilder"); } }
+        public string GameConfigDirectory { get { return ConfigDirectory; } set { ConfigDirectory = value; } }
+        public string AuthoringProjectPath { get { return CombineDirectory(ConfigDirectory, "VisualBridge.vbproject"); } }
+        public string CatalogDirectory { get { return CombineDirectory(ConfigDirectory, "Catalog"); } }
         public string CompileOutputDirectory { get { return compileOutputDirectory; } set { compileOutputDirectory = value ?? string.Empty; } }
         public List<VisualBridgeModuleSelection> SelectedModules { get { return selectedModules; } }
 
@@ -89,15 +82,20 @@ namespace VisualBridge.Editor
             protocolContractVersion = string.Empty;
             moduleApiVersion = string.Empty;
             sdkVersion = string.Empty;
-            sdkOutputDirectory = DefaultSdkOutputDirectory;
-            moduleOutputDirectory = DefaultModuleOutputDirectory;
-            moduleSourceDirectory = DefaultModuleSourceDirectory;
-            moduleBuilderDirectory = DefaultModuleBuilderDirectory;
-            gameConfigDirectory = DefaultAuthoringDirectory;
-            authoringProjectPath = DefaultAuthoringProject;
-            catalogDirectory = "VisualBridgeAuthoring/Catalog";
+            configDirectory = DefaultConfigDirectory;
+            visualBridgeDirectory = DefaultVisualBridgeDirectory;
             compileOutputDirectory = "Library/VisualBridge/Compiled";
             selectedModules = new List<VisualBridgeModuleSelection>();
+        }
+
+        private static string NormalizeDirectory(string value)
+        {
+            return (value ?? string.Empty).Replace('\\', '/').Trim('/');
+        }
+
+        private static string CombineDirectory(string root, string child)
+        {
+            return string.IsNullOrEmpty(root) ? child : root.TrimEnd('/') + "/" + child;
         }
     }
 
