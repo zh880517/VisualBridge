@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const modulesRoot = path.join(root, "Extensions", "Modules");
-const marker = "VisualBridge.vbproject";
+const marker = path.join("Config", "VisualBridge.vbproject");
 const projects = ["A", "B", "C", "D"];
 const rounds = 5;
 
@@ -56,7 +56,7 @@ async function prepare(temporary) {
   const require = createRequire(path.join(modulesRoot, "package.json"));
   const { buildModule } = require("@visualbridge/module-packaging");
   const { modules } = JSON.parse(await readFile(path.join(modulesRoot, "build.targets.json"), "utf8"));
-  const source = path.join(root, "UnityProject", "VisualBridgeAuthoring");
+  const source = path.join(root, "UnityProject");
   const definition = JSON.parse(await readFile(path.join(source, marker), "utf8"));
   const output = path.join(temporary, "prototype");
   await mkdir(output);

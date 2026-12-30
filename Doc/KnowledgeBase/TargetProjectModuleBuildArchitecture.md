@@ -28,7 +28,7 @@
 
 - `Tools/ModulePackaging` 从 VisualBridge monorepo 的 `Source/Modules/*` 读取入口。
 - 构建结果写入 `Products/Modules/*.vbmodule.js`，并可复制到测试工程。
-- 外部工程通过 `externRoot` 和 `modules[].entry` 直接指向 `Modules/*.vbmodule.js`。
+- 外部工程通过 `externRoot` 和 `modules[].entry` 直接指向生成根下的 `*.vbmodule.js`。
 - Release 清单把四个模块 Bundle 作为可以安装的产品资产。
 
 这条路径适合 VisualBridge 仓库自身的测试和基线验证，不能作为目标项目的最终交付模型。它存在以下问题：
@@ -204,16 +204,17 @@ Project File 继续只声明运行时需要的最终模块入口：
 
 ```text
 TargetProject/
-├─ Tools/VisualBridge/
-│  ├─ package.json
-│  ├─ package-lock.json
-│  ├─ modules/                 # 源码依赖和项目扩展
-│  └─ generated/Modules/       # Builder 输出
-├─ Config/VisualBridge.vbproject
-└─ VisualBridgeConfig/
+├─ Config/
+│  └─ VisualBridge.vbproject
+└─ VisualBridge/
+   ├─ Modules/                  # 源码依赖和项目扩展
+   ├─ Tools/                    # SDK、Builder 和 lockfile
+   ├─ MCP/                      # MCP 工具
+   ├─ Generated/                # 模块与单文件 MCP 生成产物
+   └─ Meta/{types,modules}/     # metadata
 ```
 
-`externRoot` 指向 `Tools/VisualBridge/generated` 或等价的生成目录。源码包、Builder、临时 `node_modules` 和生成产物都必须留在目标项目声明的工作区边界内，不能通过符号链接、junction 或路径别名逃逸。
+`externRoot` 指向 `VisualBridge/Generated` 或等价的生成目录。源码包、Builder、MCP 工具、临时 `node_modules` 和生成产物都必须留在目标项目声明的工作区边界内，不能通过符号链接、junction 或路径别名逃逸。
 
 ### 8.3 Trust 与授权
 

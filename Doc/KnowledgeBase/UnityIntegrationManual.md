@@ -34,7 +34,7 @@ code --install-extension .\Products\VSCode\visualbridge-0.1.0.vsix --force
 ```
 
 2. Unity 侧：本仓库开发宿主即 `UnityProject/`，Package Manager 直接解析本地 `Packages/com.kyle.visualbridge`。第三方工程以嵌入方式安装（复制整个 `Packages/com.kyle.visualbridge` 目录），并按第 4 节配置 Profile。
-3. 打开 VS Code 时使用包含 Authoring Project（`VisualBridge.vbproject`）的工作区；样例见 [Unity Authoring 参考工程](../../UnityProject/VisualBridgeAuthoring/README.md)。
+3. 打开 VS Code 时使用包含 Authoring Project（`VisualBridge.vbproject`）的工作区；样例见 [Unity Authoring 参考工程](../../UnityProject/README.md)。
 
 ## 4. Integration Profile 配置
 
@@ -43,12 +43,12 @@ Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，`catalogExpor
 ```text
 {
   "formatVersion": 1,
-  "authoringProject": "VisualBridgeAuthoring/VisualBridge.vbproject",
+  "authoringProject": "Config/VisualBridge.vbproject",
   "catalogExports": [
     {
       "catalogId": "sample.unity.gameplay",
       "title": "Unity Gameplay Settings",
-      "output": "VisualBridgeAuthoring/Catalog/Gameplay.vbstructuredcatalog",
+      "output": "Config/Catalog/Gameplay.vbstructuredcatalog",
       "types": ["VisualBridge.Sample.GameSettings, Assembly-CSharp"]
     }
   ],
@@ -74,7 +74,7 @@ Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，`catalogExpor
 
 输入是 Authoring Project（Project File + Structured 文档）+ 已提交 Catalog + Integration Profile。入口：
 
-- 菜单：**Tools / VisualBridge / Generate Structured Compiled Data**、**Check Structured Compiled Data**
+- 菜单：**Tools / VisualBridge / Compiled Data / Generate / Structured**、**Check Structured Compiled Data**
 - Unity CLI：`npm run test:unity:cli` 通过临时 `script.run` 脚本调用 Structured Compiler 的 Generate/Check（Check 把陈旧输出也计为 drift）。
 
 输出布局（`Library/VisualBridge/Compiled`，内部 Editor 格式、可随时删除重建）：
@@ -95,7 +95,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 
 `.vbentity` 文档由 `VisualBridgeEntityCompiler` 编译到同一输出根：
 
-- 入口：菜单 **Tools / VisualBridge / Generate Entity Compiled Data**、**Check Entity Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Entity Compiler。
+- 入口：菜单 **Tools / VisualBridge / Compiled Data / Generate / Entity**、**Check Entity Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Entity Compiler。
 - 前置：Entity Catalog 必须可读取且通过校验（`compile.catalogDrift` 表示输入 Catalog 与绑定类型不一致）。
 - 语义：文档按 entity DocumentType 唯一路由；`entityTypeId`/`componentTypeId` 必须在声明的 Catalog 中唯一解析，组件组必须在 entityType 的 `allowedComponentGroupIds` 白名单内（空白名单即全不允许）；缺失字段以 Catalog 默认值物化进产物；产物布局与 Structured 相同（`documents/`、`mappings/`），但使用独立的 `manifest.entity.json`，两套编译互不接管对方托管集。失败不破坏上次有效产物；stale 产物在 Generate 时清理、Check 时计为 drift。
 
@@ -103,7 +103,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 
 `.vbflow` 等 graph 文档由 `VisualBridgeGraphCompiler` 编译：
 
-- 入口：菜单 **Tools / VisualBridge / Generate Graph Compiled Data**、**Check Graph Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Graph Compiler。
+- 入口：菜单 **Tools / VisualBridge / Compiled Data / Generate / Graph**、**Check Graph Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Graph Compiler。
 - 前置：Graph Catalog 必须可读取且通过校验（`compile.catalogDrift` 表示输入 Catalog 与绑定类型不一致）。
 - 语义：文档按 graph DocumentType 唯一路由（不要求 documentType.id 对应 graphType——root 图的 `graphTypeId` 自行解析校验）；VS Code 侧的全部 error 级文档校验在编译器为 fail-closed（身份唯一、边方向/kind/dataType/连接上限、节点允许性、subgraph 白名单与调用类型匹配、实例约束、动态端口、接口端口），warning 级类型别名静默 canonical 化进产物；缺失节点/图属性物化 Catalog 默认值（mapping 记 `origin: metadataDefault`）。
 - 产物：`documents/{projectId}/{documentTypeId}/{documentId}.vbcompiled.json`（保留节点 position 与 subgraphId，节点/边按 id 排序）+ mapping + `manifest.graph.json`，与其他三域 manifest 共存。
@@ -112,7 +112,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 
 Table Catalog 由项目侧提供，VS Code、MCP 和 Table Compiler 只读取 `.vbtablecatalog`；Unity 只编译 CSV family 文档（`.xlsx` 以 `table.xlsxUnsupported` 拒绝——OOXML 解析不在 V1 依赖边界内）：
 
-- 编译入口：菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Table Compiler。
+- 编译入口：菜单 **Tools / VisualBridge / Compiled Data / Generate / Table**、**Check Table Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Table Compiler。
 - 前置：Project File 需在 `id` 为 `visualbridge.table` 的模块里声明 `options.tableLayout {nameKeyRow, dataStartRow}`（缺失报 `compile.tableLayoutMissing`，形状非法报 `compile.projectInvalidTableLayout`）；table documentType 的 id 必须在其声明 catalog 中唯一解析到 tableType。
 - 语义：nameKey 列映射、cell encoding（scalar/json/delimited）、key column 与 rowId（`{sheetDefinitionId}:{物理名}:key-{值}`）、跨分区有效行去重（error/keepFirst/keepLast）全部复刻 VS Code 权威语义；产物按 documentType 聚合为 `documents/{projectId}/{documentTypeId}/{tableTypeId}.vbcompiled.json` + mapping + `manifest.table.json`。
 - 注意：Project File 任何变更都会改变 `projectSha256`，四个编译器（Structured/Entity/Graph/Table）都会按输入 Hash 报 drift，需统一重新 Generate。

@@ -54,7 +54,7 @@ namespace VisualBridge.Editor
         {
             var root = unityProjectRoot ?? UnityProjectRoot();
             var profile = VisualBridgeIntegrationProfileLoader.Load(root);
-            var authoringRoot = Path.GetDirectoryName(profile.AuthoringProjectPath);
+            var authoringRoot = AuthoringWorkspaceRoot(profile.AuthoringProjectPath);
             return FindWindowsForAuthoringRoot(authoringRoot, discoveryDirectory);
         }
 
@@ -352,7 +352,7 @@ namespace VisualBridge.Editor
             {
                 var root = unityProjectRoot ?? UnityProjectRoot();
                 var profile = VisualBridgeIntegrationProfileLoader.Load(root);
-                var authoringRoot = Path.GetDirectoryName(profile.AuthoringProjectPath);
+                var authoringRoot = AuthoringWorkspaceRoot(profile.AuthoringProjectPath);
                 var window = VisualBridgeEditorBridgeDiscovery.LoadRecord(recordPath);
                 if (!string.Equals(window.Role, "vscode", StringComparison.Ordinal))
                 {
@@ -377,6 +377,14 @@ namespace VisualBridge.Editor
                 progress?.Invoke($"remembered window unreadable: {exception.Message}");
                 return null;
             }
+        }
+
+        private static string AuthoringWorkspaceRoot(string projectPath)
+        {
+            var markerRoot = Path.GetDirectoryName(Path.GetFullPath(projectPath));
+            return string.Equals(Path.GetFileName(markerRoot), "Config", StringComparison.OrdinalIgnoreCase)
+                ? Path.GetDirectoryName(markerRoot)
+                : markerRoot;
         }
     }
 

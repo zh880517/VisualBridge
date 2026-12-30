@@ -50,7 +50,8 @@ node_modules/
 /Tools/TestSupport/fixtures/StructuredSemanticProject/Modules/*.vbmodule.js
 /Tools/TestSupport/fixtures/TableSemanticProject/Modules/*.vbmodule.js
 
-/UnityProject/VisualBridgeAuthoring/Modules/*.vbmodule.js
+/UnityProject/VisualBridge/Generated/*.vbmodule.js
+/UnityProject/VisualBridge/Generated/*.js
 /.playwright-cli/
 /output/
 

@@ -8,12 +8,12 @@
 {
   "formatVersion": 2,
   "projectId": "game.project",
-  "externRoot": "../VisualBridgeTools/artifacts",
-  "documentRoots": ["VisualBridgeConfig"],
+  "externRoot": "../VisualBridge/Generated",
+  "documentRoots": ["Config"],
   "modules": [
     {
       "id": "visualbridge.graph",
-      "entry": "Modules/game.vbmodule.js",
+      "entry": "game.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.graph.runtime.bytes",

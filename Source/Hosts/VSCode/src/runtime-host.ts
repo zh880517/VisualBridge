@@ -84,11 +84,14 @@ class RuntimeInspectionAdapter implements vscode.DebugAdapter {
 
 async function roots() {
   const projects = await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/{node_modules,Library,Temp,Logs}/**");
-  return projects.filter(uri => uri.scheme === "file").map(uri => path.dirname(uri.fsPath));
+  return projects.filter(uri => uri.scheme === "file").map(uri => {
+    const markerRoot = path.dirname(uri.fsPath);
+    return path.basename(markerRoot).toLocaleLowerCase() === "config" ? path.dirname(markerRoot) : markerRoot;
+  });
 }
 
 async function contracts() {
-  const primary = new Set((await roots()).map(root => path.resolve(root, "../Assets/VisualBridgeGenerated/Debug/debug-contracts.json")));
+  const primary = new Set((await roots()).map(root => path.resolve(root, "Assets/VisualBridgeGenerated/Debug/debug-contracts.json")));
   const files = new Set(primary);
   for (const folder of vscode.workspace.workspaceFolders ?? []) {
     const configured = vscode.workspace.getConfiguration("visualbridge.debug", folder).get<string[]>("contractDirectories", []);

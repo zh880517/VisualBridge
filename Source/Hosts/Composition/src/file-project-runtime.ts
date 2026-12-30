@@ -27,7 +27,13 @@ export class FileProjectRuntime implements DocumentRuntime {
   private readonly policies = new Map<string, AuthoringPolicy>();
   private readonly tables = new Map<string, TableSettings>();
 
-  private constructor(public readonly project: ProjectDefinition, public readonly projectRoot: string, private readonly modules: ReadonlyMap<string, DomainModule>) {
+  private constructor(
+    public readonly project: ProjectDefinition,
+    public readonly projectRoot: string,
+    public readonly projectFilePath: string,
+    public readonly projectFileName: string,
+    private readonly modules: ReadonlyMap<string, DomainModule>,
+  ) {
     this.reader = this.writer = new FileDocumentStore(new Map([[project.projectId, projectRoot]]));
     this.projects = { get: (projectId) => {
       if (projectId !== project.projectId) throw new Error("未登记项目 " + projectId);
@@ -40,8 +46,14 @@ export class FileProjectRuntime implements DocumentRuntime {
     const projectPath = await projectFilePath(root, options.projectFileName ?? PROJECT_FILE_NAME);
     const parsed = parseProjectFile(await readFile(projectPath, "utf8"));
     if (!parsed.success) throw new Error(parsed.issues.map((issue) => issue.path + " " + issue.message).join("\n"));
-    const modules = await loadProjectModules(root, parsed.value);
-    const runtime = new FileProjectRuntime(parsed.value, root, modules);
+    const modules = await loadProjectModules(path.dirname(projectPath), parsed.value);
+    const runtime = new FileProjectRuntime(
+      parsed.value,
+      root,
+      projectPath,
+      path.relative(root, projectPath).split(path.sep).join("/"),
+      modules,
+    );
     await runtime.bindCatalogs();
     runtime.types.freeze();
     return runtime;
@@ -116,8 +128,8 @@ export class FileProjectRuntime implements DocumentRuntime {
 
 export const openFileProjectRuntime = FileProjectRuntime.open;
 
-async function loadProjectModules(projectRoot: string, project: ProjectDefinition): Promise<ReadonlyMap<string, DomainModule>> {
-  const externRoot = path.resolve(projectRoot, project.externRoot);
+async function loadProjectModules(projectFileRoot: string, project: ProjectDefinition): Promise<ReadonlyMap<string, DomainModule>> {
+  const externRoot = path.resolve(projectFileRoot, project.externRoot);
   const modules = new Map<string, DomainModule>();
   for (const definition of project.modules) {
     const bundle = await projectFilePath(externRoot, definition.entry);

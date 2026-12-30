@@ -12,7 +12,7 @@
 
 ## 2. 打开设置页
 
-打开 `Project Settings / VisualBridge`。首次打开时会创建 `ProjectSettings/VisualBridgeSettings.asset`。先选择配置工程目录，再确认 `Config/VisualBridge.vbproject` 文件路径。
+打开 `Project Settings / VisualBridge`。首次打开时会创建 `ProjectSettings/VisualBridgeSettings.asset`。页面只配置 `Config` 和 `VisualBridge` 两个相对 Unity 工程根的目录，Project File、Catalog、模块、工具、metadata 和生成产物路径都会自动派生。
 
 ## 3. 准备 Authoring Project
 
@@ -24,8 +24,10 @@ Catalog 由项目的 Authoring 工具或其它受信任流程提供。Unity Pack
 
 VSIX 不写入目标 Unity 工程。工具链默认从 `https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json` 读取 GitHub Release 清单，选择并校验 `kind` 为 `vsix` 的资产后安装到用户级 VS Code 环境。CLI/MCP 仍由 Node.js 26.13.1 运行。
 
-在 SDK 区域选择 SDK 版本并导入。在模块区域选择内置或项目模块，校验 API 版本和 SHA-256 后导入。模块导入会更新 `externRoot` 与 `modules[].entry`，目标工程无需保存 VSIX。
+在 SDK 区域选择 SDK 版本并导入。在模块区域选择内置或项目模块，校验 API 版本和 SHA-256 后导入。模块导入会更新 `externRoot` 与 `modules[].entry`，目标工程无需保存 VSIX。修改两个根目录后，工具会移动目录并刷新 Project File 与 Unity Integration Profile 中的引用。
 
 ## 5. 配置 Profile 和生成产物
 
 继续使用 `ProjectSettings/VisualBridgeIntegration.json` 配置 Authoring Project、外置 Catalog 登记和 Compile 输出。Unity 不生成 Catalog。直接执行对应的 Structured、Entity、Table 或 Graph Compiler Generate，再用 Check 检查编译产物 drift。Check 命令退出码为 `2` 时表示发现 drift，需要重新 Generate。
+
+在 **Project Settings / VisualBridge** 页面点击 **创建自定义模块…**可以创建自定义模块。工具会校验模块 ID 和 Editor ID，创建 `VisualBridge/Modules/<moduleId>` 的源码脚手架、`VisualBridge/Meta/modules` metadata 模板、Module Builder 注册文件，并把模块声明追加到 `Config/VisualBridge.vbproject`。最终 bundle 直接写入 `VisualBridge/Generated`。

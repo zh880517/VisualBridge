@@ -81,7 +81,7 @@ export default createGraphModule([gameGraphExtension]);
 Module Builder 的 `sourceRoot` 必须包含已解包的源码包 `Source/` 目录和项目自己的 `entries/` 目录。例如：
 
 ```text
-Tools/VisualBridge/
+VisualBridge/
 ├─ source/
 │  ├─ Source/Contracts/
 │  ├─ Source/Domain/
@@ -91,20 +91,24 @@ Tools/VisualBridge/
 │  ├─ entity.ts
 │  ├─ structured.ts
 │  └─ table.ts
-└─ generated/Modules/
+├─ Tools/
+├─ MCP/
+└─ Generated/
 ```
 
 在目标工程的 Node 工具目录运行 Builder：
 
 ```powershell
 node .\node_modules\@visualbridge\module-builder\scripts\build.mjs `
-  --source-root .\Tools\VisualBridge `
-  --entry-root .\Tools\VisualBridge\entries `
-  --output .\Tools\VisualBridge\generated\Modules `
+  --source-root .\VisualBridge `
+  --entry-root .\VisualBridge\entries `
+  --output .\VisualBridge\Generated `
   --no-distribute
 ```
 
-把 `Config/VisualBridge.vbproject` 的 `externRoot` 指向 `generated`，把四个 `modules[].entry` 指向生成的 `.vbmodule.js`。发布或 CI 应保存 Builder、Module SDK、源码包、扩展列表和最终 Bundle 的 SHA-256。构建失败时继续使用上一次有效 Bundle，不要让 VS Code、MCP 或 Unity 读取半成品。
+把 `Config/VisualBridge.vbproject` 的 `externRoot` 指向 `../VisualBridge/Generated`，把 `modules[].entry` 直接写成生成的 `.vbmodule.js` 文件名。发布或 CI 应保存 Builder、Module SDK、源码包、扩展列表和最终 Bundle 的 SHA-256。构建失败时继续使用上一次有效 Bundle，不要让 VS Code、MCP 或 Unity 读取半成品。
+
+如果只需要新增一个模块脚手架，优先在 **Project Settings / VisualBridge** 页面点击 **创建自定义模块…**。它会维护 `VisualBridge/Modules`、`VisualBridge/MCP`、`VisualBridge/Meta` 和 Project File 的基本关系，后续扩展只需在生成的模块目录中实现公开 Module SDK 入口。
 
 ## 5. 接通 Runtime 观察
 

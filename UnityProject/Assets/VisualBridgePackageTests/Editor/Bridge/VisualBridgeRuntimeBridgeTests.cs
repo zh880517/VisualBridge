@@ -1205,18 +1205,18 @@ namespace VisualBridge.Editor.Tests
 
                 var encounter = response.Sources.Single(s => s.DocumentTypeId == "sample.unity.encounter");
                 Assert.That(encounter.DocumentId, Is.EqualTo("sample.unity.encounter.opening"));
-                Assert.That(encounter.SourcePath, Is.EqualTo("Graphs/Encounter.vbflow"));
+                Assert.That(encounter.SourcePath, Is.EqualTo("Config/Graphs/Encounter.vbflow"));
 
                 var settings = response.Sources.Single(s => s.DocumentTypeId == "sample.unity.game.settings");
                 Assert.That(settings.SourcePath, Is.EqualTo("Config/Game.gamesettings"));
 
                 var hero = response.Sources.Single(s => s.DocumentTypeId == "sample.unity.hero");
-                Assert.That(hero.SourcePath, Is.EqualTo("Entities/Hero.vbentity"));
+                Assert.That(hero.SourcePath, Is.EqualTo("Config/Entities/Hero.vbentity"));
 
                 // table 产物无 inputs.document：源映射来自 .vbsource.json 的 sources 数组。
                 var skills = response.Sources.Single(s => s.DocumentTypeId == "sample.unity.skills");
                 Assert.That(skills.DocumentId, Is.EqualTo("sample.unity.skills"));
-                Assert.That(skills.SourcePath, Is.EqualTo("Tables/Skills_Main.csv"));
+                Assert.That(skills.SourcePath, Is.EqualTo("Config/Tables/Skills_Main.csv"));
 
                 foreach (var source in response.Sources)
                 {

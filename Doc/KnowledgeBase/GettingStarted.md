@@ -87,19 +87,19 @@ npm run build:release
 
 ## 4. 打开维护样例
 
-仓库的 `UnityProject/VisualBridgeAuthoring` 是 Unity 接入前的正式最小样例，包含：
+仓库的 `UnityProject` 是 Unity 接入前的正式最小样例，包含：
 
-- Graph V3：`Logic/Opening.encounter`；
-- Entity V1：`Entities/Hero.character`；
-- Structured Config V1：`Config/Game.settingsdata`；
-- Table V1：`Tables/Skills_A.csv`；
+- Graph：`Config/Graphs/Encounter.vbflow`；
+- Entity：`Config/Entities/Hero.vbentity`；
+- Structured Config：`Config/Game.gamesettings`；
+- Table：`Config/Tables/Skills_Main.csv`；
 - 四类匹配 Catalog；
 - 一个默认受 Trust/allowlist 限制的 Project Provider 示例。
 
 安装 VSIX 后打开样例目录：
 
 ```powershell
-code .\UnityProject\VisualBridgeAuthoring
+code .\UnityProject
 ```
 
 确认以下状态：

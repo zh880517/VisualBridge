@@ -229,7 +229,7 @@ npm run build --workspace @visualbridge/cli-host
 node Tools/LargeCorpus/scripts/module-cost.mjs
 ```
 
-每组使用相同的 `UnityProject/VisualBridgeAuthoring` 四份副本，每份有不同工程 ID 和独立文件路径，包含相同四域、选项和已保存数据。分离原型使用相同 SDK、相同入口构建，Webview 脚本与样式独立保存为按 SHA-256 命名的 JSON，宿主 bundle 只含摘要描述符。测试准备时校验资源摘要，并按原始脚本和样式逐字比较。该描述符仅供实验，现行 VSIX 不读取这种文件。
+每组使用相同的 `UnityProject` 四份副本，每份有不同工程 ID 和独立文件路径，包含相同四域、选项和已保存数据。分离原型使用相同 SDK、相同入口构建，Webview 脚本与样式独立保存为按 SHA-256 命名的 JSON，宿主 bundle 只含摘要描述符。测试准备时校验资源摘要，并按原始脚本和样式逐字比较。该描述符仅供实验，现行 VSIX 不读取这种文件。
 
 每种格式分别启动五次正式 MCP stdio 服务，两种顺序交替。初始化后连续两轮依次调用四个工程的 `visualbridge_project read`，断言四域可用。第一轮为新进程首次读，第二轮为同一进程缓存命中，两轮均含路径检查、文件哈希核验、工具调用与序列化，不计 Node 启动和握手。缓存命中后在 MCP 子进程内执行一次 GC 并读取 `process.memoryUsage()`。不清理操作系统文件缓存。
 

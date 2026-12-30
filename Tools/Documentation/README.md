@@ -19,7 +19,7 @@
 
 不存在遗留豁免：受维护文档中的每个 `json` 或 `jsonc` 围栏，无论新旧，都必须带可执行元数据，否则门禁失败。
 
-受维护的 `UnityProject/VisualBridgeAuthoring` 文件由文档门禁校验正式 Schema、Parser 和模块 bundle。
+受维护的 `UnityProject` 目标工程文件由文档门禁校验正式 Schema、Parser 和模块 bundle。Project File 位于 `Config/VisualBridge.vbproject`，Authoring 输入位于 `Config/`。
 
 ## 固定的 Parser 依赖
 

@@ -1,0 +1,39 @@
+# VisualBridge Unity 目标工程样例
+
+`UnityProject` 本身就是目标工程根目录。打开 VS Code 时使用：
+
+```powershell
+code .\UnityProject
+```
+
+## 目录布局
+
+```text
+UnityProject/
+├── Config/                         # 项目配置与 Authoring 编辑内容
+│   ├── VisualBridge.vbproject      # Project 唯一入口
+│   ├── Catalog/                    # 项目提供的四类 Catalog
+│   ├── Entities/
+│   ├── Graphs/
+│   ├── Tables/
+│   └── Game.gamesettings
+└── VisualBridge/                   # VisualBridge 工具链与派生产物
+    ├── Modules/                    # 目标项目模块源码、扩展和 lockfile
+    ├── Tools/                      # Builder、SDK 与工具依赖
+    ├── MCP/                        # MCP 工具配置与启动脚本
+    ├── Generated/                 # 所有编译产物
+    │   └── *.vbmodule.js          # 模块 bundle，直接位于此处
+    └── Meta/
+        ├── types/                  # Unity/C# 类型元数据
+        └── modules/                # 模块元数据
+```
+
+`Config/VisualBridge.vbproject` 的 `documentRoots` 指向 `Config`。Catalog 和四类 Authoring 文档都是项目输入，属于 `Config/`。Project File 的 `externRoot` 指向 `../VisualBridge/Generated`，模块入口从 `VisualBridge/Generated/` 装载最终 bundle。
+
+`VisualBridge/Modules`、`VisualBridge/Tools`、`VisualBridge/Meta` 和 `VisualBridge/Generated` 只承载 VisualBridge 工具链、源码、元数据及编译产物。元数据按 `Meta/types` 与 `Meta/modules` 分层，不能放进 Config，也不能打进 bundle。
+
+仓库样例使用根仓库的 `Source/Modules` 构建 bundle，因此 `VisualBridge/Modules`、`VisualBridge/Tools` 和 `VisualBridge/MCP` 中只保留职责说明。真实目标工程应把模块源码、Builder、SDK、MCP 工具和独立 lockfile 放入这些目录，再把模块 bundle 与单文件 MCP 产物直接写入 `VisualBridge/Generated`。
+
+Unity 的 `ProjectSettings/VisualBridgeIntegration.json` 登记 `Config/VisualBridge.vbproject` 与 `Config/Catalog`。四域 Generate/Check 只把派生数据写入 `Library/VisualBridge/Compiled`。
+
+Unity Editor 的 Profile、Catalog 校验、四域 Compile 与 Bridge 验收命令见仓库的 [`UnityIntegrationManual.md`](../Doc/KnowledgeBase/UnityIntegrationManual.md)。

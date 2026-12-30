@@ -4,7 +4,7 @@
 
 Table V1 编辑由 UTF-8 CSV 兼容文本文件或 `.xlsx` 工作簿承载的受约束游戏数据表。编辑器、校验与当前 MCP 适配器共享同一套语义模型和同一个 Table Operation API；Unity 侧的离线 Table Compiler 也必须消费同一套有效逻辑行与编码规则。它们不为 CSV 和 Excel 实现各自独立的业务规则。
 
-当前实现包含 Table Catalog V1、项目提供的 Catalog、CSV 与 XLSX 编解码器、原子 Table Operation 批处理、面向记录的 VS Code 表格编辑器、项目级文件关联、分区逻辑表、固定语义 fixtures，以及用于语义查询/搜索/校验/编辑的 stdio MCP 适配器。VS Code、MCP 和 Table Compiler 只读取 `.vbtablecatalog`。Unity Package 严格校验 Catalog，并把 CSV family 离线编译到 `Library/VisualBridge/Compiled`（菜单 **Tools / VisualBridge / Generate Table Compiled Data**、**Check Table Compiled Data**）；XLSX 载体编译不在 V1 范围，编译器以 `table.xlsxUnsupported` 拒绝。接入与门槛见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
+当前实现包含 Table Catalog V1、项目提供的 Catalog、CSV 与 XLSX 编解码器、原子 Table Operation 批处理、面向记录的 VS Code 表格编辑器、项目级文件关联、分区逻辑表、固定语义 fixtures，以及用于语义查询/搜索/校验/编辑的 stdio MCP 适配器。VS Code、MCP 和 Table Compiler 只读取 `.vbtablecatalog`。Unity Package 严格校验 Catalog，并把 CSV family 离线编译到 `Library/VisualBridge/Compiled`（菜单 **Tools / VisualBridge / Compiled Data / Generate / Table**、**Check Table Compiled Data**）；XLSX 载体编译不在 V1 范围，编译器以 `table.xlsxUnsupported` 拒绝。接入与门槛见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
 
 每个 Table Catalog 都使用共享的顶层 `source` 契约来声明未知、最新或过期的外部定义。Host 计算其只读内容 Hash；见 [`ProjectCatalogManagement.md`](ProjectCatalogManagement.md)。
 

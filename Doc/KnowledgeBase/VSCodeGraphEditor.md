@@ -1,6 +1,6 @@
 # VisualBridge Graph V3
 
-Graph Document V3 与 Graph Catalog V4 为语义编辑器带来了多 Catalog 注册、Catalog 定义的 Graph Type、实例约束、初始 Node、类型化内嵌 subgraph 以及以 Catalog 为根的 Node 菜单。项目提供 Graph Catalog V4，Unity 侧校验后把 Graph 文档离线编译到 `Library/VisualBridge/Compiled`（菜单 **Tools / VisualBridge / Generate Graph Compiled Data**、**Check Graph Compiled Data**）；本编辑器工具栏的 **执行调试** 按钮经 Runtime Bridge 跟踪游戏侧 Graph 执行实例，详见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md) 与 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md)。游戏侧执行引擎本身、Unity Player 产物接线与断点式调试不在本仓库范围内。
+Graph Document V3 与 Graph Catalog V4 为语义编辑器带来了多 Catalog 注册、Catalog 定义的 Graph Type、实例约束、初始 Node、类型化内嵌 subgraph 以及以 Catalog 为根的 Node 菜单。项目提供 Graph Catalog V4，Unity 侧校验后把 Graph 文档离线编译到 `Library/VisualBridge/Compiled`（菜单 **Tools / VisualBridge / Compiled Data / Generate / Graph**、**Check Graph Compiled Data**）；本编辑器工具栏的 **执行调试** 按钮经 Runtime Bridge 跟踪游戏侧 Graph 执行实例，详见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md) 与 [`UnityGraphExecutionDebug.md`](UnityGraphExecutionDebug.md)。游戏侧执行引擎本身、Unity Player 产物接线与断点式调试不在本仓库范围内。
 
 ## Project 声明
 

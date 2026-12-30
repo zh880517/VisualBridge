@@ -43,7 +43,7 @@ exports.run = async function run() {
     );
 
     const graphUri = vscode.Uri.file(path.join(
-      repositoryRoot, "UnityProject", "VisualBridgeAuthoring", "Graphs", "Encounter.vbflow"));
+      repositoryRoot, "UnityProject", "Config", "Graphs", "Encounter.vbflow"));
 
     const expectDisconnected = async () => {
       await waitForAsync(
@@ -367,7 +367,7 @@ exports.run = async function run() {
     assert.match(heroSource.sourceSha256, /^[0-9a-f]{64}$/);
 
     // 漂移防护：工作区当前文档字节与运行时加载的源 Hash 必须一致（未修改时）。
-    const heroPath = path.join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring", ...heroSource.sourcePath.split("/"));
+    const heroPath = path.join(repositoryRoot, "UnityProject", ...heroSource.sourcePath.split("/"));
     const currentBytes = await readFile(heroPath);
     const currentSha = createHash("sha256").update(currentBytes).digest("hex");
     assert.equal(currentSha, heroSource.sourceSha256, "Unmodified authoring document should not be reported as drifted.");

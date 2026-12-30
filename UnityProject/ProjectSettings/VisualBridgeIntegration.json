@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "authoringProject": "VisualBridgeAuthoring/VisualBridge.vbproject",
+  "authoringProject": "Config/VisualBridge.vbproject",
   "catalogExports": [
     {
       "catalogId": "sample.unity.gameplay",
       "title": "Unity Gameplay Settings",
-      "output": "VisualBridgeAuthoring/Catalog/Gameplay.vbstructuredcatalog",
+      "output": "Config/Catalog/Gameplay.vbstructuredcatalog",
       "types": [
         "VisualBridge.Sample.GameSettings, Assembly-CSharp"
       ]
@@ -13,7 +13,7 @@
     {
       "catalogId": "sample.unity.entity",
       "title": "Unity Gameplay Entities",
-      "output": "VisualBridgeAuthoring/Catalog/Gameplay.vbentitycatalog",
+      "output": "Config/Catalog/Gameplay.vbentitycatalog",
       "types": [
         "VisualBridge.Sample.HeroEntity, Assembly-CSharp",
         "VisualBridge.Sample.EnemyEntity, Assembly-CSharp",
@@ -24,7 +24,7 @@
     {
       "catalogId": "sample.unity.table",
       "title": "Unity Gameplay Tables",
-      "output": "VisualBridgeAuthoring/Catalog/Gameplay.vbtablecatalog",
+      "output": "Config/Catalog/Gameplay.vbtablecatalog",
       "types": [
         "VisualBridge.Sample.SkillTableRow, Assembly-CSharp"
       ]
@@ -32,7 +32,7 @@
     {
       "catalogId": "sample.unity.graph",
       "title": "Unity Gameplay Graphs",
-      "output": "VisualBridgeAuthoring/Catalog/Gameplay.vbgraphcatalog",
+      "output": "Config/Catalog/Gameplay.vbgraphcatalog",
       "types": [
         "VisualBridge.Sample.EncounterGraph, Assembly-CSharp",
         "VisualBridge.Sample.EncounterBranchGraph, Assembly-CSharp",

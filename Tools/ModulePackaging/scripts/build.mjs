@@ -138,13 +138,21 @@ async function cleanOutput(output, editors, manifestFile) {
 async function distributeBundles(built) {
   const fixtures = path.join(repositoryRoot, "Tools", "TestSupport", "fixtures");
   const names = (await readdir(fixtures)).filter(name => name.endsWith("SemanticProject"));
-  for (const project of [path.join(repositoryRoot, "UnityProject", "VisualBridgeAuthoring"), ...names.map(name => path.join(fixtures, name))]) {
-    const marker = JSON.parse(await readFile(path.join(project, "VisualBridge.vbproject"), "utf8"));
+  const projects = [
+    { root: path.join(repositoryRoot, "UnityProject"), marker: path.join("Config", "VisualBridge.vbproject") },
+    ...names.map(name => ({ root: path.join(fixtures, name), marker: "VisualBridge.vbproject" })),
+  ];
+  for (const project of projects) {
+    const markerPath = path.join(project.root, project.marker);
+    const marker = JSON.parse(await readFile(markerPath, "utf8"));
+    const markerRoot = path.dirname(markerPath);
+    const externRoot = path.resolve(markerRoot, marker.externRoot);
     for (const entry of built) {
-      const relative = "Modules/" + entry.output;
-      if (marker.externRoot !== "." || !marker.modules.some(item => item.id === "visualbridge." + entry.editor && item.entry === relative)) continue;
-      await mkdir(path.join(project, "Modules"), { recursive: true });
-      await cp(entry.outfile, path.join(project, relative));
+      const module = marker.modules.find(item => item.id === "visualbridge." + entry.editor);
+      if (!module || typeof module.entry !== "string") continue;
+      const relative = module.entry;
+      await mkdir(path.dirname(path.join(externRoot, relative)), { recursive: true });
+      await cp(entry.outfile, path.join(externRoot, relative));
     }
   }
 }

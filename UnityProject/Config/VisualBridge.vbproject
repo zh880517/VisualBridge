@@ -2,15 +2,12 @@
   "formatVersion": 2,
   "projectId": "visualbridge.unity-sample",
   "documentRoots": [
-    "Config",
-    "Entities",
-    "Tables",
-    "Graphs"
+    "Config"
   ],
   "modules": [
     {
       "id": "visualbridge.structured",
-      "entry": "Modules/structured.vbmodule.js",
+      "entry": "structured.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.structured.runtime.bytes",
@@ -20,7 +17,7 @@
     },
     {
       "id": "visualbridge.entity",
-      "entry": "Modules/entity.vbmodule.js",
+      "entry": "entity.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.entity.runtime.bytes",
@@ -30,7 +27,7 @@
     },
     {
       "id": "visualbridge.table",
-      "entry": "Modules/table.vbmodule.js",
+      "entry": "table.vbmodule.js",
       "options": {
         "tableLayout": {
           "nameKeyRow": 2,
@@ -46,7 +43,7 @@
     },
     {
       "id": "visualbridge.graph",
-      "entry": "Modules/graph.vbmodule.js",
+      "entry": "graph.vbmodule.js",
       "typeMetadata": [],
       "export": {
         "formatId": "visualbridge.graph.runtime.bytes",
@@ -64,43 +61,43 @@
       ],
       "exclude": [],
       "catalogs": [
-        "Catalog/Gameplay.vbstructuredcatalog"
+        "Config/Catalog/Gameplay.vbstructuredcatalog"
       ]
     },
     {
       "id": "sample.unity.hero",
       "editor": "entity",
       "include": [
-        "Entities/**/*.vbentity"
+        "Config/Entities/**/*.vbentity"
       ],
       "exclude": [],
       "catalogs": [
-        "Catalog/Gameplay.vbentitycatalog"
+        "Config/Catalog/Gameplay.vbentitycatalog"
       ]
     },
     {
       "id": "sample.unity.skills",
       "editor": "table",
       "include": [
-        "Tables/**/*.csv"
+        "Config/Tables/**/*.csv"
       ],
       "exclude": [],
       "catalogs": [
-        "Catalog/Gameplay.vbtablecatalog"
+        "Config/Catalog/Gameplay.vbtablecatalog"
       ]
     },
     {
       "id": "sample.unity.encounter",
       "editor": "graph",
       "include": [
-        "Graphs/**/*.vbflow"
+        "Config/Graphs/**/*.vbflow"
       ],
       "exclude": [],
       "catalogs": [
-        "Catalog/Gameplay.vbgraphcatalog"
+        "Config/Catalog/Gameplay.vbgraphcatalog"
       ]
     }
   ],
-  "externRoot": ".",
+  "externRoot": "../VisualBridge/Generated",
   "typeMetadata": []
 }

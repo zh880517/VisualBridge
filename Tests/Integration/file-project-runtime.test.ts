@@ -4,7 +4,7 @@ import { openFileProjectRuntime } from "../../Source/Hosts/Composition/dist/inde
 import { parseProjectId } from "../../Source/Kernel/dist/index.js";
 
 test("host composition builds one runtime from a Project File", async () => {
-  const runtime = await openFileProjectRuntime({ projectRoot: "UnityProject/VisualBridgeAuthoring" });
+  const runtime = await openFileProjectRuntime({ projectRoot: "UnityProject", projectFileName: "Config/VisualBridge.vbproject" });
   const projectId = parseProjectId("visualbridge.unity-sample");
   assert.equal(projectId.ok, true);
   if (!projectId.ok) return;

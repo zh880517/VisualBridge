@@ -1,6 +1,6 @@
 # Project Settings / VisualBridge
 
-设置资产固定在 `ProjectSettings/VisualBridgeSettings.asset`，由 Unity 原生序列化保存。它记录 Release 仓库、渠道、Package/VSIX/SDK/Module 版本、模块入口与哈希，以及 SDK、模块、游戏配置和 Authoring Project 路径。下载缓存、临时文件、备份和错误日志放在 `Library/VisualBridge/Toolchain`，不应提交版本库。
+设置资产固定在 `ProjectSettings/VisualBridgeSettings.asset`，由 Unity 原生序列化保存。用户只需要配置相对 Unity 工程根的 `Config` 目录和 `VisualBridge` 目录。Project File、Catalog、模块源码、Builder、MCP、metadata、bundle 和工具路径由这两个目录自动派生。下载缓存、临时文件、备份和错误日志放在 `Library/VisualBridge/Toolchain`，不应提交版本库。
 
 `ProjectSettings/VisualBridgeIntegration.json` 保存 Unity Compiler 的 Authoring Project、外置 Catalog 登记和 Compile 输出配置。它与工具链设置分离。
 

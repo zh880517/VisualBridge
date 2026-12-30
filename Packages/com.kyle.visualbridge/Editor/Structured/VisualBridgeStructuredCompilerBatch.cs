@@ -21,14 +21,14 @@ namespace VisualBridge.Editor
             RunBatch(VisualBridgeStructuredCompileMode.Check);
         }
 
-        [MenuItem("Tools/VisualBridge/Generate Structured Compiled Data")]
-        private static void GenerateFromMenu()
+        [MenuItem("Tools/VisualBridge/Compiled Data/Generate/Structured")]
+        public static void GenerateFromMenu()
         {
             RunMenu(VisualBridgeStructuredCompileMode.Generate);
         }
 
-        [MenuItem("Tools/VisualBridge/Check Structured Compiled Data")]
-        private static void CheckFromMenu()
+        [MenuItem("Tools/VisualBridge/Compiled Data/Check/Structured")]
+        public static void CheckFromMenu()
         {
             RunMenu(VisualBridgeStructuredCompileMode.Check);
         }

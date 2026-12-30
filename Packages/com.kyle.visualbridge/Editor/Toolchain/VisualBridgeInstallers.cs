@@ -128,9 +128,9 @@ namespace VisualBridge.Editor
         public string Import(string archivePath, VisualBridgeProjectSettings settings, VisualBridgeUpdateTransaction transaction)
         {
             if (!File.Exists(archivePath)) throw new FileNotFoundException("VisualBridge 工具产品不存在。", archivePath);
-            var sdkDirectory = Path.GetFullPath(Path.Combine(ProjectRoot(), settings.SdkOutputDirectory.Replace('/', Path.DirectorySeparatorChar)));
-            var productRoot = Path.GetDirectoryName(sdkDirectory);
-            if (string.IsNullOrEmpty(productRoot)) throw new InvalidDataException("无法计算产品目录。");
+            var root = ProjectRoot();
+            var visualBridgeRoot = Path.GetFullPath(Path.Combine(root, settings.VisualBridgeDirectory.Replace('/', Path.DirectorySeparatorChar)));
+            if (!IsInside(root, visualBridgeRoot)) throw new InvalidDataException("VisualBridge 目录必须位于 Unity 工程内。");
             using (var archive = ZipFile.OpenRead(archivePath))
             {
                 foreach (var entry in archive.Entries)
@@ -144,15 +144,18 @@ namespace VisualBridge.Editor
                         throw new InvalidDataException("产品压缩包只能包含 Sdk、Modules、ModuleSources 和 ModuleBuilder 目录。");
                     if (normalized.IndexOf("../", StringComparison.Ordinal) >= 0 || normalized.StartsWith("/", StringComparison.Ordinal))
                         throw new InvalidDataException("产品压缩包包含越界路径。");
-                    var target = Path.GetFullPath(Path.Combine(productRoot, normalized.Replace('/', Path.DirectorySeparatorChar)));
-                    if (!IsInside(productRoot, target)) throw new InvalidDataException("产品压缩包包含越界路径。");
+                    var targetRelative = normalized.StartsWith("Modules/", StringComparison.Ordinal)
+                        ? Path.Combine("Generated", normalized.Substring("Modules/".Length))
+                        : Path.Combine("Tools", normalized);
+                    var target = Path.GetFullPath(Path.Combine(visualBridgeRoot, targetRelative.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!IsInside(visualBridgeRoot, target)) throw new InvalidDataException("产品压缩包包含越界路径。");
                     transaction.Backup(target);
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
                     using (var input = entry.Open()) using (var output = File.Create(target)) input.CopyTo(output);
                 }
             }
             settings.SaveSettings();
-            return productRoot;
+            return visualBridgeRoot;
         }
 
         private static string ProjectRoot() => Directory.GetParent(Application.dataPath).FullName;
@@ -349,7 +352,7 @@ namespace VisualBridge.Editor
             {
                 var editor = Path.GetFileName(bundle).Replace(".vbmodule.js", string.Empty);
                 var id = "visualbridge." + editor;
-                var entry = "Modules/" + Path.GetFileName(bundle);
+                var entry = Path.GetFileName(bundle);
                 var item = modules.OfType<JObject>().FirstOrDefault(value => string.Equals((string)value["id"], id, StringComparison.Ordinal));
                 if (item == null) { item = new JObject(); modules.Add(item); }
                 item["id"] = id;

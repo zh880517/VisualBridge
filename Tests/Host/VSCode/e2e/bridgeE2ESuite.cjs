@@ -29,7 +29,7 @@ exports.run = async function run() {
       60_000,
       "Editor Bridge server did not start during activation.",
     );
-    const authoringRoot = normalizeFileSystemPath(path.join(workspacePath, "VisualBridgeAuthoring"));
+    const authoringRoot = normalizeFileSystemPath(workspacePath);
     assert.ok(
       state.projectRoots.some((root) => normalizeFileSystemPath(root) === authoringRoot),
       `Bridge discovery roots miss the Unity authoring project: ${JSON.stringify(state.projectRoots)}`,
@@ -64,7 +64,7 @@ exports.run = async function run() {
       `The missing-document response took ${missingElapsed}; it must fail fast: ${content}`,
     );
 
-    const documentUri = vscode.Uri.file(path.join(workspacePath, "VisualBridgeAuthoring", ...documentPath.split("/")));
+    const documentUri = vscode.Uri.file(path.join(workspacePath, ...documentPath.split("/")));
     await waitForAsync(
       () => vscode.commands.executeCommand("visualbridge.test.isEditorReady", documentUri),
       (ready) => ready === true,

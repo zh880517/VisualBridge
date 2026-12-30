@@ -292,6 +292,7 @@ namespace VisualBridge.Editor
             var project = JObject.Parse(File.ReadAllText(projectPath));
             var modules = project["modules"] as JArray ?? new JArray();
             if (modules.OfType<JObject>().Any(item => string.Equals((string)item["id"], id, StringComparison.Ordinal))) throw new InvalidDataException("模块 ID 已存在：" + id);
+            if (modules.OfType<JObject>().Any(item => string.Equals((string)item["id"], "visualbridge." + editor, StringComparison.Ordinal))) throw new InvalidDataException("Editor ID 已被模块占用：" + editor);
             var entry = id + ".vbmodule.js";
             var moduleRoot = Path.Combine(root, "VisualBridge", "Modules", id);
             if (Directory.Exists(moduleRoot)) throw new InvalidDataException("模块目录已存在：" + moduleRoot);
@@ -326,7 +327,7 @@ namespace VisualBridge.Editor
             Directory.CreateDirectory(newConfig);
             Directory.CreateDirectory(newVisualBridge);
             Directory.CreateDirectory(Path.Combine(newVisualBridge, "Generated"));
-            UpdateProjectFile(newConfig, newVisualBridge);
+            UpdateProjectFile(newConfig, newVisualBridge, oldVisualBridgeDirectory, settings.VisualBridgeDirectory);
             UpdateIntegrationProfile(root, oldConfigDirectory, settings.ConfigDirectory);
             AssetDatabase.Refresh();
         }
@@ -340,13 +341,29 @@ namespace VisualBridge.Editor
             Directory.Move(oldPath, newPath);
         }
 
-        private static void UpdateProjectFile(string configPath, string visualBridgePath)
+        private static void UpdateProjectFile(string configPath, string visualBridgePath, string oldVisualBridgeDirectory, string newVisualBridgeDirectory)
         {
             var projectPath = Path.Combine(configPath, "VisualBridge.vbproject");
             if (!File.Exists(projectPath)) return;
             var project = JObject.Parse(File.ReadAllText(projectPath));
             project["externRoot"] = Path.GetRelativePath(Path.GetDirectoryName(projectPath), Path.Combine(visualBridgePath, "Generated")).Replace(Path.DirectorySeparatorChar, '/');
+            if (project["modules"] is JArray modules)
+                foreach (var module in modules.OfType<JObject>())
+                    RewriteMetadataPaths(module["typeMetadata"] as JArray, oldVisualBridgeDirectory, newVisualBridgeDirectory);
+            RewriteMetadataPaths(project["typeMetadata"] as JArray, oldVisualBridgeDirectory, newVisualBridgeDirectory);
             File.WriteAllText(projectPath, project.ToString(Formatting.Indented) + Environment.NewLine, new System.Text.UTF8Encoding(false));
+        }
+
+        private static void RewriteMetadataPaths(JArray metadata, string oldRoot, string newRoot)
+        {
+            if (metadata == null) return;
+            var oldPrefix = oldRoot.Trim('/').Replace('\\', '/') + "/";
+            var newPrefix = newRoot.Trim('/').Replace('\\', '/') + "/";
+            foreach (var item in metadata.OfType<JObject>())
+            {
+                var path = (string)item["path"];
+                if (path != null && path.StartsWith(oldPrefix, StringComparison.OrdinalIgnoreCase)) item["path"] = newPrefix + path.Substring(oldPrefix.Length);
+            }
         }
 
         private static void UpdateIntegrationProfile(string root, string oldConfig, string newConfig)
@@ -355,6 +372,9 @@ namespace VisualBridge.Editor
             if (!File.Exists(profilePath)) return;
             var profile = JObject.Parse(File.ReadAllText(profilePath));
             profile["authoringProject"] = newConfig.Trim('/').Replace('\\', '/') + "/VisualBridge.vbproject";
+            if (profile["catalogExports"] is JArray exports)
+                foreach (var export in exports.OfType<JObject>())
+                    if (export["output"] != null) export["output"] = newConfig.Trim('/').Replace('\\', '/') + "/Catalog/" + Path.GetFileName((string)export["output"]);
             File.WriteAllText(profilePath, profile.ToString(Formatting.Indented) + Environment.NewLine, new System.Text.UTF8Encoding(false));
         }
 

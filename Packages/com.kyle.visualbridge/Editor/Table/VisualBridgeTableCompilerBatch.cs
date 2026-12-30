@@ -21,14 +21,14 @@ namespace VisualBridge.Editor
             RunBatch(VisualBridgeTableCompileMode.Check);
         }
 
-        [MenuItem("Tools/VisualBridge/Generate Table Compiled Data")]
-        private static void GenerateFromMenu()
+        [MenuItem("Tools/VisualBridge/Compiled Data/Generate/Table")]
+        public static void GenerateFromMenu()
         {
             RunMenu(VisualBridgeTableCompileMode.Generate);
         }
 
-        [MenuItem("Tools/VisualBridge/Check Table Compiled Data")]
-        private static void CheckFromMenu()
+        [MenuItem("Tools/VisualBridge/Compiled Data/Check/Table")]
+        public static void CheckFromMenu()
         {
             RunMenu(VisualBridgeTableCompileMode.Check);
         }

@@ -1241,7 +1241,10 @@ namespace VisualBridge.Editor.Tests
         private static string GetAuthoringRoot()
         {
             var profile = VisualBridgeIntegrationProfileLoader.Load(VisualBridgeEditorBridgeService.UnityProjectRoot());
-            return Path.GetDirectoryName(profile.AuthoringProjectPath);
+            var markerRoot = Path.GetDirectoryName(Path.GetFullPath(profile.AuthoringProjectPath));
+            return string.Equals(Path.GetFileName(markerRoot), "Config", StringComparison.OrdinalIgnoreCase)
+                ? Path.GetDirectoryName(markerRoot)
+                : markerRoot;
         }
 
         private static VisualBridgeBridgeWindow TestWindow(int tcpPort, int generation = 1)

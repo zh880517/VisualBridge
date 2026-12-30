@@ -4,7 +4,7 @@
 
 本文定义 VisualBridge 当前落地的 Entity / Component JSON 模型、共享字段约束和 VS Code 编辑行为。它参考了 ActionEditor EasyConfig Entity 编辑器的组织方式，但不迁移其 `ScriptableObject`、子资源、包装类或导出按钮。
 
-当前实现负责离线 Authoring JSON、Catalog、语义校验、确定性 Operation 和 VS Code 可视化编辑。项目提供 Entity Catalog V1，Unity Compiler 在 Editor 中校验并离线编译 Entity 文档（菜单 **Tools / VisualBridge / Generate Entity Compiled Data**、**Check Entity Compiled Data**，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)）。Authoring 导入器、Unity Player 产物接线和任何 `ScriptableObject` 兼容层仍不在范围内。
+当前实现负责离线 Authoring JSON、Catalog、语义校验、确定性 Operation 和 VS Code 可视化编辑。项目提供 Entity Catalog V1，Unity Compiler 在 Editor 中校验并离线编译 Entity 文档（菜单 **Tools / VisualBridge / Compiled Data / Generate / Entity**、**Check Entity Compiled Data**，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)）。Authoring 导入器、Unity Player 产物接线和任何 `ScriptableObject` 兼容层仍不在范围内。
 
 ## 数据所有权
 

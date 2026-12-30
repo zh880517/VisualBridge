@@ -119,7 +119,7 @@ export async function verifyCorpusManifest(rootPath, manifest) {
 /**
  * 装载生成语料并构建四域 Catalog Registry（C2 / G2a2）。
  *
- * 领域能力**只经分发产物**取得：`UnityProject/VisualBridgeAuthoring/Modules/*.vbmodule.js` 由 `installCorpusModules` 放入，
+ * 领域能力**只经分发产物**取得：`UnityProject/VisualBridge/Generated/*.vbmodule.js` 由目标工程构建流程生成，
  * 再经 `ModuleLoader` 求值拿 facet。生成器本身仍只产数据，装载前先补 bundle。
  */
 export async function loadCorpusValidation(rootPath, manifest) {
