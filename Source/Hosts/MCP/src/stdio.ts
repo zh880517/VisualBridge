@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";
 import type { JsonObject } from "@visualbridge/contracts";
+import type { McpToolDescriptor } from "@visualbridge/mcp-sdk";
 import {
   mcpToolNames,
   type McpApplicationPorts,
@@ -40,7 +41,12 @@ export interface McpStdioOptions {
   readonly version?: string;
 }
 
-export function createMcpServer(ports: McpApplicationPorts, options: McpStdioOptions = {}): McpServer {
+export interface DynamicMcpTools {
+  readonly list: () => readonly McpToolDescriptor[];
+  readonly execute: (name: string, input: JsonObject) => Promise<McpToolResponse>;
+}
+
+export function createMcpServer(ports: McpApplicationPorts, options: McpStdioOptions = {}, dynamic?: DynamicMcpTools): McpServer {
   const server = new McpServer(
     { name: options.name ?? "visualbridge", version: options.version ?? "2.0.0" },
     {
@@ -48,6 +54,7 @@ export function createMcpServer(ports: McpApplicationPorts, options: McpStdioOpt
         "VisualBridge Current MCP tools route through the Application ports. Use exact selectors, baseHash values, and transaction preview values returned by the corresponding read operation.",
     },
   );
+  const dynamicTools = dynamic;
   for (const name of mcpToolNames) {
     const readOnly = ["visualbridge_project", "visualbridge_catalog", "visualbridge_document", "visualbridge_references", "visualbridge_runtime"].includes(name);
     const inputValidation = schemaFor(name, "input");
@@ -65,11 +72,27 @@ export function createMcpServer(ports: McpApplicationPorts, options: McpStdioOpt
       async (input: unknown) => toCallToolResult(await ports[name].execute(input as JsonObject)),
     );
   }
+  for (const descriptor of dynamicTools?.list() ?? []) {
+    if (mcpToolNames.includes(descriptor.name as typeof mcpToolNames[number])) throw new Error(`MCP tool '${descriptor.name}' conflicts with a host tool.`);
+    const inputJson = normalizeToolSchema(descriptor.inputSchema as JsonSchema);
+    const outputJson = normalizeToolSchema(descriptor.outputSchema as JsonSchema);
+    (server as any).registerTool(
+      descriptor.name,
+      {
+        title: `VisualBridge ${descriptor.name}`,
+        description: `VisualBridge module tool ${descriptor.name}.`,
+        inputSchema: withJsonSchema(z.any(), inputJson) as never,
+        outputSchema: withJsonSchema(z.any(), outputJson) as never,
+        annotations: { readOnlyHint: descriptor.readOnly, destructiveHint: descriptor.destructive, idempotentHint: descriptor.idempotent },
+      },
+      async (input: unknown) => toCallToolResult(await dynamicTools!.execute(descriptor.name, input as JsonObject)),
+    );
+  }
   return server;
 }
 
-export async function serveMcpStdio(ports: McpApplicationPorts, options?: McpStdioOptions): Promise<void> {
-  await serveStdio(() => createMcpServer(ports, options));
+export async function serveMcpStdio(ports: McpApplicationPorts, options?: McpStdioOptions, dynamic?: DynamicMcpTools): Promise<void> {
+  await serveStdio(() => createMcpServer(ports, options, dynamic));
 }
 
 function toCallToolResult(response: McpToolResponse) {

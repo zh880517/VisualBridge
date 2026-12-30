@@ -183,3 +183,7 @@ git diff --check
 - Provider/MCP 日志和事务恢复材料的位置已纳入团队运维说明。
 
 历史记录：[`PreUnityDevelopmentRoadmap.md`](Archive/PreUnityDevelopmentRoadmap.md) 已完成并由 `v0.1.0` 固化；首个 Unity Structured offline slice 的实现、验证与后续 Editor Bridge 任务见 [`UnityIntegrationRoadmap.md`](Archive/UnityIntegrationRoadmap.md)（均已归档）。该切片不包含 Runtime、Debug 或 Player。
+
+## MCP Host 入口更新
+
+AI Host 使用 visualbridge-mcp 的 stdio executable。MCP Host 从 Project File 校验三份 Artifact 并动态注册模块工具。

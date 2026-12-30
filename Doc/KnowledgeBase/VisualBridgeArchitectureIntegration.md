@@ -355,3 +355,7 @@ Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物
 ## MCP Host 唯一工具运行时
 
 MCP 工具运行时由 `Source/Hosts/MCP` 提供。领域模块工具和导出工具在目标项目的 MCP Bundle 中注册，宿主只负责生命周期、权限、事务和 stdio 传输。
+
+## MCP Host 入口更新
+
+Source/Hosts/MCP 是 VisualBridge 工具运行时。产品文档不再把独立 Node CLI 作为模块导出或 MCP 的中间入口。

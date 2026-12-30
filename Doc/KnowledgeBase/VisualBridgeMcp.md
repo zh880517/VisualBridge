@@ -666,3 +666,7 @@ MCP Host 按需加载目标工程的 `mcp.js`，不会维护领域工具的固�
 ## 领域 MCP provider
 
 Graph、Entity、Structured 和 Table 分别在模块源码中导出 MCP provider。每个 provider 提供 `validate` 与 `export` 工具，工具名使用模块命名空间。导出工具只依赖 `McpToolContext`，要求目标工程注入 module ID 匹配的 `ModuleExportSerializer`，预览结果可以在没有 Artifact Writer 时返回。
+
+## MCP Host 入口更新
+
+MCP Host 提供唯一的 VisualBridge 工具运行时和 visualbridge-mcp stdio 入口。宿主级工具与目标工程 mcp.js 中的领域工具合并注册。

@@ -180,3 +180,7 @@ npm run test --workspace @visualbridge/protocol-contract
 ## 三产物契约
 
 Project File 不包含 `formatVersion`。唯一的模块产物声明位于 `artifacts.shared`、`artifacts.modules` 和 `artifacts.mcp`，每项包含 `entry` 与 `sha256:<64 位小写十六进制>`。模块 Bundle 和 MCP Bundle 的 Manifest 分别通过 `sharedSha256` 与 `sharedSha256`、`modulesSha256` 绑定依赖。
+
+## MCP Host 入口更新
+
+MCP Host 动态读取三产物清单，领域工具清单由 MCP Bundle 记录。

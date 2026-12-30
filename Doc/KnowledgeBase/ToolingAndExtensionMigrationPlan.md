@@ -74,3 +74,7 @@ VisualBridge/
 ## 验证
 
 迁移完成后按仓库协作规范运行 `codegraph sync .`、`npm run check`、`npm test`、`npm run check:docs`、`npm run check:protocol`、VS Code Host、VSIX CLI、Unity dotnet 和 Unity CLI 门槛。`git diff --check` 必须通过。
+
+## MCP Host 入口更新
+
+VisualBridge 产品工具运行时统一到 MCP Host。旧的独立 Node CLI 入口在清理阶段删除。

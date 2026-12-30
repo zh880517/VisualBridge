@@ -5,8 +5,11 @@
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
+    "@visualbridge/adapters": "*",
     "@visualbridge/application": "*",
     "@visualbridge/contracts": "*",
+    "@visualbridge/domain": "*",
+    "@visualbridge/host-composition": "*",
     "@visualbridge/kernel": "*",
     "@visualbridge/mcp-sdk": "*",
     "zod": "4.6.7"
@@ -19,7 +22,14 @@
     "./stdio": {
       "types": "./src/stdio.ts",
       "import": "./dist/stdio.js"
+    },
+    "./runtime": {
+      "types": "./src/runtime.ts",
+      "import": "./dist/runtime.js"
     }
+  },
+  "bin": {
+    "visualbridge-mcp": "./dist/main.js"
   },
   "types": "./src/index.ts",
   "scripts": {

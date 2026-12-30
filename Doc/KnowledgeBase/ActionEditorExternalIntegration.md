@@ -401,3 +401,7 @@ ActionEditor 扩展不应复制 VisualBridge monorepo 或 `node_modules`，也�
 6. Unity 侧只在 C# 适配接口发生变化时更新 `com.kyle.action-integrations`
 
 这样 VisualBridge SDK 的升级不会要求把 VisualBridge 源码复制进 ActionEditor，也不会让 Unity 识别 TypeScript。开发者可以使用本地 `file:` 链接快速联调，稳定分支使用 `.tgz` 和锁文件保证可复现。
+
+## MCP Host 入口更新
+
+外部 AI 工具通过 MCP Host 访问 Project、Document、Transaction 和模块导出工具。

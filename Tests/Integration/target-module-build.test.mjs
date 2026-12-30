@@ -31,7 +31,7 @@ test("目标项目从源码包和 Builder 编译内置模块并合入项目扩�
   assert.deepEqual(files, ["mcp.js", "module-build-manifest.json", "modules.vbmodule.js", "shared.js"]);
   const modules = await import(pathToFileURL(path.join(output, "modules.vbmodule.js")).href);
   assert.equal(modules.manifest.kind, "module-bundle");
-  assert.equal(graph.manifest.editor, "graph");
+  assert.equal(modules.modules.find((module) => module.manifest.editor === "graph")?.manifest.editor, "graph");
   const manifest = JSON.parse(await readFile(path.join(output, "module-build-manifest.json"), "utf8"));
   assert.equal(manifest.artifacts.modules.hash.startsWith("sha256:"), true);
 });

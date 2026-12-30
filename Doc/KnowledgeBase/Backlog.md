@@ -57,3 +57,7 @@
 后续需按目标格式确定文件定位和校验方式、类型注册、版本策略、线程模型、缓存、按需加载与 Source Mapping 保留策略。验收需在独立 Player 上脱离工程 `Library` 加载四域配置，核对与参考数据的语义一致性，验证错误处理、性能和内存边界，同时回归 Editor Play、Runtime Bridge 与离线编译。
 
 参见 [Node CLI 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)与 [Unity 集成边界](VisualBridgeArchitectureIntegration.md#unity-集成与-bridge-边界)。
+
+## MCP Host 入口更新
+
+模块导出工具由 MCP Bundle 提供，平台不再维护独立 visualbridge export 产品入口。
