@@ -3,14 +3,17 @@ import { test } from "node:test";
 import { parseProjectFile, serializeProjectFile } from "../../../Source/Adapters/dist/index.js";
 
 const validProject = {
-  formatVersion: 2,
   projectId: "example.project",
   externRoot: ".",
+  artifacts: {
+    shared: { entry: "Generated/shared.js", hash: `sha256:${"0".repeat(64)}` },
+    modules: { entry: "Generated/modules.vbmodule.js", hash: `sha256:${"0".repeat(64)}` },
+    mcp: { entry: "Generated/mcp.js", hash: `sha256:${"0".repeat(64)}` },
+  },
   documentRoots: ["Documents"],
   modules: [
     {
       id: "example.graph",
-      entry: "Modules/example.vbmodule.js",
       typeMetadata: [],
       export: { formatId: "example.bytes", outputRoot: "Compiled/Example", extension: ".bytes" },
     },

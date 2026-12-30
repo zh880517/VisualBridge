@@ -1,8 +1,20 @@
-import type { ContentHash, DocumentTypeId, ProjectId, SourcePath } from "@visualbridge/kernel";
+import type { DocumentTypeId, ProjectId, SourcePath } from "@visualbridge/kernel";
 
 export const PROJECT_FILE_NAME = "VisualBridge.vbproject";
-export const PROJECT_FORMAT_VERSION = 2 as const;
-export const PROJECT_MODULE_ENTRY_SUFFIX = ".vbmodule.js";
+
+/** Project artifact hash in the on-disk contract, for example sha256:<64 lowercase hex>. */
+export type ArtifactHash = `sha256:${string}` & { readonly __artifactHash: unique symbol };
+
+export interface ProjectArtifact {
+  readonly entry: SourcePath;
+  readonly hash: ArtifactHash;
+}
+
+export interface ProjectArtifacts {
+  readonly shared: ProjectArtifact;
+  readonly modules: ProjectArtifact;
+  readonly mcp: ProjectArtifact;
+}
 
 export interface TypeMetadataReference {
   readonly namespace: string;
@@ -17,11 +29,9 @@ export interface ModuleExport {
 
 export interface ModuleDefinition {
   readonly id: string;
-  readonly entry: SourcePath;
   readonly typeMetadata: readonly TypeMetadataReference[];
   readonly export: ModuleExport;
   readonly options?: Readonly<Record<string, unknown>>;
-  readonly hash?: ContentHash;
 }
 
 export interface DocumentTypeDefinition {
@@ -45,9 +55,9 @@ export interface ProviderDefinition {
 }
 
 export interface ProjectDefinition {
-  readonly formatVersion: typeof PROJECT_FORMAT_VERSION;
   readonly projectId: ProjectId;
   readonly externRoot: SourcePath;
+  readonly artifacts: ProjectArtifacts;
   readonly typeMetadata: readonly TypeMetadataReference[];
   readonly documentRoots: readonly SourcePath[];
   readonly modules: readonly ModuleDefinition[];

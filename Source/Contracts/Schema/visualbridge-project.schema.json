@@ -6,20 +6,10 @@
     },
     "module": {
       "additionalProperties": false,
-      "description": "A single Authoring module declared by the Project. The optional 'options' object belongs to that module.",
+      "description": "A single authoring module declared by the Project. Bundle entry and hash are declared once in top-level artifacts.",
       "properties": {
-        "entry": {
-          "description": "Normalized project-relative built module bundle using '/' separators; the suffix must be '.vbmodule.js'. Drive prefixes and control characters are rejected.",
-          "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*[\\u0000-\\u001f\\u007f-\\u009f])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+\\.vbmodule\\.js$",
-          "type": "string"
-        },
         "export": {
           "$ref": "#/$defs/moduleExport"
-        },
-        "hash": {
-          "description": "Optional lowercase-hex SHA-256 of the module bundle bytes. Declared values are compared at load time.",
-          "pattern": "^sha256:[0-9a-f]{64}$",
-          "type": "string"
         },
         "id": {
           "$ref": "#/$defs/identifier"
@@ -37,7 +27,6 @@
       },
       "required": [
         "id",
-        "entry",
         "typeMetadata",
         "export"
       ],
@@ -186,6 +175,47 @@
         "path"
       ],
       "type": "object"
+    },
+    "artifact": {
+      "additionalProperties": false,
+      "description": "Project-relative CommonJS artifact and its lowercase SHA-256 hash.",
+      "properties": {
+        "entry": {
+          "description": "Normalized project-relative CommonJS artifact entry.",
+          "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*[\\u0000-\\u001f\\u007f-\\u009f])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//).+\\.js$",
+          "type": "string"
+        },
+        "hash": {
+          "description": "Lowercase SHA-256 hash of the artifact bytes.",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry",
+        "hash"
+      ],
+      "type": "object"
+    },
+    "artifacts": {
+      "additionalProperties": false,
+      "properties": {
+        "shared": {
+          "$ref": "#/$defs/artifact"
+        },
+        "modules": {
+          "$ref": "#/$defs/artifact"
+        },
+        "mcp": {
+          "$ref": "#/$defs/artifact"
+        }
+      },
+      "required": [
+        "shared",
+        "modules",
+        "mcp"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://visualbridge.dev/schema/visualbridge-project.schema.json",
@@ -261,11 +291,8 @@
       "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*[\\\\])(?!.*//)(?!.*[\\u0000-\\u001f\\u007f-\\u009f]).+$",
       "type": "string"
     },
-    "formatVersion": {
-      "const": 2
-    },
     "modules": {
-      "description": "Authoring modules this Project declares. Empty is allowed; each entry is loaded from a single '.vbmodule.js' bundle.",
+      "description": "Authoring modules this Project declares. Empty is allowed; all module implementations are loaded from the top-level modules artifact.",
       "items": {
         "$ref": "#/$defs/module"
       },
@@ -288,12 +315,15 @@
       },
       "type": "array",
       "uniqueItems": true
+    },
+    "artifacts": {
+      "$ref": "#/$defs/artifacts"
     }
   },
   "required": [
-    "formatVersion",
     "projectId",
     "externRoot",
+    "artifacts",
     "documentRoots",
     "modules",
     "documentTypes"

@@ -186,3 +186,9 @@ npm run check:dependencies --prefix Source/Modules  # 校验 Modules 可独立�
 VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
 
 Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物。
+
+## 三产物运行时契约（T0）
+
+模块工程统一生成 `Generated/shared.js`、`Generated/modules.vbmodule.js` 和 `Generated/mcp.js`。Project File 通过顶层 `artifacts.shared`、`artifacts.modules` 和 `artifacts.mcp` 声明入口与 SHA-256。`modules[]` 只保存模块 ID、类型元数据、选项和导出配置，不再保存 Bundle 入口或 Bundle Hash。
+
+`shared.js` 导出 `shared-runtime` 清单，`modules.vbmodule.js` 导出 `module-bundle` 清单和四域模块注册表，`mcp.js` 导出 `mcp-bundle` 清单、动态工具描述和目标工程序列化器。Loader 先校验 shared，再校验 modules，MCP 产物按需校验两个依赖摘要。

@@ -3,9 +3,9 @@
 // createTestProject<VisualBridgeProjectDefinition>({ documentRoots: ["Config"] })。
 
 export interface TestProjectOptions {
-  readonly formatVersion?: number;
   readonly projectId?: string;
   readonly externRoot?: string;
+  readonly artifacts?: Readonly<Record<string, unknown>>;
   readonly typeMetadata?: readonly unknown[];
   readonly documentRoots?: readonly string[];
   readonly modules?: readonly unknown[];

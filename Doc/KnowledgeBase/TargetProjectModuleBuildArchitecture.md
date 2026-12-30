@@ -286,3 +286,9 @@ Unity Editor 可以负责检查 Builder 是否成功、最终 Bundle Hash、模�
 7. 发布构建是否要求 `modules[].hash`，以及是否引入签名或仅保留 SHA-256。
 8. Unity Project Settings 与 Node Builder 的调用协议、日志格式和错误码映射。
 9. 源码包中的 Catalog Schema、Webview 资源和 Shared UI/Form 是否与 Module SDK 分包。
+
+## 三产物与目标工程序列化器
+
+目标工程构建输入必须包含内置模块源码、`@visualbridge/module-runtime` facade 和 `Source/Project/Serialization/` 下每个声明模块的 `ModuleExportSerializer`。Builder 输出 shared、modules 和 mcp 三份 CommonJS 产物。MCP 产物显式注入目标工程序列化器，平台不会推测游戏项目的导出格式。
+
+Project File 的 `artifacts` 是唯一产物入口。运行时不接受旧的按 editor Bundle 字段。

@@ -656,3 +656,9 @@ npm run test
 Dialogue 的标准对照流程在 B 创建 `Docs/New.dialogue`，写入 `Updated` 后重读，诊断为空。空字符串操作返回 `line.invalid` 并保持文件字节不变。`dialogue.line` 引用将 `line1` 定位到 `Docs/Main.dialogue`。重命名主文档 ID 后，两个文件的 `target` 都变为 `renamed-dialogue`。同一用例同时验证双 editor 的创建、读写、引用和重构。
 
 stdio 测试使用官方 MCP Client 和临时 Project 副本，精确验证八个工具、strict input/output schema、annotation、四类 Catalog/read/search/validate/apply、Entity 自定义 `.herojson`、Lifecycle Create/Copy/Move/Delete、共享四项 dependency 结构、Copy 完整 source `baseHashes`、preview 冲突、普通删除 Operation guard、无效批次字节不变、两个独立 MCP 进程的 stale `baseHash` 冲突、查询绑定 Cursor、损坏 Table 的统一无错误读取、CSV family、XLSX、Reference、项目级 Refactor、死亡持锁进程恢复，以及恢复遇到未知外部字节时不覆盖。Runtime 检查工具以进程内假 Runtime 实例（真实 TCP + 发现记录心跳）验证 `listInstances`、快照过滤、租约抢占/释放与漂移三态。没有 Unity 测试。
+
+## MCP 模块工具与导出契约
+
+MCP Host 是工具运行时。领域模块通过 `McpToolProvider` 提供命名空间工具和导出工具，工具描述包含 Schema、版本、只读、破坏性和幂等性标记。导出工具使用目标工程注入的 `ModuleExportSerializer`，通过受约束的 Artifact Writer 写入目标路径。工具注册表按名称确定性合并，重复名称直接拒绝。
+
+MCP Host 按需加载目标工程的 `mcp.js`，不会维护领域工具的固定清单。`mcp.js` 的清单必须同时列出领域工具与导出工具。

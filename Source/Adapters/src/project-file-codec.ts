@@ -1,8 +1,8 @@
 import {
-  PROJECT_FORMAT_VERSION,
-  PROJECT_MODULE_ENTRY_SUFFIX,
+  type ArtifactHash,
   type DocumentTypeDefinition,
   type ModuleDefinition,
+  type ProjectArtifacts,
   type ProjectDefinition,
   type ProjectFileIssue,
   type ProjectFileParseResult,
@@ -10,7 +10,6 @@ import {
   type TypeMetadataReference,
 } from "@visualbridge/domain";
 import {
-  parseContentHash,
   parseDocumentTypeId,
   parseProjectId,
   parseSourcePath,
@@ -90,16 +89,40 @@ const readMetadata = (value: unknown, path: string, issues: ProjectFileIssue[], 
   });
 };
 
+const readArtifact = (value: unknown, path: string, issues: ProjectFileIssue[]): { readonly entry: SourcePath; readonly hash: ArtifactHash } | undefined => {
+  if (!isRecord(value)) {
+    issues.push(issue(path, "Expected an artifact object"));
+    return undefined;
+  }
+  rejectUnknownKeys(value, ["entry", "hash"], path, issues);
+  const entry = readProjectPath(value.entry, `${path}.entry`, issues);
+  const hash = typeof value.hash === "string" && /^sha256:[0-9a-f]{64}$/u.test(value.hash)
+    ? value.hash as ArtifactHash
+    : undefined;
+  if (hash === undefined) issues.push(issue(`${path}.hash`, "Expected sha256:<64 lowercase hexadecimal characters>"));
+  return entry === undefined || hash === undefined ? undefined : { entry, hash };
+};
+
+const readArtifacts = (value: unknown, path: string, issues: ProjectFileIssue[]): ProjectArtifacts | undefined => {
+  if (!isRecord(value)) {
+    issues.push(issue(path, "Expected shared, modules and mcp artifacts"));
+    return undefined;
+  }
+  rejectUnknownKeys(value, ["shared", "modules", "mcp"], path, issues);
+  const shared = readArtifact(value.shared, `${path}.shared`, issues);
+  const modules = readArtifact(value.modules, `${path}.modules`, issues);
+  const mcp = readArtifact(value.mcp, `${path}.mcp`, issues);
+  return shared === undefined || modules === undefined || mcp === undefined ? undefined : { shared, modules, mcp };
+};
+
 const readModule = (value: unknown, index: number, issues: ProjectFileIssue[]): ModuleDefinition | undefined => {
   const path = `modules[${index}]`;
   if (!isRecord(value)) {
     issues.push(issue(path, "Expected an object"));
     return undefined;
   }
-  rejectUnknownKeys(value, ["id", "entry", "typeMetadata", "export", "options", "hash"], path, issues);
+  rejectUnknownKeys(value, ["id", "typeMetadata", "export", "options"], path, issues);
   const id = readIdentifier(value.id, `${path}.id`, issues);
-  const entry = readProjectPath(value.entry, `${path}.entry`, issues);
-  if (entry !== undefined && !entry.endsWith(PROJECT_MODULE_ENTRY_SUFFIX)) issues.push(issue(`${path}.entry`, `Expected an entry ending in ${PROJECT_MODULE_ENTRY_SUFFIX}`));
   const exportValue = isRecord(value.export) ? value.export : undefined;
   if (exportValue === undefined) issues.push(issue(`${path}.export`, "Expected a module export object"));
   else rejectUnknownKeys(exportValue, ["formatId", "outputRoot", "extension"], `${path}.export`, issues);
@@ -109,17 +132,13 @@ const readModule = (value: unknown, index: number, issues: ProjectFileIssue[]): 
     ? undefined
     : exportValue.extension;
   if (extension === undefined) issues.push(issue(`${path}.export.extension`, "Expected a file extension"));
-  const hashResult = value.hash === undefined ? undefined : typeof value.hash === "string" && /^sha256:[0-9a-f]{64}$/u.test(value.hash) ? parseContentHash(value.hash.slice("sha256:".length)) : undefined;
-  if (value.hash !== undefined && (!hashResult || !hashResult.ok)) issues.push(issue(`${path}.hash`, "Expected sha256:<64 lowercase hexadecimal characters>"));
   if (value.options !== undefined && !isRecord(value.options)) issues.push(issue(`${path}.options`, "Expected an object"));
-  if (id === undefined || entry === undefined || formatId === undefined || outputRoot === undefined || extension === undefined) return undefined;
+  if (id === undefined || formatId === undefined || outputRoot === undefined || extension === undefined) return undefined;
   return {
     id,
-    entry,
     typeMetadata: readMetadata(value.typeMetadata, `${path}.typeMetadata`, issues, true),
     export: { formatId, outputRoot, extension },
     ...(isRecord(value.options) ? { options: value.options } : {}),
-    ...(hashResult?.ok ? { hash: hashResult.value } : {}),
   };
 };
 
@@ -179,7 +198,7 @@ const readProvider = (value: unknown, index: number, issues: ProjectFileIssue[])
   return { id, entry, args, capabilities: { ...(reference ? { reference } : {}), ...(validator ? { validator } : {}) } };
 };
 
-const allowedKeys = new Set(["formatVersion", "projectId", "externRoot", "typeMetadata", "documentRoots", "modules", "documentTypes", "providers"]);
+const allowedKeys = new Set(["projectId", "externRoot", "artifacts", "typeMetadata", "documentRoots", "modules", "documentTypes", "providers"]);
 
 export function parseProjectFile(text: string): ProjectFileParseResult {
   let value: unknown;
@@ -191,10 +210,10 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
   if (!isRecord(value)) return { success: false, issues: [issue("$", "Project file must contain a JSON object")] };
   const issues: ProjectFileIssue[] = [];
   for (const key of Object.keys(value)) if (!allowedKeys.has(key)) issues.push(issue(`$.${key}`, "Unknown project file property"));
-  if (value.formatVersion !== PROJECT_FORMAT_VERSION) issues.push(issue("formatVersion", `Expected ${PROJECT_FORMAT_VERSION}`, "project.formatVersionUnsupported"));
   const projectId = typeof value.projectId === "string" ? parseProjectId(value.projectId) : undefined;
   if (!projectId?.ok) issues.push(issue("projectId", "Expected a project identifier"));
   const externRoot = readExternRoot(value.externRoot, "externRoot", issues);
+  const artifacts = readArtifacts(value.artifacts, "artifacts", issues);
   const documentRoots = readStringArray(value.documentRoots, "documentRoots", issues, 1)?.flatMap((entry, index) => {
     const parsed = readProjectPath(entry, `documentRoots[${index}]`, issues);
     return parsed === undefined ? [] : [parsed];
@@ -212,11 +231,11 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
     return parsed === undefined ? [] : [parsed];
   }) : (issues.push(issue("providers", "Expected an array")), []);
   const typeMetadata = readMetadata(value.typeMetadata, "typeMetadata", issues, false);
-  if (issues.length > 0 || !projectId?.ok || externRoot === undefined || documentRoots === undefined) return { success: false, issues };
+  if (issues.length > 0 || !projectId?.ok || externRoot === undefined || artifacts === undefined || documentRoots === undefined) return { success: false, issues };
   const definition: ProjectDefinition = {
-    formatVersion: PROJECT_FORMAT_VERSION,
     projectId: projectId.value,
     externRoot,
+    artifacts,
     typeMetadata,
     documentRoots,
     modules,

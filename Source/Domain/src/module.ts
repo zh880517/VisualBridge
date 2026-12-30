@@ -1,6 +1,47 @@
 import type { DocumentType } from "./document.js";
 
 export type ModuleEditor = "graph" | "entity" | "structured" | "table";
+export const MODULE_API_VERSION = 2 as const;
+
+export type BundleKind = "shared-runtime" | "module-bundle" | "mcp-bundle";
+
+export interface SharedBundleManifest {
+  readonly kind: "shared-runtime";
+  readonly protocolVersion: number;
+  readonly runtimeApiVersion: number;
+  readonly buildId: string;
+}
+
+export interface ModuleBundleManifest {
+  readonly kind: "module-bundle";
+  readonly protocolVersion: number;
+  readonly runtimeApiVersion: number;
+  readonly buildId: string;
+  readonly modules: readonly ModuleManifest[];
+  readonly sharedSha256: string;
+}
+
+export interface McpBundleToolManifest {
+  readonly name: string;
+  readonly moduleId?: string;
+  readonly facet: "host" | "domain" | "export";
+  readonly version: string;
+}
+
+export interface McpBundleManifest {
+  readonly kind: "mcp-bundle";
+  readonly protocolVersion: number;
+  readonly runtimeApiVersion: number;
+  readonly buildId: string;
+  readonly tools: readonly McpBundleToolManifest[];
+  readonly sharedSha256: string;
+  readonly modulesSha256: string;
+}
+
+export interface CombinedModuleBundle {
+  readonly manifest: ModuleBundleManifest;
+  readonly modules: readonly DomainModule[];
+}
 
 /**
  * Current 领域模块的稳定导出契约。
@@ -11,7 +52,7 @@ export type ModuleEditor = "graph" | "entity" | "structured" | "table";
 export interface ModuleManifest {
   readonly id: string;
   readonly editor: ModuleEditor;
-  readonly apiVersion: 2;
+  readonly apiVersion: typeof MODULE_API_VERSION;
 }
 
 export interface DomainModule {

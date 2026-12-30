@@ -449,3 +449,7 @@ Reference Provider 提供：
 编辑器、MCP 和 AI 都使用相同 Reference Service，不直接理解各业务数据库。
 
 当前 Reference System 已在 Core、Graph、Entity、Structured、Table、Unity Asset、VS Code 与 stdio MCP 中落地。共享 Field Definition 使用 `reference.kind`、结构化 `target` 和 `allowMissing` 声明引用，文档只保存字符串或数值稳定键。内置 `document`、`entity.component`、`graph.element`、`table.row` 和 `unity.asset` Provider 分别按 Document Type、Entity Component 实例、完整 Graph 元素作用域、Table Catalog 有效分表行以及 `.vbtypes.json` 资源目录解析稳定目标；MCP 提供相同的结构化 search/resolve。Unity Asset Provider 只读本地文件快照，不修改资源或调用 AssetDatabase。完整契约见 [`ReferenceSystem.md`](ReferenceSystem.md)。
+
+## 模块运行时更新
+
+模块与 MCP 运行时通过 `@visualbridge/module-runtime` facade 共享 Contracts、Kernel、Domain、Form 和 MCP 类型。宿主只消费构建产物，不在运行时编译模块源码。

@@ -19,3 +19,7 @@ Workspace Trust 和 Restricted Mode 是 Host 权限输入。Domain 不读取 VS 
 ## MCP 与 CLI
 
 MCP tool name、输入 DTO 和输出 DTO 由 Contracts 维护。CLI 复用同一 Application handler，不通过 shell 拼接文件操作。分页、游标、baseHash 和错误码进入明确的请求类型，缺失字段在入口报错。
+
+## MCP Host 与模块 Bundle
+
+宿主入口由 `Source/Hosts/MCP` 提供。模块 Bundle 和 MCP Bundle 经过 Project File 的三份 Artifact 摘要校验后才建立注册表。领域语义不在宿主中复制实现。
