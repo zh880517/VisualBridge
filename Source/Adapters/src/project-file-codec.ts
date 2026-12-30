@@ -96,6 +96,7 @@ const readArtifact = (value: unknown, path: string, issues: ProjectFileIssue[]):
   }
   rejectUnknownKeys(value, ["entry", "hash"], path, issues);
   const entry = readProjectPath(value.entry, `${path}.entry`, issues);
+  if (entry !== undefined && !entry.endsWith(".js")) issues.push(issue(`${path}.entry`, "Expected a JavaScript artifact entry"));
   const hash = typeof value.hash === "string" && /^sha256:[0-9a-f]{64}$/u.test(value.hash)
     ? value.hash as ArtifactHash
     : undefined;

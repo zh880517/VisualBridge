@@ -62,3 +62,12 @@ test("project codec reserves the unity.asset reference kind", () => {
   assert.equal(result.success, false);
   if (!result.success) assert.equal(result.issues.some((item) => item.code === "project.referenceKindConflict"), true);
 });
+
+test("project codec requires all three hashed artifacts", () => {
+  const result = parseProjectFile(JSON.stringify({
+    ...validProject,
+    artifacts: { ...validProject.artifacts, mcp: { entry: "Generated/mcp.js", hash: "sha256:invalid" } },
+  }));
+  assert.equal(result.success, false);
+  if (!result.success) assert.equal(result.issues.some((item) => item.path === "artifacts.mcp.hash"), true);
+});

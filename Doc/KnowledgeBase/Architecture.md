@@ -269,3 +269,7 @@ Packages/com.kyle.visualbridge -> UPM package archive
 - `@visualbridge/form-module`、`@visualbridge/ui`、`@visualbridge/vscode-host`、`@visualbridge/mcp-host`、`@visualbridge/cli-host`：共享字段校验、UX Interaction Contract 和宿主组合根骨架。
 
 这些包已经接入 `npm run build`、`npm run check`、`npm run test`。它们尚未替换现有 VS Code、MCP、Unity 和发布入口，后续阶段必须继续完成宿主接线、契约迁移、UX 回归和旧实现删除。
+
+## Runtime facade
+
+模块源码和 MCP 入口通过 `@visualbridge/module-runtime` 取得公共 Contracts、Kernel、Domain、Form 与 MCP 契约。构建器将 facade 解析为同目录 `shared.js`，模块和 MCP 产物不重复内联公共运行时。
