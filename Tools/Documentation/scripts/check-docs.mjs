@@ -65,6 +65,7 @@ console.log(`Checked ${documents.size} Markdown files, relative links/GitHub anc
 function checkRequiredEntrypoints(allDocuments) {
   for (const entrypoint of [
     "README.md",
+    "AgentInstallation.md",
     "Source/Hosts/VSCode/README.md",
   ]) {
     if (!allDocuments.has(entrypoint)) fail(`Required documentation entrypoint '${entrypoint}' is missing.`);
@@ -88,6 +89,7 @@ async function collectMarkdownFiles(root) {
     const normalized = normalize(relativePath);
     if (
       entry.name === "README.md"
+      || normalized === "AgentInstallation.md"
       || normalized.startsWith("Doc/")
       || normalized.startsWith("UnityProject/")
     ) result.push(absolutePath);

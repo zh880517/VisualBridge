@@ -20,6 +20,8 @@ VisualBridge 是一个基于 VS Code 的游戏语义内容创作平台。当前�
 
 ## 快速开始
 
+在其他项目安装时，把根目录的 [AI Agent 安装说明](AgentInstallation.md) 单独交给目标项目的 Agent，使用文首的指令即可。发布版离线手册和 Unity 包的 `Documentation~` 目录也包含 `AgentInstallation.md`。
+
 仓库固定使用 Node.js `26.13.1` 和 npm `11.20.0`。在 PowerShell 中从仓库根目录执行：
 
 ```powershell

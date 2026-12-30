@@ -25,8 +25,14 @@ try {
   await mkdir(packagesOutput, { recursive: true });
   await mkdir(docsOutput, { recursive: true });
   const vsixPath = await packageVscodeExtension(version, temporaryRoot);
-  const unityPackagePath = await packageUnityPackage(version, packagesOutput);
-  const documentationPath = await packageTargetDocumentation(version, docsOutput);
+  // 两份离线包共用知识库原文，构建时不改写 UPM 源目录。
+  const stagedPackage = path.join(temporaryRoot, "com.kyle.visualbridge");
+  const stagedDocs = path.join(stagedPackage, "Documentation~");
+  await cp(path.join(repositoryRoot, "Packages", "com.kyle.visualbridge"), stagedPackage, { recursive: true });
+  const guide = "AgentInstallation.md";
+  await cp(path.join(repositoryRoot, guide), path.join(stagedDocs, guide));
+  const unityPackagePath = await packageUnityPackage(version, packagesOutput, stagedPackage);
+  const documentationPath = await packageTargetDocumentation(version, docsOutput, stagedDocs);
   await writeFile(path.join(vscodeOutput, `.release-${version}.json`), JSON.stringify({
     source: "Source/Hosts/VSCode",
     version,
@@ -42,8 +48,7 @@ try {
   await rm(temporaryRoot, { recursive: true, force: true });
 }
 
-async function packageTargetDocumentation(releaseVersion, outputDirectory) {
-  const sourceDirectory = path.join(repositoryRoot, "Packages", "com.kyle.visualbridge", "Documentation~");
+async function packageTargetDocumentation(releaseVersion, outputDirectory, sourceDirectory) {
   await assertDirectory(sourceDirectory, "Target-project documentation source is missing.");
   const zip = new JSZip();
   const names = (await readdir(sourceDirectory)).filter(name => name.endsWith(".md")).sort();
@@ -74,8 +79,7 @@ async function packageVscodeExtension(releaseVersion, temporaryDirectory) {
   return outputPath;
 }
 
-async function packageUnityPackage(releaseVersion, packagesDirectory) {
-  const sourceDirectory = path.join(repositoryRoot, "Packages", "com.kyle.visualbridge");
+async function packageUnityPackage(releaseVersion, packagesDirectory, sourceDirectory) {
   await assertDirectory(sourceDirectory, "Unity package source is missing.");
   const outputPath = path.join(packagesDirectory, `com.kyle.visualbridge-${releaseVersion}.zip`);
   if (process.platform === "win32") {
