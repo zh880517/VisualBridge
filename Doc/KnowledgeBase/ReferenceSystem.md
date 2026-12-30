@@ -4,7 +4,7 @@
 
 Reference System 为 Graph、Entity、Structured 和 Table Document 提供同一套跨文档引用契约。字段所属模块只声明“引用什么”，不直接扫描文件、解析业务表或实现选择器。Core 负责稳定契约、Provider 注册、搜索、解析和诊断；VS Code 与 MCP 只负责宿主交互和持久化边界。
 
-当前内置 `document`、`entity.component`、`graph.element` 和 `table.row` 四类 Provider。它们分别引用 Project Document Type 下的稳定 Document ID、Entity 文档中的稳定 Component 实例 ID、Graph 文档内部的稳定元素 ID，以及 Table Type/Sheet 下的有效记录。Project Provider 还能由 Project File 显式声明自定义 kind，并通过独立 stdio 进程接入同一 Reference Service；完整运行与安全契约见 [`ProjectProvider.md`](ProjectProvider.md)。Unity Asset 和运行时实例仍不在当前范围；本阶段不增加 Unity Catalog 生产、Importer、Runtime 或 Debug 代码。
+当前内置 `document`、`entity.component`、`graph.element`、`table.row` 和 `unity.asset` 五类 Provider。前四类分别引用 Project Document Type、Entity Component、Graph 元素和 Table 记录。`unity.asset` Provider 按 `.vbtypes.json` 声明的根目录和路径格式扫描本地文件快照，生成文件名或根目录相对路径候选，并保留资源类型作为 target 约束。它支持搜索、解析和缺失诊断，不执行资源重命名，也不依赖 Unity AssetDatabase。Project Provider 还能由 Project File 显式声明自定义 kind，并通过独立 stdio 进程接入同一 Reference Service；完整运行与安全契约见 [`ProjectProvider.md`](ProjectProvider.md)。
 
 ## 2. 字段契约
 
@@ -76,6 +76,10 @@ Graph 元素 Location 显式保存 `elementKind`、`elementId`、`graphId`、`no
 Provider 通过 Project Registry 发现所有 `editor: "table"` 的 Document Type，并遵守项目自定义的 `include`、`exclude`、任意文件扩展名、CSV 分表规则和 XLSX Worksheet 规则。候选来自 `resolveEffectiveTableRows`，因此跨分表重复项采用 Catalog 的 `error`、`keepFirst` 或 `keepLast` 策略。显示名称使用 `rowDisplayNamePattern`，持久值仍是 key 列的严格类型值。
 
 候选定位保存 Project ID、Document Type ID、项目相对路径、物理 Sheet ID 和 Row ID。路径只用于导航，不参与引用身份。
+
+### `unity.asset`
+
+`unity.asset` 的 `target` 必须包含 `resourceType`、`rootDirectory` 和 `pathFormat`。`rootDirectory` 是 Project File 工作区根目录下的项目相对目录。`pathFormat` 为 `fileName` 时，字段值是文件名；为 `relativePath` 时，字段值是相对于根目录的路径。Unity Editor 通过 AssetDatabase 生成 `Library/VisualBridge/Compiled/unity-asset-index.json`，只有能加载为声明资源类型的资产才会进入快照。Provider 优先消费该快照，发现 metadata Hash 过期时拒绝使用；没有快照时才回退到本地文件扫描。Provider 排除 Unity `.meta` 文件，文件名重复时返回 `ambiguous`。候选 Location 使用 `documentTypeId: "unity.asset"`、项目相对路径和 `elementKind: "asset"`，VS Code 直接打开该 Location。
 
 ## 4. 搜索、解析与诊断
 
@@ -149,10 +153,10 @@ Document Lifecycle 复用相同 Provider、Location 和 occurrence，不维护�
 - `search`：传入 `kind`、`target`、可选 `query`、`limit`、`allowMissing` 和不透明 `cursor`，返回结构化候选、定位及可选 `nextCursor`。
 - `resolve`：传入相同 definition 与字符串或数值 `value`，返回解析状态和候选。
 
-Graph、Entity、Structured、Table 的读取与校验结果会附加共享 Reference 诊断。四类 Operation 写入在 `baseHash` 与可恢复 Project Transaction 之外，还会拒绝本次批次新引入的 Reference error。MCP 不重新实现任何类型的 Registry、分表去重、行显示名或字段递归规则。
+Graph、Entity、Structured、Table 的读取与校验结果会附加共享 Reference 诊断，`unity.asset` 由本地 metadata/filesystem Provider 提供候选。四类 Operation 写入在 `baseHash` 与可恢复 Project Transaction 之外，还会拒绝本次批次新引入的 Reference error。MCP 不重新实现任何类型的 Registry、分表去重、行显示名或字段递归规则。
 
 `visualbridge_refactor_reference` 提供 `preview` 和 `apply`。预览返回稳定 `previewHash`、完整影响列表、每个物理源的 `baseHash` 与预计结果哈希；提交必须原样提供 `previewHash` 和全部 `baseHashes`。服务端在 Project Transaction 锁内重新扫描 Project、重新解析同一目标并重建语义计划，最终复核 Project/Catalog 依赖和全部来源；任一来源、候选、Catalog 或分表成员变化都返回 `conflict`，不会自动套用旧计划。中断恢复发现未知外部字节时保留现场并返回 Tool Error。
 
 ## 7. 自动化基线
 
-`npm test` 覆盖 Field Definition 解析、嵌套 occurrence、四个内置 Provider 的稳定排序与完整定位、严格类型解析、缺失与歧义诊断、自定义 Project Provider 的协议/候选边界、超过 200 条的完整分页、错查询/损坏 Cursor/Snapshot 与进程代变化拒绝、Entity / Graph 身份传播、Entity / Graph Editor 定位计划、Table 有效行候选和定位。真实 stdio MCP 测试覆盖 Project Provider 的默认禁用与显式授权、Graph Element 预览、Entity Component 提交、错误 `baseHash`、Project 锁与中断恢复；真实 Extension Host 分别验证 Trusted 与 Restricted Workspace。上述套件都不涉及 Unity；Reference 解析与 Refactor 影响计划都只在 Authoring 侧实现，Unity 侧只能通过 Editor Bridge 请求 VS Code 定位某个 Reference，不参与解析或改写。重命名后需重新运行 Unity 的 Catalog/Compile Generate（见 [`ProjectRefactoring.md`](ProjectRefactoring.md)）。
+`npm test` 覆盖 Field Definition 解析、嵌套 occurrence、五个内置 Provider 的稳定排序与完整定位、严格类型解析、缺失与歧义诊断、自定义 Project Provider 的协议/候选边界、超过 200 条的完整分页、错查询/损坏 Cursor/Snapshot 与进程代变化拒绝、Entity / Graph 身份传播、Entity / Graph Editor 定位计划、Table 有效行候选和定位，以及 `.vbtypes.json` 驱动的 Unity Asset 文件候选。真实 stdio MCP 测试覆盖 Project Provider 的默认禁用与显式授权、Graph Element 预览、Entity Component 提交、错误 `baseHash`、Project 锁与中断恢复；真实 Extension Host 分别验证 Trusted 与 Restricted Workspace。Unity Asset Provider 只读取本地 metadata 和文件快照，不启动 Unity Editor，不改写资源。重命名后需重新运行 Unity 的 Catalog/Compile Generate（见 [`ProjectRefactoring.md`](ProjectRefactoring.md)）。

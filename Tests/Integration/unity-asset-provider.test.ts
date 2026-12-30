@@ -1,0 +1,134 @@
+import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { dependencies, indexProject, openFileProjectRuntime } from "@visualbridge/host-composition";
+
+async function makeProject(): Promise<string> {
+  const root = await mkdtemp(path.join(tmpdir(), "visualbridge-unity-asset-"));
+  await mkdir(path.join(root, "Meta"), { recursive: true });
+  await mkdir(path.join(root, "Assets/Game/Icons/Nested"), { recursive: true });
+  await writeFile(path.join(root, "Assets/Game/Icons/hero.png"), "hero", "utf8");
+  await writeFile(path.join(root, "Assets/Game/Icons/Nested/hero.png"), "nested", "utf8");
+  await writeFile(path.join(root, "Assets/Game/Icons/hero.png.meta"), "sidecar", "utf8");
+  const target = {
+    resourceType: "UnityEngine.Sprite",
+    rootDirectory: "Assets/Game/Icons",
+    pathFormat: "relativePath",
+  };
+  const fileNameTarget = { ...target, pathFormat: "fileName" };
+  await writeFile(path.join(root, "Meta/Game.vbtypes.json"), JSON.stringify({
+    formatVersion: 1,
+    namespace: "Game",
+    sourceHash: "sha256:" + "a".repeat(64),
+    types: [{
+      typeId: "Game.Settings",
+      csharpType: "Game.Settings",
+      kind: "class",
+      isValueType: false,
+      supportsDerivedTypes: false,
+      fields: [{
+        id: "icon",
+        name: "Icon",
+        tag: 1,
+        type: { kind: "named", typeId: "string" },
+        editor: { kind: "reference" },
+        defaultValue: "",
+        reference: { kind: "unity.asset", target },
+      }, {
+        id: "fileNameIcon",
+        name: "File Name Icon",
+        tag: 2,
+        type: { kind: "named", typeId: "string" },
+        editor: { kind: "reference" },
+        defaultValue: "",
+        reference: { kind: "unity.asset", target: fileNameTarget },
+      }],
+    }],
+  }, undefined, 2) + "\n", "utf8");
+  await writeFile(path.join(root, "VisualBridge.vbproject"), JSON.stringify({
+    formatVersion: 2,
+    projectId: "unity.asset.test",
+    externRoot: "Generated",
+    typeMetadata: [{ namespace: "Game", path: "Meta/Game.vbtypes.json" }],
+    documentRoots: ["Config"],
+    modules: [],
+    documentTypes: [],
+  }, undefined, 2) + "\n", "utf8");
+  return root;
+}
+
+test("Unity asset metadata is loaded into the project index and provider", async (context) => {
+  const root = await makeProject();
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const runtime = await openFileProjectRuntime({ projectRoot: root });
+  const index = await indexProject(runtime);
+  const target = { resourceType: "UnityEngine.Sprite", rootDirectory: "Assets/Game/Icons", pathFormat: "relativePath" };
+  const nested = index.providers.unityAsset.resolve({ target, value: "Nested/hero.png" });
+  assert.ok(nested);
+  assert.equal(nested.location.path, "Assets/Game/Icons/Nested/hero.png");
+  assert.equal(index.providers.unityAsset.validateTarget({ target, value: "Nested/hero.png" }), "valid");
+  assert.equal(index.providers.unityAsset.search({ target, query: "hero" }).length, 2);
+  assert.equal(index.identities.some((item) => item.value === "hero.png.meta"), false);
+  assert.ok(Object.hasOwn(index.assetFiles, "Assets/Game/Icons/hero.png"));
+  const referenceDependency = (await dependencies(index)).find((item) => item.kind === "referenceIndex");
+  assert.ok(referenceDependency?.paths.some((item) => item.endsWith("Assets/Game/Icons/hero.png")));
+});
+
+test("Unity asset provider reports missing and ambiguous filename targets", async (context) => {
+  const root = await makeProject();
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const runtime = await openFileProjectRuntime({ projectRoot: root });
+  const index = await indexProject(runtime);
+  const target = { resourceType: "UnityEngine.Sprite", rootDirectory: "Assets/Game/Icons", pathFormat: "fileName" };
+  assert.equal(index.providers.unityAsset.validateTarget({ target, value: "hero.png" }), "ambiguous");
+  assert.equal(index.providers.unityAsset.validateTarget({ target, value: "missing.png" }), "missing");
+  assert.equal(index.providers.unityAsset.validateTarget({ target: { ...target, resourceType: "UnityEngine.AudioClip" }, value: "hero.png" }), "missing");
+  assert.equal(index.providers.unityAsset.resolve({ target, value: "hero.png" }), undefined);
+});
+
+test("Unity asset provider prefers the AssetDatabase manifest and preserves GUID locations", async (context) => {
+  const root = await makeProject();
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, "Library/VisualBridge/Compiled"), { recursive: true });
+  const metadataPath = path.join(root, "Meta/Game.vbtypes.json");
+  const metadataHash = createHash("sha256").update(await readFile(metadataPath)).digest("hex");
+  await writeFile(path.join(root, "Library/VisualBridge/Compiled/unity-asset-index.json"), JSON.stringify({
+    formatVersion: 1,
+    projectId: "unity.asset.test",
+    metadata: [{ namespace: "Game", path: metadataPath.replaceAll(path.sep, "/"), sha256: metadataHash }],
+    assets: [{
+      path: "Assets/Game/Icons/hero.png",
+      guid: "guid-hero",
+      resourceType: "UnityEngine.Sprite",
+      value: "hero.png",
+      pathFormat: "relativePath",
+      rootDirectory: "Assets/Game/Icons",
+    }],
+  }, undefined, 2) + "\n", "utf8");
+  const runtime = await openFileProjectRuntime({ projectRoot: root });
+  const index = await indexProject(runtime);
+  const target = { resourceType: "UnityEngine.Sprite", rootDirectory: "Assets/Game/Icons", pathFormat: "relativePath" };
+  const asset = index.providers.unityAsset.resolve({ target, value: "hero.png" });
+  assert.ok(asset);
+  assert.equal(asset.identityKey.endsWith(":guid-hero"), true);
+  assert.equal(asset.location.elementId, "guid-hero");
+  assert.ok(Object.hasOwn(index.assetFiles, "Library/VisualBridge/Compiled/unity-asset-index.json"));
+});
+
+test("Unity asset provider rejects a stale AssetDatabase manifest", async (context) => {
+  const root = await makeProject();
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, "Library/VisualBridge/Compiled"), { recursive: true });
+  const metadataPath = path.join(root, "Meta/Game.vbtypes.json").replaceAll(path.sep, "/");
+  await writeFile(path.join(root, "Library/VisualBridge/Compiled/unity-asset-index.json"), JSON.stringify({
+    formatVersion: 1,
+    projectId: "unity.asset.test",
+    metadata: [{ namespace: "Game", path: metadataPath, sha256: "0".repeat(64) }],
+    assets: [],
+  }) + "\n", "utf8");
+  const runtime = await openFileProjectRuntime({ projectRoot: root });
+  await assert.rejects(() => indexProject(runtime), /metadata is stale/u);
+});

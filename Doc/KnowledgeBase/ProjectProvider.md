@@ -59,7 +59,7 @@ flowchart LR
 - `id` 在 Project 内唯一，使用稳定 identifier；变更它会建立新的 Provider 身份。
 - `entry` 必须是 Project 内规范化、使用 `/` 分隔、无 `.`/`..` 的 `.mjs` 相对路径。宿主解析真实路径后拒绝越界、符号链接别名和未授权入口。
 - `args` 必须是字符串数组。宿主固定使用当前 Node 可执行文件和 `shell: false` 启动 `[entry, ...args]`，不解析 Shell 字符。
-- `reference.kinds` 在整个 Project 唯一，不能覆盖内置 `document`、`entity.component`、`graph.element` 或 `table.row`。
+- `reference.kinds` 在整个 Project 唯一，不能覆盖内置 `document`、`entity.component`、`graph.element`、`table.row` 或 `unity.asset`。
 - `validator.documentTypes` 只能引用同一 Project 已声明的 Document Type。
 - `capabilities` 至少声明 `reference` 或 `validator` 一项。Provider 运行时上报的能力可以是声明的子集，不能越权增加能力。
 - 当前入口是构建后的 ESM JavaScript，不直接运行 `.ts`，不隐式安装依赖。工程自行构建并分发入口及其依赖。

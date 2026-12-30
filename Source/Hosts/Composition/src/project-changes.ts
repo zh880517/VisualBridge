@@ -225,7 +225,7 @@ function assertComplete(index: ProjectIndex) {
   const errors: Diagnostic[] = index.docs.flatMap(doc => doc.diagnostics);
   if (errors.length) throw new InvalidEdit(errors);
   for (const ref of index.references) {
-    if (!["graph.element","entity.component","table.row","document"].includes(ref.kind)) throw new Error("reference.providerUnavailable: " + ref.kind);
+    if (!["graph.element","entity.component","table.row","document","unity.asset"].includes(ref.kind)) throw new Error("reference.providerUnavailable: " + ref.kind);
   }
 }
 
@@ -236,6 +236,7 @@ export async function runRefactor(root: string, input: unknown, beforeCommit?: (
     assertComplete(index);
     const target = { kind: request.kind, target: request.target, value: request.oldValue };
     const hits = resolveCandidates(index.identities, target);
+    if (request.kind === "unity.asset") throw new Error("reference.providerReadOnly: unity.asset targets cannot be refactored");
     if (hits.length !== 1 || !["document","graph.element","entity.component","table.row"].includes(request.kind)) throw new Error("Reference is missing or ambiguous");
     if (typeof request.oldValue !== typeof request.newValue || resolveCandidates(index.identities, { ...target, value: request.newValue }).length) throw new Error("Invalid or duplicate target identity");
     const identity = hits[0]!;

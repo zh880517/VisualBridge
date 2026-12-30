@@ -237,6 +237,11 @@ export function parseProjectFile(text: string): ProjectFileParseResult {
   for (const [index, provider] of definition.providers.entries()) {
     if (ids.has(provider.id)) issues.push(issue(`providers[${index}].id`, `Duplicate provider '${provider.id}'`));
     ids.add(provider.id);
+    for (const kind of provider.capabilities.reference?.kinds ?? []) {
+      if (["document", "entity.component", "graph.element", "table.row", "unity.asset"].includes(kind)) {
+        issues.push(issue(`providers[${index}].capabilities.reference.kinds`, `Reference kind '${kind}' is built in`, "project.referenceKindConflict"));
+      }
+    }
   }
   if (issues.length > 0) return { success: false, issues };
   return { success: true, value: definition };

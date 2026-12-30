@@ -29,6 +29,7 @@ public static class VisualBridgeCliCompilers
         var entity = VisualBridgeEntityCompiler.Compile(root, check ? VisualBridgeEntityCompileMode.Check : VisualBridgeEntityCompileMode.Generate);
         var table = VisualBridgeTableCompiler.Compile(root, check ? VisualBridgeTableCompileMode.Check : VisualBridgeTableCompileMode.Generate);
         var graph = VisualBridgeGraphCompiler.Compile(root, check ? VisualBridgeGraphCompileMode.Check : VisualBridgeGraphCompileMode.Generate);
+        var assetIndex = VisualBridgeUnityAssetIndex.Generate(root, check);
         return new
         {
             mode = requestedMode,
@@ -36,6 +37,7 @@ public static class VisualBridgeCliCompilers
             entity = new { changed = entity.DriftDetected, outputs = entity.Outputs.Count, stale = entity.StaleOutputs.Count },
             table = new { changed = table.DriftDetected, outputs = table.Outputs.Count, stale = table.StaleOutputs.Count },
             graph = new { changed = graph.DriftDetected, outputs = graph.Outputs.Count, stale = graph.StaleOutputs.Count },
+            assetIndex = new { changed = assetIndex.Changed, assets = assetIndex.AssetCount, path = assetIndex.Path },
         };
     }
 }
@@ -60,7 +62,7 @@ try {
   }
   console.log(`[unity-cli] compiler result ${JSON.stringify(result)}`);
   if (mode === "check") {
-    const drift = [result.structured, result.entity, result.table, result.graph]
+    const drift = [result.structured, result.entity, result.table, result.graph, result.assetIndex]
       .filter((domain) => domain?.changed || domain?.stale > 0);
     if (drift.length > 0) {
       throw new Error(`Unity CLI compiler check found drift in ${drift.length} domain(s).`);

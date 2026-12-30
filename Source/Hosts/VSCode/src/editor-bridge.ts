@@ -5,6 +5,7 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { matchesReferencePath } from "./reference-path.js";
 
 const PROTOCOL_VERSION = 4;
 const FRAME_HEADER_BYTES = 6;
@@ -44,7 +45,10 @@ export class EditorBridgeServer implements vscode.Disposable {
     if (this.startPromise !== undefined) return this.startPromise;
     this.startPromise = (async () => {
       const projectFiles = await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/{node_modules,Library,Temp,Logs}/**");
-      this.projectRoots = projectFiles.map((uri) => path.dirname(uri.fsPath).replaceAll("\\", "/"));
+      this.projectRoots = projectFiles.map((uri) => {
+        const markerRoot = path.dirname(uri.fsPath);
+        return (path.basename(markerRoot).toLocaleLowerCase() === "config" ? path.dirname(markerRoot) : markerRoot).replaceAll("\\", "/");
+      });
       await mkdir(this.discoveryDirectory, { recursive: true });
       await new Promise<void>((resolve, reject) => {
         this.server.once("error", reject);
@@ -173,6 +177,11 @@ export class EditorBridgeServer implements vscode.Disposable {
           socket.write(encodeJson({ type: "response", requestId, status: "error", error: "bridge.documentUnresolved" }));
           return;
         }
+        if (!this.isAuthoringPath(uri.fsPath)) {
+          await vscode.commands.executeCommand("vscode.open", uri);
+          socket.write(encodeJson({ type: "response", requestId, status: "ok" }));
+          return;
+        }
         await vscode.commands.executeCommand("visualbridge.openDocument", uri);
         const document = await vscode.workspace.openTextDocument(uri);
         const index = document.getText().indexOf(String(reference));
@@ -201,7 +210,17 @@ export class EditorBridgeServer implements vscode.Disposable {
     const matches: string[] = [];
     const files = await vscode.workspace.findFiles("**/*", "**/{node_modules,Library,Temp,Logs}/**");
     for (const file of files) {
-      if (!this.isWithinRoot(file.fsPath) || !this.isAuthoringPath(file.fsPath)) continue;
+      if (!this.isWithinRoot(file.fsPath)) continue;
+      const relativePaths = this.projectRoots
+        .map((root) => path.relative(root, file.fsPath).replaceAll(path.sep, "/"))
+        .filter((relative) => relative.length > 0 && relative !== ".." && !relative.startsWith("../"));
+      const assetPathMatch = !file.fsPath.toLocaleLowerCase().endsWith(".meta")
+        && relativePaths.some((relative) => /^(?:Assets|Packages)(?:\/|$)/u.test(relative) && matchesReferencePath(relative, reference));
+      if (!this.isAuthoringPath(file.fsPath) && !assetPathMatch) continue;
+      if (assetPathMatch) {
+        matches.push(file.fsPath);
+        continue;
+      }
       try {
         const text = Buffer.from(await vscode.workspace.fs.readFile(file)).toString("utf8");
         if (text.includes(reference)) matches.push(file.fsPath);

@@ -50,3 +50,12 @@ test("project codec rejects duplicate document type identifiers", () => {
   const result = parseProjectFile(JSON.stringify({ ...validProject, documentTypes: [...validProject.documentTypes, validProject.documentTypes[0]] }));
   assert.equal(result.success, false);
 });
+
+test("project codec reserves the unity.asset reference kind", () => {
+  const result = parseProjectFile(JSON.stringify({
+    ...validProject,
+    providers: [{ id: "assets", entry: "Providers/assets.mjs", args: [], capabilities: { reference: { kinds: ["unity.asset"] } } }],
+  }));
+  assert.equal(result.success, false);
+  if (!result.success) assert.equal(result.issues.some((item) => item.code === "project.referenceKindConflict"), true);
+});

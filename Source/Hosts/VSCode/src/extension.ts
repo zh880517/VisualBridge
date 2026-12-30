@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { FileLifecycleStore } from "@visualbridge/adapters";
@@ -31,6 +32,11 @@ type CommandHandler = (...args: readonly unknown[]) => unknown;
 const activeDocument = (): vscode.TextDocument | undefined => vscode.window.activeTextEditor?.document;
 const requireTrustedWorkspace = (): void => { if (!vscode.workspace.isTrusted) throw new Error("workspace.untrusted"); };
 const asUri = (value: unknown): vscode.Uri | undefined => value instanceof vscode.Uri ? value : undefined;
+const projectWorkspaceRoot = (projectFile: string): string => {
+  const markerRoot = path.dirname(projectFile);
+  return path.basename(markerRoot).toLocaleLowerCase() === "config" ? path.dirname(markerRoot) : markerRoot;
+};
+const projectFileName = (workspaceRoot: string, projectFile: string): string => path.relative(workspaceRoot, projectFile).replaceAll(path.sep, "/");
 const findProject = async (): Promise<vscode.Uri | undefined> => (await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/node_modules/**", 1))[0];
 const viewTypeForDocument = (uri: vscode.Uri): string | undefined => {
   const name = uri.path.toLocaleLowerCase();
@@ -54,7 +60,10 @@ const globToRegExp = (pattern: string): RegExp => {
 type OpenProject = Awaited<ReturnType<typeof openFileProjectRuntime>>;
 const openProjects = async (): Promise<readonly OpenProject[]> => {
   const markers = await vscode.workspace.findFiles("**/VisualBridge.vbproject", "**/{node_modules,Library,Temp}/**");
-  return Promise.all(markers.map((marker) => openFileProjectRuntime({ projectRoot: path.dirname(marker.fsPath) })));
+  return Promise.all(markers.map((marker) => {
+    const root = projectWorkspaceRoot(marker.fsPath);
+    return openFileProjectRuntime({ projectRoot: root, projectFileName: projectFileName(root, marker.fsPath) });
+  }));
 };
 const relativeProjectPath = (root: string, filePath: string): string | undefined => {
   const relative = path.relative(path.resolve(root), path.resolve(filePath)).replaceAll(path.sep, "/");
@@ -75,7 +84,7 @@ const managedDocument = async (uri: vscode.Uri): Promise<{ readonly runtime: Ope
 const managedUris = async (): Promise<ReadonlySet<string>> => {
   const result = new Set<string>();
   for (const runtime of await openProjects()) {
-    result.add(vscode.Uri.file(path.join(runtime.projectRoot, "VisualBridge.vbproject")).toString());
+    result.add(vscode.Uri.file(runtime.projectFilePath).toString());
     for (const definition of runtime.project.documentTypes) {
       for (const catalog of definition.catalogs) result.add(vscode.Uri.file(path.join(runtime.projectRoot, catalog)).toString());
     }
@@ -107,6 +116,25 @@ const createDocument = async (extension?: string): Promise<vscode.Uri | undefine
   return uri;
 };
 const allAuthoringFiles = async (): Promise<readonly vscode.Uri[]> => vscode.workspace.findFiles("**/*.{vbgraph,vbflow,vbentity,vbconfig,gamesettings,herojson,vbtable,skillstable,csv,xlsx}", "**/{node_modules,Library,Temp,Logs}/**");
+const revealReference = async (request?: unknown): Promise<unknown> => {
+  if (request !== null && typeof request === "object" && !Array.isArray(request)) {
+    const value = request as Record<string, unknown>;
+    const location = value.location;
+    if (value.kind === "unity.asset" && location !== null && typeof location === "object" && !Array.isArray(location)) {
+      const relative = (location as Record<string, unknown>).path;
+      if (typeof relative === "string" && relative.length > 0) {
+        const matches = (await openProjects()).map((runtime) => {
+          const candidate = path.resolve(runtime.projectRoot, relative);
+          return relativeProjectPath(runtime.projectRoot, candidate) === relative && existsSync(candidate) ? vscode.Uri.file(candidate) : undefined;
+        }).filter((uri): uri is vscode.Uri => uri !== undefined);
+        if (matches.length === 1) return vscode.commands.executeCommand("vscode.open", matches[0]);
+        if (matches.length === 0) throw new Error("Unity asset reference target was not found.");
+        throw new Error("Unity asset reference target is ambiguous.");
+      }
+    }
+  }
+  return vscode.commands.executeCommand("editor.action.revealDefinition");
+};
 const copyDocument = async (uri: vscode.Uri): Promise<void> => {
   requireTrustedWorkspace();
   const target = await vscode.window.showSaveDialog({ defaultUri: uri, saveLabel: "Copy Document" });
@@ -165,14 +193,14 @@ const safeDeleteElement = async (request: Record<string, unknown>): Promise<void
   const openDocument = vscode.workspace.textDocuments.find((document) => document.uri.toString() === sourceUri.toString());
   if (openDocument?.isDirty === true) throw new Error("Cannot safe-delete an element with unsaved changes. Save or discard it first.");
   const operation = { kind: "delete", source: { projectId: request.projectId, documentTypeId: request.documentTypeId, editor: request.editor, path: request.path }, target };
-  const preview = await runLifecycle(runtime.projectRoot, { action: "preview", projectFile: "VisualBridge.vbproject", operation });
+  const preview = await runLifecycle(runtime.projectRoot, { action: "preview", projectFile: runtime.projectFileName, operation });
   if (preview.status !== "preview") throw new Error("Lifecycle preview did not return a preview plan.");
   const blockers = (preview.data as Record<string, unknown>).plan && ((preview.data as Record<string, unknown>).plan as Record<string, unknown>).blockers;
   if (Array.isArray(blockers) && blockers.length > 0) throw new Error(JSON.stringify(blockers));
   const answer = await vscode.window.showWarningMessage(`Safe Delete ${String((target as Record<string, unknown>).kind)} in '${request.path}'?`, { modal: true }, "Safe Delete");
   if (answer !== "Safe Delete") return;
   const data = preview.data as Record<string, unknown>;
-  await runLifecycle(runtime.projectRoot, { action: "apply", projectFile: "VisualBridge.vbproject", operation, previewHash: data.previewHash, planPayload: data.planPayload, baseHashes: data.baseHashes, dependencies: data.dependencies });
+  await runLifecycle(runtime.projectRoot, { action: "apply", projectFile: runtime.projectFileName, operation, previewHash: data.previewHash, planPayload: data.planPayload, baseHashes: data.baseHashes, dependencies: data.dependencies });
 };class UriTreeProvider implements vscode.TreeDataProvider<vscode.Uri> {
   private readonly changed = new vscode.EventEmitter<void>();
   public readonly onDidChangeTreeData = this.changed.event;
@@ -321,7 +349,7 @@ export function activate(context: vscode.ExtensionContext): void {
     "visualbridge.documentBrowser.showProblems": async () => vscode.commands.executeCommand("workbench.actions.view.problems"),
     "visualbridge.documentBrowser.showReferences": async () => vscode.commands.executeCommand("editor.action.referenceSearch.trigger"),
     "visualbridge.documentBrowser.copyProblem": async () => vscode.env.clipboard.writeText("VisualBridge problem details"),
-    "visualbridge.documentBrowser.revealReference": async () => vscode.commands.executeCommand("editor.action.revealDefinition"),
+    "visualbridge.documentBrowser.revealReference": async (request?: unknown) => revealReference(request),
     "visualbridge.documentBrowser.renameReferenceTarget": async () => { requireTrustedWorkspace(); return vscode.commands.executeCommand("editor.action.rename"); },
     "visualbridge.catalogBrowser.refresh": async () => catalogs.refresh(),
     "visualbridge.catalogBrowser.open": async (uri?: unknown) => openDocument(asUri(uri)),

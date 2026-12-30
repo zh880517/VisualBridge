@@ -1,9 +1,10 @@
 import path from "node:path";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { declaredDocuments, projectEntry, projectFilePath, sha256, sourcePath, type Change } from "@visualbridge/adapters";
 import { inspectModel, PROJECT_FILE_NAME, resolveCandidates, type Identity, type Model, type Occurrence, type Selector, type TableModel } from "@visualbridge/domain";
 import { parseCatalog, requireSchema, type Catalogs } from "@visualbridge/form-module";
 import { openFileProjectRuntime, type FileProjectRuntime } from "./file-project-runtime.js";
+import { indexUnityAssets, type UnityAssetIndex } from "./unity-asset-provider.js";
 
 export type Diagnostic = { path: string; message: string; code?: string };
 export type Source = Awaited<ReturnType<typeof declaredDocuments>>[number];
@@ -121,7 +122,16 @@ export async function indexProject(runtime: FileProjectRuntime) {
   }
   const identities = docs.flatMap(doc => doc.identities);
   const references = docs.flatMap(doc => doc.references);
-  return { runtime, docs, identities, references };
+  const assets: UnityAssetIndex = await indexUnityAssets(runtime);
+  return {
+    runtime,
+    docs,
+    identities: identities.concat(assets.identities),
+    references,
+    assetFiles: assets.files,
+    metadataFiles: assets.metadataFiles,
+    providers: { unityAsset: assets.provider },
+  };
 }
 export type ProjectIndex = Awaited<ReturnType<typeof indexProject>>;
 
@@ -137,9 +147,9 @@ export async function dependencies(index: ProjectIndex) {
   const { projectRoot, project } = index.runtime;
   const key = project.projectId;
   const dependency = (kind: string, hashes: Record<string,string>) => ({ kind, key, paths: Object.keys(hashes).sort(), hash: sha256(canonical(hashes)) });
-  const projectFiles: Record<string,string> = { [PROJECT_FILE_NAME]: sha256(await readFile(path.join(projectRoot, PROJECT_FILE_NAME))) };
+  const projectFiles: Record<string,string> = { [index.runtime.projectFileName]: sha256(await readFile(index.runtime.projectFilePath)) };
   for (const module of project.modules) {
-    const hash = sha256(await readFile(await projectFilePath(path.resolve(projectRoot, project.externRoot), module.entry)));
+    const hash = sha256(await readFile(await projectFilePath(path.resolve(path.dirname(index.runtime.projectFilePath), project.externRoot), module.entry)));
     if (module.hash && module.hash !== hash) throw new Error("Module hash mismatch: " + module.id);
     projectFiles[module.entry] = hash;
   }
@@ -151,12 +161,16 @@ export async function dependencies(index: ProjectIndex) {
   const references = Object.fromEntries(index.docs.map(doc => [doc.source.path, sha256(canonical({
     targets: doc.identities.map(({ title, ...identity }) => identity), references: doc.references,
   }))]));
+  const assetSources = Object.fromEntries(Object.entries({ ...index.metadataFiles, ...index.assetFiles }).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0));
+  for (const [file, hash] of Object.entries(assetSources)) references[`__unity.asset/${file}`] = hash;
   return [dependency("project", projectFiles), dependency("catalog", catalogs), dependency("documentSet", hashes), dependency("referenceIndex", references)];
 }
 
 export async function openAuthoringProject(root: string) {
-  const file = await projectFilePath(root, PROJECT_FILE_NAME);
-  return openFileProjectRuntime({ projectRoot: path.dirname(file) });
+  const directPath = await projectFilePath(root, PROJECT_FILE_NAME);
+  const direct = await stat(directPath).then(() => directPath, () => undefined);
+  const file = direct ?? await projectFilePath(root, "Config/" + PROJECT_FILE_NAME);
+  return openFileProjectRuntime({ projectRoot: root, projectFileName: path.relative(root, file).split(path.sep).join("/") });
 }
 export function transitionIssues(index: ProjectIndex, doc: IndexedSource, after: Model): Diagnostic[] {
   const next = inspectModel(doc.source, after, doc.catalogs);

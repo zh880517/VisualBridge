@@ -168,8 +168,12 @@ namespace VisualBridge.Editor
                 ValidateProviders(root["providers"], documentTypes);
             }
 
+            var projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectPath));
+            var projectRoot = string.Equals(Path.GetFileName(projectDirectory), "Config", StringComparison.OrdinalIgnoreCase)
+                ? Path.GetDirectoryName(projectDirectory)
+                : projectDirectory;
             return new VisualBridgeAuthoringProject(
-                Path.GetDirectoryName(Path.GetFullPath(projectPath)),
+                projectRoot,
                 projectId,
                 externRoot,
                 typeMetadata,
@@ -438,7 +442,7 @@ namespace VisualBridge.Editor
 
             var providerIds = new HashSet<string>(StringComparer.Ordinal);
             var referenceKinds = new HashSet<string>(
-                new[] { "document", "entity.component", "graph.element", "table.row" },
+                new[] { "document", "entity.component", "graph.element", "table.row", "unity.asset" },
                 StringComparer.Ordinal);
             var documentTypeIds = new HashSet<string>(documentTypes.Select(value => value.Id), StringComparer.Ordinal);
             for (var index = 0; index < array.Count; index++)

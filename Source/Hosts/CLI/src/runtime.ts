@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { McpApplicationPorts, McpToolResponse } from "@visualbridge/mcp-host";
 import type { JsonObject } from "@visualbridge/contracts";
@@ -17,9 +17,19 @@ export interface McpRuntimeOptions {
   readonly projectFileName?: string;
 }
 
+function projectWorkspaceRoot(projectPath: string): string {
+  const markerRoot = path.dirname(projectPath);
+  return path.basename(markerRoot).toLocaleLowerCase() === "config" ? path.dirname(markerRoot) : markerRoot;
+}
+
+function projectFileName(workspaceRoot: string, projectPath: string): string {
+  return path.relative(workspaceRoot, projectPath).split(path.sep).join("/");
+}
+
 export async function runModuleExport(request: CliExportRequest): Promise<CliExportResult> {
-  const projectRoot = path.dirname(path.resolve(request.projectFilePath));
-  const runtime = await openFileProjectRuntime({ projectRoot, projectFileName: path.basename(request.projectFilePath) });
+  const projectPath = path.resolve(request.projectFilePath);
+  const projectRoot = projectWorkspaceRoot(projectPath);
+  const runtime = await openFileProjectRuntime({ projectRoot, projectFileName: projectFileName(projectRoot, projectPath) });
   const definition = runtime.project.modules.find((entry) => entry.id === request.moduleId);
   if (definition === undefined) throw new Error(`Module '${request.moduleId}' is not declared in the Project File.`);
   const formatId = request.formatId ?? definition.export.formatId;
@@ -53,11 +63,15 @@ export async function runModuleExport(request: CliExportRequest): Promise<CliExp
 export async function createMcpPorts(options: McpRuntimeOptions): Promise<McpApplicationPorts> {
   const runtimes = new Map<string, Awaited<ReturnType<typeof openFileProjectRuntime>>>();
   const runtimeFor = async (input: JsonObject): Promise<Awaited<ReturnType<typeof openFileProjectRuntime>>> => {
-    const projectFile = typeof input.projectFile === "string" ? input.projectFile : options.projectFileName ?? "VisualBridge.vbproject";
+    const projectFile = typeof input.projectFile === "string"
+      ? input.projectFile
+      : options.projectFileName
+        ?? (await stat(path.join(options.projectRoot, "VisualBridge.vbproject")).then(() => "VisualBridge.vbproject", () => "Config/VisualBridge.vbproject"));
     const projectPath = resolveProjectFile(options.projectRoot, projectFile);
     const existing = runtimes.get(projectPath);
     if (existing !== undefined) return existing;
-    const runtime = await openFileProjectRuntime({ projectRoot: path.dirname(projectPath), projectFileName: path.basename(projectPath) });
+    const projectRoot = projectWorkspaceRoot(projectPath);
+    const runtime = await openFileProjectRuntime({ projectRoot, projectFileName: projectFileName(projectRoot, projectPath) });
     runtimes.set(projectPath, runtime);
     return runtime;
   };
@@ -71,7 +85,7 @@ export async function createMcpPorts(options: McpRuntimeOptions): Promise<McpApp
       const action = stringValue(input.action, "action");
       if (action === "discover" || action === "read") {
         return success({
-          projectFile: path.join(runtime.projectRoot, path.basename(typeof input.projectFile === "string" ? input.projectFile : options.projectFileName ?? "VisualBridge.vbproject")),
+          projectFile: runtime.projectFilePath,
           projectId: runtime.project.projectId,
           definition: runtime.project as unknown as JsonObject,
           documentTypes: runtime.project.documentTypes as unknown as JsonObject["documentTypes"],
@@ -126,9 +140,11 @@ async function executeReferences(input: JsonObject, runtime: Awaited<ReturnType<
   const kind = stringValue(input.kind, "kind");
   const target = typeof input.target === "object" && input.target !== null && !Array.isArray(input.target) ? input.target as Record<string, unknown> : {};
   const value = input.value;
-  const candidates = index.identities.filter((item) => item.kind === kind
-    && Object.entries(target).every(([key, expected]) => item.target[key] === expected)
-    && (value === undefined || item.value === value));
+  const candidates = kind === "unity.asset"
+    ? index.providers.unityAsset.search({ target, ...(typeof input.query === "string" ? { query: input.query } : {}), ...(typeof value === "string" || typeof value === "number" ? { value } : {}) })
+    : index.identities.filter((item) => item.kind === kind
+      && Object.entries(target).every(([key, expected]) => item.target[key] === expected)
+      && (value === undefined || item.value === value));
   const results = candidates.map((item) => ({ value: item.value, kind: item.kind, target: item.target, title: item.title, location: item.location }));
   if (action === "resolve") {
     const resolved = results.length === 1 ? results[0] : undefined;
@@ -431,11 +447,11 @@ async function lifecycleBaseHashes(runtime: Awaited<ReturnType<typeof openFilePr
 }
 
 async function lifecycleDependencies(runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, baseHashes: Readonly<Record<string, string>>): Promise<readonly Record<string, unknown>[]> {
-  const projectFile = path.join(runtime.projectRoot, "VisualBridge.vbproject");
+  const projectFile = runtime.projectFilePath;
   const catalogPaths = [...new Set(runtime.project.documentTypes.flatMap((entry) => entry.catalogs))].sort();
   const documentPaths = Object.keys(baseHashes).sort();
   return [
-    { kind: "project", key: runtime.project.projectId, hash: hashBytes(await readFile(projectFile)), paths: ["VisualBridge.vbproject"] },
+    { kind: "project", key: runtime.project.projectId, hash: hashBytes(await readFile(projectFile)), paths: [runtime.projectFileName] },
     { kind: "catalog", key: runtime.project.projectId, hash: hashText(catalogPaths.join("\n")), paths: catalogPaths },
     { kind: "documentSet", key: runtime.project.projectId, hash: hashText(JSON.stringify(baseHashes)), paths: documentPaths },
     { kind: "referenceIndex", key: runtime.project.projectId, hash: hashText(documentPaths.join("\n")), paths: documentPaths },

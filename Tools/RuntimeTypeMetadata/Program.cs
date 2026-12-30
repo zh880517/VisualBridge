@@ -60,6 +60,8 @@ internal sealed record CommandLine(string? AssemblyPath, string? OutputDirectory
 public sealed class MetadataGenerator
 {
     private const string FieldAttributeName = "VisualBridge.Runtime.VisualBridgeFieldAttribute";
+    private const string ReferenceAttributeName = "VisualBridge.Runtime.VisualBridgeReferenceAttribute";
+    private const string ReferencePathFormatName = "VisualBridge.Runtime.VisualBridgeReferencePathFormat";
 
     public IReadOnlyList<string> Generate(string assemblyPath, string outputDirectory, string? namespaceFilter = null)
     {
@@ -119,7 +121,7 @@ public sealed class MetadataGenerator
 
     private static Dictionary<string, object?> BuildField(FieldInfo field, FieldMetadata metadata)
     {
-        return new Dictionary<string, object?>(StringComparer.Ordinal)
+        var result = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["id"] = metadata.Id,
             ["name"] = metadata.Title,
@@ -128,6 +130,186 @@ public sealed class MetadataGenerator
             ["editor"] = BuildEditor(metadata),
             ["defaultValue"] = ParseDefault(metadata.DefaultJson, field.FieldType),
         };
+        if (metadata.Reference is not null)
+        {
+            ValidateReferenceStorage(field.FieldType, metadata.Reference, field.Name);
+            var reference = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["kind"] = metadata.Reference.Kind,
+                ["target"] = metadata.Reference.Target,
+            };
+            if (metadata.Reference.AllowMissing) reference["allowMissing"] = true;
+            result["reference"] = reference;
+        }
+
+        return result;
+    }
+
+    private static ReferenceMetadata? ReadLegacyReference(CustomAttributeData fieldAttribute, string fieldName)
+    {
+        string? kind = null;
+        string? targetJson = null;
+        var allowMissing = false;
+        foreach (var named in fieldAttribute.NamedArguments)
+        {
+            switch (named.MemberName)
+            {
+                case "ReferenceKind": kind = named.TypedValue.Value?.ToString(); break;
+                case "ReferenceTargetJson": targetJson = named.TypedValue.Value?.ToString(); break;
+                case "AllowMissingReference": allowMissing = Convert.ToBoolean(named.TypedValue.Value); break;
+            }
+        }
+
+        if (kind is null && targetJson is null && !allowMissing) return null;
+        return BuildReference(kind, targetJson, allowMissing, fieldName);
+    }
+
+    private static ReferenceMetadata ReadReferenceAttribute(CustomAttributeData attribute, string fieldName)
+    {
+        if (attribute.ConstructorArguments.Count < 2)
+            throw new InvalidOperationException($"Field '{fieldName}' has an invalid VisualBridgeReferenceAttribute.");
+
+        var first = attribute.ConstructorArguments[0];
+        var second = attribute.ConstructorArguments[1].Value?.ToString();
+        var allowMissing = false;
+        foreach (var named in attribute.NamedArguments)
+        {
+            if (named.MemberName == "AllowMissing") allowMissing = Convert.ToBoolean(named.TypedValue.Value);
+            else throw new InvalidOperationException($"Field '{fieldName}' has an unknown VisualBridgeReferenceAttribute member '{named.MemberName}'.");
+        }
+
+        if (first.ArgumentType == typeof(Type))
+        {
+            if (first.Value is not Type resourceType || string.IsNullOrWhiteSpace(second))
+                throw new InvalidOperationException($"Field '{fieldName}' has an invalid Unity asset reference.");
+            var pathFormat = attribute.ConstructorArguments.Count > 2
+                ? ReadPathFormat(attribute.ConstructorArguments[2].Value, fieldName)
+                : "fileName";
+            var root = second!;
+            ValidateProjectRelativeDirectory(root, fieldName + ".rootDirectory");
+            var resourceTypeName = resourceType.FullName?.Replace('+', '.') ?? resourceType.Name;
+            return new ReferenceMetadata(
+                "unity.asset",
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["resourceType"] = resourceTypeName,
+                    ["rootDirectory"] = root.Replace('\\', '/'),
+                    ["pathFormat"] = pathFormat,
+                },
+                allowMissing,
+                true);
+        }
+
+        if (first.ArgumentType != typeof(string) || string.IsNullOrWhiteSpace(first.Value?.ToString()) || string.IsNullOrWhiteSpace(second))
+            throw new InvalidOperationException($"Field '{fieldName}' has an invalid VisualBridgeReferenceAttribute.");
+        return BuildReference(first.Value!.ToString(), second, allowMissing, fieldName);
+    }
+
+    private static string ReadPathFormat(object? value, string fieldName)
+    {
+        var numeric = Convert.ToInt32(value);
+        return numeric switch
+        {
+            0 => "fileName",
+            1 => "relativePath",
+            _ => throw new InvalidOperationException($"Field '{fieldName}' has an invalid {ReferencePathFormatName} value."),
+        };
+    }
+
+    private static ReferenceMetadata BuildReference(string? kind, string? targetJson, bool allowMissing, string fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(kind) || string.IsNullOrWhiteSpace(targetJson))
+            throw new InvalidOperationException($"Field '{fieldName}' must declare both reference kind and target JSON.");
+        if (!IsIdentifier(kind))
+            throw new InvalidOperationException($"Field '{fieldName}' has an invalid reference kind '{kind}'.");
+        var target = ParseObject(targetJson, fieldName + ".referenceTargetJson");
+        var isUnityAsset = string.Equals(kind, "unity.asset", StringComparison.Ordinal);
+        if (isUnityAsset) ValidateUnityAssetTarget(target, fieldName + ".referenceTargetJson");
+        return new ReferenceMetadata(kind, target, allowMissing, isUnityAsset);
+    }
+
+    private static Dictionary<string, object?> ParseObject(string json, string path)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException($"{path} must contain a JSON object.");
+            return (Dictionary<string, object?>)ConvertJson(document.RootElement)!;
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidOperationException($"{path} contains invalid JSON: {error.Message}");
+        }
+    }
+
+    private static object? ConvertJson(JsonElement value)
+    {
+        return value.ValueKind switch
+        {
+            JsonValueKind.Object => value.EnumerateObject().ToDictionary(property => property.Name, property => ConvertJson(property.Value), StringComparer.Ordinal),
+            JsonValueKind.Array => value.EnumerateArray().Select(ConvertJson).ToArray(),
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Null => null,
+            JsonValueKind.Number when value.TryGetInt64(out var integer) => integer,
+            JsonValueKind.Number when value.TryGetDecimal(out var decimalValue) => decimalValue,
+            JsonValueKind.Number => value.GetDouble(),
+            _ => throw new InvalidOperationException("JSON metadata contains an unsupported value."),
+        };
+    }
+
+    private static void ValidateReferenceStorage(Type fieldType, ReferenceMetadata reference, string fieldName)
+    {
+        if (fieldType != typeof(string)
+            && fieldType != typeof(byte) && fieldType != typeof(sbyte)
+            && fieldType != typeof(short) && fieldType != typeof(ushort)
+            && fieldType != typeof(int) && fieldType != typeof(uint)
+            && fieldType != typeof(long) && fieldType != typeof(ulong)
+            && fieldType != typeof(float) && fieldType != typeof(double)
+            && fieldType != typeof(decimal))
+        {
+            throw new InvalidOperationException($"Field '{fieldName}' reference metadata requires a string or numeric field.");
+        }
+        if (reference.IsUnityAsset && fieldType != typeof(string))
+            throw new InvalidOperationException($"Field '{fieldName}' Unity asset references require a string field.");
+    }
+
+    private static void ValidateUnityAssetTarget(Dictionary<string, object?> target, string path)
+    {
+        if (!target.TryGetValue("resourceType", out var resourceType)
+            || resourceType is not string resourceTypeName
+            || string.IsNullOrWhiteSpace(resourceTypeName))
+            throw new InvalidOperationException($"{path}.resourceType must be a non-empty type name.");
+        if (!target.TryGetValue("rootDirectory", out var root) || root is not string rootDirectory)
+            throw new InvalidOperationException($"{path}.rootDirectory must be a project-relative directory.");
+        ValidateProjectRelativeDirectory(rootDirectory, path + ".rootDirectory");
+        if (!target.TryGetValue("pathFormat", out var format)
+            || format is not string pathFormat
+            || pathFormat is not ("fileName" or "relativePath"))
+            throw new InvalidOperationException($"{path}.pathFormat must be 'fileName' or 'relativePath'.");
+    }
+
+    private static void ValidateProjectRelativeDirectory(string value, string path)
+    {
+        if (string.IsNullOrWhiteSpace(value)
+            || value.StartsWith('/')
+            || value.Contains(':')
+            || value.Contains('\\')
+            || value.Contains("//", StringComparison.Ordinal)
+            || value.Any(character => character < 0x20 || character == 0x7f)
+            || value.Split('/').Any(segment => segment.Length == 0 || segment == ".." || segment == "." && value != "."))
+        {
+            throw new InvalidOperationException($"{path} must be a normalized project-relative directory.");
+        }
+    }
+
+    private static bool IsIdentifier(string value)
+    {
+        return value.Length is > 0 and <= 128
+            && char.IsAsciiLetterOrDigit(value[0])
+            && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-');
     }
 
     private static Dictionary<string, object?> BuildTypeReference(Type type, FieldMetadata metadata)
@@ -156,7 +338,10 @@ public sealed class MetadataGenerator
 
     private static Dictionary<string, object?> BuildEditor(FieldMetadata metadata)
     {
-        var editor = new Dictionary<string, object?> { ["kind"] = metadata.Editor.ToLowerInvariant(), ["readOnly"] = metadata.ReadOnly, ["integer"] = metadata.Integer };
+        var editorKind = metadata.Reference is not null && string.Equals(metadata.Editor, "auto", StringComparison.Ordinal)
+            ? "reference"
+            : metadata.Editor.ToLowerInvariant();
+        var editor = new Dictionary<string, object?> { ["kind"] = editorKind, ["readOnly"] = metadata.ReadOnly, ["integer"] = metadata.Integer };
         if (!double.IsNaN(metadata.Min)) editor["min"] = metadata.Min;
         if (!double.IsNaN(metadata.Max)) editor["max"] = metadata.Max;
         if (!double.IsNaN(metadata.Step)) editor["step"] = metadata.Step;
@@ -173,11 +358,16 @@ public sealed class MetadataGenerator
     private static FieldMetadata? ReadFieldAttribute(FieldInfo field)
     {
         var data = field.CustomAttributes.FirstOrDefault(attribute => attribute.AttributeType.FullName == FieldAttributeName);
-        if (data is null) return null;
+        if (data is null)
+        {
+            if (field.CustomAttributes.Any(attribute => attribute.AttributeType.FullName == ReferenceAttributeName))
+                throw new InvalidOperationException($"Field '{field.Name}' must also declare VisualBridgeFieldAttribute when it declares a reference.");
+            return null;
+        }
         var id = data.ConstructorArguments.Count > 0 ? data.ConstructorArguments[0].Value?.ToString() : null;
         var title = data.ConstructorArguments.Count > 1 ? data.ConstructorArguments[1].Value?.ToString() : id;
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(title)) throw new InvalidOperationException($"Field '{field.Name}' has an invalid VisualBridgeFieldAttribute.");
-        var result = new FieldMetadata(id, title!, -1, null, "auto", false, false, double.NaN, double.NaN, double.NaN, false, false);
+        var result = new FieldMetadata(id, title!, -1, null, "auto", false, false, double.NaN, double.NaN, double.NaN, false, false, null);
         foreach (var named in data.NamedArguments)
         {
             result = named.MemberName switch
@@ -195,6 +385,27 @@ public sealed class MetadataGenerator
                 _ => result,
             };
         }
+
+        var referenceAttribute = field.CustomAttributes
+            .Where(attribute => attribute.AttributeType.FullName == ReferenceAttributeName)
+            .ToArray();
+        if (referenceAttribute.Length > 1)
+            throw new InvalidOperationException($"Field '{field.Name}' declares multiple VisualBridgeReferenceAttribute instances.");
+        var legacyReference = ReadLegacyReference(data, field.Name);
+        if (referenceAttribute.Length == 1)
+        {
+            if (legacyReference is not null)
+                throw new InvalidOperationException($"Field '{field.Name}' declares reference metadata twice.");
+            result = result with { Reference = ReadReferenceAttribute(referenceAttribute[0], field.Name) };
+        }
+        else
+            result = result with { Reference = legacyReference };
+        if (result.Reference is null && string.Equals(result.Editor, "reference", StringComparison.Ordinal))
+            throw new InvalidOperationException($"Field '{field.Name}' uses the Reference editor without reference metadata.");
+        if (result.Reference is not null
+            && !string.Equals(result.Editor, "auto", StringComparison.Ordinal)
+            && !string.Equals(result.Editor, "reference", StringComparison.Ordinal))
+            throw new InvalidOperationException($"Field '{field.Name}' reference metadata requires the Reference editor or Auto editor.");
         return result;
     }
 
@@ -229,7 +440,9 @@ public sealed class MetadataGenerator
         var args = type.GetGenericArguments(); key = args[0]; value = args[1]; return true;
     }
 
-    private sealed record FieldMetadata(string Id, string Title, int Tag, string? DefaultJson, string Editor, bool ReadOnly, bool Integer, double Min, double Max, double Step, bool AllowDerivedTypes, bool AllowDerivedElementTypes);
+    private sealed record FieldMetadata(string Id, string Title, int Tag, string? DefaultJson, string Editor, bool ReadOnly, bool Integer, double Min, double Max, double Step, bool AllowDerivedTypes, bool AllowDerivedElementTypes, ReferenceMetadata? Reference);
+
+    private sealed record ReferenceMetadata(string Kind, Dictionary<string, object?> Target, bool AllowMissing, bool IsUnityAsset);
 }
 
 internal static class MetadataJson

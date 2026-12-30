@@ -48,11 +48,33 @@
       ],
       "type": "object"
     },
+    "fieldReference": {
+      "additionalProperties": false,
+      "properties": {
+        "allowMissing": {
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/identifier"
+        },
+        "target": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "type": "object"
+    },
     "field": {
       "additionalProperties": false,
       "properties": {
         "defaultValue": {},
         "editor": {},
+        "reference": {
+          "$ref": "#/$defs/fieldReference"
+        },
         "id": {
           "$ref": "#/$defs/identifier"
         },

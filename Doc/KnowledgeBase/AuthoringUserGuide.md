@@ -2,7 +2,7 @@
 
 ## 1. 使用前提
 
-本手册说明本地 Authoring 的人工编辑闭环；其中只有 §4 的 Graph 执行调试需要 Unity 编辑器处于 **Play 模式**，前置条件在该节列出。开始前应已按 [安装与快速开始](GettingStarted.md) 安装 VSIX，并打开一个包含有效 `VisualBridge.vbproject`、Document Type 和 Catalog 的本地工作区。仓库维护样例位于 [`UnityProject/VisualBridgeAuthoring`](../../UnityProject/VisualBridgeAuthoring/README.md)。
+本手册说明本地 Authoring 的人工编辑闭环；其中只有 §4 的 Graph 执行调试需要 Unity 编辑器处于 **Play 模式**，前置条件在该节列出。开始前应已按 [安装与快速开始](GettingStarted.md) 安装 VSIX，并打开一个包含有效 `VisualBridge.vbproject`、Document Type 和 Catalog 的本地工作区。仓库维护样例位于 [`UnityProject`](../../UnityProject/README.md)。
 
 Graph、Entity 和 Structured Config 是文本 Document，通过 `WorkspaceEdit` 参与 VS Code Undo/Redo 与普通保存；Table 使用 Custom Document 和正式 Codec 读写 CSV family 或整个 XLSX Workbook。Webview 只是权威源文件的视图，所有持久修改都必须先转换为领域 Operation、完整校验，再由宿主持久化。
 
@@ -75,7 +75,7 @@ Table 不提供静默覆盖。任一 CSV 分表或 XLSX Workbook 自打开后被
 
 ### 打开和创建
 
-样例为 `Logic/Opening.encounter`，Document Type 为项目自定义后缀。通过 **Documents** 或 **VisualBridge: Open Document** 打开。创建 Graph 时选择匹配的 Graph Document Type、目标路径和根 Graph Type；Catalog 声明的 initial nodes 会随类型一起建立。
+样例为 `Config/Graphs/Encounter.vbflow`，Document Type 由项目配置声明。通过 **Documents** 或 **VisualBridge: Open Document** 打开。创建 Graph 时选择匹配的 Graph Document Type、目标路径和根 Graph Type；Catalog 声明的 initial nodes 会随类型一起建立。
 
 ### 核心编辑
 
@@ -115,7 +115,7 @@ Reference 字段的选择按钮调用共享 Reference Picker，跳转按钮定�
 
 ## 5. Entity V1
 
-样例为 `Entities/Hero.character`。Entity Editor 保存根标题、根属性和有序 Component 实例，不使用 `ScriptableObject`。
+样例为 `Config/Entities/Hero.vbentity`。Entity Editor 保存根标题、根属性和有序 Component 实例，不使用 `ScriptableObject`。
 
 1. 编辑 Entity 标题和 Catalog 声明的共享字段。
 2. 使用 Component 搜索按 Group、菜单路径、类型或 alias 查找可添加类型；Entity Type 和 Group 限制会过滤非法候选。
@@ -128,7 +128,7 @@ Reference 字段的选择按钮调用共享 Reference Picker，跳转按钮定�
 
 ## 6. Structured Config V1
 
-样例为 `Config/Game.settingsdata`。Project Document Type 的稳定 `id` 是唯一 Config Type 绑定，文件本身不保存第二份类型名，也不能在编辑器中切换 Config Type。
+样例为 `Config/Game.gamesettings`。Project Document Type 的稳定 `id` 是唯一 Config Type 绑定，文件本身不保存第二份类型名，也不能在编辑器中切换 Config Type。
 
 1. 打开文档后确认 Catalog ready，页面会递归呈现 Config Type 的完整字段。
 2. 使用共享 Form 编辑数值、颜色、选择项、对象、List、JSON 和 Reference；提交转为 `structured.setField`。
@@ -141,7 +141,7 @@ Structured V1 不支持任意未知字段、旧格式迁移或 `ScriptableObject
 
 ### 语义模型与导航
 
-样例为 `Tables/Skills_A.csv`。Table Editor 同时支持 UTF-8 CSV-compatible 文件和 `.xlsx`，但 UI、MCP、Validator 与 Reference 始终面对同一 Table Semantic Model，而不是直接编辑原始行或 Workbook 对象。
+样例为 `Config/Tables/Skills_Main.csv`。Table Editor 同时支持 UTF-8 CSV-compatible 文件和 `.xlsx`，但 UI、MCP、Validator 与 Reference 始终面对同一 Table Semantic Model，而不是直接编辑原始行或 Workbook 对象。
 
 1. 左侧记录列表按 `rowDisplayNamePattern` 显示并支持搜索；虚拟化窗口使 DOM 数量不随总记录数线性增长。
 2. 选择记录后在右侧 Form 编辑 Catalog Column；单元格编码负责在稳定字段值与 CSV/XLSX cell 之间转换。
@@ -211,7 +211,7 @@ flowchart TD
 
 ## 10. Reference 与项目级 Refactor
 
-当前内置 Reference kind 为 `document`、`entity.component`、`graph.element` 和 `table.row`；Project Provider 可以增加只读自定义 kind。共享字段只保存 string/number 稳定键，显示标题和导航位置来自 Provider。
+当前内置 Reference kind 为 `document`、`entity.component`、`graph.element`、`table.row` 和 `unity.asset`；Project Provider 可以增加只读自定义 kind。共享字段只保存 string/number 稳定键，显示标题和导航位置来自 Provider。`unity.asset` 的资源目录和路径格式由 `.vbtypes.json` 声明。
 
 使用方式：
 
