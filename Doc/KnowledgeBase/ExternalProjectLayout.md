@@ -20,20 +20,18 @@ GameProject/                           # 目标项目根目录
 
 `Config/VisualBridge.vbproject` 是插件专属配置文件。目标项目构建流程先从 `VisualBridge/Modules/` 的源码依赖和扩展源码生成最终 Bundle，再由 `externRoot` 指向 `VisualBridge/Generated`，`modules[].entry` 相对于 `externRoot` 指向生成的 `.vbmodule.js`。Project File 不指向 TypeScript 源码，也不要求复制 VisualBridge monorepo。VSIX 不属于项目工程内容，只安装到用户级 VS Code 扩展目录。
 
+
 ```json visualbridge-schema=visualbridge-project.schema.json visualbridge-parser=project
 {
-  "formatVersion": 2,
   "projectId": "game.project",
-  "documentRoots": ["Config"],
   "externRoot": "../VisualBridge/Generated",
-  "modules": [
-    {
-      "id": "visualbridge.graph",
-      "entry": "game.vbmodule.js",
-      "typeMetadata": [],
-      "export": { "formatId": "visualbridge.graph.runtime.bytes", "outputRoot": "Compiled/Graph", "extension": ".bytes" }
-    }
-  ],
+  "artifacts": {
+    "shared": { "entry": "shared.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "modules": { "entry": "modules.vbmodule.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "mcp": { "entry": "mcp.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+  },
+  "documentRoots": ["Config"],
+  "modules": [],
   "documentTypes": []
 }
 ```

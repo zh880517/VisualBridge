@@ -469,11 +469,12 @@ async function runProductionParser(definition, text, document) {
   }
   let module = parserModules.get("bundles");
   if (module === undefined) {
-    module = await import(pathToFileURL(path.join(repositoryRoot, "Source", "Adapters", "dist", "index.js")).href);
+    module = await import(pathToFileURL(path.join(repositoryRoot, "Products", "Modules", "modules.vbmodule.js")).href);
     parserModules.set("bundles", module);
   }
-  const bundlePath = path.join(repositoryRoot, "Products", "Modules", `${definition.editor}.vbmodule.js`);
-  const bundle = await module.loadModuleBundle(bundlePath);
+  const modules = module.modules ?? module.moduleRegistry?.list?.() ?? module.registry?.list?.() ?? [];
+  const bundle = modules.find((entry) => entry?.manifest?.editor === definition.editor);
+  if (bundle === undefined) throw new Error(`Module editor '${definition.editor}' is missing from modules.vbmodule.js`);
   const type = bundle.createDocumentType(`documentation.${definition.editor}`);
   const decoded = type.codec.decode({ sourcePath: document.replaceAll("\\", "/"), text });
   return decoded.ok ? { success: true, diagnostics: [] } : { success: false, issues: decoded.error };

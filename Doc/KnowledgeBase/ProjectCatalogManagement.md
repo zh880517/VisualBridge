@@ -20,37 +20,19 @@ Project 根目录用固定文件名 `VisualBridge.vbproject` 标识。格式版�
 
 示例：
 
+
 ```json visualbridge-schema=visualbridge-project.schema.json visualbridge-parser=project
 {
-  "formatVersion": 2,
-  "projectId": "sample.game",
-  "externRoot": ".",
-  "typeMetadata": [],
-  "documentRoots": ["Config", "Tables"],
-  "modules": [
-    { "id": "visualbridge.entity", "entry": "Generated/modules.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.entity.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } },
-    {
-      "id": "visualbridge.table",
-      "entry": "Generated/modules.vbmodule.js",
-      "typeMetadata": [],
-      "export": { "formatId": "visualbridge.table.runtime.bytes", "outputRoot": "Compiled/Table", "extension": ".bytes" },
-      "options": {
-        "tableLayout": {
-          "nameKeyRow": 2,
-          "dataStartRow": 3
-        }
-      }
-    }
-  ],
-  "documentTypes": [
-    {
-      "id": "sample.hero",
-      "editor": "entity",
-      "include": ["Config/Heroes/**/*.herojson"],
-      "exclude": ["Config/Heroes/**/Generated/**"],
-      "catalogs": ["Catalog/Hero.vbentitycatalog"]
-    }
-  ]
+  "projectId": "game.project",
+  "externRoot": "../VisualBridge/Generated",
+  "artifacts": {
+    "shared": { "entry": "shared.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "modules": { "entry": "modules.vbmodule.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "mcp": { "entry": "mcp.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+  },
+  "documentRoots": ["Config"],
+  "modules": [],
+  "documentTypes": []
 }
 ```
 

@@ -6,28 +6,19 @@ Graph Document V3 与 Graph Catalog V4 为语义编辑器带来了多 Catalog �
 
 `VisualBridge.vbproject` 标记文件启用该编辑器并声明其 Graph Catalog：
 
+
 ```json visualbridge-schema=visualbridge-project.schema.json visualbridge-parser=project
 {
-  "formatVersion": 2,
-  "projectId": "ExampleGame",
-  "externRoot": ".",
-  "typeMetadata": [],
-  "documentRoots": ["Graph"],
-  "modules": [
-    { "id": "visualbridge.graph", "entry": "Generated/modules.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.graph.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } }
-  ],
-  "documentTypes": [
-    {
-      "id": "logicGraph",
-      "editor": "graph",
-      "include": ["Graph/**/*.vbgraph"],
-      "exclude": [],
-      "catalogs": [
-        "Catalog/Common.vbgraphcatalog",
-        "Catalog/Logic.vbgraphcatalog"
-      ]
-    }
-  ]
+  "projectId": "game.project",
+  "externRoot": "../VisualBridge/Generated",
+  "artifacts": {
+    "shared": { "entry": "shared.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "modules": { "entry": "modules.vbmodule.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "mcp": { "entry": "mcp.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+  },
+  "documentRoots": ["Config"],
+  "modules": [],
+  "documentTypes": []
 }
 ```
 

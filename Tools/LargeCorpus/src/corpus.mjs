@@ -73,6 +73,7 @@ export async function generateCorpus(rootPath, options = {}) {
     await writeFile(targetPath, content, "utf8");
   }
   await installCorpusModules(rootPath);
+  files.set("VisualBridge.vbproject", await readFile(join(rootPath, "VisualBridge.vbproject"), "utf8"));
 
   const counts = Object.freeze({
     catalogFiles: Object.keys(catalogs).length,
@@ -150,6 +151,12 @@ async function installCorpusModules(rootPath) {
   for (const artifact of ["shared.js", "modules.vbmodule.js", "mcp.js"]) {
     await copyFile(join(sourceRoot, artifact), join(outputRoot, artifact));
   }
+  const projectPath = join(rootPath, "VisualBridge.vbproject");
+  const project = JSON.parse(await readFile(projectPath, "utf8"));
+  for (const [key, artifact] of [["shared", "shared.js"], ["modules", "modules.vbmodule.js"], ["mcp", "mcp.js"]]) {
+    project.artifacts[key].hash = `sha256:${sha256(await readFile(join(outputRoot, artifact)))}`;
+  }
+  await writeFile(projectPath, stableJson(project), "utf8");
 }
 
 export function createCorpusSemanticSources(validation, loadCounts = new Map()) {

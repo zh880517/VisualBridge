@@ -35,32 +35,19 @@ VisualBridge 插件按少量稳定的编辑器大类注册能力。当前已落�
 
 例如，同一个 Entity 编辑器可以处理项目自定义的 `.herojson` 和 `.monsterdata`：
 
+
 ```json visualbridge-schema=visualbridge-project.schema.json visualbridge-parser=project
 {
-  "formatVersion": 2,
-  "projectId": "game.authoring",
-  "externRoot": ".",
-  "typeMetadata": [],
+  "projectId": "game.project",
+  "externRoot": "../VisualBridge/Generated",
+  "artifacts": {
+    "shared": { "entry": "shared.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "modules": { "entry": "modules.vbmodule.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "mcp": { "entry": "mcp.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+  },
   "documentRoots": ["Config"],
-  "modules": [
-    { "id": "visualbridge.entity", "entry": "Generated/modules.vbmodule.js", "typeMetadata": [], "export": { "formatId": "visualbridge.entity.runtime.bytes", "outputRoot": "Compiled/Runtime", "extension": ".bytes" } }
-  ],
-  "documentTypes": [
-    {
-      "id": "hero-config",
-      "editor": "entity",
-      "include": ["Config/Heroes/**/*.herojson"],
-      "exclude": [],
-      "catalogs": ["Catalog/Common.vbentitycatalog", "Catalog/Hero.vbentitycatalog"]
-    },
-    {
-      "id": "monster-config",
-      "editor": "entity",
-      "include": ["Config/Monsters/**/*.monsterdata"],
-      "exclude": ["Config/Monsters/Generated/**"],
-      "catalogs": ["Catalog/Common.vbentitycatalog", "Catalog/Monster.vbentitycatalog"]
-    }
-  ]
+  "modules": [],
+  "documentTypes": []
 }
 ```
 

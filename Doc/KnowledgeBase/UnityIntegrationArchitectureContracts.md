@@ -10,7 +10,7 @@ Project、Catalog、Document、Field、稳定 ID、哈希和诊断语义以 `Sou
 
 最初的 Structured 离线编译已扩展到 Entity、Table 和 Graph。四域 Compiler 可在 VS Code 和 Bridge 均未启动时运行。Unity 的命令行入口和菜单共用同一套编译服务。
 
-项目方事先提供 Catalog。运行时配置导出由 [MCP Host 与模块](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)负责。Unity 的 Generate 和 Check 分别用于生成和比对本地编译产物。
+项目方事先提供 Catalog。运行时配置导出由 [MCP Host 与模块](UnityIntegrationArchitectureRuntime.md#138-mcp-host-与-unity-编译产物)负责。Unity 的 Generate 和 Check 分别用于生成和比对本地编译产物。
 
 ## 3. 权威数据与冻结交接面
 
@@ -165,7 +165,7 @@ Structured 使用 `VisualBridgeStructuredConfig` 标注配置类型，用 `Visua
 
 ### 10.2 派生产物
 
-Structured 编译器在 `Library/VisualBridge/Compiled` 写入 JSON 编译产物、独立的源映射文件和顶层 `manifest.json`。这些数据供编辑器检查、Runtime Bridge 快照和调试诊断使用。模块的运行时配置导出见 [MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)。
+Structured 编译器在 `Library/VisualBridge/Compiled` 写入 JSON 编译产物、独立的源映射文件和顶层 `manifest.json`。这些数据供编辑器检查、Runtime Bridge 快照和调试诊断使用。模块的运行时配置导出见 [MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-mcp-host-与-unity-编译产物)。
 
 源映射包括以下数据。
 

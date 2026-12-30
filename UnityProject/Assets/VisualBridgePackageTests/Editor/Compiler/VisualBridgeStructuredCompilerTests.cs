@@ -282,12 +282,10 @@ namespace VisualBridge.Editor.Tests
                 var exception = Assert.Throws<VisualBridgeIntegrationException>(() =>
                     VisualBridgeAuthoringProjectParser.Parse(projectPath));
 
-                Assert.That(exception.Code, Is.EqualTo("compile.projectUnsupportedVersion"));
+                Assert.That(exception.Code, Is.EqualTo("compile.projectUnknownProperty"));
                 Assert.That(exception.JsonPath, Is.EqualTo("$.formatVersion"));
-                Assert.That(exception.Message, Does.Contain("modules"));
-                Assert.That(exception.Message, Does.Contain("visualbridge.table"));
 
-                // v1 且同时缺 modules 时也必须先报版本，不能被 missingProperty 抢先。
+                // 旧字段形状直接拒收。
                 fixture.WriteRawProject(
                     "{\n  \"formatVersion\": 1,\n  \"projectId\": \"tests.compiler.project\",\n  \"documentRoots\": [\"Config\"],\n"
                     + "  \"documentTypes\": []\n}\n");
@@ -295,51 +293,43 @@ namespace VisualBridge.Editor.Tests
                 var missingModules = Assert.Throws<VisualBridgeIntegrationException>(() =>
                     VisualBridgeAuthoringProjectParser.Parse(projectPath));
 
-                Assert.That(missingModules.Code, Is.EqualTo("compile.projectUnsupportedVersion"));
+                Assert.That(missingModules.Code, Is.EqualTo("compile.projectUnknownProperty"));
                 Assert.That(missingModules.JsonPath, Is.EqualTo("$.formatVersion"));
-                Assert.That(missingModules.Message, Does.Contain("visualbridge.table"));
             }
         }
 
         [Test]
-        public void FormatVersionAcceptsIntegralFloatsLikeCore()
+        public void ProjectFileHasNoFormatVersionField()
         {
             using (var fixture = new CompilerFixture())
             {
                 var projectPath = Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject");
 
-                // Core 经 JSON.parse 后 2 与 2.0 都是 number，Newtonsoft 则区分；
-                // 必须接受整值浮点，避免同一文件两侧结论不同。
-                fixture.WriteRawProject(
-                    "{\n  \"formatVersion\": 2.0,\n  \"projectId\": \"tests.compiler.project\",\n  \"externRoot\": \".\",\n  \"typeMetadata\": [],\n  \"documentRoots\": [\"Config\"],\n"
-                    + "  \"modules\": [],\n  \"documentTypes\": []\n}\n");
+                fixture.WriteRawProject(VisualBridgeProjectFixture.Project("tests.compiler.project", "\"Config\"", string.Empty));
                 var project = VisualBridgeAuthoringProjectParser.Parse(projectPath);
                 Assert.That(project.ProjectId, Is.EqualTo("tests.compiler.project"));
 
                 fixture.WriteRawProject(
-                    "{\n  \"formatVersion\": 2.5,\n  \"projectId\": \"tests.compiler.project\",\n  \"documentRoots\": [\"Config\"],\n"
-                    + "  \"modules\": [],\n  \"documentTypes\": []\n}\n");
+                    VisualBridgeProjectFixture.Project("tests.compiler.project", "\"Config\"", string.Empty).Replace("{\n", "{\n  \"formatVersion\": 2.5,\n"));
                 var exception = Assert.Throws<VisualBridgeIntegrationException>(() =>
                     VisualBridgeAuthoringProjectParser.Parse(projectPath));
-                Assert.That(exception.Code, Is.EqualTo("compile.projectUnsupportedVersion"));
+                Assert.That(exception.Code, Is.EqualTo("compile.projectUnknownProperty"));
             }
         }
 
         [Test]
-        public void ProjectRequiresModulesAndNoTopLevelTableLayout()
+        public void ProjectRequiresArtifactsAndNoTopLevelTableLayout()
         {
             using (var fixture = new CompilerFixture())
             {
-                fixture.WriteRawProject("{\n  \"formatVersion\": 2,\n  \"projectId\": \"tests.compiler.project\",\n"
+                fixture.WriteRawProject("{\n  \"projectId\": \"tests.compiler.project\",\n"
                     + "  \"documentRoots\": [\"Config\"],\n  \"documentTypes\": []\n}\n");
                 Assert.That(
                     Assert.Throws<VisualBridgeIntegrationException>(() =>
                         VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject"))).Code,
                     Is.EqualTo("compile.projectMissingProperty"));
 
-                fixture.WriteRawProject("{\n  \"formatVersion\": 2,\n  \"projectId\": \"tests.compiler.project\",\n"
-                    + "  \"externRoot\": \".\",\n  \"typeMetadata\": [],\n  \"documentRoots\": [\"Config\"],\n  \"modules\": [],\n  \"documentTypes\": [],\n"
-                    + "  \"tableLayout\": { \"nameKeyRow\": 2, \"dataStartRow\": 3 }\n}\n");
+                fixture.WriteRawProject(VisualBridgeProjectFixture.Project("tests.compiler.project", "\"Config\"", string.Empty).Replace("\n}", ",\n  \"tableLayout\": { \"nameKeyRow\": 2, \"dataStartRow\": 3 }\n}\n"));
                 var unknown = Assert.Throws<VisualBridgeIntegrationException>(() =>
                     VisualBridgeAuthoringProjectParser.Parse(Path.Combine(fixture.Root, "Authoring", "VisualBridge.vbproject")));
                 Assert.That(unknown.Code, Is.EqualTo("compile.projectUnknownProperty"));

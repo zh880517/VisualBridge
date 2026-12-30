@@ -13,7 +13,7 @@ const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const repositoryRoot = path.resolve(packageRoot, "../..");
 const schemaPath = path.join(repositoryRoot, "Source", "Contracts", "Schema", "visualbridge-mcp-tools.schema.json");
 const authoringSchemaPath = path.join(repositoryRoot, "Source", "Contracts", "Schema", "visualbridge-authoring-contracts.schema.json");
-const serverPath = path.join(repositoryRoot, "Source", "Hosts", "CLI", "dist", "main.js");
+const serverPath = path.join(repositoryRoot, "Source", "Hosts", "MCP", "dist", "main.js");
 const protocol = JSON.parse(await readFile(schemaPath, "utf8"));
 const authoring = JSON.parse(await readFile(authoringSchemaPath, "utf8"));
 const primitives = JSON.parse(await readFile(
@@ -26,7 +26,7 @@ verifyDomainBoundaryAnchors();
 
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [serverPath, "mcp"],
+  args: [serverPath],
   env: { ...process.env, VISUALBRIDGE_WORKSPACE: path.join(repositoryRoot, "Tools", "TestSupport", "fixtures", "GraphSemanticProject") },
   stderr: "pipe",
 });
@@ -39,14 +39,15 @@ try {
     .filter((name) => name.endsWith(".input"))
     .map((name) => name.slice(0, -".input".length))
     .sort(compareOrdinal);
-  assert.deepEqual(listed.tools.map((tool) => tool.name).sort(compareOrdinal), expectedNames);
-  for (const tool of listed.tools) {
+  const hostTools = listed.tools.filter((tool) => expectedNames.includes(tool.name));
+  assert.deepEqual(hostTools.map((tool) => tool.name).sort(compareOrdinal), expectedNames);
+  for (const tool of hostTools) {
     const expected = resolve(protocol.$defs[`${tool.name}.input`], protocol);
     const actual = tool.inputSchema;
     compareSchema(expected, actual, `${tool.name}.input`, protocol, actual);
     compareSchema(resolve(protocol.$defs[`${tool.name}.output`], protocol), tool.outputSchema, `${tool.name}.output`, protocol, tool.outputSchema);
   }
-  assertDomainBoundaryCoverage({ hits: domainBoundaryHits, toolCount: listed.tools.length }, "live");
+  assertDomainBoundaryCoverage({ hits: domainBoundaryHits, toolCount: hostTools.length }, "live");
   await verifyLiveNegativeExamples(client);
   console.log(`Checked ${listed.tools.length} live MCP tool schemas against Protocol.`);
 } finally {

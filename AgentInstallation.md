@@ -74,12 +74,17 @@ if ($LASTEXITCODE -ne 0) { throw 'VSIX 安装失败' }
 
 先检查已有入口。仅在新项目缺少入口时创建 `Config/VisualBridge.vbproject` 和 `VisualBridge/Generated/`。以下是可发现的空工程。把 `game.project` 换成目标项目唯一的稳定 ID，可从项目已有标识派生。使用 UTF-8、正斜杠和文件末尾换行。
 
+
 ```json visualbridge-schema=visualbridge-project.schema.json visualbridge-parser=project
 {
-  "formatVersion": 2,
   "projectId": "game.project",
-  "documentRoots": ["Config"],
   "externRoot": "../VisualBridge/Generated",
+  "artifacts": {
+    "shared": { "entry": "shared.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "modules": { "entry": "modules.vbmodule.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "mcp": { "entry": "mcp.js", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+  },
+  "documentRoots": ["Config"],
   "modules": [],
   "documentTypes": []
 }
@@ -118,16 +123,12 @@ node $builder --source-root $source --output ../Generated --no-distribute --chec
 
 检查 `module-build-manifest.json` 中四个模块的输出和哈希。仅将所需模块追加到 `modules`，例如 Graph 使用下列声明。其余标准模块将 `graph` 换为 `entity`、`structured` 或 `table`，各自选择独立的 `outputRoot`。如需固定 `hash`，使用**本次构建**对应的 `sha256` 字段。
 
+
 ```json visualbridge-schema=visualbridge-project.schema.json#/$defs/module
 {
   "id": "visualbridge.graph",
-  "entry": "modules.vbmodule.js",
   "typeMetadata": [],
-  "export": {
-    "formatId": "visualbridge.graph.runtime.bytes",
-    "outputRoot": "Compiled/Graph",
-    "extension": ".bytes"
-  }
+  "export": { "formatId": "visualbridge.graph.runtime.bytes", "outputRoot": "Compiled/Graph", "extension": ".bytes" }
 }
 ```
 

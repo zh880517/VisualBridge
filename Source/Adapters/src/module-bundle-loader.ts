@@ -44,6 +44,7 @@ export interface McpBundleExports {
   readonly manifest: McpBundleManifest;
   readonly registry?: unknown;
   readonly createRegistry?: (...args: readonly unknown[]) => unknown;
+  readonly serializers?: readonly unknown[];
 }
 
 export interface ModuleArtifacts {
@@ -175,7 +176,7 @@ export async function loadMcpBundle(
     assertDigest(manifest.modulesSha256, "modulesSha256", filePath);
     if (normalizeHash(manifest.sharedSha256) !== normalizeHash(dependencies.sharedSha256)) throw new Error(`MCP bundle '${filePath}' shared dependency mismatch`);
     if (normalizeHash(manifest.modulesSha256) !== normalizeHash(dependencies.modulesSha256)) throw new Error(`MCP bundle '${filePath}' modules dependency mismatch`);
-    return { manifest, sha256 };
+    return { ...loaded, manifest, sha256 };
   })();
   mcpBundleCache.set(key, pending);
   return pending;

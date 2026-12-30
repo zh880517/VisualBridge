@@ -38,7 +38,7 @@
 
 ## 5. 统一 MCP Host 产品入口
 
-仓库的私有工作区 [@visualbridge/cli](../../Source/Hosts/MCP/README.md) 已提供 Node 命令 `MCP export tool`，用于执行模块定义的配置导出。其输入和输出见 [MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)。
+仓库的私有工作区 [@visualbridge/cli](VisualBridgeMcp.md) 已提供 Node 命令 `MCP export tool`，用于执行模块定义的配置导出。其输入和输出见 [MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-mcp-host-与-unity-编译产物)。
 
 待定范围是统一 `visualbridge` 产品入口的完整命令面，包括工程发现、校验、诊断、预演与操作命令。当前 `MCP export tool` 和独立 MCP stdio Server 已落地，但入口仍分属两个 workspace。后续应复用 Core、Lifecycle、Project Transaction 和 NodeHost 服务，CLI 负责 argv/退出码/JSON 输出，MCP 负责 JSON-RPC Tool Schema，并合并为 `MCP export tool` 与 `visualbridge-mcp` 两个子命令。不得维护两套业务实现。
 
@@ -56,7 +56,7 @@
 
 后续需按目标格式确定文件定位和校验方式、类型注册、版本策略、线程模型、缓存、按需加载与 Source Mapping 保留策略。验收需在独立 Player 上脱离工程 `Library` 加载四域配置，核对与参考数据的语义一致性，验证错误处理、性能和内存边界，同时回归 Editor Play、Runtime Bridge 与离线编译。
 
-参见 [MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)与 [Unity 集成边界](VisualBridgeArchitectureIntegration.md#unity-集成与-bridge-边界)。
+参见 [MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-mcp-host-与-unity-编译产物)与 [Unity 集成边界](VisualBridgeArchitectureIntegration.md#unity-集成与-bridge-边界)。
 
 ## MCP Host 入口更新
 

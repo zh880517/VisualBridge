@@ -37,15 +37,12 @@ Catalog 载体是一个项目提供的 `.vbtablecatalog` JSON 文件。Authoring
 
 该对象是模块条目 `options.tableLayout` 的值：
 
+
 ```json visualbridge-schema=visualbridge-project.schema.json#/$defs/module
 {
-  "id": "visualbridge.table",
-  "entry": "Generated/modules.vbmodule.js",
+  "id": "visualbridge.graph",
   "typeMetadata": [],
-  "export": { "formatId": "visualbridge.table.runtime.bytes", "outputRoot": "Compiled/Table", "extension": ".bytes" },
-  "options": {
-    "tableLayout": { "nameKeyRow": 2, "dataStartRow": 3 }
-  }
+  "export": { "formatId": "visualbridge.graph.runtime.bytes", "outputRoot": "Compiled/Graph", "extension": ".bytes" }
 }
 ```
 

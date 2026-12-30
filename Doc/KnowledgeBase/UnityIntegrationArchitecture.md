@@ -85,7 +85,7 @@
 
 #### [13.7 Runtime 产物形态冻结决策（VB-UX-07，2026-08-31）](UnityIntegrationArchitectureRuntime.md#137-runtime-产物形态冻结决策vb-ux-072026-08-31)
 
-#### [13.8 MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-node-cli-与-unity-编译产物)
+#### [13.8 MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-mcp-host-与-unity-编译产物)
 
 ### [14. 命令与验证层级](UnityIntegrationArchitectureEditorBridge.md#14-命令与验证层级)
 
