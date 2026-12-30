@@ -5,7 +5,7 @@ import { DocumentTypeRegistry, PROJECT_FILE_NAME, type ProjectDefinition } from 
 import type { DomainModule, DocumentType } from "@visualbridge/domain";
 import { isWorkbook, openTableSources, createTableBytes, tableSettings, partitionMember, resolveRows, type SemanticTable } from "@visualbridge/table-module/workspace";
 import { parseCatalog, type SemanticIssue } from "@visualbridge/form-module";
-import { FileDocumentStore, loadModuleBundle, parseProjectFile, projectFilePath, projectEntry, sourcePath } from "@visualbridge/adapters";
+import { FileDocumentStore, loadCombinedModuleBundle, loadSharedBundle, parseProjectFile, projectFilePath, projectEntry, sourcePath } from "@visualbridge/adapters";
 
 export interface FileProjectRuntimeOptions {
   readonly projectRoot: string;
@@ -130,15 +130,26 @@ export const openFileProjectRuntime = FileProjectRuntime.open;
 
 async function loadProjectModules(projectFileRoot: string, project: ProjectDefinition): Promise<ReadonlyMap<string, DomainModule>> {
   const externRoot = path.resolve(projectFileRoot, project.externRoot);
+  const sharedPath = await artifactPath(externRoot, project.artifacts.shared.entry);
+  const modulesPath = await artifactPath(externRoot, project.artifacts.modules.entry);
+  const shared = await loadSharedBundle(sharedPath, project.artifacts.shared.hash);
+  const loaded = await loadCombinedModuleBundle(modulesPath, shared.sha256, project.artifacts.modules.hash);
+  const declared = new Set(project.modules.map((entry) => entry.id));
+  const bundled = new Set(loaded.modules.map((module) => module.manifest.id));
+  if (declared.size !== bundled.size || [...declared].some((id) => !bundled.has(id))) {
+    throw new Error("工程 modules 清单与 modules.vbmodule.js 不一致");
+  }
   const modules = new Map<string, DomainModule>();
-  for (const definition of project.modules) {
-    const bundle = await projectFilePath(externRoot, definition.entry);
-    const relative = path.relative(externRoot, bundle);
-    if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error(`模块入口越出 externRoot: ${definition.entry}`);
-    const module = await loadModuleBundle(bundle, definition.hash);
-    if (module.manifest.id !== definition.id) throw new Error(`模块清单 ID 不匹配: ${definition.id}`);
+  for (const module of loaded.modules) {
     if (modules.has(module.manifest.editor)) throw new Error(`模块 editor 冲突: ${module.manifest.editor}`);
     modules.set(module.manifest.editor, module);
   }
   return modules;
+}
+
+async function artifactPath(externRoot: string, entry: string): Promise<string> {
+  const target = await projectFilePath(externRoot, entry);
+  const relative = path.relative(externRoot, target);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error(`Artifact 入口越出 externRoot: ${entry}`);
+  return target;
 }

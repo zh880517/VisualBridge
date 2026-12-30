@@ -136,3 +136,7 @@ Host 自动化使用固定 VS Code `1.105.1` 的隔离 Extension Development Hos
 VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
 
 Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物。
+
+## 三产物模块加载
+
+VS Code 侧的 Project Runtime 只从 Project File 的 `artifacts` 解析 shared、modules 和 mcp 入口。所有 editor 从同一个 combined module Bundle 注册，不按 editor 重新加载独立文件。

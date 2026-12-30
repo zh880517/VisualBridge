@@ -192,3 +192,7 @@ Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物
 模块工程统一生成 `Generated/shared.js`、`Generated/modules.vbmodule.js` 和 `Generated/mcp.js`。Project File 通过顶层 `artifacts.shared`、`artifacts.modules` 和 `artifacts.mcp` 声明入口与 SHA-256。`modules[]` 只保存模块 ID、类型元数据、选项和导出配置，不再保存 Bundle 入口或 Bundle Hash。
 
 `shared.js` 导出 `shared-runtime` 清单，`modules.vbmodule.js` 导出 `module-bundle` 清单和四域模块注册表，`mcp.js` 导出 `mcp-bundle` 清单、动态工具描述和目标工程序列化器。Loader 先校验 shared，再校验 modules，MCP 产物按需校验两个依赖摘要。
+
+## Loader 验收
+
+Loader 必须覆盖三份 Artifact 的缺失、损坏、Hash 错配、Manifest kind 错误、依赖摘要错配、重复模块 ID/editor 与 Project modules 集合冲突。相同工程路径和摘要只执行一次求值。

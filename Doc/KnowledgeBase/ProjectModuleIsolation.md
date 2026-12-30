@@ -63,3 +63,7 @@ PM-13 以 `Source/UI` 为单一发布源，`build:sdk` 同步入口、源码和�
 仓外安装沿用既有依赖，npm 报告 1 项中危和 3 项高危告警。本次只升级模块 SDK，未执行依赖自动修复。
 
 回退时将两端宿主、Core 与 NodeHost、SDK、锁文件和标准模块成套还原，重新构建并验证已有工程。保留业务源文件，重新生成所有预览。模块在宿主进程内执行，工程隔离不提供进程沙箱。现有连接及录制缺少稳定工程指纹，归属不明时只保留通用记录，详见[调试边界](DebugArchitecture.md#54-多工程归属)。
+
+## 三份 Artifact 的组合加载
+
+FileProjectRuntime 先校验并缓存 `shared.js`，再加载 `modules.vbmodule.js` 并核对模块 ID、editor 与 Project File 的完整集合。`mcp.js` 延迟加载，并核对两个依赖摘要。工程依赖索引按三份 Artifact 记录 Hash，工程关闭或重新打开时复用同一工程范围内的缓存键。

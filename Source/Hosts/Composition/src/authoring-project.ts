@@ -148,10 +148,11 @@ export async function dependencies(index: ProjectIndex) {
   const key = project.projectId;
   const dependency = (kind: string, hashes: Record<string,string>) => ({ kind, key, paths: Object.keys(hashes).sort(), hash: sha256(canonical(hashes)) });
   const projectFiles: Record<string,string> = { [index.runtime.projectFileName]: sha256(await readFile(index.runtime.projectFilePath)) };
-  for (const module of project.modules) {
-    const hash = sha256(await readFile(await projectFilePath(path.resolve(path.dirname(index.runtime.projectFilePath), project.externRoot), module.entry)));
-    if (module.hash && module.hash !== hash) throw new Error("Module hash mismatch: " + module.id);
-    projectFiles[module.entry] = hash;
+  const externRoot = path.resolve(path.dirname(index.runtime.projectFilePath), project.externRoot);
+  for (const [name, artifact] of Object.entries(project.artifacts)) {
+    const hash = sha256(await readFile(await projectFilePath(externRoot, artifact.entry)));
+    if (artifact.hash !== `sha256:${hash}`) throw new Error("Artifact hash mismatch: " + name);
+    projectFiles[artifact.entry] = hash;
   }
   const catalogs: Record<string,string> = {};
   for (const file of new Set(project.documentTypes.flatMap(item => item.catalogs))) {
