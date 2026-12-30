@@ -335,11 +335,8 @@ export async function openUnityEditor(projectPath, options = {}) {
 
 export async function withUnityEditor(projectPath, callback, options = {}) {
   const session = await openUnityEditor(projectPath, options);
-  try {
-    return await callback(session);
-  } finally {
-    await session.close();
-  }
+  // 测试和编译工具复用现有 Editor，并保留由工具启动的 Editor，避免打断用户工作。
+  return await callback(session);
 }
 
 export function parseUnityCliResult(stdout, command = "Unity CLI") {
