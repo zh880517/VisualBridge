@@ -1,10 +1,11 @@
-# VisualBridge Unity Package
+# VisualBridge Unity Package 使用手册
 
-`com.kyle.visualbridge` 为 Unity 6000.7 及兼容版本提供 VisualBridge 的 C# Metadata、外置 Catalog 校验、离线 Compile、Editor Bridge 与 Play 模式 Runtime Bridge。开发宿主固定为 Unity 6000.7.1f1。工具链页面位于 `Project Settings / VisualBridge`。
+这组文档面向安装了 `com.kyle.visualbridge` 的目标 Unity 工程。它们可以脱离 VisualBridge 源码仓库单独阅读。工具链页面位于 `Project Settings / VisualBridge`，Unity 菜单入口位于 `Tools / VisualBridge`。
 
 ## 快速入口
 
 - 新工程接入请阅读 [GettingStarted.md](GettingStarted.md)
+- 使用与扩展请阅读 [ExtensionGuide.md](ExtensionGuide.md)
 - 设置页面和路径规则请阅读 [ProjectSettings.md](ProjectSettings.md)
 - SDK、模块和 VSIX 管理请阅读 [ToolchainManagement.md](ToolchainManagement.md)
 - 升级失败恢复请阅读 [UpgradeAndRollback.md](UpgradeAndRollback.md)

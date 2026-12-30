@@ -1,8 +1,9 @@
-import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import JSZip from "jszip";
 import { stageExtension } from "./stage-vscode.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -16,13 +17,16 @@ if (/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u.test(version) === false) {
 const outputRoot = path.resolve(args.get("--output") ?? path.join(repositoryRoot, "Products", "Release", version));
 const vscodeOutput = path.join(repositoryRoot, "Products", "VSCode");
 const packagesOutput = path.join(repositoryRoot, "Products", "Packages");
+const docsOutput = path.join(repositoryRoot, "Products", "Docs");
 const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "visualbridge-release-"));
 
 try {
   await mkdir(vscodeOutput, { recursive: true });
   await mkdir(packagesOutput, { recursive: true });
+  await mkdir(docsOutput, { recursive: true });
   const vsixPath = await packageVscodeExtension(version, temporaryRoot);
   const unityPackagePath = await packageUnityPackage(version, packagesOutput);
+  const documentationPath = await packageTargetDocumentation(version, docsOutput);
   await writeFile(path.join(vscodeOutput, `.release-${version}.json`), JSON.stringify({
     source: "Source/Hosts/VSCode",
     version,
@@ -32,9 +36,29 @@ try {
   await runNode(path.join(repositoryRoot, "Tools", "Release", "generate-manifest.mjs"), ["--version", version, "--output", outputRoot], repositoryRoot);
   console.log(`[release] VSIX ${path.relative(repositoryRoot, vsixPath)}`);
   console.log(`[release] Unity package ${path.relative(repositoryRoot, unityPackagePath)}`);
+  console.log(`[release] Target-project docs ${path.relative(repositoryRoot, documentationPath)}`);
   console.log(`[release] manifest ${path.relative(repositoryRoot, path.join(outputRoot, "visualbridge-release.json"))}`);
 } finally {
   await rm(temporaryRoot, { recursive: true, force: true });
+}
+
+async function packageTargetDocumentation(releaseVersion, outputDirectory) {
+  const sourceDirectory = path.join(repositoryRoot, "Packages", "com.kyle.visualbridge", "Documentation~");
+  await assertDirectory(sourceDirectory, "Target-project documentation source is missing.");
+  const zip = new JSZip();
+  const names = (await readdir(sourceDirectory)).filter(name => name.endsWith(".md")).sort();
+  for (const name of names) {
+    zip.file(name, await readFile(path.join(sourceDirectory, name)), { date: new Date(0), createFolders: false });
+  }
+  const outputPath = path.join(outputDirectory, `VisualBridge-TargetProjectDocs-${releaseVersion}.zip`);
+  const bytes = await zip.generateAsync({
+    type: "nodebuffer",
+    platform: "DOS",
+    compression: "DEFLATE",
+    compressionOptions: { level: 9 },
+  });
+  await writeFile(outputPath, bytes);
+  return outputPath;
 }
 
 async function packageVscodeExtension(releaseVersion, temporaryDirectory) {

@@ -15,6 +15,12 @@ const files = {
   }, null, 2) + "\n",
   "index.js": entry + "export const MODULE_API_VERSION = 2;\n",
   "index.d.ts": entry + "export declare const MODULE_API_VERSION: 2;\n",
+  "README.md": `# VisualBridge Module SDK
+
+Module SDK 是目标工程编写模块入口和 \`DomainModuleExtension\` 的 TypeScript 公共接口。它导出 Contracts、Kernel、Domain、\`composeDomainModule\` 和模块 API 版本常量。
+
+模块扩展在构建期合入 Graph、Entity、Structured 或 Table 的单一 owner。扩展应保持基础模块的 \`id\`、\`editor\` 和 \`apiVersion\`，不要导入未导出的内部实现。请配合同一 Release 的 Module Builder、内置模块源码包和目标工程文档使用。
+`,
 };
 // 按实际领域接口输出运行时代码和声明，包内的依赖路径全部本地化。
 for (const name of ["Kernel/index", "Kernel/identity", "Kernel/diagnostic", "Kernel/result", "Domain/module", "Domain/document"]) {

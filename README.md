@@ -36,7 +36,7 @@ npm run package:vscode
 npm run build:release -- --version 0.1.0
 ```
 
-该命令把 VSIX 写入 `Products/VSCode`，把 Unity UPM 包写入 `Products/Packages`，并把带 SHA-256 的清单写入 `Products/Release/0.1.0`。
+该命令把 VSIX 写入 `Products/VSCode`，把 Unity UPM 包写入 `Products/Packages`，把目标工程离线手册写入 `Products/Docs`，并把带 SHA-256 的清单写入 `Products/Release/0.1.0`。Unity UPM 包自身也在 `Documentation~` 目录中携带这套目标工程手册。
 
 开发仓库生成的私有 VSIX 位于 `Products/.staging/VSCode/visualbridge.vsix`。正式目标项目从 GitHub Release 获取 VSIX，不把 VSIX 复制进项目工程。可以先运行隔离安装与激活冒烟测试；它使用临时 User Data 和 Extensions 目录，不会安装到当前 VS Code 配置：
 
@@ -50,7 +50,7 @@ npm run test:vscode:cli
 code --install-extension .\Products\VSCode\visualbridge-0.1.0.vsix --force
 ```
 
-目标项目使用 GitHub Release 时，先读取 [`visualbridge-release.json`](https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json)，选择 `kind` 为 `vsix` 的资产并下载其 `url`，再交给 VS Code CLI：
+目标项目使用 GitHub Release 时，先读取 [`visualbridge-release.json`](https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-release.json)，选择 `kind` 为 `docs` 的资产阅读目标工程手册，选择 `kind` 为 `vsix` 的资产并下载其 `url`，再交给 VS Code CLI：
 
 ```powershell
 code --install-extension .\Downloads\VisualBridge-<version>.vsix --force

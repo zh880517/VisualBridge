@@ -18,6 +18,7 @@ await mkdir(output, { recursive: true });
 const candidates = [];
 await addIfFile(path.join(repositoryRoot, "Products", "VSCode", `visualbridge-${version}.vsix`), "vsix", `VisualBridge-${version}.vsix`);
 await addIfFile(path.join(repositoryRoot, "Products", "Packages", `com.kyle.visualbridge-${version}.zip`), "unityPackage", `VisualBridge-UnityPackage-${version}.zip`);
+await addIfFile(path.join(repositoryRoot, "Products", "Docs", `VisualBridge-TargetProjectDocs-${version}.zip`), "docs", `VisualBridge-TargetProjectDocs-${version}.zip`);
 const productSdkDirectory = path.join(repositoryRoot, "Products", "SDK");
 const productModuleSdkDirectory = path.join(productSdkDirectory, "Module");
 const productMcpSdkDirectory = path.join(productSdkDirectory, "MCP");
@@ -33,6 +34,7 @@ for (const file of await safeReadDir(productModuleBuilderDirectory)) if (file.en
 const requiredAssets = new Set([
   "VisualBridge-" + version + ".vsix",
   "VisualBridge-UnityPackage-" + version + ".zip",
+  "VisualBridge-TargetProjectDocs-" + version + ".zip",
   `visualbridge-module-sdk-${configuredSdkVersion}.tgz`,
   `visualbridge-mcp-sdk-${configuredSdkVersion}.tgz`,
   `visualbridge-module-sources-${configuredSdkVersion}.tgz`,

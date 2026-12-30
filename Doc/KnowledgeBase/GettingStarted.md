@@ -26,7 +26,7 @@ npm run package:vscode
 npm run build:release -- --version 0.1.0
 ```
 
-它生成 `Products/VSCode/visualbridge-0.1.0.vsix`、`Products/Packages/com.kyle.visualbridge-0.1.0.zip` 和 `Products/Release/0.1.0/visualbridge-release.json`。`npm run package:vscode` 仍用于现有完整 UX 回归套件，不是正式 Release manifest 的输入。
+它生成 `Products/VSCode/visualbridge-0.1.0.vsix`、`Products/Packages/com.kyle.visualbridge-0.1.0.zip`、`Products/Docs/VisualBridge-TargetProjectDocs-0.1.0.zip` 和 `Products/Release/0.1.0/visualbridge-release.json`。目标项目可以解压独立文档资产阅读使用和扩展说明，Unity Package ZIP 也在 `Documentation~` 内提供同一套离线文档。`npm run package:vscode` 仍用于现有完整 UX 回归套件，不是正式 Release manifest 的输入。
 
 开发期 staging 目录为 `Products/.staging/VSCode/extension`，正式 VSIX 位于 `Products/VSCode`。在安装到日常 VS Code 配置前运行：
 

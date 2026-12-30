@@ -1,9 +1,8 @@
 # VisualBridge Unity Package
 
-`com.kyle.visualbridge` 为 Unity 6000.7 及兼容版本提供 C# Metadata、外置 Catalog 校验、四域离线 Compile、Editor Bridge 与 Play 模式 Runtime Bridge。开发宿主固定为 Unity 6000.7.1f1。
+`com.kyle.visualbridge` 面向目标 Unity 工程提供 C# Metadata、外置 Catalog 校验、四域离线 Compile、Editor Bridge 与 Play 模式 Runtime Bridge。包内的 `Documentation~` 是离线使用手册，安装 Package 后即可从文件系统打开，不依赖 VisualBridge 源码仓库。
 
-- 版本：`0.1.0`（私有 `UNLICENSED`）
-- Unity：`6000.7`，验证宿主为 `6000.7.1f1`
+- Unity：`6000.7` 及兼容版本
 - 依赖：`com.unity.nuget.newtonsoft-json` `3.2.2`、`com.unity.pipeline` `1.0.1`
 
 ## 程序集边界
@@ -15,7 +14,7 @@
 | `VisualBridge.Debug` | 全平台、noEngineReferences | 调试契约、编码和查询模型。 |
 | `VisualBridge.Debug.Bridge` | 全平台 | Runtime Bridge 与调试通道的连接实现。 |
 
-EditMode 测试统一放在开发宿主的 [`UnityProject/Assets/VisualBridgePackageTests`](../../UnityProject/Assets/VisualBridgePackageTests) 中，不进入 UPM 包。自动化通过 Unity CLI Pipeline 命令运行，临时检查脚本写入系统临时目录，不进入 Unity `Assets`。
+目标工程不需要复制 TypeScript 源码、Node `node_modules` 或 VSIX 到 Unity `Assets/`。Unity Package 只负责 Unity 侧读取、校验、编译和 Bridge，Authoring Project、Catalog 与模块 Bundle 由目标工程自己的工具目录维护。
 
 ## Authoring Project 与 Catalog
 
@@ -48,10 +47,19 @@ VS Code 侧安装 VisualBridge VSIX 并打开包含 `Config/VisualBridge.vbproje
 
 Play 模式由 Editor 宿主启动 Runtime Bridge。服务提供编译产物快照、产物变更事件、调试租约和 Source 映射。Graph 执行观察通过统一调试通道发送。远程设备连接和断点式 Debug 不在当前范围。
 
-## 验证
-
-EditMode 测试位于 `UnityProject/Assets/VisualBridgePackageTests/Editor/`。完整验证命令见[仓库 README](../../README.md)与[Unity 接入手册](../../Doc/KnowledgeBase/UnityIntegrationManual.md)。
-
 ## 边界
 
 Authoring Document 和项目提供的 Catalog 是权威输入。Unity Compiler 只写 `Library/VisualBridge/Compiled`。Catalog、编译产物、索引、缓存和映射都可以删除后重建。独立 Player 构建期产物拷贝、远程连接、Table XLSX 编译和独立产品 CLI 仍未纳入当前版本。
+
+## 包内文档
+
+- [新工程接入](Documentation~/GettingStarted.md)
+- [使用与扩展指南](Documentation~/ExtensionGuide.md)
+- [Project Settings 与路径](Documentation~/ProjectSettings.md)
+- [工具链管理](Documentation~/ToolchainManagement.md)
+- [C# Metadata 与 Catalog](Documentation~/CSharpMetadata.md)
+- [Authoring Project](Documentation~/AuthoringProject.md)
+- [Editor Bridge](Documentation~/EditorBridge.md)
+- [Runtime Bridge](Documentation~/RuntimeBridge.md)
+- [升级、回滚与故障排查](Documentation~/UpgradeAndRollback.md)
+- [故障排查](Documentation~/Troubleshooting.md)

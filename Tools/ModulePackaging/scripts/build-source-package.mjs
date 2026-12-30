@@ -15,7 +15,19 @@ const files = {
     license: "UNLICENSED",
     dependencies: { ajv: "8.20.0", exceljs: "4.4.0" },
   }, null, 2) + "\n",
-  "README.md": "# VisualBridge module sources\n\nThis package contains the built-in module sources consumed by the VisualBridge Module Builder.\n",
+  "README.md": `# VisualBridge 内置模块源码
+
+这个源码包供目标工程在构建期生成自己的 VisualBridge 模块 Bundle。包内包含 Contracts、Kernel、Domain、Graph、Entity、Structured、Table、Shared UI/Form 和 Builder 入口所需的源码与 Schema。
+
+## 使用方式
+
+1. 将本包解压到目标工程的工具目录，使 \`Source/\` 位于源码根目录下。
+2. 在源码根目录准备 \`entries/graph.ts\`、\`entries/entity.ts\`、\`entries/structured.ts\` 和 \`entries/table.ts\`。入口可以调用对应的 \`create*Module\`，并通过 \`DomainModuleExtension\` 合入项目扩展。
+3. 使用同一 Release 中的 \`@visualbridge/module-sdk\` 与 \`@visualbridge/module-builder\` 构建四个 \`.vbmodule.js\`。
+4. 让 \`Config/VisualBridge.vbproject\` 的 \`externRoot\` 指向生成目录，并记录 Bundle SHA-256。
+
+源码包不包含 VS Code API、Unity API、MCP Transport 或目标项目私有路径。不要在 VS Code、MCP 或 Unity 运行时读取源码并编译，运行时只使用构建出的单一模块 Bundle。详细的目录、扩展点和版本边界请阅读同一 Release 的目标工程文档资产，Unity 工程也可从 Package 的 \`Documentation~/ExtensionGuide.md\` 阅读。
+`,
 };
 
 for (const root of [

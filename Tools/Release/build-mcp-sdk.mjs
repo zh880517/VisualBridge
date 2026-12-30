@@ -21,6 +21,7 @@ const files = {
   }, null, 2) + "\n",
   "index.js": (await readFile(path.join(sourceRoot, "index.js"), "utf8")).replace(/\/\/# sourceMappingURL=.*/g, "").trimEnd() + "\n",
   "index.d.ts": (await readFile(path.join(sourceRoot, "index.d.ts"), "utf8")).replace(/\/\/# sourceMappingURL=.*/g, "").trimEnd() + "\n",
+  "README.md": "# VisualBridge MCP SDK\n\nMCP SDK 面向需要自行实现 MCP Host 或 Transport 的目标工程。它提供 VisualBridge MCP 工具的请求、响应、错误和 Router 类型。普通模块扩展不需要依赖 MCP SDK，应使用 Module SDK 并让内置 MCP Host 读取最终模块 Bundle。\n\n使用时保持与 Release 清单相同的 Protocol Contract 和 SDK 版本，并由目标工程负责 stdio 进程生命周期、Workspace Trust 和模块授权。\n",
 };
 const bytes = archive(files);
 if (process.argv.includes("--check")) {

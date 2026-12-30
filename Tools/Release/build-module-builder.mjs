@@ -20,7 +20,22 @@ const files = {
     bin: { "visualbridge-module-builder": "scripts/build.mjs" },
     dependencies: { esbuild: "0.28.2" },
   }, null, 2) + "\n",
-  "README.md": "# VisualBridge Module Builder\n\nBuilds target-project module source packages into deterministic `.vbmodule.js` bundles.\n",
+  "README.md": `# VisualBridge Module Builder
+
+Module Builder 在目标工程的构建期把内置模块源码和项目扩展入口编译成确定性的 \`.vbmodule.js\`。它不在 VS Code、MCP 或 Unity 运行时编译 TypeScript。
+
+## 基本用法
+
+源码根目录需要包含 \`Source/\` 和项目自己的 \`entries/\`。
+
+\`\`\`powershell
+node ./node_modules/@visualbridge/module-builder/scripts/build.mjs --source-root ./Tools/VisualBridge --entry-root ./Tools/VisualBridge/entries --output ./Tools/VisualBridge/generated/Modules --no-distribute
+\`\`\`
+
+常用参数有 \`--modules graph,entity,structured,table\`、\`--check\`、\`--clean\`、\`--source-root\`、\`--entry-root\`、\`--output\`、\`--manifest\`、\`--sdk-version\` 和 \`--protocol-version\`。Builder 会校验入口存在、Bundle 可生成、模块 API 版本和输出 manifest，并在构建摘要中记录每个 Bundle 的 SHA-256。
+
+目标工程的入口通过 \`DomainModuleExtension\` 和 \`composeDomainModule\` 扩展对应领域，扩展按稳定 ID 排序，重复 ID、editor 不匹配或改写基础 manifest 会使构建失败。运行时仍然只装载每个 editor 的一个最终 Bundle，不支持 overlay。详细说明请阅读同一 Release 的目标工程文档资产，Unity 工程也可从 Package 的 \`Documentation~/ExtensionGuide.md\` 阅读。
+`,
 };
 
 for (const relative of ["scripts/build.mjs", "entries/graph.ts", "entries/entity.ts", "entries/structured.ts", "entries/table.ts"]) {

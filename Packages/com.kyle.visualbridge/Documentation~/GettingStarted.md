@@ -5,10 +5,10 @@
 在目标工程 `Packages/manifest.json` 中固定 Git URL、Release tag 或完整 commit。正式工程不要引用 `main` 或其它浮动分支。
 
 ```json
-"com.kyle.visualbridge": "https://github.com/zh880517/VisualBridge.git?path=Packages/com.kyle.visualbridge#v0.1.0"
+"com.kyle.visualbridge": "https://github.com/zh880517/VisualBridge.git?path=Packages/com.kyle.visualbridge#<release-tag>"
 ```
 
-Git 客户端必须可用。VisualBridge 自身开发宿主可以继续使用 `file:../../Packages/com.kyle.visualbridge`。
+通过 Git URL 安装时，目标工程的 Git 客户端必须可用。离线交付时也可以把 Release 中的 Unity Package ZIP 解压到目标工程的 `Packages/` 后再由 Unity Package Manager 解析。
 
 ## 2. 打开设置页
 
