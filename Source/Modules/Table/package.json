@@ -8,6 +8,7 @@
     "@visualbridge/domain": "*",
     "@visualbridge/kernel": "*",
     "@visualbridge/form-module": "*",
+    "@visualbridge/module-runtime": "*",
     "exceljs": "4.4.0"
   },
   "exports": {
@@ -19,7 +20,8 @@
       "types": "./src/workspace.ts",
       "import": "./dist/workspace.js"
     },
-    "./schema/*": "./schema/*"
+    "./schema/*": "./schema/*",
+    "./mcp": { "types": "./src/mcp.ts", "import": "./dist/mcp.js" }
   },
   "types": "./src/index.ts",
   "devDependencies": {

@@ -4,6 +4,7 @@ export * from "./codec.js";
 export * from "./model.js";
 export * from "./operations.js";
 export * from "./editor.js";
+export * from "./mcp.js";
 
 import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain";
 

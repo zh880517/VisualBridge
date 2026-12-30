@@ -20,7 +20,7 @@ const outputDirectory = path.resolve(args.get("output") ?? path.join(repositoryR
 const manifestPath = path.resolve(args.get("manifest") ?? path.join(outputDirectory, "module-build-manifest.json"));
 const checkOnly = args.has("check");
 const cleanOnly = args.has("clean");
-const distribute = !args.has("no-distribute") && sourceRoot === repositoryRoot && entryRoot === path.join(toolRoot, "entries");
+const distribute = !args.has("no-distribute") && sourceRoot === repositoryRoot && (entryRoot === externalEntryRoot || entryRoot === path.join(toolRoot, "entries"));
 const artifactNames = ["shared", "modules", "mcp"];
 
 if (cleanOnly) {

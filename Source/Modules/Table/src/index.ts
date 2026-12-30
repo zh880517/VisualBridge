@@ -159,3 +159,4 @@ export function createTableModule(extensions: readonly DomainModuleExtension[] =
 
 export const tableModule: DomainModule = createTableModule();
 export * from "./editor.js";
+export * from "./mcp.js";

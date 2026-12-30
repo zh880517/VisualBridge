@@ -64,6 +64,7 @@ export const createStructuredDocumentType = (typeId: string): DocumentType<Struc
 
 export type StructuredFieldCatalog = readonly FieldDefinition[];
 export * from "./editor.js";
+export * from "./mcp.js";
 
 import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain";
 

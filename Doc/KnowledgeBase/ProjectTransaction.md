@@ -177,3 +177,7 @@ npm run test
 npm run test:vscode:host
 npm run check:docs
 ```
+
+## MCP 导出与事务边界
+
+领域导出工具在 MCP Host 提供的上下文中执行。序列化器只处理已经通过领域校验的文档，Artifact Writer 负责受约束的输出路径和 Hash。Project Transaction 仍由宿主适配器管理，领域模块不直接访问文件系统。

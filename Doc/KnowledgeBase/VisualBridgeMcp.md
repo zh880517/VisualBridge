@@ -662,3 +662,7 @@ stdio 测试使用官方 MCP Client 和临时 Project 副本，精确验证八�
 MCP Host 是工具运行时。领域模块通过 `McpToolProvider` 提供命名空间工具和导出工具，工具描述包含 Schema、版本、只读、破坏性和幂等性标记。导出工具使用目标工程注入的 `ModuleExportSerializer`，通过受约束的 Artifact Writer 写入目标路径。工具注册表按名称确定性合并，重复名称直接拒绝。
 
 MCP Host 按需加载目标工程的 `mcp.js`，不会维护领域工具的固定清单。`mcp.js` 的清单必须同时列出领域工具与导出工具。
+
+## 领域 MCP provider
+
+Graph、Entity、Structured 和 Table 分别在模块源码中导出 MCP provider。每个 provider 提供 `validate` 与 `export` 工具，工具名使用模块命名空间。导出工具只依赖 `McpToolContext`，要求目标工程注入 module ID 匹配的 `ModuleExportSerializer`，预览结果可以在没有 Artifact Writer 时返回。

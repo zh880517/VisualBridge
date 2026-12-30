@@ -128,6 +128,7 @@ export const createEntityDocumentType = (typeId: string): DocumentType<EntityDoc
 
 export type EntityFieldCatalog = ReadonlyMap<StableId, readonly FieldDefinition[]>;
 export * from "./editor.js";
+export * from "./mcp.js";
 
 import { composeDomainModule, type DomainModule, type DomainModuleExtension } from "@visualbridge/domain";
 
