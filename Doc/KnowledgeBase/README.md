@@ -8,9 +8,9 @@
 - [Authoring 使用手册](AuthoringUserGuide.md)：Graph、Entity、Structured、Table、Document Browser、Lifecycle、Reference/Refactor、Project Settings、Catalog Browser、冲突恢复和 Restricted Mode。
 - [项目接入与运维手册](IntegrationGuide.md)：Catalog、Document Type、任意扩展名、Provider、MCP、锁与 Hash、日志、授权和故障恢复。
 - [VS Code Extension README](../../Source/Hosts/VSCode/README.md)：生产 Command ID、4 个 Custom Editor viewType、4 个 View ID、安装和 Host 自动化。
-- [Unity 接入手册](UnityIntegrationManual.md)：环境与兼容矩阵、Integration Profile 配置、三领域 外置 metadata 与 CLI Export Facet、四领域 Compile、Runtime Bridge、日志、冲突恢复和 Editor Bridge 使用。
+- [Unity 接入手册](UnityIntegrationManual.md)：环境与兼容矩阵、Integration Profile 配置、三领域外置 metadata、MCP 模块导出、四领域 Compile、Runtime Bridge、日志、冲突恢复和 Editor Bridge 使用。
 - [外部工程目录布局](ExternalProjectLayout.md)：工具源码/产物与项目配置分离、`externRoot` 配置和 CLI 的 Node.js 运行边界。
-- [Unity Package README](../../Packages/com.kyle.visualbridge/README.md)：`com.kyle.visualbridge` 的程序集边界、metadata 标注、外置 metadata 与 CLI Export Facet 与四领域 Compile、Editor Bridge 与 Runtime Bridge、菜单/Unity CLI 入口和边界说明。
+- [Unity Package README](../../Packages/com.kyle.visualbridge/README.md)：`com.kyle.visualbridge` 的程序集边界、metadata 标注、外置 metadata、MCP 模块导出与四领域 Compile、Editor Bridge 与 Runtime Bridge、菜单/Unity CLI 入口和边界说明。
 - [ActionEditor 外部接入与本地联调方案](ActionEditorExternalIntegration.md)：Unity Package、TypeScript Core、VS Code 扩展、MCP、协议生成物的所有权边界，以及外部链接、本地联调和 Unity 导入边界。
 - [Unity Authoring Project](../../UnityProject/README.md)：四类 Authoring 文档、四类 Catalog 和可选 Provider 的维护样例。
 
@@ -26,8 +26,8 @@
   - [核心领域模型与事务](VisualBridgeArchitectureCore.md)：产品定位、核心原则、总体架构、Authoring Project、Document System、Catalog 与 Reference System。
   - [Authoring、编辑器与扩展机制](VisualBridgeArchitectureAuthoring.md)：编辑器原语、VS Code 基础插件、Extension System 与安全边界。
   - [宿主集成与边界决策](VisualBridgeArchitectureIntegration.md)：Unity 集成与 Bridge 边界、AI/MCP、平台仓库结构、开发方案、关键风险与已确定决策。
-- [Unity Editor 接入架构](UnityIntegrationArchitecture.md)：索引与总览；UPM Package、C# wire/data bags、外置 metadata 与 CLI Export Facet、派生编译、Editor Bridge 与 Runtime Bridge 的冻结设计与落地记录（阶段 A/B/D 已关闭）。
-  - [C# 契约与离线 Catalog/Compile](UnityIntegrationArchitectureContracts.md)：首期范围、冻结交接面、Package 边界、C# contract、Profile、Field 映射、三域 外置 metadata 与 CLI Export Facet、四域 Compile 与领域扩展记录。
+- [Unity Editor 接入架构](UnityIntegrationArchitecture.md)：索引与总览；UPM Package、C# wire/data bags、外置 metadata、MCP 模块导出、派生编译、Editor Bridge 与 Runtime Bridge 的冻结设计与落地记录（阶段 A/B/D 已关闭）。
+  - [C# 契约与离线 Catalog/Compile](UnityIntegrationArchitectureContracts.md)：首期范围、冻结交接面、Package 边界、C# contract、Profile、Field 映射、三域外置 metadata、MCP 模块导出、四域 Compile 与领域扩展记录。
   - [Editor Bridge 与冻结决策](UnityIntegrationArchitectureEditorBridge.md)：Editor Bridge spike/冻结设计、Unity Adapter API 决策、命令与验证层级、已冻结与待关闭决策。
   - [Runtime Bridge 与 Graph 执行观察](UnityIntegrationArchitectureRuntime.md)：Runtime 产物形态、实例发现、Runtime Bridge 协议、DAP 检查适配器与 Graph 执行过程可视化。
 - [VS Code Host](VSCodeHost.md)：激活、Project Registry、Custom Editor 路由、Webview epoch、保存/冲突、诊断、Trust，以及 Bridge 与调试注册的激活期接线。
@@ -95,7 +95,7 @@
 
 ## Runtime Config CLI 迁移状态
 
-当前工程运行时配置导出由 MCP Host 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+当前工程运行时配置导出由 MCP Host、目标项目 `mcp.js` 中的 export 工具和 `ModuleExportSerializer` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位三份 Artifact。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
 
 共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Meta/modules`，bundle 位于 `VisualBridge/Generated`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
 

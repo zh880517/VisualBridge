@@ -76,7 +76,7 @@ VS Code 在工作区发现名为 `Config/VisualBridge.vbproject` 的文件时自
 
 - [安装与快速开始](Doc/KnowledgeBase/GettingStarted.md)：构建、VSIX 安装、隔离验证、样例、Project 发现和任意扩展名路由。
 - [Authoring 使用手册](Doc/KnowledgeBase/AuthoringUserGuide.md)：四类编辑器、Document Browser、Lifecycle、Reference/Refactor、Project Settings、Catalog Browser 和冲突恢复。
-- [Unity 接入手册](Doc/KnowledgeBase/UnityIntegrationManual.md)：兼容矩阵、Integration Profile、外置 Catalog、CLI Export Facet 与四领域 Compile 的菜单/batch 入口、Runtime Bridge、Editor Bridge 与验证门槛命令。
+- [Unity 接入手册](Doc/KnowledgeBase/UnityIntegrationManual.md)：兼容矩阵、Integration Profile、外置 Catalog、MCP 模块导出与四领域 Compile 的菜单/batch 入口、Runtime Bridge、Editor Bridge 与验证门槛命令。
 - [正式文档目录](Doc/KnowledgeBase/README.md)：架构、协议、MCP、Provider、事务、性能和发布设计。
 - [外部工程目录布局](Doc/KnowledgeBase/ExternalProjectLayout.md)：工具目录、配置工程、GitHub Release VSIX 和 `externRoot` 配置。
 - [Backlog](Doc/KnowledgeBase/Backlog.md)：八项未完成、待方案冻结或延期能力的状态、范围边界、验收标准、未实施原因与决策日期。

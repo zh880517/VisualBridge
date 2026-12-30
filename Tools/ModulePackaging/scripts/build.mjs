@@ -276,13 +276,17 @@ async function distributeArtifacts(built) {
     const marker = JSON.parse(await readFile(markerPath, "utf8"));
     if (!marker.artifacts) continue;
     const externRoot = path.resolve(path.dirname(markerPath), marker.externRoot);
+    let markerChanged = false;
     for (const entry of Object.values(built)) {
       const artifact = marker.artifacts[entry.name];
       if (!artifact || typeof artifact.entry !== "string") continue;
       const target = path.join(externRoot, artifact.entry);
       await mkdir(path.dirname(target), { recursive: true });
       await cp(entry.outfile, target);
+      const hash = `sha256:${entry.sha256}`;
+      if (artifact.hash !== hash) { artifact.hash = hash; markerChanged = true; }
     }
+    if (markerChanged) await writeFile(markerPath, JSON.stringify(marker, null, 2) + "\n", "utf8");
   }
 }
 

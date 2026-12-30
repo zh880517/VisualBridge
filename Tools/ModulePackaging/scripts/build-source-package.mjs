@@ -22,7 +22,7 @@ const files = {
 ## 使用方式
 
 1. 将本包解压到目标工程的工具目录，使 \`Source/\` 位于源码根目录下。
-2. 在源码根目录准备 \`entries/shared.ts\`、\`entries/modules.ts\` 和 \`entries/mcp.ts\`。\`modules.ts\` 注册内置模块，\`mcp.ts\` 显式导入 \`Source/Project/Serialization/\` 中每个声明模块的序列化器并注入 MCP provider。
+2. 在源码根目录准备 \`entries/shared.ts\`、\`entries/modules.ts\` 和 \`entries/mcp.ts\`。\`modules.ts\` 使用 Module SDK 的 \`DomainModuleExtension\` 和四个 \`create*Module\` 工厂合入项目语义，\`mcp.ts\` 显式导入目标项目自己提供的 \`Source/Project/Serialization/\` 序列化器并注册 MCP provider。\`Source/Project/Serialization/\` 不属于本源码包，需由目标项目创建。
 3. 使用同一 Release 中的 \`@visualbridge/module-builder\` 构建 \`shared.js\`、\`modules.vbmodule.js\` 和 \`mcp.js\`。
 4. 让 \`Config/VisualBridge.vbproject\` 的 \`externRoot\` 指向生成目录，并记录三份 Artifact 的 SHA-256。
 

@@ -229,7 +229,7 @@ UX 保留只意味着用户可观察行为和契约稳定，不允许把旧 Host
 ```text
 Source/Contracts/Schema -> Products/Generated
 SDK/Module + SDK/MCP + Source -> Products/SDK/Module/*.tgz and Products/SDK/MCP/*.tgz
-Source/Modules -> Products/Modules/*.vbmodule.js
+Source/Modules + Module SDK + Module Builder -> Products/ModuleSources/*.tgz, Products/ModuleBuilder/*.tgz and Products/Modules/{shared.js,modules.vbmodule.js,mcp.js}
 Source/Hosts/VSCode + Source/UI -> Products/VSCode/*.vsix
 Packages/com.kyle.visualbridge -> UPM package archive
 ```

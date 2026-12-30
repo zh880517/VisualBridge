@@ -43,7 +43,8 @@ Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core 
 | `formatVersion` | 当前固定为 `2`；`1` 会被拒收且不自动升级。 |
 | `projectId` | Project 的稳定身份；不能使用目录名代替。 |
 | `documentRoots` | Project 内规范化相对目录；用于限制 Authoring 来源范围。 |
-| `modules` | 必填的模块声明数组；每项声明稳定 `id`、`.vbmodule.js` 入口、可选 `options` 与可选 `hash`。 |
+| `artifacts` | 必填的 `shared`、`modules`、`mcp` 三份运行时 Artifact；每项声明相对于 `externRoot` 的入口和 SHA-256。 |
+| `modules` | 必填的模块声明数组；每项声明稳定 `id`、类型 metadata、可选 `options` 和 `export` 配置。 |
 | `documentTypes` | 业务子类清单；每项声明稳定 `id`、`editor`、`include`、`exclude` 和 Catalog。 |
 | `providers` | 可选的受信任 Provider 入口、参数与能力上限。 |
 
@@ -51,7 +52,7 @@ Catalog、Parser、Validator、Operation、Reference 和 Serializer 只在 Core 
 
 `editor` 是可扩展的稳定 Adapter ID；Schema 与 Core 接受任意合法稳定 ID，当前内置并可操作的 ID 为 `graph`、`entity`、`structured` 和 `table`。未注册 ID 仍是有效 Project 声明：VS Code 可以用通用只读 Document Shell 显示匹配文件的 Project、Document Type、Adapter ID、路径和当前源码，但不提供领域编辑、Catalog 语义、语义索引、Reference、Lifecycle 或其他领域操作；MCP 的 Project 读取与文档清单返回 `adapterAvailable: false`，需要语义 Adapter 的工具操作返回不支持。Host 和 MCP 都不能把未知 ID 猜成四个内置 ID 之一。业务文件后缀不属于编辑器协议：例如样例把 `.encounter` 路由到 Graph、`.character` 路由到 Entity、`.settingsdata` 路由到 Structured。Table 可以使用 CSV、XLSX 或项目约定的扩展名，但载体格式由创建参数或已解析载体决定，不靠后缀猜测。
 
-文件匹配顺序为 Project 发现、规范路径检查、Document Root 限制、include / exclude 匹配、唯一 Document Type 归属、editor 适配。零匹配文件不是 VisualBridge Document；多匹配是配置错误，不会任选一个类型打开。Project Settings 会拒绝路径越界、不安全 glob、重叠归属、重复 ID、无效 Catalog 绑定和不合法的模块声明（重复模块 ID、`.vbmodule.js` 入口不规范、`hash` 格式非法）；Table 行布局属于 `visualbridge.table` 模块的 `options.tableLayout`，由 Table 模块校验。
+文件匹配顺序为 Project 发现、规范路径检查、Document Root 限制、include / exclude 匹配、唯一 Document Type 归属、editor 适配。零匹配文件不是 VisualBridge Document；多匹配是配置错误，不会任选一个类型打开。Project Settings 会拒绝路径越界、不安全 glob、重叠归属、重复 ID、无效 Catalog 绑定和不合法的模块声明（Artifact 入口或 hash 不合法、重复模块 ID、export 配置不合法）；Table 行布局属于 `visualbridge.table` 模块的 `options.tableLayout`，由 Table 模块校验。
 
 修改 Project File 后执行 `VisualBridge: Refresh Projects`。不要同时手工编辑 Project JSON 和在 Project Settings 中保存；外部字节变化会触发 Hash 冲突，必须刷新后重做编辑。
 
@@ -88,7 +89,7 @@ VS Code 只有在本地文件工作区已信任时启动 Project 声明的入口
 
 ## 7. MCP 接入
 
-构建和启动方式见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。统一 `Source/Hosts/MCP` 产品入口同时提供 shell/CI 的 `MCP export tool` 与 stdio MCP 的 `visualbridge-mcp`。MCP 固定八个工具：Project、Catalog、Document、Apply Operations、References、Reference Refactor、Document Lifecycle 和 Runtime 检查（`visualbridge_runtime`）。两者共享 NodeHost 业务服务。
+构建和启动方式见 [`VisualBridgeMcp.md`](VisualBridgeMcp.md)。统一 `Source/Hosts/MCP` 产品入口启动 stdio MCP，目标项目的 `mcp.js` 动态注册领域工具和 `<moduleId>.export` 工具。MCP 固定八个宿主工具：Project、Catalog、Document、Apply Operations、References、Reference Refactor、Document Lifecycle 和 Runtime 检查（`visualbridge_runtime`）。领域导出工具使用目标项目注入的 `ModuleExportSerializer`，由宿主 Artifact Writer 负责路径校验和写入。
 
 ```mermaid
 sequenceDiagram

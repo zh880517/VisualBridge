@@ -50,7 +50,7 @@ Unity 实例发现/连接和 Debug Adapter/DAP 属于后续 Unity/Debug 阶段�
 - 关闭 Webview 不终止其他文档或 Project 服务。
 - 不使用全局 `currentProject`、`currentUnity` 或 `currentDocument`。
 
-当前 VSIX 把 Core、宿主适配器与 Project 编辑器静态打包；领域编辑器以 Project File 的 `externRoot` 下 `Modules/*.vbmodule.js` 交付，由宿主的 `ModuleLoader` 在装载时求值。`externRoot` 是 Project File 的必填字段。激活时建立 Project Registry、Workspace Index、Reference/Provider Service 并注册命令、视图和 Custom Editor。打开具体文件时才建立该文件的 DocumentSession 并加载对应 Webview UI bundle。每个文件拥有独立会话、脏状态和 Undo/Redo；多个文件共享当前窗口的 Extension Host，不为每个文件启动一份扩展进程。
+当前 VSIX 把 Core、宿主适配器与 Project 编辑器静态打包；领域能力由 Project File 的 `externRoot` 和顶层 `artifacts` 指向 `shared.js`、`modules.vbmodule.js`、`mcp.js` 三份 Artifact，由宿主的 ModuleLoader 在装载时校验和求值。`externRoot` 是 Project File 的必填字段。激活时建立 Project Registry、Workspace Index、Reference/Provider Service 并注册命令、视图和 Custom Editor。打开具体文件时才建立该文件的 DocumentSession 并加载对应 Webview UI bundle。每个文件拥有独立会话、脏状态和 Undo/Redo；多个文件共享当前窗口的 Extension Host，不为每个文件启动一份扩展进程。
 
 VS Code 扩展一旦在某个窗口内激活，通常持续到该窗口关闭或重新加载。关闭编辑器时释放该面板的会话、监听和 Webview 资源；Project Registry、Workspace Index 与共享服务继续随 ExtensionContext 存活，Table Document 按 VS Code Custom Document 生命周期释放。Project Provider 子进程按 Project/Host 生命周期管理，不由某类 Webview 的最后一个面板决定。运行时调试按已授权的模块能力接入。不同 VS Code 窗口拥有独立的 Extension Host、共享服务和文档会话。
 
@@ -119,7 +119,7 @@ Custom Editor resolver 只负责建立 DocumentSession、设置 HTML 与注册�
 | --- | --- | --- |
 | 声明式扩展 | 否 | Schema、类型、属性、节点、菜单、连接规则 |
 | 项目 Provider | 是 | 的引用查询与复杂校验；领域操作和数据转换属于后续候选能力 |
-| 领域模块 | 是 | 单文件 bundle 提供领域语义、会话、Webview、创建、引用与调试能力 |
+| 领域模块 | 是 | `modules.vbmodule.js` 提供领域语义，`mcp.js` 提供目标项目工具和导出能力，`shared.js` 提供公共运行时 |
 | VS Code 伴生扩展 API（未实现） | 是 | 未来深度 VS Code API、跨项目通用能力候选 |
 
 ### 声明式扩展

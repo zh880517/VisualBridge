@@ -19,27 +19,14 @@
 2. 目标项目可以在内置模块提供的公开扩展点上加入项目专属语义、操作、Catalog、校验或编辑器展示。
 3. 内置模块源码、项目扩展源码和公共依赖在构建期形成目标项目自己的最终模块产物。
 4. VS Code 与 MCP 使用同一份目标项目最终产物，保持解析、校验、操作、引用、生命周期和导出语义一致。
-5. 运行时只装载已经生成并经过校验的模块 Bundle，不在 VS Code、MCP 或 Unity 运行时编译 TypeScript，也不从源码目录加载模块。
+5. 运行时只装载已经生成并经过校验的三份 Artifact，不在 VS Code、MCP 或 Unity 运行时编译 TypeScript，也不从源码目录加载模块。
 6. 构建输入、构建器版本、协议版本、模块 API 版本与最终产物 Hash 可以复现和审计。
 
-## 3. 当前设计中的冲突
+## 3. 构建职责
 
-当前架构仍有一条以预构建 Bundle 为中心的交付路径：
+仓库内的 Module Builder 可以生成三份测试 Artifact，供仓库测试和迁移验证使用。目标项目使用发布的 Module Sources、Module SDK 和 Module Builder，在自己的构建根目录中生成最终 `shared.js`、`modules.vbmodule.js` 和 `mcp.js`。
 
-- `Tools/ModulePackaging` 从 VisualBridge monorepo 的 `Source/Modules/*` 读取入口。
-- 构建结果写入 `Products/Modules/*.vbmodule.js`，并可复制到测试工程。
-- 外部工程通过 `externRoot` 和 `modules[].entry` 直接指向生成根下的 `*.vbmodule.js`。
-- Release 清单把四个模块 Bundle 作为可以安装的产品资产。
-
-这条路径适合 VisualBridge 仓库自身的测试和基线验证，不能作为目标项目的最终交付模型。它存在以下问题：
-
-1. 目标项目无法在构建内置模块时加入自己的扩展源码。
-2. 目标项目只能在 Bundle 之外提供配置，不能修改内置模块的语义实现。
-3. 现有 ModuleLoader 对同一个 `editor` 只保留一个成功注册者。第二个 Bundle 不能以同一个 `editor` 追加能力。
-4. 当前设计明确不做模块 overlay 或同分类替换，单独交付一个扩展 Bundle 不能解决内置模块扩展问题。
-5. 当前构建器依赖仓库相对路径和私有 workspace，不能直接作为目标项目的独立构建工具。
-
-因此，目标项目扩展内置模块必须发生在构建期。运行时继续保持一个模块 ID、一个 editor owner 和一个最终 Bundle。
+目标项目扩展必须在构建期合入内置模块。运行时每个模块 ID 和 editor 只有一个最终 owner，Project File 通过顶层 `artifacts` 指向三份最终 Artifact。仓库测试基线不属于目标项目的规范输入。
 
 ## 4. 目标交付模型
 
@@ -64,11 +51,10 @@ Target Project
   ├─ built-in module source dependencies
   ├─ project module extension source
   ├─ project build configuration
-  └─ generated module Bundle
-       ├─ modules.vbmodule.js
-       ├─ modules.vbmodule.js
-       ├─ modules.vbmodule.js
-       └─ modules.vbmodule.js
+   └─ generated runtime artifacts
+        ├─ shared.js
+        ├─ modules.vbmodule.js
+        └─ mcp.js
 ```
 
 目标项目生成的 Bundle 是运行时唯一的模块代码输入。VisualBridge Release 中的 Bundle 可以作为仓库测试基线或迁移辅助文件保留，但不再是目标项目的规范输入，也不能替代目标项目构建。
@@ -149,7 +135,7 @@ Builder 在构建期将扩展合成到对应的内置模块中，并生成一个
 - 字段、默认值和共享表单展示。
 - 只读校验、Operation 守卫和状态转换校验。
 - Reference kind、候选解析和定位信息。
-- MCP 语义查询和模块 Export Facet。
+- 更细粒度的 MCP 语义查询工具和除 `ModuleExportSerializer` 之外的公开导出扩展。
 - Webview 的公开渲染区域、工具栏动作或 ViewModel 转换。
 
 具体扩展点的形状、调用顺序、错误映射、异步行为和版本策略必须进入 Module SDK。未声明为扩展点的内部实现不能被目标项目依赖。
@@ -169,7 +155,7 @@ Builder 在构建期将扩展合成到对应的内置模块中，并生成一个
 
 ## 7. VS Code 与 MCP 的共用关系
 
-目标项目构建完成后，VS Code 和 MCP 都读取 Project File 的 `externRoot` 与 `modules[].entry`，并装载同一份生成 Bundle。
+目标项目构建完成后，VS Code 和 MCP 都读取 Project File 的 `externRoot` 与顶层 `artifacts.shared`、`artifacts.modules`、`artifacts.mcp`，并装载同一组生成 Artifact。
 
 ```text
 Target Project Source
@@ -192,9 +178,10 @@ Project Final Bundle
 Project File 继续只声明运行时需要的最终模块入口：
 
 - `externRoot` 指向目标项目生成模块产物所在的工具根目录。
-- `modules[].entry` 指向生成的 `.vbmodule.js`。
-- `modules[].id` 必须与最终 Bundle 的 Manifest 一致。
-- `modules[].hash` 记录最终 Bundle 的 SHA-256。开发期可以沿用当前可选语义，发布和 CI 应要求存在并匹配。
+- `artifacts.shared.entry`、`artifacts.modules.entry` 和 `artifacts.mcp.entry` 指向生成的三份 Artifact。
+- `modules[].id` 必须与 `modules.vbmodule.js` 的 Manifest 一致。
+- `modules[].export` 记录目标项目导出格式、输出根和扩展名。
+- `artifacts.*.hash` 记录三份 Artifact 的 SHA-256，发布和 CI 应要求存在并匹配。
 
 源码包版本、Builder 版本、Node 版本、扩展列表和源码 Hash 放在目标项目的模块锁文件或构建摘要中，不塞入运行时模块 Manifest 的未定义字段。
 
@@ -210,7 +197,7 @@ TargetProject/
    ├─ Modules/                  # 源码依赖和项目扩展
    ├─ Tools/                    # SDK、Builder 和 lockfile
    ├─ MCP/                      # MCP 工具
-   ├─ Generated/                # 模块与单文件 MCP 生成产物
+   ├─ Generated/                # shared.js、modules.vbmodule.js 和 mcp.js
    └─ Meta/{types,modules}/     # metadata
 ```
 
@@ -282,8 +269,8 @@ Unity Editor 可以负责检查 Builder 是否成功、最终 Bundle Hash、模�
 3. 目标项目扩展点的最小集合、生命周期和版本兼容策略。
 4. 构建期合成配置和扩展排序的锁文件格式。
 5. 目标项目源码包的许可证、第三方依赖和离线镜像策略。
-6. 生成 Bundle 的默认目录、是否提交版本控制，以及 CI 缺失产物时的门禁行为。
-7. 发布构建是否要求 `modules[].hash`，以及是否引入签名或仅保留 SHA-256。
+6. 三份 Artifact 的默认目录、是否提交版本控制，以及 CI 缺失产物时的门禁行为。
+7. 发布构建是否要求 `artifacts.*.hash`，以及是否引入签名或仅保留 SHA-256。
 8. Unity Project Settings 与 Node Builder 的调用协议、日志格式和错误码映射。
 9. 源码包中的 Catalog Schema、Webview 资源和 Shared UI/Form 是否与 Module SDK 分包。
 

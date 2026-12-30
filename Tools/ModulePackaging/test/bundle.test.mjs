@@ -28,7 +28,27 @@ assert.deepEqual(mcp.manifest.serializers.map(entry => entry.moduleId).sort(), [
   "visualbridge.entity", "visualbridge.graph", "visualbridge.structured", "visualbridge.table",
 ]);
 const manifest = JSON.parse(await readFile(path.join(output, "module-build-manifest.json"), "utf8"));
+assert.equal(manifest.builderVersion, "2.0.0");
 assert.deepEqual(Object.keys(manifest.artifacts).sort(), ["mcp", "modules", "shared"]);
 assert.equal(manifest.modules.length, 4);
 assert.equal(manifest.tools.length, 8);
 assert.equal(manifest.exportTools.length, 4);
+
+const graphTool = mcp.registry.get("visualbridge.graph.export");
+const graphSerializer = mcp.serializers.find(entry => entry.moduleId === "visualbridge.graph");
+assert.ok(graphSerializer);
+const writes = [];
+const exportContext = {
+  projectId: "test.project",
+  project: {},
+  document: { id: "graph" },
+  moduleExport: { formatId: graphSerializer.formatId, outputRoot: "Config/Compiled/Graph", extension: graphSerializer.extension },
+  serializer: graphSerializer,
+  artifacts: { write: async (relativePath, bytes) => { writes.push({ relativePath, bytes }); return { path: relativePath, hash: "sha256:test" }; } },
+};
+const applied = await graphTool.execute(exportContext, {});
+assert.equal(applied.status, "applied");
+assert.equal(writes[0]?.relativePath, "Config/Compiled/Graph/graph.bytes");
+const invalidPath = await graphTool.execute(exportContext, { outputPath: "Config/Other/graph.bytes" });
+assert.equal(invalidPath.status, "error");
+assert.equal(invalidPath.error.code, "exportPathInvalid");

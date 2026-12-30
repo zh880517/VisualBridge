@@ -53,13 +53,13 @@ VisualBridge/
 
 ## MCP Host
 
-`Source/Hosts/MCP` 是唯一 Node 产品工作区。`MCP export tool` 负责 shell 和 CI 导出，`visualbridge-mcp` 负责 stdio MCP JSON-RPC。两条入口共享 `Source/Adapters` 的模块加载、Project Transaction、路径校验、Hash、导出和 ArtifactSink 服务。MCP 保留八个工具 Schema，传输和错误外壳独立于 CLI 参数解析。
+`Source/Hosts/MCP` 是唯一 Node 产品工作区。`visualbridge-mcp` 负责 stdio MCP JSON-RPC，目标项目 `mcp.js` 提供领域和 `<moduleId>.export` 工具。宿主与目标项目共享 `Source/Adapters` 的模块加载、Project Transaction、路径校验、Hash、导出和 Artifact Writer 服务。MCP 保留八个宿主工具 Schema，传输和错误外壳独立于目标项目领域工具。
 
 ## 构建与发布
 
 - `Source/Modules` 维护独立 lockfile，bundle 输入只来自该目录及其本地依赖。
 - `Tools/Release/build-sdk.mjs` 把 SDK tgz 生成到 `Products/SDK`。
-- `npm run build:modules` 把四个领域 bundle 生成到 `Products/Modules`，并按目标工程 Project File 分发到工程外部模块目录。
+- `npm run build:modules` 生成 `Products/Modules` 下的三份测试 Artifact，并按目标工程 Project File 分发到工程外部生成目录。
 - Release workflow 只从 `Products/SDK` 与 `Products/Modules` 打包。
 - `Source/Hosts/VSCode`、Unity 安装器和测试夹具只消费生成的 bundle，不引用领域源码。
 

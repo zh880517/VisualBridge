@@ -21,6 +21,7 @@ export {
   type ModuleExportDiagnostic,
   type ModuleExportResult,
   type ModuleExportSerializer,
+  type ModuleExportConfig,
   type McpToolResponse,
   type McpToolError,
   type McpToolStatus,

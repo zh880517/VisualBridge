@@ -2,7 +2,7 @@
 
 ## 定位与范围
 
-`Source/Hosts/MCP` 是唯一 Node 产品入口。它提供 `MCP export tool` 导出命令和 `visualbridge-mcp` stdio MCP 服务。两者共享 NodeHost 的模块加载、Export Facet、ArtifactSink、路径校验和错误语义。它让 AI 通过与 VS Code 相同的 Project、Catalog、Document Operation 和 Reference 语义访问工程已授权的领域模块。四个标准领域为 Graph、Entity、Structured、Table。新增领域通过模块注册同一套接口。
+`Source/Hosts/MCP` 是唯一 Node 产品入口，提供 `visualbridge-mcp` stdio MCP 服务。宿主加载目标项目的 `mcp.js`，将宿主工具和目标项目的领域工具合并注册。领域导出工具使用目标工程注入的 `ModuleExportSerializer`、Artifact Writer、路径校验和错误语义。它让 AI 通过与 VS Code 相同的 Project、Catalog、Document Operation 和 Reference 语义访问工程已授权的领域模块。四个标准领域为 Graph、Entity、Structured、Table。
 
 当前范围：
 
@@ -16,7 +16,7 @@
 - 在启动时显式授权后，复用 Project Provider 的自定义 Reference 与 Validator。
 - 使用 `baseHash`、锁、临时载体、替换前复查、原子替换和冲突拒绝保护写入。
 
-统一产品入口中的两个子命令职责不同。CLI 面向 shell、CI 和人工脚本，使用 `MCP export tool` 的命令行参数并输出 JSON。MCP 面向 AI Host，使用 JSON-RPC stdio 传输。两者共享模块加载、Export Facet、ArtifactSink、路径校验和错误语义，不复制业务实现。MCP 不提供 Catalog 生产、Importer、编辑器内 Debug/DAP 会话或 WebSocket 功能。唯一的 Unity 连接面是只读的 `visualbridge_runtime` 检查工具：它通过本机 Runtime Bridge 发现目录连接 Unity Runtime 实例（发现层与协议见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 17/18 章），每次调用独立建连并在断开时释放调试租约。Project Provider 默认禁用，只有 Server 启动环境显式启用并给出规范化绝对入口 allowlist 后才运行；Tool 请求不能提升权限。
+MCP 面向 AI Host，使用 JSON-RPC stdio 传输。目标项目的领域工具由 `mcp.js` 动态提供，宿主只负责生命周期、授权、事务、路径校验和协议错误映射。MCP 不提供 Catalog 生产、Importer、编辑器内 Debug/DAP 会话或 WebSocket 功能。唯一的 Unity 连接面是只读的 `visualbridge_runtime` 检查工具：它通过本机 Runtime Bridge 发现目录连接 Unity Runtime 实例（发现层与协议见 [UnityIntegrationArchitecture.md](UnityIntegrationArchitecture.md) 第 17/18 章），每次调用独立建连并在断开时释放调试租约。Project Provider 默认禁用，只有 Server 启动环境显式启用并给出规范化绝对入口 allowlist 后才运行；Tool 请求不能提升权限。
 
 ## 架构
 
@@ -67,7 +67,7 @@ npm run build --workspace @visualbridge/mcp-host
 
 每次工具调用首次使用工程时重新核验入口真实路径和文件 SHA-256。入口必须在工作区和工程根内，且不能经由链接或路径别名。工程文件或入口字节变化后，MCP 依据已有授权重新装载该工程，新请求从新注册表查询能力。即使声明中省略 `hash`、manifest 版本未变，换包仍会触发重载。失败模块只返回当前诊断，修复文件后下一请求重新核验。相同请求内的嵌套索引、引用和写入使用同一代模块。旧实例在最后一个使用它的请求结束后释放，重新 `discover` 时移除已消失或失效工程的登记，退出进程时统一释放。
 
-模块的 `apiVersion` 不兼容时不调用 `activate`。SDK 构建工具注入 `sdkVersion`，旧包缺少该字段仍可用，版本差异只产生 `module.sdkVersionMismatch` 警告。模块自有的 `version` 用于展示。详见[模块系统](ModuleSystem.md)。
+模块的 `apiVersion` 不兼容时拒绝加载。当前 SDK 版本为 2.0.0，构建摘要、Module API 和 Protocol 版本必须来自同一 Release。模块自有的 `version` 用于展示。详见[模块系统](ModuleSystem.md)。
 
 ## 稳定工具面
 
@@ -629,7 +629,7 @@ stdio 测试使用官方 MCP Client 和临时 Project 副本，精确验证八�
 
 MCP Host 是工具运行时。领域模块通过 `McpToolProvider` 提供命名空间工具和导出工具，工具描述包含 Schema、版本、只读、破坏性和幂等性标记。导出工具使用目标工程注入的 `ModuleExportSerializer`，通过受约束的 Artifact Writer 写入目标路径。工具注册表按名称确定性合并，重复名称直接拒绝。
 
-MCP Host 按需加载目标工程的 `mcp.js`，不会维护领域工具的固定清单。`mcp.js` 的清单必须同时列出领域工具与导出工具。
+MCP Host 按需加载目标工程的 `mcp.js`，不会维护领域工具的固定清单。`mcp.js` 的清单必须同时列出领域工具、导出工具和 serializers。
 
 ## 领域 MCP provider
 

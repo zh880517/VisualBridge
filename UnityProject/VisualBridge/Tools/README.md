@@ -1,6 +1,6 @@
 # VisualBridge 工具链
 
-这里放目标工程使用的 Module Builder、SDK、源码包和独立依赖。工具链读取 `模块源码包和序列化器写入 `../Generated/` 三份 Artifact。MCP 工具位于同级的 `../MCP/`，其单文件生成产物也直接写入 `../Generated/`。
+这里放目标工程使用的 Module Builder、SDK、源码包和独立依赖。工具链读取模块源码包，序列化器写入 `../Generated/` 下的三份 Artifact。MCP 工具位于同级的 `../MCP/`，其 `mcp.js` 也写入 `../Generated/`。
 
 ## 三产物 Module Builder
 

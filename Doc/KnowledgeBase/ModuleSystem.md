@@ -2,7 +2,7 @@
 
 ## 1. 文档定位
 
-VisualBridge 的领域能力（Graph、Entity、Structured、Table）以**领域模块**的形式交付：模块是打包成 `.vbmodule.js` 的独立 bundle，由 Project File 的 `modules[]` 声明、由宿主在受信任的本地工作区里装载。本文说明模块的开发形态、Project 声明、授权与装载、构建与 SDK 升级、故障定位与错误码，以及当前实现的边界。
+VisualBridge 的领域能力（Graph、Entity、Structured、Table）以**领域模块**的形式交付。目标项目使用源码包、Module SDK 和 Module Builder，在构建期生成 `shared.js`、`modules.vbmodule.js` 和 `mcp.js` 三份 Artifact。Project File 声明三份 Artifact 的入口与 Hash，宿主在受信任的本地工作区里装载。本文说明模块开发、Project 声明、授权与装载、构建与 SDK 升级、故障定位与当前边界。
 
 模块的调试展示通过 `debug` facet 接入（见 [`DebugArchitecture.md`](DebugArchitecture.md) §5.3）；宿主的激活期接线见 [`VSCodeHost.md`](VSCodeHost.md)；Project File 由 [`ProjectCatalogManagement.md`](ProjectCatalogManagement.md) 与 Schema 定义；Unity 侧的离线 Catalog/Compile 不受模块系统影响，见 [`UnityIntegrationManual.md`](UnityIntegrationManual.md)。
 
@@ -15,7 +15,7 @@ flowchart LR
   SDK --> Entity["Source/Modules/Entity"]
   SDK --> Structured["Source/Modules/Structured"]
   SDK --> Table["Source/Modules/Table"]
-  Graph --> Bundle["测试工程 Modules/*.vbmodule.js"]
+  Graph --> Bundle["Target Project Generated/*.js"]
   Entity --> Bundle
   Structured --> Bundle
   Table --> Bundle
@@ -26,7 +26,7 @@ flowchart LR
 
 - `Source/Domain/`：与宿主无关的领域契约与公共类型；不得引用 VS Code、Webview DOM 或 Unity API。
 - `SDK/Module/` 是模块 SDK 源码，`Products/SDK/Module/` 是模块作者使用的只读 SDK `.tgz`。`SDK/MCP/` 与 `Products/SDK/MCP/` 提供 MCP 公共 API。模块源码位于 `Source/Modules/`，不反向依赖宿主实现。
-- `Source/Modules/`：一个**独立的 npm root**（自己的 lockfile 与 workspaces），含四个领域包与 `Shared/Ui`、`Shared/Form`；`npm run build:modules` 把各领域打成临时 bundle 并分发到测试工程的 `Modules/*.vbmodule.js`。
+- `Source/Modules/`：一个**独立的 npm root**（自己的 lockfile 与 workspaces），含四个领域包与 Shared Form/Runtime；仓库构建会生成测试基线，目标项目则使用源码包和自己的 entries 生成三份 Artifact。
 - `Source/Adapters/`：`ModuleLoader`（装载、校验、facet 注册）与 Project Transaction。VS Code 扩展与 MCP 共用它。
 - `Source/` or `Source/Hosts/VSCode/`：仍留在宿主侧的编辑器代码，只有 `Source/UI`（`@visualbridge/editor-ui` 共享视觉层）与 `Source/Hosts/Composition`（Project 文件编辑逻辑）；`Source/` 只是保留的空占位（`.gitkeep`）；领域编辑器已随领域实现搬到 `Source/Modules/`。
 
@@ -34,53 +34,26 @@ flowchart LR
 
 ## 3. 模块形态
 
-一个模块 bundle 必须导出 `manifest`、`activate` 与 `webviews`：
+当前模块 Bundle 由 `modules.vbmodule.js` 提供，导出 `module-bundle` manifest 和模块注册表。每个 `DomainModule` 暴露稳定的 `manifest` 与 `createDocumentType`，内置模块工厂是 `createGraphModule`、`createEntityModule`、`createStructuredModule` 和 `createTableModule`。
 
-- `manifest`：`id`（稳定标识，必须与 Project 声明一致）、`version`、`apiVersion`（必须等于宿主的 `MODULE_API_VERSION`，当前为 1）、可选 `sdkVersion`（只用于诊断）、`editors`（该模块提供的 editor id 列表）。
-- `activate(host)`：返回 `ModuleRegistration`，宿主在装载时调用一次。`host.log(level, message)` 写入宿主 Output；模块不得阻塞、不得假设自己会被重复激活。
-- `webviews`：`{ [key]: { script, style } }`，由 `buildModule` 从源码打包并注入虚拟模块——入口里的 `webviews` 导出**不会被读取**。
+MCP Bundle 由 `mcp.js` 提供，导出 `mcp-bundle` manifest、动态工具注册表和目标项目提供的 `ModuleExportSerializer`。四个内置 MCP provider 生成 `<moduleId>.validate` 与 `<moduleId>.export` 工具。导出工具调用 serializer 返回 bytes、formatId、extension 和 diagnostics，再由宿主 Artifact Writer 写入。
 
-`ModuleRegistration` 的形状（SDK 与 Core 共用同一份类型）：
-
-| 成员 | 必填 | 语义 |
-| --- | --- | --- |
-| `editors[]` | 是，至少一项 | 每个 `EditorRegistration` 声明一个 editor id |
-| `validateOptions(options)` | 否 | 校验 Project `modules[i].options`，返回 `DocumentDiagnostic[]`；诊断定位到 `modules[i].options` |
-| `dispose()` | 否 | 工程关闭或模块卸载时释放资源 |
-
-`EditorRegistration` 的 facet（宿主按需取用，缺省即该能力不可用）：
-
-| facet | 语义 |
-| --- | --- |
-| `editor` | 稳定 editor id，被 Project 的 `documentTypes[].editor` 引用 |
-| `presentation` | 可选显示名 `displayName`、主题图标 `icon`、新建标题 `createTitle` |
-| `semantic` | 必填；`DocumentFacet`（解析、序列化、Operation、校验） |
-| `catalog` | Catalog 解析与绑定 |
-| `create` | 新建文档（`prepare` + `createDocument`） |
-| `session` | 打开文档时构造会话控制器（工厂，不在 `activate` 期建会话） |
-| `webview` / `webviewTitle` | 必填；对应 bundle `webviews` 的 key 与标题 |
-| `reveal` | 把引用位置翻译成 Webview 定位消息（消息类型由模块登记） |
-| `semantic.references` / `referenceData` | 引用种类与文档侧数据 |
-| `mcp` | MCP 工具侧的文档语义 |
-| `operationSchema` | Operation JSON Schema，由 `visualbridge_project` 返回 |
-| `debug` | 调试展示 facet（分类、窗口标题、`onRecord`、可选的 `connectOnOpen`） |
-
-装载器会做四类跨模块冲突校验：editor id 重复（`module.editorConflict`）、reference kind 重复（`module.referenceKindConflict`）、debug 分类重复（同样报 `module.editorConflict`）、以及 registration 形状非法（`module.registrationInvalid`）。冲突时**先成功声明者保留**，后声明者被停用并回退只读，不静默覆盖。
+目标项目扩展使用 Module SDK 导出的 `DomainModuleExtension` 和 `composeDomainModule`。扩展在构建期包装公开的 `DomainModule` 或 `DocumentType`，保持同一个模块 ID、editor 和 API 版本。运行时每个 editor 只保留一个最终 owner。
 
 ## 4. Project 声明
 
-Project File 的 `modules` 是必填数组，每项声明稳定 `id`、`.vbmodule.js` 入口、可选 `options` 与可选 `hash`：
+Project File 的 `artifacts` 是必填对象，分别声明 `shared.js`、`modules.vbmodule.js` 和 `mcp.js` 的入口与 SHA-256。`modules` 仍是必填数组，每项声明稳定 `id`、类型 metadata、可选 `options` 与 `export`：
 
 | 字段 | 约束 |
 | --- | --- |
-| `id` | 稳定标识；必须与 bundle `manifest.id` 一致 |
-| `entry` | 规范化 Project 相对路径，以 `/` 分隔、以 `.vbmodule.js` 结尾；不得越出 Project Root、不得经过符号链接或大小写别名 |
+| `id` | 稳定标识；必须与 `modules.vbmodule.js` 中的 module manifest 一致 |
+| `typeMetadata` | 目标项目提供的 metadata 引用列表 |
 | `options` | 可选 JSON 对象；形状由模块的 `validateOptions` 校验，宿主不理解其业务含义 |
-| `hash` | 可选 `sha256:<小写 hex>`；声明后与 bundle 实际字节比对，不符即停用 |
+| `export` | 必填的 `formatId`、`outputRoot` 和 `extension`，描述模块运行时导出配置 |
 
 `documentTypes[].editor` 只是稳定 Adapter ID。未注册的 ID 仍是合法声明：宿主用通用只读 Document Shell 显示 Project、Document Type、Adapter ID、路径与源码，不提供领域编辑、Catalog 语义、Reference 或 Lifecycle。模块未加载（`untrusted` / `failed` / `disabled`）时，其 editor 回退到只读 Shell，并给出原因。只有能确认是文本时才预览源码。
 
-内置四域的 Project 声明与 bundle 产物在 `Source/Modules/`；模块 `options` 的领域含义（例如 Table 的 `tableLayout`）由各模块自己的文档说明。
+内置四域的源码和默认 entries 在模块源码包中。目标项目必须在构建期将内置模块和项目扩展合成，运行时只装载目标项目自己的三份 Artifact。
 
 ## 5. 授权与装载
 
@@ -102,68 +75,47 @@ MCP 的启用开关为 `VISUALBRIDGE_MODULES_ENABLED`。进程启动后，工具
 ## 6. 构建与 SDK 升级
 
 ```powershell
-npm run build:modules      # npm ci --prefix Source/Modules && npm run build --prefix Source/Modules
-npm run prepare:modules    # 确保测试工程的 Modules/*.vbmodule.js 存在（门禁与宿主都依赖）
-npm run build:bundles      # 重新打包所有领域 bundle
-npm run check:targets      # 校验 bundle 与源码一致（drift 即失败）
+npm run build:modules      # 生成仓库测试基线、源码包和 Module Builder
+npm run prepare:modules    # 确保测试工程的三份 Artifact 存在
+npm run build:bundles      # 重新生成 shared.js/modules.vbmodule.js/mcp.js
+npm run check:targets      # 校验 Artifact 与源码一致（drift 即失败）
 npm run build:sdk          # 生成并更新 Products/SDK/Module/*.tgz 与 Products/SDK/MCP/*.tgz
 npm run check:sdk          # 校验 SDK tgz 与声明一致
 npm run check:dependencies --prefix Source/Modules  # 校验 Modules 可独立拷出仓库的依赖策略
 ```
 
 - `build:sdk` 用仓库自带的确定性打包器（最小 ustar writer + gzip stored 块，**不使用 `npm pack`**）产出两个 SDK `.tgz`，字节只由仓库内容决定，因此 `check:sdk` 的字节基线**跨 Node/npm/zlib 版本稳定**；`check:sdk` 重新打包后与已提交的 `Products/SDK/Module/*.tgz` 和 `Products/SDK/MCP/*.tgz` 逐字节比较。
-- SDK 0.2.0 由构建工具注入 `sdkVersion`，模块自行管理 `version`。旧包可以缺省 `sdkVersion`。模块 manifest 的 `apiVersion` 必须等于宿主 `MODULE_API_VERSION`（当前 1）。不匹配会被 `module.apiVersionMismatch` 停用（`disabled`）；`sdkVersion` 只产生 warning 诊断、不参与门禁。
-- 模块 workspace 依赖根工程发布的 `Products/SDK/Module/*.tgz` 与声明的构建依赖（React、React Flow 等由 `buildModule` 打进 bundle/Webview IIFE）；**bundle 运行期**只允许 `require` Node 内置模块，打包产物必须可求值、manifest 合法。
+- SDK 2.0.0 由构建工具注入 `sdkVersion`，模块自行管理 `version`。模块 manifest 的 `apiVersion` 必须等于宿主 `MODULE_API_VERSION`（当前 2）。不匹配会被 `module.apiVersionMismatch` 停用；`sdkVersion` 不一致会产生 warning 并阻止发布门禁通过。
+- 模块 workspace 依赖根工程发布的 `Products/SDK/Module/*.tgz` 与声明的构建依赖。Builder 将运行时依赖合入三份 Artifact，运行期只允许求值符合 manifest 和依赖摘要的产物。
 - 根级 `npm run check` 会在类型检查前调用 `npm run check:dependencies --prefix Source/Modules`，因此模块依赖策略与主仓库依赖策略同时作为发布门禁。
 
 ### 6.1 目标项目自行编译模式
 
-目标项目使用内置模块时，正式交付模型是“源码包 + Module SDK + Module Builder”。Graph、Entity、Structured、Table 以及 Shared UI/Form 的源码作为目标项目的构建输入，由目标项目自己的 Node 工具链编译为最终 `.vbmodule.js`。仓库内的 `Products/Modules/*.vbmodule.js` 继续用于仓库测试和迁移基线，不作为目标项目的规范输入。
+目标项目使用内置模块时，正式交付模型是“源码包 + Module SDK + Module Builder”。Graph、Entity、Structured、Table 以及 Shared UI/Form 的源码作为目标项目的构建输入，由目标项目自己的 Node 工具链编译为 `shared.js`、`modules.vbmodule.js` 和 `mcp.js`。仓库内的 `Products/Modules/` 继续用于仓库测试和迁移基线，不作为目标项目的规范输入。
 
 项目扩展必须在构建期合入对应的内置模块。最终 Bundle 对每个 `editor` 只保留一个 owner，运行时不通过第二个 Bundle 做 overlay，也不由 ModuleLoader 编译 TypeScript。VS Code 与 MCP 继续通过 `Source/Adapters` 的 ModuleLoader 装载同一份目标项目最终 Bundle。
 
-可交付的 Builder 必须脱离 VisualBridge monorepo 的相对路径工作，校验源码包、SDK、Protocol、Module API、扩展点版本和输入 Hash，并输出确定性的 Bundle、SHA-256 与构建摘要。目标项目的 Project File 仍只声明生成的 `.vbmodule.js` 入口，源码和构建配置由独立的模块锁文件管理。完整边界见 [目标项目模块编译架构](TargetProjectModuleBuildArchitecture.md)。
+可交付的 Builder 必须脱离 VisualBridge monorepo 的相对路径工作，校验源码包、SDK、Protocol、Module API、扩展点版本和输入 Hash，并输出确定性的三份 Artifact、SHA-256 与构建摘要。目标项目的 Project File 声明三份 Artifact 入口和 Hash，源码和构建配置由独立的模块锁文件管理。完整边界见 [目标项目模块编译架构](TargetProjectModuleBuildArchitecture.md)。
 
 ## 7. 故障定位
 
 模块问题有两条可观察通道：
 
 1. **Output 通道 `VisualBridge`**：宿主写入 `[modules] ...` 日志（工程装载、信任变化、模块准备失败、关闭与释放、重复 Create 等）；模块自己的 `host.log()` 也进这里。排障顺序建议：先看 Output，再看 Project File 上的诊断。
-2. **Problems**：模块诊断合并进 Project File 的 `visualbridge-project` 诊断集合，定位到 `modules[i]` 或 `modules[i].entry` / `.hash` / `.options` / `.editors[j].editor`。一条模块失败不会阻断其它模块，也不会阻断只读 Shell。
+2. **Problems**：模块诊断合并进 Project File 的 `visualbridge-project` 诊断集合，定位到 `artifacts.*`、`modules[i]`、`modules[i].export` 或 `modules[i].options`。一条模块失败不会阻断其它模块，也不会阻断只读 Shell。
 
 常见症状与判据：
 
 | 症状 | 先查什么 |
 | --- | --- |
 | 打开文档只显示只读 Shell，提示需要信任工作区 | Workspace Trust 是否授予、Project Root 是否本地 `file` scheme；`VB_SKIP_MODULES` 是否被设置 |
-| Project File 上 `modules[i].entry` 报错 | `entry` 是否存在、是否 `.vbmodule.js`、是否经过符号链接/大小写别名、是否越出 `externRoot`；`externRoot` 相对于 Project File，可指向工作区内独立工具目录 |
-| `modules[i].hash` 报 `module.hashMismatch` | 声明 hash 与实际字节是否一致；重新构建 bundle 后是否忘了更新声明 |
-| 模块状态是 `stale` | 模块文件在装载后被改动；重新装载（或重开窗口）后确认是否仍为 `stale` |
-| `modules[i].options` 报 `module.optionsInvalid` | 模块自己的 `validateOptions` 诊断，按 `path`（如 `$.debug`）定位 |
-| 两个模块抢同一个 editor / 分类 | 先声明者保留，后者报 `module.editorConflict` / `module.referenceKindConflict`；Project 里只能保留一个 owner |
-| `activate()` 抛错 | Output 里的 `module.activateFailed` 堆栈；模块装配期不应依赖文档或网络 |
+| `artifacts.*` 报入口或 hash 错误 | 三份 Artifact 是否存在、入口是否位于 `externRoot` 内、声明的 SHA-256 是否与实际字节一致 |
+| `modules[]` 与 `modules.vbmodule.js` 不一致 | Project 的模块 ID 是否与 module-bundle manifest 完整匹配，editor 是否重复 |
+| `modules[i].options` 报错 | 模块自己的 options 校验诊断，以及 `modules[i].export` 的 formatId、outputRoot 和 extension |
+| MCP 导出提示 serializer 缺失 | `mcp.js` 是否导出了匹配 module ID 的 `ModuleExportSerializer`，`entries/mcp.ts` 是否注册了 provider 和 serializers |
+| 三份 Artifact 之间依赖摘要不一致 | 重新运行同一 Builder，更新 `artifacts` 中的入口和 SHA-256 |
 
-错误码全集（除 `sdkVersionMismatch` 外都是错误诊断，`hashMismatch` / `apiVersionMismatch` 额外把模块置为 `disabled`）：
-
-| 码 | 触发 |
-| --- | --- |
-| `module.invalidPath` | `entry` 不是规范化相对路径、不以 `.vbmodule.js` 结尾、越出 Project Root 或不是普通文件 |
-| `module.entryAlias` | `entry` 经符号链接、junction 或大小写别名解析到别的路径 |
-| `module.notFound` | `entry` 或其路径段不存在 / 不可读 |
-| `module.hashMismatch` | 声明 hash 格式非法，或与 bundle 实际 SHA-256 不符（置 `disabled`） |
-| `module.loadFailed` | bundle 不可求值、`require` 了非 Node 内置模块、装载器已释放 |
-| `module.manifestInvalid` | bundle 未导出对象，或 manifest 的 `id` / `version` / `apiVersion` / `editors` / `webviews` 形状非法 |
-| `module.idMismatch` | Project `modules[].id` 非法或重复，或与 bundle `manifest.id` 不一致 |
-| `module.apiVersionMismatch` | `manifest.apiVersion` 不等于 `MODULE_API_VERSION`（置 `disabled`） |
-| `module.activateFailed` | `activate()` 抛错 |
-| `module.registrationInvalid` | registration 不是对象、`editors` 为空、facet 形状非法或 `webview` key 未命中 |
-| `module.editorConflict` | editor id 或 debug 分类已被另一个模块声明 |
-| `module.referenceKindConflict` | reference kind 已被另一个模块声明 |
-| `module.optionsInvalid` | Project `modules[].options` 不是 JSON 对象，或模块 `validateOptions` 返回错误 |
-| `module.untrusted` | 未授予 Workspace Trust，或 Project Root 不是本地 `file` scheme |
-| `module.disabled` | 宿主停用该模块（hash / API 版本不符，或 `VB_SKIP_MODULES=1`） |
-| `module.callFailed` | 调用模块 facet（如 `validateOptions`）抛错或返回非法值 |
-| `module.sdkVersionMismatch` | 仅 warning：bundle 声明的 `sdkVersion` 与宿主 SDK 不一致，不阻断装载 |
+常见错误包括 Artifact 缺失、SHA-256 不匹配、manifest kind 错误、模块 ID/editor 重复、Project modules 集合与 Bundle 清单不一致、serializer 缺失和导出写入路径越界。错误会隔离当前工程或当前工具调用，不会让宿主从其它工程寻找同名模块。
 
 ## 8. 已知限制与边界
 
@@ -175,11 +127,11 @@ npm run check:dependencies --prefix Source/Modules  # 校验 Modules 可独立�
 4. **editor 归属按状态优先级**：同一 editor 被多个**已加载**模块声明时，loader 把后声明者判 `disabled` 并报 `module.editorConflict`，同一 editor 只有一个可用 owner；宿主组装归属时**已加载模块优先**于 failed/disabled/untrusted 的同名声明，因此先声明但失败的模块不会遮蔽后面真正可用的模块，失败的那一方回退只读 Shell 并给出原因。
 5. **模块 options 的校验归模块**：宿主只保证它是 JSON 对象并转发给 `validateOptions`；没有 `validateOptions` 的模块，`options` 写错不会报错，只会在运行期表现为默认行为。
 6. **仓外构建** 使用已发布的 SDK tgz、独立 lockfile 和声明依赖。运行 `node Tools/ModulePackaging/scripts/build.mjs --check` 可复验四域。第五领域的独立示例见 [Dialogue 构建入口](../../Tests/Integration/file-project-runtime.test.ts)。
-7. **发行边界** 目前使用本地单文件 bundle。更新同路径的 bundle 时，若 Project 固定了 `hash`，需同步更新声明。分离资源与延迟解包的实测见 [性能评估](WorkspaceIndexPerformance.md#13-模块分发与延迟解包评估)。
+7. **发行边界** 目标项目使用本地三份 Artifact。更新任一 Artifact 后，必须同步更新 `artifacts` 中对应的 SHA-256。三份 Artifact 的依赖和 Hash 记录见 [性能评估](WorkspaceIndexPerformance.md#artifact-依赖索引)。
 
 ## Runtime Config CLI 迁移状态
 
-当前工程运行时配置导出由 MCP Host 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+当前工程运行时配置导出由 MCP Host、MCP Bundle 的 `export` 工具和目标项目注入的 `ModuleExportSerializer` 协作完成。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位三份运行时 Artifact。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
 
 共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Meta/modules`，bundle 位于 `VisualBridge/Generated`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
 

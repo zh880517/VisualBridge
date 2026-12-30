@@ -3,7 +3,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { McpApplicationPorts, McpToolResponse } from "@visualbridge/mcp-host";
 import type { JsonObject } from "@visualbridge/contracts";
-import type { McpToolDescriptor, McpToolDefinition, ModuleExportSerializer } from "@visualbridge/mcp-sdk";
+import type { McpToolDescriptor, McpToolDefinition, ModuleExportConfig, ModuleExportSerializer } from "@visualbridge/mcp-sdk";
 import { LifecycleCommandHandler } from "@visualbridge/application";
 import { openFileProjectRuntime } from "@visualbridge/host-composition";
 import { indexProject, runLifecycle, runRefactor } from "@visualbridge/host-composition";
@@ -25,6 +25,21 @@ function projectWorkspaceRoot(projectPath: string): string {
 
 function projectFileName(workspaceRoot: string, projectPath: string): string {
   return path.relative(workspaceRoot, projectPath).split(path.sep).join("/");
+}
+
+function moduleExportConfig(runtime: Awaited<ReturnType<typeof openFileProjectRuntime>>, moduleId: string): ModuleExportConfig | undefined {
+  const definition = runtime.project.modules.find((entry) => entry.id === moduleId);
+  if (definition === undefined) return undefined;
+  const configRoot = path.resolve(path.dirname(runtime.projectFilePath), definition.export.outputRoot);
+  const projectRoot = path.resolve(runtime.projectRoot);
+  if (configRoot !== projectRoot && !configRoot.startsWith(`${projectRoot}${path.sep}`)) {
+    throw new Error(`Module export root '${definition.export.outputRoot}' escapes the project root.`);
+  }
+  return {
+    formatId: definition.export.formatId,
+    extension: definition.export.extension,
+    outputRoot: path.relative(projectRoot, configRoot).split(path.sep).join("/") || ".",
+  };
 }
 
 /**
@@ -512,11 +527,13 @@ export async function createDynamicMcpTools(options: McpRuntimeOptions): Promise
       const tool = selected.bundle.registry.get(name);
       const serializer = tool.moduleId === undefined ? undefined : selected.bundle.serializers?.find((entry) => entry.moduleId === tool.moduleId);
       const moduleOptions = tool.moduleId === undefined ? undefined : selected.runtime.project.modules.find((entry) => entry.id === tool.moduleId)?.options as JsonObject | undefined;
+      const moduleExport = tool.moduleId === undefined ? undefined : moduleExportConfig(selected.runtime, tool.moduleId);
       const context = {
         projectId: selected.runtime.project.projectId,
         project: selected.runtime.project as unknown as JsonObject,
         ...(tool.moduleId === undefined ? {} : { moduleId: tool.moduleId }),
         ...(moduleOptions === undefined ? {} : { moduleOptions }),
+        ...(moduleExport === undefined ? {} : { moduleExport }),
         ...(input.document === undefined ? {} : { document: input.document }),
         ...(serializer === undefined ? {} : { serializer }),
         artifacts: {

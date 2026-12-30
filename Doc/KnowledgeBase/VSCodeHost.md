@@ -49,7 +49,7 @@ Host 根据规范相对路径、`documentRoots`、`include` 和 `exclude` 查找
 
 ### 模块更新和未保存的编辑
 
-扩展监听工程声明的 `.vbmodule.js` 文件创建、修改和删除。实际字节变化后先提示，确认之前继续使用原有会话和语义。选择稍后时，可用 **VisualBridge: Reload Modules**（`visualbridge.reloadModules`）对指定的受信任本地工程重新装载。未更新的其他工程保持原会话。重载采用以下规则。
+扩展监听工程声明的三份 Artifact 创建、修改和删除。实际字节变化后先提示，确认之前继续使用原有会话和语义。选择稍后时，可用 **VisualBridge: Reload Modules**（`visualbridge.reloadModules`）对指定的受信任本地工程重新装载。未更新的其他工程保持原会话。重载采用以下规则。
 
 - 该工程有未保存的文本文档或多源编辑时，可保存后重载或稍后处理。多个面板共享同一个文档，只需保存一次。取消、保存失败、保存期间再次编辑或仍有写入在途时，保留当前模块和草稿。多份文档依次保存，各自遵守原有冲突检查和事务边界。
 - 新注册表发布后，文本面板用原 TextDocument 重新建立会话，重新握手。干净的多源面板按原分栏重新打开，从磁盘构造新 CustomDocument。旧会话的待投递定位、异步状态和引用不能写回新一代。
@@ -129,7 +129,7 @@ Host 自动化使用固定 VS Code `1.105.1` 的隔离 Extension Development Hos
 
 ## Runtime Config CLI 迁移状态
 
-当前工程运行时配置导出由 MCP Host 和模块 `Export Facet` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位外置运行产物。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
+当前工程运行时配置导出由 MCP Host、目标项目 `mcp.js` 中的 export 工具和 `ModuleExportSerializer` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位三份 Artifact。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
 
 共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Meta/modules`，bundle 位于 `VisualBridge/Generated`。metadata 不进入 bundle。Table 导出从模块对应的 Catalog metadata 解析 TableType、Sheet、Column 和 cellEncoding，以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。四个模块的 JSON 产物都使用 canonical `domain`、`formatId`、`source`、`hash`、`value` envelope。
 

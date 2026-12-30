@@ -90,38 +90,30 @@ if ($LASTEXITCODE -ne 0) { throw 'VSIX 安装失败' }
 }
 ```
 
-默认布局中，`externRoot` 从 `Config/` 解析，`modules[].entry` 从 `VisualBridge/Generated/` 解析。文档根、匹配规则和 Catalog 路径按项目根填写，例如 `Config/Catalog/`。不要复制样例工程的业务数据、类型名或 ID。
+默认布局中，`externRoot` 从 `Config/` 解析，顶层 `artifacts.*.entry` 从 `VisualBridge/Generated/` 解析。文档根、匹配规则和 Catalog 路径按项目根填写，例如 `Config/Catalog/`。不要复制样例工程的业务数据、类型名或 ID。
 
 用 VS Code 打开包含 `Config/` 和 `VisualBridge/` 的本地项目根。确认模块来源可信后，重载窗口，运行 **VisualBridge: Refresh Projects** 和 **VisualBridge: Open Project Settings**，核对实际路径与项目 ID。空工程没有可编辑文档是正常结果。仅能运行 CLI 时，分别报告扩展安装结果和界面待验证项。
 
 ## 5. 按需构建模块并接入业务数据
 
-### 直接使用发布 Bundle
+### 使用源码包和 Builder
 
-项目没有自己的 TypeScript 模块扩展时，优先下载清单中 `kind=module` 的 Bundle，不要为了四个内置领域复制整套源码。把每个文件复制到 `VisualBridge/Generated/`，并在 Project File 中声明相同的 `id`、文件名和清单中的 `sha256`。只下载 `documentTypes[].editor` 实际需要的领域，标准映射如下。
-
-| Bundle 文件 | Project module ID | editor |
-| --- | --- | --- |
-| `modules.vbmodule.js` | `visualbridge.graph` | `graph` |
-| `modules.vbmodule.js` | `visualbridge.entity` | `entity` |
-| `modules.vbmodule.js` | `visualbridge.structured` | `structured` |
-| `modules.vbmodule.js` | `visualbridge.table` | `table` |
-
-复制前核对目标路径位于 `externRoot` 内，文件名与 `entry` 完全一致，且 Bundle 的 manifest ID 与 Project module ID 相同。已有项目扩展时不要覆盖最终 Bundle，改用下面的确定性 Builder 流程在空输出目录构建，再由项目流程审查替换。
+目标项目应使用同一 Release 的 Module SDK、内置模块源码包和 Module Builder，在构建期生成自己的三份 Artifact。发布 Bundle 只作为仓库测试和迁移基线，项目扩展必须进入自己的 `entries/modules.ts` 与 `entries/mcp.ts` 后重新构建。
 
 已有工程优先执行项目自带的锁文件恢复和构建命令。新工程需要标准模块时，使用第 2 节的 Node.js 和 npm。在 `VisualBridge/Tools/` 保存校验通过的 `module-source`、`module-builder`、`module-sdk` 三个 tgz。首次在独立的 `VisualBridge/Modules/` 下创建内容为 `{"name":"visualbridge-project-modules","private":true}` 的 `package.json`，在该目录执行以下命令。将三个文件名换成清单里的实际文件名。已有相同依赖和锁文件时用 `npm ci` 代替首次安装。
 
 ```powershell
 npm install --save-dev ../Tools/visualbridge-module-sources-2.0.0.tgz ../Tools/visualbridge-module-builder-2.0.0.tgz ../Tools/visualbridge-module-sdk-2.0.0.tgz
 $builder = './node_modules/@visualbridge/module-builder/scripts/build.mjs'
-$source = './node_modules/@visualbridge/module-sources'
-node $builder --source-root $source --output ../Generated --no-distribute
-node $builder --source-root $source --output ../Generated --no-distribute --check
+$source = '../Tools/ModuleSources'
+$entries = '../entries'
+node $builder --source-root $source --entry-root $entries --output ../Generated --no-distribute
+node $builder --source-root $source --entry-root $entries --output ../Generated --no-distribute --check
 ```
 
 以上命令仅用于全新的输出目录。Builder 会清除未列入本次构建的其他 `.vbmodule.js`。已有产物时先在独立空目录构建并检查，只合并确认需更新的文件。保留独立锁文件，不提交 `node_modules`。
 
-检查 `module-build-manifest.json` 中四个模块的输出和哈希。仅将所需模块追加到 `modules`，例如 Graph 使用下列声明。其余标准模块将 `graph` 换为 `entity`、`structured` 或 `table`，各自选择独立的 `outputRoot`。如需固定 `hash`，使用**本次构建**对应的 `sha256` 字段。
+检查 `module-build-manifest.json` 中三份 Artifact 的输出和哈希。Project File 的顶层 `artifacts` 记录 `shared.js`、`modules.vbmodule.js` 和 `mcp.js` 的入口与 SHA-256。`modules[]` 只记录实际使用的模块 ID、类型 metadata、options 和 `export` 配置。如需固定 hash，使用**本次构建**对应的 Artifact SHA-256。
 
 
 ```json visualbridge-schema=visualbridge-project.schema.json#/$defs/module

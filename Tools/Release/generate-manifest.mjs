@@ -32,8 +32,8 @@ for (const file of await safeReadDir(productModulesDirectory)) {
   if (file === "modules.vbmodule.js") await addIfFile(path.join(productModulesDirectory, file), "module-bundle", file);
   if (file === "mcp.js") await addIfFile(path.join(productModulesDirectory, file), "mcp-bundle", file);
 }
-for (const file of await safeReadDir(productModuleSourcesDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip")) await addIfFile(path.join(productModuleSourcesDirectory, file), "module-source", file);
-for (const file of await safeReadDir(productModuleBuilderDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip") || file.endsWith(".js")) await addIfFile(path.join(productModuleBuilderDirectory, file), "module-builder", file);
+for (const file of await safeReadDir(productModuleSourcesDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip")) await addIfFile(path.join(productModuleSourcesDirectory, file), "module-source", file, configuredSdkVersion);
+for (const file of await safeReadDir(productModuleBuilderDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip") || file.endsWith(".js")) await addIfFile(path.join(productModuleBuilderDirectory, file), "module-builder", file, configuredSdkVersion);
 
 const requiredAssets = new Set([
   "VisualBridge-" + version + ".vsix",

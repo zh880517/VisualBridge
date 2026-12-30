@@ -26,7 +26,7 @@ Module Builder 在目标工程的构建期把内置模块源码、目标工程�
 
 ## 基本用法
 
-源码根目录需要包含 \`Source/\`、目标工程自己的 \`Source/Project/Serialization/\` 和 \`entries/\`。
+源码根目录需要包含源码包提供的 \`Source/\`、目标工程自己的 \`Source/Project/Serialization/\` 和 \`entries/\`。目标项目扩展通过 Module SDK 的 \`DomainModuleExtension\` 在 \`entries/modules.ts\` 中合入，导出格式通过 \`entries/mcp.ts\` 注入 \`ModuleExportSerializer\`。
 
 \`entries/\` 提供 \`shared.ts\`、\`modules.ts\` 与 \`mcp.ts\`。其中 \`mcp.ts\` 显式导入目标工程的模块序列化器，并把它们注入对应的 MCP provider。
 

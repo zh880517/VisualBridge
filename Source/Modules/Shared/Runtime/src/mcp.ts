@@ -18,6 +18,16 @@ const failure = (code: string, message: string, details?: JsonObject): McpToolRe
 
 const asObject = (value: unknown): JsonObject => typeof value === "object" && value !== null && !Array.isArray(value) ? value as JsonObject : {};
 
+const normalizeRelativePath = (value: string): string | undefined => {
+  const normalized = value.replaceAll("\\", "/");
+  if (normalized.length === 0 || normalized.startsWith("/") || /^[A-Za-z]:\//u.test(normalized)) return undefined;
+  const parts = normalized.split("/");
+  if (parts.some((part) => part.length === 0 || part === "." || part === "..")) return undefined;
+  return parts.join("/");
+};
+
+const pathWithin = (value: string, root: string): boolean => root === "." || value === root || value.startsWith(`${root}/`);
+
 function createValidateTool(options: ModuleMcpProviderOptions): McpToolDefinition {
   return {
     name: `${options.moduleId}.validate`,
@@ -54,6 +64,11 @@ function createExportTool(options: ModuleMcpProviderOptions): McpToolDefinition 
       const serializer = context.serializer;
       if (serializer === undefined) return failure("serializerMissing", `Target project has no serializer for '${options.moduleId}'`);
       if (serializer.moduleId !== options.moduleId) return failure("serializerModuleMismatch", `Serializer '${serializer.moduleId}' does not match '${options.moduleId}'`);
+      const exportConfig = context.moduleExport;
+      if (exportConfig === undefined) return failure("exportConfigMissing", `Project has no export configuration for '${options.moduleId}'`);
+      if (serializer.formatId !== exportConfig.formatId || serializer.extension !== exportConfig.extension) {
+        return failure("serializerFormatMismatch", `Serializer format for '${options.moduleId}' does not match the Project export configuration`);
+      }
       const serializerInput: ModuleExportInput = {
         moduleId: options.moduleId,
         document,
@@ -61,10 +76,22 @@ function createExportTool(options: ModuleMcpProviderOptions): McpToolDefinition 
         ...(context.moduleOptions !== undefined ? { options: context.moduleOptions } : {}),
       };
       const result = await serializer.serialize(serializerInput);
+      if (result.formatId !== exportConfig.formatId || result.extension !== exportConfig.extension) {
+        return failure("exportResultMismatch", `Serializer result for '${options.moduleId}' does not match the Project export configuration`);
+      }
       const diagnostics = result.diagnostics.map((entry) => ({ severity: entry.severity, code: entry.code, message: entry.message, ...(entry.path ? { path: entry.path } : {}) }));
       const preview = input.preview === true || context.artifacts === undefined;
       if (preview) return ok("preview", { formatId: result.formatId, extension: result.extension, size: result.bytes.byteLength, diagnostics });
-      const outputPath = typeof input.outputPath === "string" && input.outputPath.length > 0 ? input.outputPath : options.exportPath;
+      const outputName = options.exportPath.split("/").at(-1) ?? `${options.editor}${exportConfig.extension}`;
+      const defaultPath = exportConfig.outputRoot === "." ? outputName : `${exportConfig.outputRoot}/${outputName}`;
+      const requestedPath = typeof input.outputPath === "string" && input.outputPath.length > 0 ? input.outputPath : defaultPath;
+      const outputPath = normalizeRelativePath(requestedPath);
+      if (outputPath === undefined || !pathWithin(outputPath, exportConfig.outputRoot)) {
+        return failure("exportPathInvalid", `Export path must remain under '${exportConfig.outputRoot}'`);
+      }
+      if (!outputPath.endsWith(exportConfig.extension)) {
+        return failure("exportExtensionMismatch", `Export path must end with '${exportConfig.extension}'`);
+      }
       const written = await context.artifacts.write(outputPath, result.bytes);
       return ok("applied", { formatId: result.formatId, extension: result.extension, path: written.path, hash: written.hash, size: result.bytes.byteLength, diagnostics });
     },

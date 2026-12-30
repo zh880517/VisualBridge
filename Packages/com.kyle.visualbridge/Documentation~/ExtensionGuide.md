@@ -48,9 +48,9 @@ Authoring Project 是 `Config/VisualBridge.vbproject`。新增文档类型时需
 
 ## 4. 扩展领域模块
 
-项目扩展在构建期合入 Graph、Entity、Structured 或 Table 的单一模块 owner。运行时不支持通过第二个同 `editor` 的 Bundle 做 overlay，也不应直接导入内置模块的内部文件。
+项目扩展在构建期合入 Graph、Entity、Structured 或 Table 的单一模块 owner。运行时要求每个 `editor` 只有一个最终 owner，第二个同 `editor` 的 Bundle 会产生冲突。扩展代码也不应直接导入内置模块未公开的内部文件。
 
-Module SDK 导出 `DomainModuleExtension` 和 `composeDomainModule`。四个领域模块分别导出 `createGraphModule`、`createEntityModule`、`createStructuredModule` 和 `createTableModule`，它们接收扩展列表并返回组合后的 `DomainModule`。最小扩展示例如下：
+Module SDK 导出 `DomainModuleExtension` 和 `composeDomainModule`。四个领域模块分别导出 `createGraphModule`、`createEntityModule`、`createStructuredModule` 和 `createTableModule`，它们接收扩展列表并返回组合后的 `DomainModule`。目标项目的 `entries/modules.ts` 应导出合成后的 `modules` 数组：
 
 ```ts
 import type { DomainModuleExtension } from "@visualbridge/module-sdk";
@@ -59,11 +59,11 @@ import { createGraphModule } from "@visualbridge/graph-module";
 const gameGraphExtension: DomainModuleExtension = {
   id: "game.graph.documents",
   editor: "graph",
-  apply(base) {
+  apply(module) {
     return {
-      ...base,
+      ...module,
       createDocumentType(documentTypeId, catalogs = []) {
-        const type = base.createDocumentType(documentTypeId, catalogs);
+        const type = module.createDocumentType(documentTypeId, catalogs);
         // 在这里包装公开的 DocumentType，增加项目自己的 codec 或 Operation 守卫。
         return type;
       },
@@ -71,26 +71,54 @@ const gameGraphExtension: DomainModuleExtension = {
   },
 };
 
-export default createGraphModule([gameGraphExtension]);
+export const modules = [
+  createGraphModule([gameGraphExtension]),
+];
 ```
 
 组合规则是确定性的：扩展按 `id` 排序，空 ID、重复 ID、editor 不匹配或改写模块 `manifest` 都会使构建失败。扩展必须保持 `id`、`editor` 和 `apiVersion` 不变，只通过公开的 `DomainModule` 与 `DocumentType` 契约增加行为。未在 Module SDK 导出的内部 codec、状态和 Webview 实现不属于扩展 API。
 
-### 构建目录
+### 导出格式扩展
 
-Module Builder 的 `sourceRoot` 必须包含已解包的源码包 `Source/` 目录和项目自己的 `entries/` 目录。例如：
+领域模块的导出工具由目标工程的 `entries/mcp.ts` 注册。每个声明导出的模块必须提供一个 `ModuleExportSerializer`，把文档、Catalog 和模块 options 编译成目标项目运行时需要的字节。内置的 `<moduleId>.export` 工具负责预览、调用 serializer 和通过宿主 Artifact Writer 写入工程目录。
+
+```ts
+import type { ModuleExportSerializer } from "@visualbridge/module-runtime";
+
+const graphSerializer: ModuleExportSerializer = {
+  moduleId: "visualbridge.graph",
+  version: "game-1.0.0",
+  formatId: "game.graph.runtime.v1",
+  extension: ".graphbin",
+  serialize: ({ document, catalog, options }) => ({
+    formatId: "game.graph.runtime.v1",
+    extension: ".graphbin",
+    bytes: compileGraphForGame(document, catalog, options),
+    diagnostics: [],
+  }),
+};
+
+export const serializers = [graphSerializer];
+```
+
+`entries/mcp.ts` 还要注册需要的内置 MCP provider，并导出 `serializers`。Builder 会检查每个模块都有匹配的 serializer。serializer 只能通过公开契约访问输入，不直接访问 VS Code、Unity 或宿主文件系统。
+
+### 三产物构建目录
+
+Module Builder 的 `sourceRoot` 必须包含已解包的源码包 `Source/` 目录、目标项目自己的序列化器源码和 `entries/` 目录。例如：
 
 ```text
 VisualBridge/
-├─ source/
-│  ├─ Source/Contracts/
-│  ├─ Source/Domain/
-│  └─ Source/Modules/
+├─ Source/
+│  ├─ Contracts/
+│  ├─ Domain/
+│  ├─ Modules/
+│  └─ Project/Serialization/
 ├─ entries/
-│  ├─ graph.ts
-│  ├─ entity.ts
-│  ├─ structured.ts
-│  └─ table.ts
+│  ├─ shared.ts
+│  ├─ modules.ts
+│  ├─ mcp.ts
+│  └─ serializers.ts
 ├─ Tools/
 ├─ MCP/
 └─ Generated/
@@ -106,7 +134,7 @@ node .\node_modules\@visualbridge\module-builder\scripts\build.mjs `
   --no-distribute
 ```
 
-把 `Config/VisualBridge.vbproject` 的 `externRoot` 指向 `../VisualBridge/Generated`，把 `modules[].entry` 直接写成生成的 `.vbmodule.js` 文件名。发布或 CI 应保存 Builder、Module SDK、源码包、扩展列表和最终 Bundle 的 SHA-256。构建失败时继续使用上一次有效 Bundle，不要让 VS Code、MCP 或 Unity 读取半成品。
+Builder 会生成 `shared.js`、`modules.vbmodule.js`、`mcp.js` 和 `module-build-manifest.json`。把 `Config/VisualBridge.vbproject` 的 `externRoot` 指向 `../VisualBridge/Generated`，在顶层 `artifacts` 中记录三份产物的入口和 SHA-256，在 `modules[]` 中记录模块 ID、类型 metadata、options 以及 `export.formatId`、`export.outputRoot` 和 `export.extension`。发布或 CI 应保存 Builder、Module SDK、源码包、扩展列表和三份 Artifact 的 SHA-256。构建失败时继续使用上一次有效 Artifact 组，不要让 VS Code、MCP 或 Unity 读取半成品。
 
 如果只需要新增一个模块脚手架，优先在 **Project Settings / VisualBridge** 页面点击 **创建自定义模块…**。它会维护 `VisualBridge/Modules`、`VisualBridge/MCP`、`VisualBridge/Meta` 和 Project File 的基本关系，后续扩展只需在生成的模块目录中实现公开 Module SDK 入口。
 

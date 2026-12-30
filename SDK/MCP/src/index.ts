@@ -53,6 +53,13 @@ export interface McpArtifactWriter {
   readonly write: (relativePath: string, bytes: Uint8Array) => Promise<{ readonly path: string; readonly hash: string }>;
 }
 
+/** Project File 为当前模块声明的导出约束，outputRoot 已规范化为工程根相对路径。 */
+export interface ModuleExportConfig {
+  readonly formatId: string;
+  readonly outputRoot: string;
+  readonly extension: string;
+}
+
 /** 宿主注入的无环境领域上下文，模块工具不得直接访问文件系统或宿主 API。 */
 export interface McpToolContext {
   readonly projectId: string;
@@ -62,6 +69,7 @@ export interface McpToolContext {
   readonly document?: unknown;
   readonly catalog?: unknown;
   readonly serializer?: ModuleExportSerializer;
+  readonly moduleExport?: ModuleExportConfig;
   readonly artifacts?: McpArtifactWriter;
 }
 

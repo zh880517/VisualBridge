@@ -146,7 +146,7 @@ VisualBridge 开发仓库同时保存源码依赖、构建工具和运行时产�
 | Unity 源码包 | `Packages/com.kyle.visualbridge` | Unity C# Runtime 和 Editor |
 | 成品 | `Products/SDK/Module/*.tgz`、`Products/SDK/MCP/*.tgz` | 模块作者和 MCP 集成使用的独立 SDK 产品 |
 | 成品 | `Products/ModuleSources`、`Products/ModuleBuilder` | 目标项目编译所需的内置模块源码包和构建工具 |
-| 测试基线 | 测试工程 `Modules/*.vbmodule.js` | 仓库测试和迁移验证用的模块 bundle，不是目标项目默认输入 |
+| 测试基线 | 测试工程 `Generated/shared.js`、`modules.vbmodule.js`、`mcp.js` | 仓库测试和迁移验证用的三份 Artifact，不是目标项目默认输入 |
 | 成品 | `Source/Hosts/Composition/dist` | Project Editor Webview 成品 |
 | 成品 | `Source/Hosts/VSCode/dist` | VS Code 扩展 Host bundle 和资源 |
 | 成品 | `Products/.staging/VSCode/*.vsix` | 内部安装载荷，不发布到公共市场 |
@@ -176,7 +176,7 @@ VisualBridge/
 
 Release 工作流把两个 SDK、内置模块源码包、Module Builder、VSIX 和 Unity UPM 包复制到 `Products/Release/<version>`，并生成带 SHA-256 的 `visualbridge-release.json`。Unity 工具链按清单安装源码包与 Builder，再在目标项目中生成最终模块 bundle。四域 bundle 可以保留为仓库测试基线，不作为目标项目的规范安装输入。
 
-VS Code 侧的模块加载器使用 Project File 的 `externRoot` 指向目标项目生成的 `Modules/*.vbmodule.js`，不加载源码包中的 TypeScript。MCP 和 CLI 使用同一份最终 bundle。
+VS Code 侧的模块加载器使用 Project File 的 `externRoot` 和顶层 `artifacts` 指向目标项目生成的 `shared.js`、`modules.vbmodule.js` 和 `mcp.js`，不加载源码包中的 TypeScript。MCP 使用同一组最终 Artifact。
 
 Node 由开发者或目标项目构建流程用于修改 TypeScript、生成协议、编译内置模块与项目扩展、构建最终 bundle 和制作产品包。VS Code、MCP 和 Unity 运行时不编译 TypeScript。
 

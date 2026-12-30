@@ -12880,6 +12880,14 @@ var McpToolRegistry = class {
 var ok2 = (status, data) => ({ contractVersion: 2, status, data });
 var failure = (code, message, details) => ({ contractVersion: 2, status: "error", error: { code, message, ...details ? { details } : {} } });
 var asObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
+var normalizeRelativePath = (value) => {
+  const normalized = value.replaceAll("\\", "/");
+  if (normalized.length === 0 || normalized.startsWith("/") || /^[A-Za-z]:\//u.test(normalized)) return void 0;
+  const parts = normalized.split("/");
+  if (parts.some((part) => part.length === 0 || part === "." || part === "..")) return void 0;
+  return parts.join("/");
+};
+var pathWithin = (value, root) => root === "." || value === root || value.startsWith(`${root}/`);
 function createValidateTool(options) {
   return {
     name: `${options.moduleId}.validate`,
@@ -12915,6 +12923,11 @@ function createExportTool(options) {
       const serializer = context.serializer;
       if (serializer === void 0) return failure("serializerMissing", `Target project has no serializer for '${options.moduleId}'`);
       if (serializer.moduleId !== options.moduleId) return failure("serializerModuleMismatch", `Serializer '${serializer.moduleId}' does not match '${options.moduleId}'`);
+      const exportConfig = context.moduleExport;
+      if (exportConfig === void 0) return failure("exportConfigMissing", `Project has no export configuration for '${options.moduleId}'`);
+      if (serializer.formatId !== exportConfig.formatId || serializer.extension !== exportConfig.extension) {
+        return failure("serializerFormatMismatch", `Serializer format for '${options.moduleId}' does not match the Project export configuration`);
+      }
       const serializerInput = {
         moduleId: options.moduleId,
         document,
@@ -12922,10 +12935,22 @@ function createExportTool(options) {
         ...context.moduleOptions !== void 0 ? { options: context.moduleOptions } : {}
       };
       const result = await serializer.serialize(serializerInput);
+      if (result.formatId !== exportConfig.formatId || result.extension !== exportConfig.extension) {
+        return failure("exportResultMismatch", `Serializer result for '${options.moduleId}' does not match the Project export configuration`);
+      }
       const diagnostics = result.diagnostics.map((entry) => ({ severity: entry.severity, code: entry.code, message: entry.message, ...entry.path ? { path: entry.path } : {} }));
       const preview = input.preview === true || context.artifacts === void 0;
       if (preview) return ok2("preview", { formatId: result.formatId, extension: result.extension, size: result.bytes.byteLength, diagnostics });
-      const outputPath = typeof input.outputPath === "string" && input.outputPath.length > 0 ? input.outputPath : options.exportPath;
+      const outputName = options.exportPath.split("/").at(-1) ?? `${options.editor}${exportConfig.extension}`;
+      const defaultPath = exportConfig.outputRoot === "." ? outputName : `${exportConfig.outputRoot}/${outputName}`;
+      const requestedPath = typeof input.outputPath === "string" && input.outputPath.length > 0 ? input.outputPath : defaultPath;
+      const outputPath = normalizeRelativePath(requestedPath);
+      if (outputPath === void 0 || !pathWithin(outputPath, exportConfig.outputRoot)) {
+        return failure("exportPathInvalid", `Export path must remain under '${exportConfig.outputRoot}'`);
+      }
+      if (!outputPath.endsWith(exportConfig.extension)) {
+        return failure("exportExtensionMismatch", `Export path must end with '${exportConfig.extension}'`);
+      }
       const written = await context.artifacts.write(outputPath, result.bytes);
       return ok2("applied", { formatId: result.formatId, extension: result.extension, path: written.path, hash: written.hash, size: result.bytes.byteLength, diagnostics });
     }

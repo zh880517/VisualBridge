@@ -6,7 +6,7 @@
 
 ## 路径校验
 
-Project File 固定为 `Config/VisualBridge.vbproject`。文件中的 `externRoot` 相对于 `Config/` 解析，模块 bundle 的 `modules[].entry` 相对于 `externRoot`。Catalog 和 Authoring 文档路径以 Project File 所在目录为根，Unity 工程内的 Authoring Project 不得越界。
+Project File 固定为 `Config/VisualBridge.vbproject`。文件中的 `externRoot` 相对于 `Config/` 解析，顶层 `artifacts.shared`、`artifacts.modules` 和 `artifacts.mcp` 的 `entry` 相对于 `externRoot`。`modules[].export.outputRoot` 相对于 `Config/` 且不能越界。Catalog 和 Authoring 文档路径以 Project File 所在目录为根，Unity 工程内的 Authoring Project 不得越界。
 
 路径统一使用 `/` 分隔。页面拒绝 `..` 越界、符号链接、junction 和路径别名逃出工程边界的配置。路径无效时先修正设置，再执行导入或 Compile。
 
@@ -16,4 +16,4 @@ Project File 固定为 `Config/VisualBridge.vbproject`。文件中的 `externRoo
 
 ## 三产物模块运行时
 
-Project Settings 选择三份 Artifact 生成目录，并记录每项 Hash。
+Project Settings 选择三份 Artifact 生成目录，并记录每项 Hash。运行时按 `shared.js`、`modules.vbmodule.js`、`mcp.js` 的依赖关系加载，VS Code 和 MCP 使用同一组目标项目构建产物。

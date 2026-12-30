@@ -12,7 +12,8 @@ Project 根目录用固定文件名 `VisualBridge.vbproject` 标识。格式版�
 
 - `projectId`：Workspace 内无重复的稳定 Project ID。
 - `documentRoots`：Project 相对的可编辑根目录；`.` 表示 Project 根本身。
-- `modules`：必填的模块数组（可为空）。每项包含稳定 `id`、Project 相对的 `.vbmodule.js` 入口，可选的 `options` JSON 对象与可选的 `hash`（`sha256:<hex>`）。领域配置（例如 Table 的行布局）放在对应模块的 `options` 里。
+- `artifacts`：必填的三份运行时 Artifact 声明。`shared`、`modules` 和 `mcp` 各自包含相对于 `externRoot` 的 `entry` 与 SHA-256 `hash`。
+- `modules`：必填的模块数组（可为空）。每项包含稳定 `id`、类型 metadata、可选的 `options` JSON 对象和 `export` 配置。`export` 包含 `formatId`、相对于 `Config` 的 `outputRoot` 以及文件 `extension`。领域配置（例如 Table 的行布局）放在对应模块的 `options` 里。
 - `documentTypes`：文件路由与编辑器大类。每项包含稳定 `id`、`editor`、`include`、`exclude` 和零到多个 `catalogs`。
 - `providers`：可选的 Project Provider 数组；每项包含 `.mjs` 入口、参数数组和显式 Reference/Validator 能力。
 
@@ -40,7 +41,7 @@ Project 根目录用固定文件名 `VisualBridge.vbproject` 标识。格式版�
 
 ## 3. 文件归属与绑定校验
 
-Project File Parser 负责结构、未知字段、重复 ID、重复路径、重复 glob、Provider 能力冲突、模块声明（重复模块 ID、`.vbmodule.js` 入口规范、可选 `hash` 格式）和路径规范；模块 `options` 只校验是 JSON 对象，内容由模块自己的 `validateOptions` 校验。VS Code Project Registry 再依据实际 Workspace 执行以下校验：
+Project File Parser 负责结构、未知字段、重复 ID、重复路径、重复 glob、Provider 能力冲突、三份 Artifact 声明、模块声明（重复模块 ID、export 配置和 options 形状）以及路径规范；模块 `options` 只校验是 JSON 对象，内容由模块自己的 `validateOptions` 校验。VS Code Project Registry 再依据实际 Workspace 执行以下校验：
 
 - 相同 include glob 被多个 Document Type 声明，或不同 glob 可构造出共同匹配样例；
 - 实际文件同时匹配多个 Document Type；
@@ -74,11 +75,11 @@ Project Settings 页面不直接拼接 JSON。Webview 发送有类型的 `Projec
 Operation 覆盖：
 
 - 修改 Project ID 与 Document Roots；
-- 新增、更新、删除和移动模块，以及设置或清除模块的 `options`；模块 `id` 必须与 bundle 的 `manifest.id` 一致，因此不提供模块重命名；
+- 新增、更新、删除和移动模块，以及设置或清除模块的 `options` 和 `export`；模块 `id` 必须与 `modules.vbmodule.js` 的 `manifest.id` 一致，因此不提供模块重命名；三份 Artifact 的入口和 hash 由构建结果更新；
 - 新增、更新、重命名、删除和移动 Document Type；
 - 新增、更新、重命名、删除和移动 Provider。
 
-Document Type 重命名会在同一批次更新 Provider Validator 的 `documentTypes` 绑定。列表顺序是显式作者顺序，页面使用共享图标和拖动排序；序列化固定对象字段顺序、两空格缩进和末尾换行。新增 Provider 先在页面内创建未写入的 Draft，用户可以填写真实的现有 `.mjs` 入口和能力后再按保存图标提交；提交使用只允许新增的 `project.addProvider`，若 ID 已存在会拒绝而不会覆盖，取消 Draft 也不会修改 Project File。新增模块同样使用 Draft：在 Draft 里填写 `id`、`.vbmodule.js` 入口与 `options` JSON，保存后以 `project.addModule` 提交；既有模块的 `options` 在卡片的 JSON 编辑区修改，Table 的工程级行布局就是 `visualbridge.table` 模块的 `options.tableLayout`。
+Document Type 重命名会在同一批次更新 Provider Validator 的 `documentTypes` 绑定。列表顺序是显式作者顺序，页面使用共享图标和拖动排序；序列化固定对象字段顺序、两空格缩进和末尾换行。新增 Provider 先在页面内创建未写入的 Draft，用户可以填写真实的现有 `.mjs` 入口和能力后再按保存图标提交；提交使用只允许新增的 `project.addProvider`，若 ID 已存在会拒绝而不会覆盖，取消 Draft 也不会修改 Project File。新增模块同样使用 Draft：在 Draft 里填写 `id`、类型 metadata、`export` 配置与 `options` JSON，保存后以 `project.addModule` 提交；既有模块的 `options` 和 `export` 在卡片的 JSON 编辑区修改，Table 的工程级行布局就是 `visualbridge.table` 模块的 `options.tableLayout`。
 
 每次页面状态包含当前 `documentVersion` 和实际文本 SHA-256 `sourceHash`。同一 Project File 的多个分屏会共享 Host 侧串行修改队列；Apply 前后 Host 都检查页面 Hash、当前 TextDocument 和磁盘基线，并执行 Project/Catalog 校验。陈旧页面、验证期间发生的文本变化、外部磁盘修改或验证失败均拒绝覆盖。成功修改通过 `WorkspaceEdit` 进入 VS Code Undo/Redo 与保存流程。
 

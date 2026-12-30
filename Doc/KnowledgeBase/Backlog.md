@@ -38,9 +38,9 @@
 
 ## 5. 统一 MCP Host 产品入口
 
-仓库的私有工作区 [@visualbridge/cli](VisualBridgeMcp.md) 已提供 Node 命令 `MCP export tool`，用于执行模块定义的配置导出。其输入和输出见 [MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-mcp-host-与-unity-编译产物)。
+目标项目的 MCP Bundle 已提供模块命名空间下的 `<moduleId>.export` 工具，用于执行目标项目 serializer 定义的配置导出。其输入和输出见 [MCP Host 与 Unity 编译产物](UnityIntegrationArchitectureRuntime.md#138-mcp-host-与-unity-编译产物)。
 
-待定范围是统一 `visualbridge` 产品入口的完整命令面，包括工程发现、校验、诊断、预演与操作命令。当前 `MCP export tool` 和独立 MCP stdio Server 已落地，但入口仍分属两个 workspace。后续应复用 Core、Lifecycle、Project Transaction 和 NodeHost 服务，CLI 负责 argv/退出码/JSON 输出，MCP 负责 JSON-RPC Tool Schema，并合并为 `MCP export tool` 与 `visualbridge-mcp` 两个子命令。不得维护两套业务实现。
+待定范围是统一 `visualbridge` 产品入口的完整命令面，包括工程发现、校验、诊断、预演与操作命令。当前模块导出工具由目标项目 MCP Bundle 提供，`visualbridge-mcp` 负责 stdio Server。后续扩展应复用 Core、Lifecycle、Project Transaction 和 NodeHost 服务，不维护独立的模块导出业务实现。
 
 ## 6. Unity 侧 XLSX 载体编译
 
@@ -60,4 +60,4 @@
 
 ## MCP Host 入口更新
 
-模块导出工具由 MCP Bundle 提供，平台不再维护独立 MCP export tool 产品入口。
+模块导出工具由 MCP Bundle 提供，平台不维护独立的模块导出命令。
