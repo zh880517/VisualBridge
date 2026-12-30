@@ -14,7 +14,8 @@ namespace VisualBridge.Editor.Tests
         private const string MetadataPath = Root + "/Meta/Game.vbtypes.json";
         private const string ProjectPath = Root + "/Config/VisualBridge.vbproject";
         private const string AssetPath = AssetRoot + "/hero.txt";
-        private const string TextPath = AssetRoot + "/ignored.asset";
+        private const string TextPath = AssetRoot + "/ignored";
+        private const string LegacyInvalidPath = AssetRoot + "/ignored.asset";
 
         [Test]
         public void GenerateIndexesOnlyAssetsAssignableToDeclaredResourceType()
@@ -25,11 +26,12 @@ namespace VisualBridge.Editor.Tests
                 Directory.CreateDirectory(Path.Combine(Directory.GetParent(Application.dataPath).FullName, Root.Replace('/', Path.DirectorySeparatorChar), "Meta"));
                 Directory.CreateDirectory(Path.Combine(Directory.GetParent(Application.dataPath).FullName, Root.Replace('/', Path.DirectorySeparatorChar), "Config"));
                 Directory.CreateDirectory(Path.Combine(Directory.GetParent(Application.dataPath).FullName, AssetRoot.Replace('/', Path.DirectorySeparatorChar)));
+                AssetDatabase.DeleteAsset(LegacyInvalidPath);
                 File.WriteAllText(Path.Combine(Directory.GetParent(Application.dataPath).FullName, AssetPath.Replace('/', Path.DirectorySeparatorChar)), "hero");
-                File.WriteAllText(Path.Combine(Directory.GetParent(Application.dataPath).FullName, TextPath.Replace('/', Path.DirectorySeparatorChar)), "ignored");
+                Directory.CreateDirectory(Path.Combine(Directory.GetParent(Application.dataPath).FullName, TextPath.Replace('/', Path.DirectorySeparatorChar)));
                 File.WriteAllText(Path.Combine(Directory.GetParent(Application.dataPath).FullName, MetadataPath.Replace('/', Path.DirectorySeparatorChar)), Metadata());
                 File.WriteAllText(Path.Combine(Directory.GetParent(Application.dataPath).FullName, ProjectPath.Replace('/', Path.DirectorySeparatorChar)), Project());
-                AssetDatabase.Refresh();
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
                 var result = VisualBridgeUnityAssetIndex.Generate(Directory.GetParent(Application.dataPath).FullName, Path.Combine(Directory.GetParent(Application.dataPath).FullName, ProjectPath.Replace('/', Path.DirectorySeparatorChar)));
                 var output = JObject.Parse(File.ReadAllText(result.Path));
@@ -43,6 +45,7 @@ namespace VisualBridge.Editor.Tests
             {
                 AssetDatabase.DeleteAsset(AssetPath);
                 AssetDatabase.DeleteAsset(TextPath);
+                AssetDatabase.DeleteAsset(LegacyInvalidPath);
                 AssetDatabase.DeleteAsset(Root + "/Meta");
                 AssetDatabase.DeleteAsset(Root + "/Config");
                 AssetDatabase.DeleteAsset(Root);
@@ -55,6 +58,47 @@ namespace VisualBridge.Editor.Tests
 
         private static string Project() => "{\n  \"formatVersion\": 2,\n  \"projectId\": \"asset.index.tests\",\n  \"externRoot\": \"Generated\",\n  \"typeMetadata\": [{\"namespace\": \"Game\", \"path\": \"Meta/Game.vbtypes.json\"}],\n  \"documentRoots\": [\"Config\"],\n  \"modules\": [],\n  \"documentTypes\": []\n}\n";
 
-        private static string Metadata() => "{\n  \"formatVersion\": 1,\n  \"namespace\": \"Game\",\n  \"sourceHash\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"types\": [{\"typeId\": \"Game.Settings\", \"csharpType\": \"Game.Settings\", \"kind\": \"class\", \"isValueType\": false, \"supportsDerivedTypes\": false, \"fields\": [{\"id\": \"asset\", \"name\": \"Asset\", \"tag\": 1, \"type\": {\"kind\": \"named\", \"typeId\": \"string\"}, \"editor\": {\"kind\": \"reference\"}, \"defaultValue\": \"\", \"reference\": {\"kind\": \"unity.asset\", \"target\": {\"resourceType\": \"" + typeof(TextAsset).FullName + "\", \"rootDirectory\": \"" + AssetRoot + "\", \"pathFormat\": \"relativePath\"}}]}]\n}\n";
+        private static string Metadata()
+        {
+            return new JObject
+            {
+                ["formatVersion"] = 1,
+                ["namespace"] = "Game",
+                ["sourceHash"] = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                ["types"] = new JArray
+                {
+                    new JObject
+                    {
+                        ["typeId"] = "Game.Settings",
+                        ["csharpType"] = "Game.Settings",
+                        ["kind"] = "class",
+                        ["isValueType"] = false,
+                        ["supportsDerivedTypes"] = false,
+                        ["fields"] = new JArray
+                        {
+                            new JObject
+                            {
+                                ["id"] = "asset",
+                                ["name"] = "Asset",
+                                ["tag"] = 1,
+                                ["type"] = new JObject { ["kind"] = "named", ["typeId"] = "string" },
+                                ["editor"] = new JObject { ["kind"] = "reference" },
+                                ["defaultValue"] = "",
+                                ["reference"] = new JObject
+                                {
+                                    ["kind"] = "unity.asset",
+                                    ["target"] = new JObject
+                                    {
+                                        ["resourceType"] = typeof(TextAsset).FullName,
+                                        ["rootDirectory"] = AssetRoot,
+                                        ["pathFormat"] = "relativePath"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }.ToString(Newtonsoft.Json.Formatting.None);
+        }
     }
 }
