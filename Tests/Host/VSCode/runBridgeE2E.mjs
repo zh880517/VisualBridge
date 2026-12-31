@@ -91,7 +91,12 @@ async function withTimeout(promise, timeoutMilliseconds, message) {
   }
 }
 
-await clearStaleEditorState();
+const lockfileProbe = await findLockfileHolder();
+if (lockfileProbe.held) {
+  console.log(`[bridge-e2e] live UnityLockfile detected for ${unityProjectPath}; reusing the active Unity Editor and skipping stale editor cleanup`);
+} else {
+  await clearStaleEditorState();
+}
 
 const temporaryPath = await mkdtemp(path.join(tmpdir(), "visualbridge-bridge-e2e-"));
 const userDataPath = path.join(temporaryPath, "user-data");
