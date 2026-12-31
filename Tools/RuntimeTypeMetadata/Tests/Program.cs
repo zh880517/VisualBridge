@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VisualBridge.Metadata.Abstractions;
+using VisualBridge.Metadata.Output;
 using VisualBridge.RuntimeTypeMetadata;
 
 namespace VisualBridge.RuntimeTypeMetadata.Tests;
@@ -39,7 +41,8 @@ internal static class Program
             TestTypeCycle(work);
             TestDuplicateFields(work);
             TestInvalidMetadata();
-            Console.WriteLine("RuntimeTypeMetadata T02/T03 tests passed.");
+            TestDeterministicOutputPlanner(work);
+            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -290,6 +293,145 @@ internal static class Program
         {
             Assert(error.Diagnostics.Any(diagnostic => diagnostic.Code == "metadata.no-types"), "invalid metadata diagnostic was absent");
         }
+    }
+
+    private static void TestDeterministicOutputPlanner(string work)
+    {
+        var planner = new MetadataOutputPlanner();
+        var output = Path.Combine(work, "planner-output");
+        var firstRequest = CreatePlannerRequest(output, value: "one", includeSecondArtifact: true);
+        var first = planner.Generate(firstRequest);
+        var firstArtifact = first.Plan.Outputs.Single(plan => plan.RelativePath == "catalog.json");
+        var firstBytes = File.ReadAllBytes(firstArtifact.AbsolutePath);
+        var repeated = planner.Check(CreatePlannerRequest(output, value: "one", includeSecondArtifact: true));
+        Assert(repeated.IsCurrent, "repeated planner input drifted");
+        Assert(firstBytes.AsSpan().SequenceEqual(repeated.Plan.Outputs.Single(plan => plan.RelativePath == "catalog.json").Bytes), "canonical output bytes changed between runs");
+        Assert(!firstBytes.Contains((byte)0xEF), "canonical output unexpectedly contains a UTF-8 BOM");
+        Assert(firstBytes[^1] == (byte)'\n', "canonical output does not end with LF");
+        Assert(GetJsonProperty(firstBytes, "sourceHash").StartsWith("sha256:", StringComparison.Ordinal), "semantic sourceHash was not written");
+        Assert(firstArtifact.OutputHash != firstArtifact.SourceHash, "semantic sourceHash and output hash were not kept separate");
+
+        var changedField = planner.Plan(CreatePlannerRequest(output, value: "two", includeSecondArtifact: true));
+        Assert(changedField.Outputs.Single(plan => plan.RelativePath == "catalog.json").SourceHash != firstArtifact.SourceHash, "field drift did not change sourceHash");
+        var changedProvider = planner.Plan(CreatePlannerRequest(output, value: "one", includeSecondArtifact: true, providerVersion: new MetadataVersion(2, 0, 0)));
+        Assert(changedProvider.Outputs.Single(plan => plan.RelativePath == "catalog.json").SourceHash != firstArtifact.SourceHash, "provider version drift did not change sourceHash");
+        var changedSchema = planner.Plan(CreatePlannerRequest(output, value: "one", includeSecondArtifact: true, schemaId: "schema-v2"));
+        Assert(changedSchema.Outputs.Single(plan => plan.RelativePath == "catalog.json").SourceHash != firstArtifact.SourceHash, "schema drift did not change sourceHash");
+        var changedAssembly = planner.Plan(CreatePlannerRequest(output, value: "one", includeSecondArtifact: true, assemblyHash: "sha256:bbbb"));
+        Assert(changedAssembly.Outputs.Single(plan => plan.RelativePath == "catalog.json").SourceHash != firstArtifact.SourceHash, "assembly hash drift did not change sourceHash");
+        var changedAbsolutePath = planner.Plan(CreatePlannerRequest(output, value: "one", includeSecondArtifact: true, absolutePath: Path.Combine(work, "another-machine", "source.csproj")));
+        Assert(changedAbsolutePath.Outputs.Single(plan => plan.RelativePath == "catalog.json").SourceHash == firstArtifact.SourceHash, "absolute path changed semantic sourceHash");
+
+        var missingCheckRoot = Path.Combine(work, "planner-check-only");
+        var missingCheck = planner.Check(CreatePlannerRequest(missingCheckRoot, value: "one", includeSecondArtifact: false));
+        Assert(!missingCheck.IsCurrent, "check unexpectedly passed for missing output");
+        Assert(!Directory.Exists(missingCheckRoot), "Check created an output directory");
+
+        var interruptedRequest = CreatePlannerRequest(output, value: "interrupted", includeSecondArtifact: true);
+        var beforeInterrupted = File.ReadAllBytes(firstArtifact.AbsolutePath);
+        try
+        {
+            planner.Generate(interruptedRequest, _ => throw new InvalidOperationException("simulated interruption"));
+            throw new InvalidOperationException("interrupted generation unexpectedly succeeded");
+        }
+        catch (InvalidOperationException error) when (error.Message == "simulated interruption")
+        {
+            Assert(beforeInterrupted.AsSpan().SequenceEqual(File.ReadAllBytes(firstArtifact.AbsolutePath)), "interrupted generation replaced an existing output");
+        }
+
+        var conflictPlan = planner.Plan(CreatePlannerRequest(output, value: "conflict", includeSecondArtifact: true));
+        try
+        {
+            planner.Apply(conflictPlan, plan => File.WriteAllText(plan.AbsolutePath, "changed after planning"));
+            throw new InvalidOperationException("changed-before-replace conflict was not rejected");
+        }
+        catch (MetadataOutputConflictException)
+        {
+            Assert(File.ReadAllText(conflictPlan.Outputs[0].AbsolutePath) == "changed after planning", "conflict handling overwrote the changed output");
+        }
+
+        var staleRequest = CreatePlannerRequest(output, value: "one", includeSecondArtifact: false);
+        var staleCheck = planner.Check(staleRequest);
+        Assert(staleCheck.Plan.StaleOutputs.Any(stale => stale.RelativePath == "secondary.json"), "stale output was not reported from the manifest");
+        planner.Generate(staleRequest);
+        Assert(File.Exists(Path.Combine(output, "secondary.json")), "Generate removed stale output without clean policy");
+        var cleanRequest = CreatePlannerRequest(output, value: "one", includeSecondArtifact: false, cleanStale: true);
+        planner.Generate(cleanRequest);
+        Assert(!File.Exists(Path.Combine(output, "secondary.json")), "clean stale policy did not remove stale output");
+        Assert(planner.Check(cleanRequest).IsCurrent, "outputs were not current after stale cleanup");
+    }
+
+    private static MetadataOutputRequest CreatePlannerRequest(
+        string outputRoot,
+        string value,
+        bool includeSecondArtifact,
+        MetadataVersion? providerVersion = null,
+        string schemaId = "schema-v1",
+        string assemblyHash = "sha256:aaaa",
+        string? absolutePath = null,
+        bool cleanStale = false)
+    {
+        var format = new MetadataFormatDescriptor("fixture.catalog", 1, schemaId);
+        var provider = new MetadataProviderDescriptor(
+            "fixture",
+            "fixture.module",
+            MetadataVersion.CurrentApiVersion,
+            providerVersion ?? new MetadataVersion(1, 0, 0),
+            new[] { format },
+            new HashSet<string>(new[] { "Fixture.Attribute" }, StringComparer.Ordinal));
+        var source = new MetadataSourceSnapshot(
+            Path.Combine(outputRoot, "manifest.json"),
+            "fixture-project",
+            "sha256:manifest",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["sourcePath"] = absolutePath ?? Path.Combine(outputRoot, "source.csproj"),
+                ["mode"] = "test",
+            });
+        var assemblies = new[]
+        {
+            new CSharpAssemblySnapshot("Library/Fixture.dll", "Fixture", Guid.Parse("11111111-1111-1111-1111-111111111111"), assemblyHash, new[] { "System.Runtime" }),
+        };
+        var artifacts = new List<MetadataArtifactPlan>
+        {
+            new(
+                "catalog.json",
+                format,
+                new JsonArtifactPayload(new JsonObject
+                {
+                    ["zeta"] = value,
+                    ["sourceHash"] = "stale-value",
+                    ["items"] = new JsonArray(
+                        new JsonObject { ["id"] = "b", ["value"] = 2 },
+                        new JsonObject { ["id"] = "a", ["value"] = 1 }),
+                }),
+                new[] { "fixture:type" }),
+        };
+        if (includeSecondArtifact)
+        {
+            artifacts.Add(new MetadataArtifactPlan(
+                "secondary.json",
+                format,
+                new JsonArtifactPayload(new JsonObject { ["value"] = value }),
+                new[] { "fixture:secondary" }));
+        }
+        return new MetadataOutputRequest(
+            outputRoot,
+            source,
+            provider,
+            artifacts,
+            new MetadataOutputPlannerOptions(
+                CleanStaleOutputs: cleanStale,
+                ArrayComparer: (path, left, right) => string.CompareOrdinal(
+                    left?["id"]?.GetValue<string>() ?? CanonicalJson.Stringify(left),
+                    right?["id"]?.GetValue<string>() ?? CanonicalJson.Stringify(right))),
+            assemblies);
+    }
+
+    private static string GetJsonProperty(byte[] bytes, string propertyName)
+    {
+        using var document = JsonDocument.Parse(bytes);
+        return document.RootElement.GetProperty(propertyName).GetString() ?? string.Empty;
     }
 
     private static ProcessResult RunRuntime(params string[] arguments)

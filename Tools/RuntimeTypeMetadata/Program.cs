@@ -1,9 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
-using System.Security.Cryptography;
-using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VisualBridge.Metadata.Abstractions;
+using VisualBridge.Metadata.Output;
 
 namespace VisualBridge.RuntimeTypeMetadata;
 
@@ -16,7 +16,7 @@ public static class Program
             var options = CommandLine.Parse(args);
             if (options.Help)
             {
-                Console.WriteLine("Usage: RuntimeTypeMetadata --assembly <path> [--assembly <path> ...] --output <directory> [--search-path <directory>] [--manifest <path>] [--unity-project <path>] [--namespace <namespace>]");
+                Console.WriteLine("Usage: RuntimeTypeMetadata --assembly <path> [--assembly <path> ...] --output <directory> [--search-path <directory>] [--manifest <path>] [--unity-project <path>] [--namespace <namespace>] [--check] [--clean-stale]");
                 return 0;
             }
             var request = new AssemblyDiscoveryRequest(
@@ -28,7 +28,21 @@ public static class Program
             var discovery = new AssemblyDiscovery().Discover(request);
             using var loaded = new MetadataAssemblyLoader().Load(discovery);
             _ = new MetadataModelScanner().Scan(loaded, options.Namespace);
-            _ = new MetadataGenerator().Generate(loaded, options.OutputDirectory!, options.Namespace);
+            var generator = new MetadataGenerator();
+            var result = options.Check
+                ? generator.Check(loaded, options.OutputDirectory!, options.Namespace, options.ManifestPath)
+                : generator.GenerateWithPlanner(loaded, options.OutputDirectory!, options.Namespace, options.ManifestPath, options.CleanStale);
+            if (options.Check && !result.IsCurrent)
+            {
+                Console.Error.WriteLine(JsonSerializer.Serialize(new
+                {
+                    diagnostics = result.Plan.Outputs.Where(output => output.Changed)
+                        .Select(output => new MetadataDiagnostic(MetadataDiagnosticSeverity.Error, "metadata.output-drift", output.RelativePath, "输出内容或 sourceHash 与规划结果不一致。"))
+                        .Concat(result.Plan.StaleOutputs.Select(output => new MetadataDiagnostic(MetadataDiagnosticSeverity.Error, "metadata.stale-output", output.RelativePath, "发现不再由当前规划生成的旧输出。")))
+                        .ToArray(),
+                }, DiagnosticJsonOptions()));
+                return 2;
+            }
             return 0;
         }
         catch (MetadataAssemblyException error)
@@ -71,7 +85,9 @@ internal sealed record CommandLine(
     string? Namespace,
     string? ManifestPath,
     string? UnityProjectPath,
-    bool Help)
+    bool Help,
+    bool Check,
+    bool CleanStale)
 {
     public static CommandLine Parse(string[] args)
     {
@@ -79,6 +95,8 @@ internal sealed record CommandLine(
         var searchPaths = new List<string>();
         string? output = null, ns = null, manifest = null, unityProject = null;
         var help = false;
+        var check = false;
+        var cleanStale = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -90,13 +108,15 @@ internal sealed record CommandLine(
                 case "--manifest": manifest = Require(args, ref i); break;
                 case "--unity-project": unityProject = Require(args, ref i); break;
                 case "--help": case "-h": help = true; break;
+                case "--check": check = true; break;
+                case "--clean-stale": cleanStale = true; break;
                 default: throw new ArgumentException($"Unknown option '{args[i]}'.");
             }
         }
         if (!help && (assemblies.Count == 0 && string.IsNullOrWhiteSpace(manifest) && string.IsNullOrWhiteSpace(unityProject)
                       || string.IsNullOrWhiteSpace(output)))
             throw new ArgumentException("--assembly, --manifest or --unity-project and --output are required.");
-        return new CommandLine(assemblies, searchPaths, output, ns, manifest, unityProject, help);
+        return new CommandLine(assemblies, searchPaths, output, ns, manifest, unityProject, help, check, cleanStale);
     }
     private static string Require(string[] args, ref int index)
     {
@@ -123,7 +143,47 @@ public sealed class MetadataGenerator
         return Generate(loaded, outputDirectory, namespaceFilter);
     }
 
-    public IReadOnlyList<string> Generate(MetadataAssemblyLoadResult loaded, string outputDirectory, string? namespaceFilter = null)
+    public IReadOnlyList<string> Generate(
+        MetadataAssemblyLoadResult loaded,
+        string outputDirectory,
+        string? namespaceFilter = null,
+        string? manifestPath = null,
+        bool cleanStale = false)
+    {
+        var result = GenerateWithPlanner(loaded, outputDirectory, namespaceFilter, manifestPath, cleanStale);
+        return result.Plan.Outputs
+            .Where(output => !output.IsManifest)
+            .Select(output => output.AbsolutePath)
+            .ToArray();
+    }
+
+    public MetadataOutputResult GenerateWithPlanner(
+        MetadataAssemblyLoadResult loaded,
+        string outputDirectory,
+        string? namespaceFilter = null,
+        string? manifestPath = null,
+        bool cleanStale = false)
+    {
+        return new MetadataOutputPlanner().Generate(
+            BuildOutputRequest(loaded, outputDirectory, namespaceFilter, manifestPath, cleanStale));
+    }
+
+    public MetadataOutputResult Check(
+        MetadataAssemblyLoadResult loaded,
+        string outputDirectory,
+        string? namespaceFilter = null,
+        string? manifestPath = null)
+    {
+        return new MetadataOutputPlanner().Check(
+            BuildOutputRequest(loaded, outputDirectory, namespaceFilter, manifestPath, cleanStale: false));
+    }
+
+    private static MetadataOutputRequest BuildOutputRequest(
+        MetadataAssemblyLoadResult loaded,
+        string outputDirectory,
+        string? namespaceFilter,
+        string? manifestPath,
+        bool cleanStale)
     {
         var types = loaded.RootAssemblies
             .SelectMany(assembly => assembly.GetTypes())
@@ -133,18 +193,53 @@ public sealed class MetadataGenerator
             .OrderBy(TypeId, StringComparer.Ordinal)
             .ToArray();
         if (types.Length == 0) throw new InvalidOperationException("Assembly does not contain fields with VisualBridgeFieldAttribute.");
-        Directory.CreateDirectory(outputDirectory);
-        var outputs = new List<string>();
+
+        var artifacts = new List<MetadataArtifactPlan>();
         foreach (var group in types.GroupBy(type => type.Namespace ?? "", StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal))
         {
             var document = BuildDocument(group.Key, group.ToArray());
-            var bytes = MetadataJson.SerializeWithHash(document);
             var fileName = string.IsNullOrEmpty(group.Key) ? "global.vbtypes.json" : $"{group.Key}.vbtypes.json";
-            var path = Path.Combine(outputDirectory, fileName);
-            File.WriteAllBytes(path, bytes);
-            outputs.Add(path);
+            artifacts.Add(new MetadataArtifactPlan(
+                fileName,
+                new MetadataFormatDescriptor(
+                    "visualbridge.type-metadata",
+                    1,
+                    "https://visualbridge.dev/schema/visualbridge-type-metadata.schema.json"),
+                new JsonArtifactPayload(JsonSerializer.SerializeToNode(document) ?? new JsonObject()),
+                group.Select(TypeId).ToArray()));
         }
-        return outputs;
+
+        var sourceHash = string.IsNullOrWhiteSpace(manifestPath) || !File.Exists(manifestPath)
+            ? string.Empty
+            : MetadataOutputPlanner.HashBytes(File.ReadAllBytes(manifestPath));
+        var source = new MetadataSourceSnapshot(
+            manifestPath ?? string.Empty,
+            "runtime-type-metadata",
+            sourceHash,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["namespace"] = namespaceFilter ?? string.Empty,
+            });
+        var provider = new MetadataProviderDescriptor(
+            "csharp",
+            "shared",
+            MetadataVersion.CurrentApiVersion,
+            new MetadataVersion(1, 0, 0),
+            new[]
+            {
+                new MetadataFormatDescriptor(
+                    "visualbridge.type-metadata",
+                    1,
+                    "https://visualbridge.dev/schema/visualbridge-type-metadata.schema.json"),
+            },
+            new HashSet<string>(StringComparer.Ordinal));
+        return new MetadataOutputRequest(
+            outputDirectory,
+            source,
+            provider,
+            artifacts,
+            new MetadataOutputPlannerOptions(CleanStaleOutputs: cleanStale),
+            loaded.Snapshots);
     }
 
     private static Dictionary<string, object?> BuildDocument(string ns, IReadOnlyList<Type> types) => new(StringComparer.Ordinal)
@@ -544,26 +639,4 @@ public sealed class MetadataGenerator
     private sealed record FieldMetadata(string Id, string Title, int Tag, string? DefaultJson, string Editor, bool ReadOnly, bool Integer, double Min, double Max, double Step, bool AllowDerivedTypes, bool AllowDerivedElementTypes, ReferenceMetadata? Reference);
 
     private sealed record ReferenceMetadata(string Kind, Dictionary<string, object?> Target, bool AllowMissing, bool IsUnityAsset);
-}
-
-internal static class MetadataJson
-{
-    public static byte[] SerializeWithHash(Dictionary<string, object?> document)
-    {
-        var hashInput = new Dictionary<string, object?>(document, StringComparer.Ordinal);
-        hashInput.Remove("sourceHash");
-        var canonical = JsonSerializer.Serialize(Sort(hashInput));
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
-        document["sourceHash"] = $"sha256:{hash}";
-        var pretty = JsonSerializer.Serialize(Sort(document), new JsonSerializerOptions { WriteIndented = true }) + "\n";
-        return Encoding.UTF8.GetBytes(pretty);
-    }
-    private static object? Sort(object? value)
-    {
-        if (value is Dictionary<string, object?> dictionary)
-            return dictionary.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToDictionary(pair => pair.Key, pair => Sort(pair.Value), StringComparer.Ordinal);
-        if (value is IEnumerable<Dictionary<string, object?>> list) return list.Select(Sort).ToArray();
-        if (value is IEnumerable<object?> values && value is not string) return values.Select(Sort).ToArray();
-        return value;
-    }
 }
