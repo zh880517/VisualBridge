@@ -78,3 +78,5 @@ Table Builder 读取 Table Catalog、Table Type、Field 和 Table Column。
 - partition、deduplication column 和 duplicate policy
 
 Table 的列语义应复用 Structured 的字段模型，再叠加 Table Column 的编码和分区规则。
+
+T10 已将该映射迁移到 `TableMetadataProvider`。Provider 从程序集快照读取 Table Catalog 和 Table Type，从类型字段读取共享 Field 与 Table Column，生成单一 Sheet 的列定义、name key、标量/JSON/delimited 编码和 Dictionary entry 形状。Sheet 默认值、key column、row display name、分区名称模板、去重列和 duplicate policy 均在 metadata-only 阶段解析，`TableCatalogValidator` 在输出计划前校验列身份、编码兼容性、字典结构和跨字段引用。输出继续由 Output Planner 负责 canonical JSON、sourceHash、Generate/Check、drift 和失败保留旧产物。Table Provider 不读取或解析 CSV/XLSX 数据文件。

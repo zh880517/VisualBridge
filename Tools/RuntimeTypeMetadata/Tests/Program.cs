@@ -19,6 +19,7 @@ internal static class Program
     private static readonly string StructuredFixtureProject = Path.Combine(FixturesRoot, "Structured", "Fixture.Structured.csproj");
     private static readonly string EntityFixtureProject = Path.Combine(FixturesRoot, "Entity", "Fixture.Entity.csproj");
     private static readonly string GraphFixtureProject = Path.Combine(FixturesRoot, "Graph", "Fixture.Graph.csproj");
+    private static readonly string TableFixtureProject = Path.Combine(FixturesRoot, "Table", "Fixture.Table.csproj");
 
     public static int Main()
     {
@@ -53,7 +54,8 @@ internal static class Program
             TestStructuredProvider(work);
             TestEntityProvider(work);
             TestGraphProvider(work);
-            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07/T08/T09 tests passed.");
+            TestTableProvider(work);
+            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07/T08/T09/T10 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -183,6 +185,7 @@ internal static class Program
             StructuredFixtureProject,
             EntityFixtureProject,
             GraphFixtureProject,
+            TableFixtureProject,
             Path.Combine(FixturesRoot, "Root", "Fixture.Root.csproj"),
         })
         {
@@ -733,6 +736,125 @@ internal static class Program
         var failure = provider.Build(context with { Types = badModels });
         Assert(failure.Artifacts.Count == 0 && failure.Diagnostics.Any(diagnostic => diagnostic.Code.Contains("graph", StringComparison.Ordinal)), "invalid graph reference did not fail closed");
         Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(before), "graph failure changed previous output");
+    }
+
+    private static void TestTableProvider(string work)
+    {
+        var output = Path.Combine(FixturesRoot, "Table", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.Table.dll");
+        var discovery = new AssemblyDiscovery().Discover(new AssemblyDiscoveryRequest(new[] { assemblyPath }, new[] { output }, BaseDirectory: RepositoryRoot));
+        Assert(discovery.IsSuccess, $"table fixture discovery failed: {string.Join(Environment.NewLine, discovery.Diagnostics)}");
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        var models = new MetadataModelScanner().Scan(loaded);
+        using var optionsDocument = JsonDocument.Parse("""{"catalogs":[{"id":"fixture.table.catalog","title":"Fixture Tables","output":"Catalog/Fixture.vbtablecatalog"}]}""");
+        var context = new MetadataProviderContext(
+            new MetadataSourceSnapshot("Config/VisualBridge.metadata.json", "fixture-table", "sha256:fixture", new Dictionary<string, string>(StringComparer.Ordinal)),
+            loaded.Snapshots,
+            models,
+            new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["catalogs"] = optionsDocument.RootElement.GetProperty("catalogs").Clone() },
+            Path.Combine(work, "table-output"),
+            CancellationToken.None);
+        var provider = new TableMetadataProvider();
+        var plan = provider.Build(context);
+        Assert(!plan.Diagnostics.Any(diagnostic => diagnostic.Severity == MetadataDiagnosticSeverity.Error), string.Join(Environment.NewLine, plan.Diagnostics));
+        Assert(plan.Artifacts.Count == 1, "table provider did not produce one catalog artifact");
+        Assert(plan.Artifacts[0].SourceIds.Any(value => value.Contains("Fixture.Table", StringComparison.Ordinal)), "table source IDs were not collected");
+        Assert(plan.Artifacts[0].SourceIds.Any(value => value.Contains("Reward", StringComparison.Ordinal)), "recursive table source IDs were not collected");
+        var document = ((JsonArtifactPayload)plan.Artifacts[0].Payload).Document!.AsObject();
+        Assert(document["source"]?["status"]?.GetValue<string>() == "current", "table source tracking was not emitted");
+        var tableType = document["tableTypes"]!.AsArray().Single(value => value!["id"]!.GetValue<string>() == "fixture.table.skills");
+        Assert(tableType!["aliases"]!.AsArray().Any(value => value!.GetValue<string>() == "legacy.table.skills"), "table aliases were not emitted");
+        Assert(tableType["csv"]?["delimiter"]?.GetValue<string>() == "\t", "table CSV delimiter was not emitted");
+        var sheet = tableType["sheets"]!.AsArray().Single();
+        Assert(sheet!["keyColumnId"]?.GetValue<string>() == "id", "table key column was not emitted");
+        Assert(sheet["rowDisplayNamePattern"]?.GetValue<string>() == "{id}_{name}", "row display name pattern was not emitted");
+        Assert(sheet["nameAliases"]!.AsArray().Any(value => value!.GetValue<string>() == "SkillRows"), "sheet name aliases were not emitted");
+        Assert(sheet["partition"]?["deduplicateByColumnId"]?.GetValue<string>() == "id"
+            && sheet["partition"]?["duplicatePolicy"]?.GetValue<string>() == "keepFirst", "table partition policy was not emitted");
+        var columns = sheet["columns"]!.AsArray();
+        Assert(columns.Single(value => value!["id"]!.GetValue<string>() == "id")["cellEncoding"]?["kind"]?.GetValue<string>() == "scalar", "scalar cell encoding was not emitted");
+        Assert(columns.Single(value => value!["id"]!.GetValue<string>() == "metadata")["cellEncoding"]?["kind"]?.GetValue<string>() == "json", "JSON cell encoding was not emitted");
+        var rewards = columns.Single(value => value!["id"]!.GetValue<string>() == "rewards");
+        Assert(rewards["cellEncoding"]?["kind"]?.GetValue<string>() == "delimited"
+            && rewards["cellEncoding"]?["item"]?["kind"]?.GetValue<string>() == "delimited", "nested delimited encoding was not emitted");
+        var lookup = columns.Single(value => value!["id"]!.GetValue<string>() == "lookup");
+        Assert(lookup["dictionary"]?["keyFieldId"]?.GetValue<string>() == "key"
+            && lookup["item"]?["fields"] is JsonArray, "dictionary column shape was not emitted");
+        Assert(columns.Single(value => value!["id"]!.GetValue<string>() == "id")["nameKeyAliases"]!.AsArray().Any(value => value!.GetValue<string>() == "SkillId"), "column name key aliases were not emitted");
+
+        var registry = new MetadataProviderRegistry();
+        registry.RegisterBuiltIns();
+        var registration = registry.Registrations.Single(value => value.Descriptor.ProviderId == "visualbridge.table");
+        Assert(registration.Provider is TableMetadataProvider, "Table built-in registration was not executable");
+        Assert(registration.Descriptor.AttributeTypeNames.Contains("VisualBridge.Runtime.VisualBridgeTableColumnAttribute"), "Table descriptor omitted TableColumn Attribute");
+
+        var planner = new MetadataOutputPlanner();
+        var request = new MetadataOutputRequest(context.OutputRoot, context.Source, provider.Descriptor, plan.Artifacts, new MetadataOutputPlannerOptions(), loaded.Snapshots);
+        planner.Generate(request);
+        var generatedPath = Path.Combine(context.OutputRoot, "Catalog", "Fixture.vbtablecatalog");
+        Assert(File.Exists(generatedPath), "table provider output was not written");
+        var before = File.ReadAllBytes(generatedPath);
+        Assert(planner.Check(request).IsCurrent, "fresh table output did not pass check");
+        planner.Generate(request);
+        Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(before), "repeated table generation was not byte deterministic");
+        File.WriteAllText(generatedPath, "drift");
+        Assert(!planner.Check(request).IsCurrent && File.ReadAllText(generatedPath) == "drift", "table check modified a drifted output");
+        File.WriteAllBytes(generatedPath, before);
+
+        AssertTableFailure(context, "unknown-key", "Catalog/UnknownKey.vbtablecatalog", "metadata.table.invalid-reference");
+        AssertTableFailure(context, "invalid-encoding", "Catalog/InvalidEncoding.vbtablecatalog", "metadata.table.invalid-cell-encoding");
+        AssertTableFailure(context, "invalid-partition", "Catalog/InvalidPartition.vbtablecatalog", "metadata.table.invalid-partition");
+    }
+
+    private static void AssertTableFailure(MetadataProviderContext context, string failureKind, string output, string diagnosticCode)
+    {
+        using var document = JsonDocument.Parse($"{{\"catalogId\":\"fixture.table.catalog\",\"title\":\"Fixture Tables\",\"output\":\"{output}\"}}");
+        var options = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+        {
+            ["catalogId"] = document.RootElement.GetProperty("catalogId").Clone(),
+            ["title"] = document.RootElement.GetProperty("title").Clone(),
+            ["output"] = document.RootElement.GetProperty("output").Clone(),
+        };
+        var row = context.Types.Single(value => value.FullName == "Fixture.Table.SkillRow");
+        var tableAttribute = row.Attributes.Single(attribute => attribute.AttributeTypeName.EndsWith("VisualBridgeTableTypeAttribute", StringComparison.Ordinal));
+        var named = new Dictionary<string, MetadataValue>(tableAttribute.NamedArguments, StringComparer.Ordinal);
+        if (failureKind == "unknown-key")
+        {
+            named["KeyColumnId"] = new StringMetadataValue("missing");
+        }
+        else if (failureKind == "invalid-encoding")
+        {
+            var tags = row.Fields.Single(field => field.Name == "Tags");
+            var tableColumn = tags.Attributes.Single(attribute => attribute.AttributeTypeName.EndsWith("VisualBridgeTableColumnAttribute", StringComparison.Ordinal));
+            var columnNamed = new Dictionary<string, MetadataValue>(tableColumn.NamedArguments, StringComparer.Ordinal)
+            {
+                ["CellEncoding"] = new EnumMetadataValue("VisualBridge.Runtime.VisualBridgeTableCellEncodingKind", "Scalar", 1),
+            };
+            var invalidColumn = tableColumn with { NamedArguments = columnNamed };
+            var fields = row.Fields.Select(field => field.Name == tags.Name
+                ? field with { Attributes = field.Attributes.Select(attribute => ReferenceEquals(attribute, tableColumn) ? invalidColumn : attribute).ToArray() }
+                : field).ToArray();
+            var invalidModels = context.Types.Select(model => model.FullName == row.FullName ? row with { Fields = fields } : model).ToArray();
+            var encodingGeneratedPath = Path.Combine(context.OutputRoot, "Catalog", "Fixture.vbtablecatalog");
+            var encodingPreviousBytes = File.Exists(encodingGeneratedPath) ? File.ReadAllBytes(encodingGeneratedPath) : null;
+            var failurePlan = new TableMetadataProvider().Build(context with { Options = options, Types = invalidModels });
+            Assert(failurePlan.Artifacts.Count == 0 && failurePlan.Diagnostics.Any(diagnostic => diagnostic.Code == diagnosticCode), $"Table failure '{diagnosticCode}' did not fail closed");
+            if (encodingPreviousBytes is not null) Assert(File.ReadAllBytes(encodingGeneratedPath).AsSpan().SequenceEqual(encodingPreviousBytes), $"Table failure '{diagnosticCode}' changed the previous output");
+            return;
+        }
+        else if (failureKind == "invalid-partition")
+        {
+            named["PartitionNamePattern"] = new StringMetadataValue("Skills_{part}_{extra}");
+        }
+        var invalidAttribute = tableAttribute with { NamedArguments = named };
+        var models = context.Types.Select(model => model.FullName == row.FullName
+            ? row with { Attributes = row.Attributes.Select(attribute => ReferenceEquals(attribute, tableAttribute) ? invalidAttribute : attribute).ToArray() }
+            : model).ToArray();
+        var generatedPath = Path.Combine(context.OutputRoot, "Catalog", "Fixture.vbtablecatalog");
+        var previousBytes = File.Exists(generatedPath) ? File.ReadAllBytes(generatedPath) : null;
+        var plan = new TableMetadataProvider().Build(context with { Options = options, Types = models });
+        Assert(plan.Artifacts.Count == 0 && plan.Diagnostics.Any(diagnostic => diagnostic.Code == diagnosticCode), $"Table failure '{diagnosticCode}' did not fail closed");
+        if (previousBytes is not null) Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(previousBytes), $"Table failure '{diagnosticCode}' changed the previous output");
     }
 
     private static void WriteProviderManifest(

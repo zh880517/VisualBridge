@@ -48,7 +48,7 @@ T07 至 T10 可以在 T06 完成后并行开发。T11 要等四个内置 Provide
 | T07 | Structured Provider | T06 | 已完成 | Structured Catalog parity 和负例通过 |
 | T08 | Entity Provider | T06 | 已完成 | Entity Catalog parity 和负例通过 |
 | T09 | Graph Provider | T06 | 已完成 | Graph Catalog V4 parity 和负例通过 |
-| T10 | Table Provider | T06 | 待开始 | Table Catalog parity 和负例通过 |
+| T10 | Table Provider | T06 | 已完成 | Table Catalog parity 和负例通过 |
 | T11 | Metadata CLI 编排 | T05、T06、T07-T10 | 待开始 | generate/check/inspect 可独立运行 |
 | T12 | Module Builder 和目标工程接入 | T11 | 待开始 | Builder 生成三份 Bundle 并引用 sidecar |
 | T13 | 发布包和安装流程 | T12 | 待开始 | Release Manifest、CLI、Provider 包可离线安装 |

@@ -390,3 +390,5 @@ Project File 继续保存宿主需要的 `modules[].typeMetadata` 引用。自�
 - 同一模块没有重复 Provider 或重复输出
 
 这样新增模块时，扩展面集中在 Provider、Schema、Manifest 和测试。Core Scanner、四个内置 Builder 和 Unity Package 不需要增加针对新模块的条件分支。
+
+T10 将 `visualbridge.table` 注册为可执行内置 Provider，格式为 `visualbridge.table.catalog` V1，Schema 为 `visualbridge-table-catalog.schema.json`。Table Provider 复用 Structured 的字段和类型 Builder，并在 Table Catalog Validator 中补充 name key、cell encoding、Dictionary、key column 与 partition 规则。Table Column Attribute 只描述物理列映射和编码，CSV/XLSX 载体仍由 Table Compiler 负责。

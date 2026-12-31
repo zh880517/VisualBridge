@@ -122,6 +122,8 @@ public sealed class MetadataProviderRegistry
                 RegisterBuiltIn(new EntityMetadataProvider());
             else if (string.Equals(descriptor.ProviderId, "visualbridge.graph", StringComparison.Ordinal))
                 RegisterBuiltIn(new GraphMetadataProvider());
+            else if (string.Equals(descriptor.ProviderId, "visualbridge.table", StringComparison.Ordinal))
+                RegisterBuiltIn(new TableMetadataProvider());
             else
                 RegisterBuiltIn(descriptor);
         }
@@ -272,7 +274,12 @@ public sealed class MetadataProviderRegistry
                 "VisualBridge.Runtime.VisualBridgeReferenceAttribute",
                 "VisualBridge.Runtime.VisualBridgeGraphNodeConstraintAttribute",
                 "VisualBridge.Runtime.VisualBridgeGraphInitialNodeAttribute"),
-            BuiltIn("visualbridge.table", "visualbridge.table", "visualbridge.table.catalog", "visualbridge-table-catalog.schema.json", "VisualBridge.Runtime.VisualBridgeTableCatalogAttribute", "VisualBridge.Runtime.VisualBridgeTableTypeAttribute"),
+            BuiltIn("visualbridge.table", "visualbridge.table", "visualbridge.table.catalog", "visualbridge-table-catalog.schema.json",
+                "VisualBridge.Runtime.VisualBridgeTableCatalogAttribute",
+                "VisualBridge.Runtime.VisualBridgeTableTypeAttribute",
+                "VisualBridge.Runtime.VisualBridgeTableColumnAttribute",
+                "VisualBridge.Runtime.VisualBridgeFieldAttribute",
+                "VisualBridge.Runtime.VisualBridgeReferenceAttribute"),
         };
 
         static MetadataProviderDescriptor BuiltIn(string providerId, string moduleId, string formatId, string schemaFile, params string[] attributes) =>
