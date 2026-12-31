@@ -60,6 +60,8 @@ Graph Builder 使用两遍扫描。
 
 Graph Catalog V4 的 `dataTypes`、`graphTypes` 和 `nodeTypes` 必须由同一份 C# 扫描模型生成。端口和字段不能分别使用两套 CLR 类型映射。
 
+T09 已将 Graph 语义迁移到 `GraphMetadataProvider`。Provider 使用两遍扫描收集程序集级 Catalog/Data Type 和类型级 Graph/Node Type，再通过共享字段 Builder 解析属性、端口和动态端口组。数据端口和动态端口模板统一从 `CSharpTypeReferenceModel` 推导 CLR DataTypeId，显式 `DataTypeId` 覆盖推导结果。输出前由 `GraphCatalogValidator` 做 Data Type、Graph Type、Node Type、约束、初始节点和子图目标的结构与引用校验，数组按稳定 ID 排序并由 Output Planner 负责 canonical JSON、sourceHash、Generate/Check 和失败保留旧产物。
+
 ### 6.4 Table
 
 Table Builder 读取 Table Catalog、Table Type、Field 和 Table Column。

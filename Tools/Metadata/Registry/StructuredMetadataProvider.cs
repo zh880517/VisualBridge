@@ -369,6 +369,18 @@ public sealed class StructuredMetadataProvider : IVisualBridgeMetadataProvider
         return BuildFields(model, typeByName, new HashSet<string>(StringComparer.Ordinal), diagnostics, path);
     }
 
+    /// <summary>供 Graph 动态端口 item 复用统一的 CLR 值定义构建逻辑。</summary>
+    internal JsonObject? BuildSharedValueDefinition(
+        CSharpTypeReferenceModel? type,
+        IReadOnlyDictionary<string, CSharpTypeModel> typeByName,
+        ICollection<MetadataDiagnostic> diagnostics,
+        string path,
+        string? dataTypeId = null)
+    {
+        var metadata = FieldMetadata.Nested with { DataTypeId = dataTypeId };
+        return BuildValue(type, metadata, typeByName, new HashSet<string>(StringComparer.Ordinal), diagnostics, path, false);
+    }
+
     private JsonObject? BuildValue(
         CSharpTypeReferenceModel? type,
         FieldMetadata metadata,

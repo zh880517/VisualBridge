@@ -26,7 +26,7 @@ public static class StructuredCatalogValidator
         }
     }
 
-    private static void ValidateFields(JsonArray fields, string path)
+    internal static void ValidateFields(JsonArray fields, string path)
     {
         var identities = new HashSet<string>(StringComparer.Ordinal);
         foreach (var field in fields.OfType<JsonObject>())
@@ -37,7 +37,7 @@ public static class StructuredCatalogValidator
         }
     }
 
-    private static void ValidateDefinition(JsonObject definition, string path)
+    internal static void ValidateDefinition(JsonObject definition, string path)
     {
         var valueType = definition["valueType"]?.GetValue<string>() ?? throw Invalid(path, "缺少 valueType。");
         if (!new[] { "string", "number", "boolean", "object", "array", "json" }.Contains(valueType, StringComparer.Ordinal)) throw Invalid(path, "valueType 无效。");

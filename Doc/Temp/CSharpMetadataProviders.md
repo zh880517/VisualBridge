@@ -30,6 +30,8 @@ T07 将 `visualbridge.structured` 注册为可执行内置 Provider，格式为 
 
 T08 同样将 `visualbridge.entity` 注册为可执行内置 Provider，格式为 `visualbridge.entity.catalog` V1，Schema 为 `visualbridge-entity-catalog.schema.json`。Entity Provider 读取 Catalog、Component Group、Entity Type、Component Type、Field 和 Reference Attribute，复用 Structured 的共享字段构建入口，并由 Entity Catalog Validator 校验组引用、递归字段与身份冲突。
 
+T09 将 `visualbridge.graph` 注册为可执行内置 Provider，格式为 `visualbridge.graph.catalog` V4，Schema 为 `visualbridge-graph-catalog.schema.json`。Graph Provider 读取 Graph Catalog、Graph Data Type、Graph Type、Node Type、Port、Dynamic Port Group、Field、Constraint 和 Initial Node Attribute，复用 Structured 的字段与值定义 Builder。Provider 只返回 Artifact Plan，`GraphCatalogValidator` 在写盘前校验 V4 结构和跨类型引用，输出继续由 Output Planner 统一处理 sourceHash、Generate/Check、drift 和失败保留旧产物。
+
 模块生成链路如下：
 
 ```text

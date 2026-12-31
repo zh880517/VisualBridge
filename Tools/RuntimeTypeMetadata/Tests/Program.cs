@@ -18,6 +18,7 @@ internal static class Program
     private static readonly string ProviderFixtureProject = Path.Combine(FixturesRoot, "Provider", "Fixture.MetadataProvider.csproj");
     private static readonly string StructuredFixtureProject = Path.Combine(FixturesRoot, "Structured", "Fixture.Structured.csproj");
     private static readonly string EntityFixtureProject = Path.Combine(FixturesRoot, "Entity", "Fixture.Entity.csproj");
+    private static readonly string GraphFixtureProject = Path.Combine(FixturesRoot, "Graph", "Fixture.Graph.csproj");
 
     public static int Main()
     {
@@ -51,7 +52,8 @@ internal static class Program
             TestProviderRegistry(work);
             TestStructuredProvider(work);
             TestEntityProvider(work);
-            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07/T08 tests passed.");
+            TestGraphProvider(work);
+            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07/T08/T09 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -180,6 +182,7 @@ internal static class Program
             ProviderFixtureProject,
             StructuredFixtureProject,
             EntityFixtureProject,
+            GraphFixtureProject,
             Path.Combine(FixturesRoot, "Root", "Fixture.Root.csproj"),
         })
         {
@@ -672,6 +675,64 @@ internal static class Program
         var plan = new EntityMetadataProvider().Build(context with { Options = options, Types = models });
         Assert(plan.Artifacts.Count == 0 && plan.Diagnostics.Any(diagnostic => diagnostic.Code == diagnosticCode), $"Entity failure '{diagnosticCode}' did not fail closed");
         if (previousBytes is not null) Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(previousBytes), $"Entity failure '{diagnosticCode}' changed the previous output");
+    }
+
+    private static void TestGraphProvider(string work)
+    {
+        var output = Path.Combine(FixturesRoot, "Graph", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.Graph.dll");
+        var discovery = new AssemblyDiscovery().Discover(new AssemblyDiscoveryRequest(new[] { assemblyPath }, new[] { output }, BaseDirectory: RepositoryRoot));
+        Assert(discovery.IsSuccess, $"graph fixture discovery failed: {string.Join(Environment.NewLine, discovery.Diagnostics)}");
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        var models = new MetadataModelScanner().Scan(loaded);
+        using var optionsDocument = JsonDocument.Parse("""{"catalogs":[{"id":"fixture.graph.catalog","title":"Fixture Graph","output":"Catalog/Fixture.vbgraphcatalog"}]}""");
+        var context = new MetadataProviderContext(
+            new MetadataSourceSnapshot("Config/VisualBridge.metadata.json", "fixture-graph", "sha256:fixture", new Dictionary<string, string>(StringComparer.Ordinal)),
+            loaded.Snapshots,
+            models,
+            new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["catalogs"] = optionsDocument.RootElement.GetProperty("catalogs").Clone() },
+            Path.Combine(work, "graph-output"),
+            CancellationToken.None);
+        var provider = new GraphMetadataProvider();
+        var plan = provider.Build(context);
+        Assert(!plan.Diagnostics.Any(diagnostic => diagnostic.Severity == MetadataDiagnosticSeverity.Error), string.Join(Environment.NewLine, plan.Diagnostics));
+        Assert(plan.Artifacts.Count == 1, "graph provider did not produce one catalog artifact");
+        Assert(plan.Artifacts[0].SourceIds.Any(value => value.Contains("Fixture.Graph", StringComparison.Ordinal)), "graph source IDs were not collected");
+        var document = ((JsonArtifactPayload)plan.Artifacts[0].Payload).Document!.AsObject();
+        Assert(document["formatVersion"]!.GetValue<int>() == 4, "graph catalog format version was incorrect");
+        Assert(document["dataTypes"]!.AsArray().Select(value => value!["id"]!.GetValue<string>()).SequenceEqual(new[] { "byte", "int", "list.string", "string" }), "graph data types were not sorted");
+        var root = document["graphTypes"]!.AsArray().Single(value => value!["id"]!.GetValue<string>() == "fixture.graph.root");
+        Assert(root!["initialNodes"]!.AsArray()[0]!["nodeTypeId"]!.GetValue<string>() == "fixture.node.entry", "initial node was not emitted");
+        Assert(root["nodeConstraints"]!.AsArray()[0]!["selector"]!["nodeTypeIds"]![0]!.GetValue<string>() == "fixture.node.entry", "node constraint was not emitted");
+        var valueNode = document["nodeTypes"]!.AsArray().Single(value => value!["id"]!.GetValue<string>() == "fixture.node.value");
+        Assert(valueNode!["ports"]!.AsArray().Any(value => value!["dataTypeId"]?.GetValue<string>() == "int"), "CLR data type inference was not emitted");
+        Assert(valueNode["dynamicPortGroups"]!.AsArray().Single()!["port"]!["dataTypeId"]!.GetValue<string>() == "list.string", "dynamic port data type was not emitted");
+
+        var registry = new MetadataProviderRegistry();
+        registry.RegisterBuiltIns();
+        Assert(registry.Registrations.Single(value => value.Descriptor.ProviderId == "visualbridge.graph").Provider is GraphMetadataProvider, "Graph built-in registration was not executable");
+        var planner = new MetadataOutputPlanner();
+        var request = new MetadataOutputRequest(context.OutputRoot, context.Source, provider.Descriptor, plan.Artifacts, new MetadataOutputPlannerOptions(), loaded.Snapshots);
+        planner.Generate(request);
+        var generatedPath = Path.Combine(context.OutputRoot, "Catalog", "Fixture.vbgraphcatalog");
+        var before = File.ReadAllBytes(generatedPath);
+        Assert(planner.Check(request).IsCurrent, "fresh graph output did not pass check");
+        planner.Generate(request);
+        Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(before), "repeated graph generation was not byte deterministic");
+        File.WriteAllText(generatedPath, "drift");
+        Assert(!planner.Check(request).IsCurrent && File.ReadAllText(generatedPath) == "drift", "graph check modified a drifted output");
+        File.WriteAllBytes(generatedPath, before);
+
+        var node = models.Single(value => value.FullName == "Fixture.Graph.ValueNode");
+        var port = node.Fields.Single(value => value.Name == "Value");
+        var portAttribute = port.Attributes.Single(attribute => attribute.AttributeTypeName.EndsWith("VisualBridgePortAttribute", StringComparison.Ordinal));
+        var badNamed = new Dictionary<string, MetadataValue>(portAttribute.NamedArguments, StringComparer.Ordinal) { ["DataTypeId"] = new StringMetadataValue("missing") };
+        var badAttribute = portAttribute with { NamedArguments = badNamed };
+        var badFields = node.Fields.Select(field => field.Name == port.Name ? field with { Attributes = field.Attributes.Select(attribute => ReferenceEquals(attribute, portAttribute) ? badAttribute : attribute).ToArray() } : field).ToArray();
+        var badModels = models.Select(model => model.FullName == node.FullName ? node with { Fields = badFields } : model).ToArray();
+        var failure = provider.Build(context with { Types = badModels });
+        Assert(failure.Artifacts.Count == 0 && failure.Diagnostics.Any(diagnostic => diagnostic.Code.Contains("graph", StringComparison.Ordinal)), "invalid graph reference did not fail closed");
+        Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(before), "graph failure changed previous output");
     }
 
     private static void WriteProviderManifest(

@@ -120,6 +120,8 @@ public sealed class MetadataProviderRegistry
                 RegisterBuiltIn(new StructuredMetadataProvider());
             else if (string.Equals(descriptor.ProviderId, "visualbridge.entity", StringComparison.Ordinal))
                 RegisterBuiltIn(new EntityMetadataProvider());
+            else if (string.Equals(descriptor.ProviderId, "visualbridge.graph", StringComparison.Ordinal))
+                RegisterBuiltIn(new GraphMetadataProvider());
             else
                 RegisterBuiltIn(descriptor);
         }
@@ -259,13 +261,23 @@ public sealed class MetadataProviderRegistry
                 "VisualBridge.Runtime.VisualBridgeEntityComponentAttribute",
                 "VisualBridge.Runtime.VisualBridgeFieldAttribute",
                 "VisualBridge.Runtime.VisualBridgeReferenceAttribute"),
-            BuiltIn("visualbridge.graph", "visualbridge.graph", "visualbridge.graph.catalog", "visualbridge-graph-catalog.schema.json", "VisualBridge.Runtime.VisualBridgeGraphCatalogAttribute", "VisualBridge.Runtime.VisualBridgeGraphTypeAttribute"),
+            BuiltIn("visualbridge.graph", "visualbridge.graph", "visualbridge.graph.catalog", "visualbridge-graph-catalog.schema.json",
+                "VisualBridge.Runtime.VisualBridgeGraphCatalogAttribute",
+                "VisualBridge.Runtime.VisualBridgeGraphDataTypeAttribute",
+                "VisualBridge.Runtime.VisualBridgeGraphTypeAttribute",
+                "VisualBridge.Runtime.VisualBridgeNodeTypeAttribute",
+                "VisualBridge.Runtime.VisualBridgePortAttribute",
+                "VisualBridge.Runtime.VisualBridgeDynamicPortGroupAttribute",
+                "VisualBridge.Runtime.VisualBridgeFieldAttribute",
+                "VisualBridge.Runtime.VisualBridgeReferenceAttribute",
+                "VisualBridge.Runtime.VisualBridgeGraphNodeConstraintAttribute",
+                "VisualBridge.Runtime.VisualBridgeGraphInitialNodeAttribute"),
             BuiltIn("visualbridge.table", "visualbridge.table", "visualbridge.table.catalog", "visualbridge-table-catalog.schema.json", "VisualBridge.Runtime.VisualBridgeTableCatalogAttribute", "VisualBridge.Runtime.VisualBridgeTableTypeAttribute"),
         };
 
         static MetadataProviderDescriptor BuiltIn(string providerId, string moduleId, string formatId, string schemaFile, params string[] attributes) =>
             new(providerId, moduleId, MetadataVersion.CurrentApiVersion, new MetadataVersion(1, 0, 0),
-                new[] { new MetadataFormatDescriptor(formatId, 1, "https://visualbridge.dev/schema/" + schemaFile) },
+                new[] { new MetadataFormatDescriptor(formatId, string.Equals(formatId, "visualbridge.graph.catalog", StringComparison.Ordinal) ? 4 : 1, "https://visualbridge.dev/schema/" + schemaFile) },
                 new HashSet<string>(attributes, StringComparer.Ordinal));
     }
 
