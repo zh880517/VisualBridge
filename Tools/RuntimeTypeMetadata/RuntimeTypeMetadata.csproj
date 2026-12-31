@@ -9,6 +9,8 @@
     <RootNamespace>VisualBridge.RuntimeTypeMetadata</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Tests/**/*.cs" />
+    <Compile Remove="Tests/**/*" />
+    <ProjectReference Include="..\Metadata\Abstractions\VisualBridge.Metadata.Abstractions.csproj" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.0" />
   </ItemGroup>
 </Project>

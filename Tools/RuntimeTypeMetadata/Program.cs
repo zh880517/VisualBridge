@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
+using VisualBridge.Metadata.Abstractions;
 
 namespace VisualBridge.RuntimeTypeMetadata;
 
@@ -14,40 +16,86 @@ public static class Program
             var options = CommandLine.Parse(args);
             if (options.Help)
             {
-                Console.WriteLine("Usage: RuntimeTypeMetadata --assembly <path> --output <directory> [--namespace <namespace>]");
+                Console.WriteLine("Usage: RuntimeTypeMetadata --assembly <path> [--assembly <path> ...] --output <directory> [--search-path <directory>] [--manifest <path>] [--unity-project <path>] [--namespace <namespace>]");
                 return 0;
             }
-            _ = new MetadataGenerator().Generate(options.AssemblyPath!, options.OutputDirectory!, options.Namespace);
+            var request = new AssemblyDiscoveryRequest(
+                options.AssemblyPaths,
+                options.SearchPaths,
+                options.ManifestPath,
+                options.UnityProjectPath,
+                Directory.GetCurrentDirectory());
+            var discovery = new AssemblyDiscovery().Discover(request);
+            using var loaded = new MetadataAssemblyLoader().Load(discovery);
+            _ = new MetadataGenerator().Generate(loaded, options.OutputDirectory!, options.Namespace);
             return 0;
+        }
+        catch (MetadataAssemblyException error)
+        {
+            var payload = JsonSerializer.Serialize(
+                new { diagnostics = error.Diagnostics },
+                DiagnosticJsonOptions());
+            Console.Error.WriteLine(payload);
+            return 1;
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(error.Message);
+            Console.Error.WriteLine(JsonSerializer.Serialize(new
+            {
+                diagnostics = new[]
+                {
+                    new MetadataDiagnostic(MetadataDiagnosticSeverity.Error, "metadata.cli-failed", string.Empty, error.Message),
+                },
+            }, DiagnosticJsonOptions()));
             return 1;
         }
     }
+
+    private static JsonSerializerOptions DiagnosticJsonOptions()
+    {
+        var options = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        };
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+        return options;
+    }
 }
 
-internal sealed record CommandLine(string? AssemblyPath, string? OutputDirectory, string? Namespace, bool Help)
+internal sealed record CommandLine(
+    IReadOnlyList<string> AssemblyPaths,
+    IReadOnlyList<string> SearchPaths,
+    string? OutputDirectory,
+    string? Namespace,
+    string? ManifestPath,
+    string? UnityProjectPath,
+    bool Help)
 {
     public static CommandLine Parse(string[] args)
     {
-        string? assembly = null, output = null, ns = null;
+        var assemblies = new List<string>();
+        var searchPaths = new List<string>();
+        string? output = null, ns = null, manifest = null, unityProject = null;
         var help = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
-                case "--assembly": assembly = Require(args, ref i); break;
+                case "--assembly": assemblies.Add(Require(args, ref i)); break;
+                case "--search-path": searchPaths.Add(Require(args, ref i)); break;
                 case "--output": output = Require(args, ref i); break;
                 case "--namespace": ns = Require(args, ref i); break;
+                case "--manifest": manifest = Require(args, ref i); break;
+                case "--unity-project": unityProject = Require(args, ref i); break;
                 case "--help": case "-h": help = true; break;
                 default: throw new ArgumentException($"Unknown option '{args[i]}'.");
             }
         }
-        if (!help && (string.IsNullOrWhiteSpace(assembly) || string.IsNullOrWhiteSpace(output)))
-            throw new ArgumentException("--assembly and --output are required.");
-        return new CommandLine(assembly, output, ns, help);
+        if (!help && (assemblies.Count == 0 && string.IsNullOrWhiteSpace(manifest) && string.IsNullOrWhiteSpace(unityProject)
+                      || string.IsNullOrWhiteSpace(output)))
+            throw new ArgumentException("--assembly, --manifest or --unity-project and --output are required.");
+        return new CommandLine(assemblies, searchPaths, output, ns, manifest, unityProject, help);
     }
     private static string Require(string[] args, ref int index)
     {
@@ -65,8 +113,19 @@ public sealed class MetadataGenerator
 
     public IReadOnlyList<string> Generate(string assemblyPath, string outputDirectory, string? namespaceFilter = null)
     {
-        var assembly = Assembly.LoadFrom(Path.GetFullPath(assemblyPath));
-        var types = assembly.GetTypes()
+        var request = new AssemblyDiscoveryRequest(
+            new[] { assemblyPath },
+            Array.Empty<string>(),
+            BaseDirectory: Directory.GetCurrentDirectory());
+        var discovery = new AssemblyDiscovery().Discover(request);
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        return Generate(loaded, outputDirectory, namespaceFilter);
+    }
+
+    public IReadOnlyList<string> Generate(MetadataAssemblyLoadResult loaded, string outputDirectory, string? namespaceFilter = null)
+    {
+        var types = loaded.RootAssemblies
+            .SelectMany(assembly => assembly.GetTypes())
             .Where(type => !type.IsNested && (namespaceFilter is null || string.Equals(type.Namespace ?? "", namespaceFilter, StringComparison.Ordinal)))
             .Where(type => type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)
                 .Any(field => ReadFieldAttribute(field) is not null))
@@ -178,7 +237,7 @@ public sealed class MetadataGenerator
             else throw new InvalidOperationException($"Field '{fieldName}' has an unknown VisualBridgeReferenceAttribute member '{named.MemberName}'.");
         }
 
-        if (first.ArgumentType == typeof(Type))
+        if (TypeFullName(first.ArgumentType) == "System.Type")
         {
             if (first.Value is not Type resourceType || string.IsNullOrWhiteSpace(second))
                 throw new InvalidOperationException($"Field '{fieldName}' has an invalid Unity asset reference.");
@@ -200,7 +259,7 @@ public sealed class MetadataGenerator
                 true);
         }
 
-        if (first.ArgumentType != typeof(string) || string.IsNullOrWhiteSpace(first.Value?.ToString()) || string.IsNullOrWhiteSpace(second))
+        if (TypeFullName(first.ArgumentType) != "System.String" || string.IsNullOrWhiteSpace(first.Value?.ToString()) || string.IsNullOrWhiteSpace(second))
             throw new InvalidOperationException($"Field '{fieldName}' has an invalid VisualBridgeReferenceAttribute.");
         return BuildReference(first.Value!.ToString(), second, allowMissing, fieldName);
     }
@@ -262,17 +321,11 @@ public sealed class MetadataGenerator
 
     private static void ValidateReferenceStorage(Type fieldType, ReferenceMetadata reference, string fieldName)
     {
-        if (fieldType != typeof(string)
-            && fieldType != typeof(byte) && fieldType != typeof(sbyte)
-            && fieldType != typeof(short) && fieldType != typeof(ushort)
-            && fieldType != typeof(int) && fieldType != typeof(uint)
-            && fieldType != typeof(long) && fieldType != typeof(ulong)
-            && fieldType != typeof(float) && fieldType != typeof(double)
-            && fieldType != typeof(decimal))
+        if (!IsPrimitiveStorageType(fieldType))
         {
             throw new InvalidOperationException($"Field '{fieldName}' reference metadata requires a string or numeric field.");
         }
-        if (reference.IsUnityAsset && fieldType != typeof(string))
+        if (reference.IsUnityAsset && TypeFullName(fieldType) != "System.String")
             throw new InvalidOperationException($"Field '{fieldName}' Unity asset references require a string field.");
     }
 
@@ -320,7 +373,7 @@ public sealed class MetadataGenerator
             return new Dictionary<string, object?> { ["kind"] = "dictionary", ["key"] = BuildElement(key!, metadata, true), ["value"] = BuildElement(value!, metadata, true) };
         if (TryEnumerable(type, out var element))
         {
-            var kind = type.GetGenericTypeDefinition() == typeof(HashSet<>) ? "set" : "list";
+            var kind = TypeFullName(type.GetGenericTypeDefinition()).StartsWith("System.Collections.Generic.HashSet", StringComparison.Ordinal) ? "set" : "list";
             return new Dictionary<string, object?> { ["kind"] = kind, ["element"] = BuildElement(element!, metadata, true) };
         }
         return BuildElement(type, metadata, false);
@@ -350,7 +403,7 @@ public sealed class MetadataGenerator
 
     private static object? ParseDefault(string? json, Type type)
     {
-        if (string.IsNullOrWhiteSpace(json)) return type.IsValueType ? Activator.CreateInstance(type) : null;
+        if (string.IsNullOrWhiteSpace(json)) return DefaultValue(type);
         using var document = JsonDocument.Parse(json);
         return JsonSerializer.Deserialize<object>(document.RootElement.GetRawText());
     }
@@ -419,25 +472,72 @@ public sealed class MetadataGenerator
         };
         return name.ToLowerInvariant();
     }
-    private static string PrimitiveTypeId(Type type) => type switch
+    private static string PrimitiveTypeId(Type type)
     {
-        _ when type == typeof(string) => "string", _ when type == typeof(bool) => "bool", _ when type == typeof(byte) => "byte",
-        _ when type == typeof(sbyte) => "sbyte", _ when type == typeof(short) => "short", _ when type == typeof(ushort) => "ushort",
-        _ when type == typeof(int) => "int", _ when type == typeof(uint) => "uint", _ when type == typeof(long) => "long",
-        _ when type == typeof(ulong) => "ulong", _ when type == typeof(float) => "float", _ when type == typeof(double) => "double",
-        _ when type == typeof(decimal) => "decimal", _ => type.FullName?.Replace('+', '.') ?? type.Name,
-    };
+        return TypeFullName(type) switch
+        {
+            "System.String" => "string",
+            "System.Boolean" => "bool",
+            "System.Byte" => "byte",
+            "System.SByte" => "sbyte",
+            "System.Int16" => "short",
+            "System.UInt16" => "ushort",
+            "System.Int32" => "int",
+            "System.UInt32" => "uint",
+            "System.Int64" => "long",
+            "System.UInt64" => "ulong",
+            "System.Single" => "float",
+            "System.Double" => "double",
+            "System.Decimal" => "decimal",
+            _ => TypeFullName(type),
+        };
+    }
 
     private static bool TryEnumerable(Type type, out Type? element)
     {
-        element = type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(List<>) || type.GetGenericTypeDefinition() == typeof(HashSet<>)) ? type.GetGenericArguments()[0] : null;
+        var genericName = type.IsGenericType ? TypeFullName(type.GetGenericTypeDefinition()) : null;
+        element = genericName is not null
+            && (genericName.StartsWith("System.Collections.Generic.List", StringComparison.Ordinal)
+                || genericName.StartsWith("System.Collections.Generic.HashSet", StringComparison.Ordinal))
+            ? type.GetGenericArguments()[0]
+            : null;
         return element is not null;
     }
     private static bool TryDictionary(Type type, out Type? key, out Type? value)
     {
         key = value = null;
-        if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Dictionary<,>)) return false;
+        if (!type.IsGenericType || !TypeFullName(type.GetGenericTypeDefinition()).StartsWith("System.Collections.Generic.Dictionary", StringComparison.Ordinal)) return false;
         var args = type.GetGenericArguments(); key = args[0]; value = args[1]; return true;
+    }
+
+    private static string TypeFullName(Type type) => type.FullName?.Replace('+', '.') ?? type.Name;
+
+    private static bool IsPrimitiveStorageType(Type type)
+    {
+        return TypeFullName(type) is
+            "System.String" or "System.Byte" or "System.SByte" or "System.Int16" or "System.UInt16"
+            or "System.Int32" or "System.UInt32" or "System.Int64" or "System.UInt64"
+            or "System.Single" or "System.Double" or "System.Decimal";
+    }
+
+    private static object? DefaultValue(Type type)
+    {
+        return TypeFullName(type) switch
+        {
+            "System.Boolean" => false,
+            "System.Byte" => (byte)0,
+            "System.SByte" => (sbyte)0,
+            "System.Int16" => (short)0,
+            "System.UInt16" => (ushort)0,
+            "System.Int32" => 0,
+            "System.UInt32" => 0U,
+            "System.Int64" => 0L,
+            "System.UInt64" => 0UL,
+            "System.Single" => 0F,
+            "System.Double" => 0D,
+            "System.Decimal" => 0M,
+            _ => null,
+        };
     }
 
     private sealed record FieldMetadata(string Id, string Title, int Tag, string? DefaultJson, string Editor, bool ReadOnly, bool Integer, double Min, double Max, double Step, bool AllowDerivedTypes, bool AllowDerivedElementTypes, ReferenceMetadata? Reference);

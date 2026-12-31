@@ -40,7 +40,7 @@ T07 至 T10 可以在 T06 完成后并行开发。T11 要等四个内置 Provide
 | --- | --- | --- | --- | --- | --- |
 | T00 | 冻结契约和 metadata 路径 | 无 | 已完成 | sidecar 能被现有 `externRoot` 解析 |
 | T01 | Abstractions 与 Schema | T00 | 已完成 | C# 契约程序集和 Schema 可编译、可校验 |
-| T02 | 程序集发现与 MetadataLoadContext Loader | T01 | 待开始 | DLL 依赖闭包、缺失依赖、重复程序集有诊断 |
+| T02 | 程序集发现与 MetadataLoadContext Loader | T01 | 已完成 | DLL 依赖闭包、缺失依赖、重复程序集有诊断 |
 | T03 | Attribute 与统一 C# 类型模型 | T02 | 待开始 | 内置和自定义 Attribute 都能形成只读模型 |
 | T04 | 确定性输出与 Drift | T03 | 待开始 | 两次生成字节一致，Check 能发现 drift |
 | T05 | Shared Type 和 Module Metadata | T04 | 待开始 | `.vbtypes` 与模块 sidecar 生成并可被宿主读取 |
