@@ -13,22 +13,6 @@ namespace VisualBridge.Editor
             VisualBridgeAuthoringProject project,
             IDictionary<string, VisualBridgeStructuredCompiler.InputSnapshot> inputs)
         {
-            // 只信任 Profile 登记的 .vbgraphcatalog 输入。
-            var catalogRegistrations = new Dictionary<string, VisualBridgeCatalogRegistration>(VisualBridgeStructuredCompiler.FilePathComparer);
-            foreach (var registration in profile.CatalogExports)
-            {
-                if (!registration.OutputPath.EndsWith(".vbgraphcatalog", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var relativeOutput = VisualBridgeStructuredCompiler.RelativePathInside(project.RootPath, registration.OutputPath, "$.catalogExports.output");
-                if (!catalogRegistrations.TryAdd(registration.OutputPath, registration))
-                {
-                    throw Error("compile.duplicateCatalog", relativeOutput, "Catalog output is registered more than once.");
-                }
-            }
-
             var catalogByPath = new Dictionary<string, CatalogDescriptor>(VisualBridgeStructuredCompiler.FilePathComparer);
             foreach (var documentType in project.DocumentTypes.Where(value => value.Editor == "graph"))
             {
@@ -45,21 +29,13 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Graph Catalog does not exist.");
                     }
 
-                    if (!catalogRegistrations.TryGetValue(catalogPath, out var catalogRegistration))
-                    {
-                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Graph Catalog is not registered by the Unity Integration Profile.");
-                    }
-
                     if (!catalogByPath.ContainsKey(catalogPath))
                     {
                         var bytes = VisualBridgeStructuredCompiler.ReadInputBytes(catalogPath);
                         var hash = VisualBridgeStructuredCompiler.HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.catalogInvalidJson");
                         VisualBridgeGraphCatalogValidator.Validate(catalog);
-                        if (!string.Equals(catalog.Value<string>("catalogId"), catalogRegistration.CatalogId, StringComparison.Ordinal))
-                        {
-                            throw Error("compile.catalogMetadataMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
-                        }
+                        VisualBridgeStructuredCompiler.RequireCurrentCatalogSource(catalog, catalogRelativePath);
 
                         catalogByPath.Add(catalogPath, new CatalogDescriptor(catalogRelativePath, catalogPath, hash, catalog));
                         VisualBridgeStructuredCompiler.AddInput(inputs, catalogPath, bytes, hash);

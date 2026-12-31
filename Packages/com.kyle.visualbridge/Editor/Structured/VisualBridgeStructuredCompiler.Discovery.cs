@@ -4,9 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 using VisualBridge.Runtime;
@@ -22,49 +20,6 @@ namespace VisualBridge.Editor
             VisualBridgeAuthoringProject project,
             IDictionary<string, InputSnapshot> inputs)
         {
-            var catalogRegistrations = new Dictionary<string, VisualBridgeCatalogRegistration>(FilePathComparer);
-            var configByCanonicalId = new Dictionary<string, ConfigDescriptor>(StringComparer.Ordinal);
-            var configAliases = new Dictionary<string, ConfigDescriptor>(StringComparer.Ordinal);
-            foreach (var registration in profile.CatalogExports)
-            {
-                if (!registration.OutputPath.EndsWith(".vbstructuredcatalog", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var relativeOutput = RelativePathInside(project.RootPath, registration.OutputPath, "$.catalogExports.output");
-                if (!catalogRegistrations.TryAdd(registration.OutputPath, registration))
-                {
-                    throw Error("compile.duplicateCatalog", relativeOutput, "Catalog output is registered more than once.");
-                }
-
-                foreach (var registeredName in registration.Types)
-                {
-                    var type = Type.GetType(registeredName, false, false);
-                    if (type == null)
-                    {
-                        throw Error("compile.typeNotFound", registeredName, "Registered config type could not be resolved.");
-                    }
-
-                    var descriptor = ReadConfigDescriptor(type, registeredName, registration.CatalogId);
-                    if (configByCanonicalId.ContainsKey(descriptor.Id) || configAliases.ContainsKey(descriptor.Id))
-                    {
-                        throw Error("compile.configIdentityConflict", descriptor.Id, "Config identity is declared more than once.");
-                    }
-
-                    configByCanonicalId.Add(descriptor.Id, descriptor);
-                    foreach (var alias in descriptor.Aliases)
-                    {
-                        if (configByCanonicalId.ContainsKey(alias) || configAliases.ContainsKey(alias))
-                        {
-                            throw Error("compile.configIdentityConflict", alias, "Config identity is declared more than once.");
-                        }
-
-                        configAliases.Add(alias, descriptor);
-                    }
-                }
-            }
-
             var catalogByPath = new Dictionary<string, CatalogDescriptor>(FilePathComparer);
             foreach (var documentType in project.DocumentTypes.Where(value => value.Editor == "structured"))
             {
@@ -81,21 +36,13 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Structured Catalog does not exist.");
                     }
 
-                    if (!catalogRegistrations.TryGetValue(catalogPath, out var catalogRegistration))
-                    {
-                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Structured Catalog is not registered by the Unity Integration Profile.");
-                    }
-
                     if (!catalogByPath.ContainsKey(catalogPath))
                     {
                         var bytes = ReadInputBytes(catalogPath);
                         var hash = HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.catalogInvalidJson");
                         VisualBridgeStructuredCatalogValidator.Validate(catalog);
-                        if (!string.Equals(catalog.Value<string>("catalogId"), catalogRegistration.CatalogId, StringComparison.Ordinal))
-                        {
-                            throw Error("compile.catalogIdMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
-                        }
+                        RequireCurrentCatalogSource(catalog, catalogRelativePath);
 
                         var descriptor = new CatalogDescriptor(catalogRelativePath, catalogPath, hash, catalog);
                         catalogByPath.Add(catalogPath, descriptor);
@@ -107,13 +54,6 @@ namespace VisualBridge.Editor
             var routes = new Dictionary<string, RouteDescriptor>(StringComparer.Ordinal);
             foreach (var documentType in project.DocumentTypes.Where(value => value.Editor == "structured"))
             {
-                ConfigDescriptor config;
-                if (!configByCanonicalId.TryGetValue(documentType.Id, out config)
-                    && !configAliases.TryGetValue(documentType.Id, out config))
-                {
-                    throw Error("compile.configTypeUnknown", documentType.Id, "Document Type ID does not resolve to registered C# Config metadata.");
-                }
-
                 var catalogs = documentType.Catalogs
                     .Select(relative => catalogByPath[VisualBridgeAuthoringProjectParser.ResolveInsideProject(project, relative, documentType.Id + ".catalogs")])
                     .OrderBy(value => value.RelativePath, StringComparer.Ordinal)
@@ -133,37 +73,16 @@ namespace VisualBridge.Editor
                     throw Error("compile.configTypeAmbiguous", documentType.Id, "Document Type ID is declared by multiple Structured Catalogs.");
                 }
 
-                var source = definitions[0].Definition["source"] as JObject;
-                if (source == null
-                    || !string.Equals(source.Value<string>("typeName"), config.RegisteredName, StringComparison.Ordinal)
-                    || !string.Equals(config.CatalogId, definitions[0].Catalog.Root.Value<string>("catalogId"), StringComparison.Ordinal))
-                {
-                    throw Error("compile.catalogMetadataMismatch", documentType.Id, "Catalog source does not match the registered C# Config metadata.");
-                }
-
-                config.Fields = BuildFieldDescriptors(config.Type, (JArray)definitions[0].Definition["properties"], new HashSet<Type>(), config.RegisteredName);
+                var definition = definitions[0].Definition;
+                var aliases = definition["aliases"] is JArray aliasArray
+                    ? aliasArray.Values<string>().ToArray()
+                    : Array.Empty<string>();
+                var config = new ConfigDescriptor(
+                    definitions[0].Catalog.Root.Value<string>("catalogId"),
+                    definition.Value<string>("id"),
+                    aliases,
+                    BuildFieldDescriptors((JArray)definition["properties"], documentType.Id + ".properties"));
                 routes.Add(documentType.Id, new RouteDescriptor(documentType, config, catalogs));
-            }
-
-            foreach (var config in configByCanonicalId.Values)
-            {
-                var matchingRoutes = routes.Values
-                    .Where(route => ReferenceEquals(route.Config, config)
-                        && route.Catalogs.Any(catalog => string.Equals(catalog.Root.Value<string>("catalogId"), config.CatalogId, StringComparison.Ordinal)))
-                    .ToArray();
-                if (matchingRoutes.Length == 0)
-                {
-                    throw Error("compile.configRouteMissing", config.Id, "Exported Config metadata is not covered by a Structured Document Type.");
-                }
-
-                if (matchingRoutes.Length != 1)
-                {
-                    throw Error(
-                        "compile.configRouteAmbiguous",
-                        config.Id,
-                        "Exported Config metadata is covered by multiple Structured Document Types: "
-                            + string.Join(", ", matchingRoutes.Select(route => route.DocumentType.Id).OrderBy(value => value, StringComparer.Ordinal)));
-                }
             }
 
             return new Registry(routes, catalogByPath.Values.OrderBy(value => value.RelativePath, StringComparer.Ordinal).ToArray());

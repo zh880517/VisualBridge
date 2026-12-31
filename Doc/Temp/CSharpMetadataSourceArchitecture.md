@@ -91,4 +91,8 @@ Manifest 至少描述以下内容：
 
 C# Attribute 负责声明稳定 ID、字段语义和 Catalog 归属。Manifest 负责程序集、输出路径、模块边界和构建参数。
 
-现有 `ProjectSettings/VisualBridgeIntegration.json` 中的 `catalogExports[].types` 可以在过渡期继续作为显式 allowlist。长期目标是由 Attribute 驱动发现，并用 include/exclude 规则控制扫描范围。Graph 和 Table 当前不消费 `catalogExports[].types`，不应继续依赖这部分配置完成语义生成。
+现有 `ProjectSettings/VisualBridgeIntegration.json` 中的 `catalogExports[].types` 只作为旧工程的兼容登记，不再由 Unity Compiler 读取或解析。Metadata CLI 生成的 Catalog、共享 metadata 和模块 sidecar 是宿主消费的唯一语义输入，`Config/VisualBridge.vbproject` 的 `documentTypes[].catalogs` 负责 Catalog 路由。Graph、Table、Structured 和 Entity 都不通过 Unity Editor 的 C# 反射完成语义生成，Structured/Entity 迁移期只保留 Catalog source 状态检查。
+
+### 3.4 宿主消费迁移
+
+VS Code 和 MCP 通过 Project File 的 `externRoot` 装载 `shared.js`、`modules.vbmodule.js`、`mcp.js` 以及模块 `typeMetadata` sidecar。顶层 `typeMetadata` 以 Project 根为基准，模块 sidecar 以 `externRoot` 为基准，生成路径固定为 `Generated/Meta/modules/<moduleId>`。缺失、越界、namespace 不匹配、Schema 无效或 sourceHash 无效时，宿主拒绝建立依赖新 metadata 的索引，并保留最后一个有效 generation。Unity Asset Provider 使用同一解析规则。

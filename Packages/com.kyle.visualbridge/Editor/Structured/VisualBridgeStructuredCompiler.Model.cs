@@ -4,9 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 using VisualBridge.Runtime;
@@ -67,51 +65,55 @@ namespace VisualBridge.Editor
 
         private sealed class ConfigDescriptor
         {
-            public ConfigDescriptor(Type type, string registeredName, string catalogId, string id, IReadOnlyList<string> aliases)
+            public ConfigDescriptor(string catalogId, string id, IReadOnlyList<string> aliases, IReadOnlyList<FieldDescriptor> fields)
             {
-                Type = type;
-                RegisteredName = registeredName;
                 CatalogId = catalogId;
                 Id = id;
                 Aliases = aliases;
+                Fields = fields;
             }
 
-            public Type Type { get; }
-            public string RegisteredName { get; }
             public string CatalogId { get; }
             public string Id { get; }
             public IReadOnlyList<string> Aliases { get; }
-            public IReadOnlyList<FieldDescriptor> Fields { get; set; }
+            public IReadOnlyList<FieldDescriptor> Fields { get; }
         }
 
         private sealed class FieldDescriptor
         {
-            public FieldDescriptor(FieldInfo field, string id, IReadOnlyList<string> aliases, JToken defaultValue)
+            public FieldDescriptor(string valueType, string id, IReadOnlyList<string> aliases, JToken defaultValue, bool integer, IReadOnlyList<JToken> options)
             {
-                Field = field;
+                ValueType = valueType;
+                Integer = integer;
+                Options = options;
                 Id = id;
                 Aliases = aliases;
                 DefaultValue = defaultValue;
                 Fields = Array.Empty<FieldDescriptor>();
             }
 
-            private FieldDescriptor(JToken defaultValue)
+            private FieldDescriptor(string valueType, JToken defaultValue, bool integer, IReadOnlyList<JToken> options)
             {
+                ValueType = valueType;
+                Integer = integer;
+                Options = options;
                 Aliases = Array.Empty<string>();
                 DefaultValue = defaultValue;
                 Fields = Array.Empty<FieldDescriptor>();
             }
 
-            public FieldInfo Field { get; }
+            public string ValueType { get; }
+            public bool Integer { get; }
+            public IReadOnlyList<JToken> Options { get; }
             public string Id { get; }
             public IReadOnlyList<string> Aliases { get; }
             public JToken DefaultValue { get; }
             public IReadOnlyList<FieldDescriptor> Fields { get; set; }
             public FieldDescriptor Item { get; set; }
 
-            public static FieldDescriptor ForValue(JToken defaultValue)
+            public static FieldDescriptor ForValue(string valueType, JToken defaultValue, bool integer, IReadOnlyList<JToken> options)
             {
-                return new FieldDescriptor(defaultValue);
+                return new FieldDescriptor(valueType, defaultValue, integer, options);
             }
         }
 

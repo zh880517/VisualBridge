@@ -152,6 +152,49 @@ namespace VisualBridge.Editor.Tests
         }
 
         [Test]
+        public void ExternalCatalogIsConsumedWithoutResolvingProfileTypes()
+        {
+            using (var fixture = new CompilerFixture())
+            {
+                var profilePath = Path.Combine(fixture.Root, "ProjectSettings", "VisualBridgeIntegration.json");
+                File.WriteAllText(
+                    profilePath,
+                    "{\n  \"formatVersion\": 1,\n  \"authoringProject\": \"Authoring/VisualBridge.vbproject\",\n  \"catalogExports\": [{\"catalogId\": \"tests.visualbridge.compiler.catalog\", \"title\": \"External Catalog\", \"output\": \"Authoring/Catalog/Compiler.vbstructuredcatalog\", \"types\": [\"Missing.Settings, Missing.Assembly\"]}],\n  \"compileOutputRoot\": \"Library/VisualBridge/Compiled\"\n}\n",
+                    Utf8WithoutBom);
+                fixture.WriteValidDocument();
+
+                var result = VisualBridgeStructuredCompiler.Compile(fixture.Root, VisualBridgeStructuredCompileMode.Generate);
+
+                Assert.That(result.DriftDetected, Is.True);
+                Assert.That(File.Exists(fixture.ArtifactPath), Is.True);
+            }
+        }
+
+        [Test]
+        public void StaleExternalCatalogFailsClosed()
+        {
+            using (var fixture = new CompilerFixture())
+            {
+                var catalogPath = Path.Combine(fixture.Root, "Authoring", "Catalog", "Compiler.vbstructuredcatalog");
+                var catalog = JObject.Parse(File.ReadAllText(catalogPath));
+                catalog["source"] = new JObject
+                {
+                    ["status"] = "stale",
+                    ["providerId"] = "csharp",
+                    ["sourceHash"] = new string('a', 64),
+                    ["currentSourceHash"] = new string('b', 64),
+                };
+                File.WriteAllText(catalogPath, catalog.ToString(Newtonsoft.Json.Formatting.Indented) + "\n", Utf8WithoutBom);
+                fixture.WriteValidDocument();
+
+                var exception = Assert.Throws<VisualBridgeIntegrationException>(() =>
+                    VisualBridgeStructuredCompiler.Compile(fixture.Root, VisualBridgeStructuredCompileMode.Check));
+
+                Assert.That(exception.Code, Is.EqualTo("compile.catalogStale"));
+            }
+        }
+
+        [Test]
         public void RouteMustBeUnique()
         {
             using (var fixture = new CompilerFixture(includeOtherType: true))

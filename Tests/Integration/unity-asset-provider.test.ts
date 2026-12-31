@@ -204,3 +204,22 @@ test("Unity asset provider rejects a module metadata path outside externRoot", a
   await setModuleMetadata(root, "Game", "../Meta/Game.vbtypes.json");
   await assert.rejects(() => openFileProjectRuntime({ projectRoot: root }), /normalized project-relative path|path/u);
 });
+
+test("Unity asset provider rejects the same sidecar referenced with conflicting namespaces", async (context) => {
+  const root = await makeProject();
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const projectPath = path.join(root, "VisualBridge.vbproject");
+  const project = JSON.parse(await readFile(projectPath, "utf8")) as {
+    typeMetadata: Array<{ namespace: string; path: string }>;
+  };
+  project.typeMetadata = [{ namespace: "Game", path: "Generated/Meta/Game.vbtypes.json" }];
+  await writeFile(projectPath, JSON.stringify(project, undefined, 2) + "\n", "utf8");
+  await setModuleMetadata(root, "Other", "Meta/Game.vbtypes.json", {
+    formatVersion: 1,
+    namespace: "Other",
+    sourceHash: "sha256:" + "a".repeat(64),
+    types: [],
+  });
+  const runtime = await openFileProjectRuntime({ projectRoot: root });
+  await assert.rejects(() => indexUnityAssets(runtime), /conflicting namespaces/u);
+});

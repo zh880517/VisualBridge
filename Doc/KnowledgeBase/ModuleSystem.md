@@ -55,6 +55,8 @@ Project File 的 `artifacts` 是必填对象，分别声明 `shared.js`、`modul
 
 内置四域的源码和默认 entries 在模块源码包中。目标项目必须在构建期将内置模块和项目扩展合成，运行时只装载目标项目自己的三份 Artifact。
 
+`typeMetadata` 是宿主消费外部生成 metadata 的 sidecar 引用。顶层 `typeMetadata[].path` 以 Project 根为基准，模块 `typeMetadata[].path` 以 `externRoot` 为基准，因此模块 sidecar 应位于 `Generated/Meta/modules/<moduleId>`，而 Project File 只登记 `Meta/modules/<moduleId>/...`。sidecar 不进入任何 JavaScript Bundle。Catalog 则由 `documentTypes[].catalogs` 绑定，VS Code、MCP 和 Unity Compiler 都从该绑定读取同一份生成文件。
+
 ## 5. 授权与装载
 
 这是**执行模块代码**的边界，不是沙箱：
@@ -137,7 +139,7 @@ npm run check:dependencies --prefix Source/Modules  # 校验 Modules 可独立�
 
 VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
 
-Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物。
+Unity Compiler 只消费项目提供的 Catalog、外置 metadata 和 CLI 产物。它不读取模块源码或 C# 程序集来生成 Catalog。缺失、越界、namespace 不匹配或 sourceHash 无效的 metadata 会 fail-closed，宿主保留上一次有效模块 generation。
 
 ## 三产物运行时契约（T0）
 

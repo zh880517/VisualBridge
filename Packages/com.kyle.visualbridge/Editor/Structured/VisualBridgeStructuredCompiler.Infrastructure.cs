@@ -4,9 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 using VisualBridge.Runtime;
@@ -177,60 +175,26 @@ namespace VisualBridge.Editor
             }
         }
 
+        internal static void RequireCurrentCatalogSource(JObject catalog, string path)
+        {
+            if (!(catalog["source"] is JObject source))
+            {
+                throw Error("compile.catalogSourceMissing", path + ".source", "Catalog source metadata is required.");
+            }
+
+            var status = source.Value<string>("status");
+            if (string.Equals(status, "stale", StringComparison.Ordinal))
+            {
+                throw Error("compile.catalogStale", path + ".source.status", "Catalog source metadata is stale.");
+            }
+        }
+
         internal static void RequireTokenType(JToken token, JTokenType type, string path, string expected)
         {
             if (token == null || token.Type != type)
             {
                 throw Error("compile.typeMismatch", path, "Expected " + expected + ".");
             }
-        }
-
-        private static void RequireValueType(string actual, string expected, string path)
-        {
-            if (!string.Equals(actual, expected, StringComparison.Ordinal))
-            {
-                throw Error("compile.catalogMetadataMismatch", path, $"Expected Catalog valueType '{expected}', found '{actual}'.");
-            }
-        }
-
-        private static bool TryGetListItem(Type type, out Type itemType)
-        {
-            if (type.IsArray && type.GetArrayRank() == 1)
-            {
-                itemType = type.GetElementType();
-                return true;
-            }
-
-            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
-            {
-                itemType = type.GetGenericArguments()[0];
-                return true;
-            }
-
-            itemType = null;
-            return false;
-        }
-
-        private static bool IsSupportedNumber(Type type)
-        {
-            return type == typeof(byte)
-                || type == typeof(sbyte)
-                || type == typeof(short)
-                || type == typeof(ushort)
-                || type == typeof(int)
-                || type == typeof(uint)
-                || type == typeof(float)
-                || type == typeof(double);
-        }
-
-        private static bool IsIntegral(Type type)
-        {
-            return type == typeof(byte)
-                || type == typeof(sbyte)
-                || type == typeof(short)
-                || type == typeof(ushort)
-                || type == typeof(int)
-                || type == typeof(uint);
         }
 
         internal static byte[] Serialize(JToken token)

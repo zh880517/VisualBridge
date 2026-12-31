@@ -6,7 +6,7 @@
 
 | 需求 | 放置位置 | 由谁生成或校验 |
 | --- | --- | --- |
-| 给 Structured 或 Entity 增加项目类型、字段和稳定 ID | 游戏程序集中的 C# Metadata，加上项目提供的 Catalog | Unity Package 读取并校验 Catalog 与类型闭包 |
+| 给 Structured 或 Entity 增加项目类型、字段和稳定 ID | 游戏程序集中的 C# Metadata，由 Metadata CLI 生成并校验 Catalog | Unity Package 读取外部 Catalog，迁移期只检查 Catalog source 状态 |
 | 增加 Graph 节点、端口、Table 列或默认值 | 项目 Authoring 工具生成对应 Catalog | Unity、VS Code 和 MCP 共同读取 Catalog |
 | 增加文档格式、操作或编辑器行为 | 目标项目的模块源码和 Module SDK 扩展点 | Module Builder 在构建期合成最终 Bundle |
 | 观察游戏侧 Graph 执行 | 游戏侧调用 `VisualBridgeGraphExecutionCapture` 的适配器 | Runtime 调试通道发送事件 |
@@ -31,7 +31,7 @@ public sealed class GameRules
 }
 ```
 
-在 `ProjectSettings/VisualBridgeIntegration.json` 的 `catalogExports[]` 登记 Catalog 文件、Catalog ID 和 Structured/Entity 编译需要的 assembly-qualified 类型名闭包。类型名变化会造成 Catalog drift。修正 Catalog 或 Profile 后重新执行对应的 Generate，再用 Check 验证。
+Metadata CLI 使用 `Config/VisualBridge.metadata.json` 扫描程序集并生成 `Config/Catalog`、共享 `.vbtypes.json` 与模块 sidecar。`Config/VisualBridge.vbproject` 的 `documentTypes[].catalogs` 绑定这些 Catalog，`externRoot` 解析三份 Bundle 和 `modules[].typeMetadata`。旧版 Profile 的 `catalogExports[]` 只保留兼容读取，不再驱动 Compiler 反射。删除或修改 Catalog、metadata 或 Bundle 时，VS Code、MCP 与 Unity Compiler 都 fail-closed，修正外部生成物后再执行 Check。
 
 Graph 和 Table 的类型、节点、端口、列、分区和重复键策略来自 Catalog。不要尝试通过 C# Metadata 绕过 Graph 或 Table Catalog，也不要让 Unity Compiler 临时生成 Catalog。
 

@@ -87,12 +87,18 @@ function resolveContained(root: string, relative: string): string {
 async function metadataReferences(runtime: FileProjectRuntime): Promise<{ readonly references: readonly MetadataReference[]; readonly files: Readonly<Record<string, string>> }> {
   const references: MetadataReference[] = [];
   const files: Record<string, string> = {};
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   const add = async (namespace: string, relative: string, baseDirectory: string) => {
     const absolute = resolveContained(baseDirectory, relative);
     const identity = path.resolve(absolute);
-    if (seen.has(identity)) return;
-    seen.add(identity);
+    const previousNamespace = seen.get(identity);
+    if (previousNamespace !== undefined) {
+      if (previousNamespace !== namespace) {
+        throw new Error(`Metadata sidecar is referenced with conflicting namespaces: ${relative}`);
+      }
+      return;
+    }
+    seen.set(identity, namespace);
     const bytes = await readFile(absolute);
     const display = `metadata/${namespace}/${path.basename(absolute)}`;
     files[display] = sha256(bytes);

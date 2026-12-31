@@ -156,33 +156,6 @@ namespace VisualBridge.Editor
             VisualBridgeAuthoringProject project,
             IDictionary<string, VisualBridgeStructuredCompiler.InputSnapshot> inputs)
         {
-            // 只遍历 .vbentitycatalog 登记项；注册类型必须带 entity metadata 且 catalogId 与登记项一致。
-            var catalogRegistrations = new Dictionary<string, VisualBridgeCatalogRegistration>(VisualBridgeStructuredCompiler.FilePathComparer);
-            foreach (var registration in profile.CatalogExports)
-            {
-                if (!registration.OutputPath.EndsWith(".vbentitycatalog", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var relativeOutput = VisualBridgeStructuredCompiler.RelativePathInside(project.RootPath, registration.OutputPath, "$.catalogExports.output");
-                if (!catalogRegistrations.TryAdd(registration.OutputPath, registration))
-                {
-                    throw Error("compile.duplicateCatalog", relativeOutput, "Catalog output is registered more than once.");
-                }
-
-                foreach (var registeredName in registration.Types)
-                {
-                    var type = Type.GetType(registeredName, false, false);
-                    if (type == null)
-                    {
-                        throw Error("compile.typeNotFound", registeredName, "Registered entity type could not be resolved.");
-                    }
-
-                    ValidateRegisteredMetadata(type, registeredName, registration.CatalogId);
-                }
-            }
-
             var catalogByPath = new Dictionary<string, CatalogDescriptor>(VisualBridgeStructuredCompiler.FilePathComparer);
             foreach (var documentType in project.DocumentTypes.Where(value => value.Editor == "entity"))
             {
@@ -194,21 +167,13 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Entity Catalog does not exist.");
                     }
 
-                    if (!catalogRegistrations.TryGetValue(catalogPath, out var catalogRegistration))
-                    {
-                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Entity Catalog is not registered by the Unity Integration Profile.");
-                    }
-
                     if (!catalogByPath.ContainsKey(catalogPath))
                     {
                         var bytes = VisualBridgeStructuredCompiler.ReadInputBytes(catalogPath);
                         var hash = VisualBridgeStructuredCompiler.HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.catalogInvalidJson");
                         VisualBridgeEntityCatalogValidator.Validate(catalog);
-                        if (!string.Equals(catalog.Value<string>("catalogId"), catalogRegistration.CatalogId, StringComparison.Ordinal))
-                        {
-                            throw Error("compile.catalogMetadataMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
-                        }
+                        VisualBridgeStructuredCompiler.RequireCurrentCatalogSource(catalog, catalogRelativePath);
 
                         catalogByPath.Add(catalogPath, new CatalogDescriptor(catalogRelativePath, catalogPath, hash, catalog));
                         VisualBridgeStructuredCompiler.AddInput(inputs, catalogPath, bytes, hash);
@@ -237,43 +202,6 @@ namespace VisualBridge.Editor
             }
 
             return new Registry(routes);
-        }
-
-        private static void ValidateRegisteredMetadata(Type type, string registeredName, string expectedCatalogId)
-        {
-            var entityTypeAttributes = type.CustomAttributes
-                .Where(attribute => attribute.AttributeType == typeof(VisualBridgeEntityTypeAttribute))
-                .ToArray();
-            var componentAttributes = type.CustomAttributes
-                .Where(attribute => attribute.AttributeType == typeof(VisualBridgeEntityComponentAttribute))
-                .ToArray();
-            if (entityTypeAttributes.Length == 0 && componentAttributes.Length == 0)
-            {
-                throw Error("compile.entityTypeMetadataMissing", registeredName, "Type does not declare VisualBridgeEntityType or VisualBridgeEntityComponent metadata.");
-            }
-
-            if (entityTypeAttributes.Length != 0 && componentAttributes.Length != 0
-                || entityTypeAttributes.Length > 1
-                || componentAttributes.Length > 1)
-            {
-                throw Error("compile.duplicateMetadata", registeredName, "Type must declare exactly one VisualBridge entity metadata attribute.");
-            }
-
-            var attribute = entityTypeAttributes.Length != 0 ? entityTypeAttributes[0] : componentAttributes[0];
-            var catalogId = ReadConstructorString(attribute, 0, registeredName);
-            if (!string.Equals(catalogId, expectedCatalogId, StringComparison.Ordinal))
-            {
-                throw Error("compile.catalogMetadataMismatch", registeredName, "Entity metadata belongs to a different Catalog.");
-            }
-        }
-
-        private static string ReadConstructorString(CustomAttributeData attribute, int index, string path)
-        {
-            if (attribute.ConstructorArguments.Count <= index || !(attribute.ConstructorArguments[index].Value is string value))
-            {
-                throw Error("compile.invalidMetadata", path, "Expected a string constructor argument.");
-            }
-            return value;
         }
 
         private static Dictionary<string, JObject> BuildIdentityIndex(IReadOnlyList<CatalogDescriptor> catalogs, string arrayName)

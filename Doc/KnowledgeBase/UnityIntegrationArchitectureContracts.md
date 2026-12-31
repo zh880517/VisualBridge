@@ -67,7 +67,7 @@ UPM package ID 固定为 `com.kyle.visualbridge`。`kyle` 只属于 Package publ
 - **Runtime metadata marker**：`Runtime/Metadata/` 是 player-visible、`noEngineReferences: true` 的 Attribute/enum metadata surface，供游戏程序集声明 Catalog、Config 与 Field；它没有 Unity API，也不执行玩法初始化方法。
 - **Runtime Bridge**：`Runtime/Bridge/` 承载本机回环的 Runtime Bridge 服务器、发现记录、严格校验器、编译产物只读存储与 Graph 执行采集门面（第 17、18、19 章）。它同样 `noEngineReferences: true`、`references: []`、全平台可见，只预编译引用 `Newtonsoft.Json.dll`；产物根路径由调用方解析（Editor Play 模式传 `Library/VisualBridge/Compiled`，Player 传 `<StreamingAssets>/VisualBridge/Compiled`），因此程序集本身不含 Unity API 也不含路径策略。
 - **Generated contracts**：C# wire/data bags 位于 Editor assembly，只承载同源协议数据形状与 Schema hash，不引用 VS Code、Node 或 Webview，也不充当严格语义 validator。
-- **Editor Integration** 在 Editor 中读取 Profile 与 C# 元数据，验证外置 Catalog，执行四域离线编译，提供 Editor Bridge 客户端与 Runtime Bridge 的 Play 模式宿主。
+- **Editor Integration** 在 Editor 中读取 Profile、Project File 与外部生成 metadata，验证外置 Catalog，执行四域离线编译，提供 Editor Bridge 客户端与 Runtime Bridge 的 Play 模式宿主。Unity Editor 不加载业务程序集生成 Catalog。
 - **Debug** 提供调试会话、编码和查询，`VisualBridge.Debug.Bridge` 负责联通运行时和调试系统。
 
 EditMode 测试和共用的协议样例放在开发宿主 `UnityProject/Assets/VisualBridgePackageTests/` 下，随宿主运行，不进入 UPM 包。
@@ -121,7 +121,7 @@ Profile V1 仅允许以下四个字段。
 | --- | --- |
 | `formatVersion` | 整数 `1` |
 | `authoringProject` | Unity 工程内的 `VisualBridge.vbproject` 相对路径 |
-| `catalogExports` | 非空数组。每项包含 `catalogId`、`title`、`output` 和非空的 `types` 数组。类型名必须包含程序集名，同一项内不得重复 |
+| `catalogExports` | 迁移期兼容数组。每项包含 `catalogId`、`title`、`output` 和非空的 `types` 数组。Profile loader 仍校验其格式，但 Unity Compiler 不再读取类型名或执行反射绑定。Catalog 的权威路由来自 Project File 的 `documentTypes[].catalogs` |
 | `compileOutputRoot` | 四域 Compiler 限定为 `Library/VisualBridge/Compiled` |
 
 `catalogExports[].output` 登记项目已经提供的 Catalog 文件路径。允许的扩展名为 `.vbstructuredcatalog`、`.vbentitycatalog`、`.vbgraphcatalog` 和 `.vbtablecatalog`。Profile 路径以 Unity Project 为根，拒绝绝对路径、反斜杠、空路径段、`.`、`..`、符号链接和重解析点。Catalog ID 和规范路径都要唯一，已有文件也要避免重复指向同一物理文件。

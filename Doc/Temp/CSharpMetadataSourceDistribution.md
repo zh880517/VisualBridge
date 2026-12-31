@@ -187,7 +187,7 @@ Metadata CLI 不替代 Unity 或 dotnet 构建。它必须在 C# 编译成功后
 
 ### 5.1 Unity Compiler
 
-Unity Compiler 读取 `Config/Catalog` 和 Project Settings 中登记的外部 Catalog。它生成 `Library/VisualBridge/Compiled` 下的领域编译产物和 Source Mapping，不重新生成 Catalog。
+Unity Compiler 读取 `Config/Catalog` 中由 Metadata CLI 生成、并由 Project File `documentTypes[].catalogs` 绑定的外部 Catalog。它生成 `Library/VisualBridge/Compiled` 下的领域编译产物和 Source Mapping，不读取 C# 程序集，不重新生成 Catalog。Structured/Entity 在迁移期只拒绝 `source.status = stale` 的 Catalog。
 
 ### 5.2 VS Code 和 MCP
 
@@ -198,7 +198,7 @@ VS Code 和 MCP 通过 `Config/VisualBridge.vbproject` 找到：
 - 四域 Catalog 路径
 - 三份 Bundle Artifact
 
-宿主读取 `.vbtypes.json` 和模块 sidecar 时校验 namespace、文件路径、Hash 和 Schema。模块 Bundle 不直接读取这些文件，metadata 由宿主或 Module Runtime registry 提供。
+宿主读取 `.vbtypes.json` 和模块 sidecar 时校验 namespace、文件路径、Hash 和 Schema。顶层 metadata 以 Project 根解析，模块 sidecar 以 `externRoot` 解析，Project File 只登记 `Meta/modules/<moduleId>/...`。模块 Bundle 不直接读取这些文件，metadata 由宿主或 Module Runtime registry 提供。Restricted workspace 不执行 Bundle，Trusted workspace 在 sidecar 或 Bundle 缺失、过期时保持 fail-closed。
 
 ### 5.3 Module Builder
 

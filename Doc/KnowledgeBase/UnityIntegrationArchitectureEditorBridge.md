@@ -48,7 +48,7 @@ Runtime、Debug 和 Player 仍需各自独立架构、身份模型、权限与�
 
 Unity Package 不公开 Catalog Generator、Importer、Compiler 注册表或 Debug Mapping 注册点。四域 Compiler 由固定的 per-domain batch 服务和菜单入口驱动，共用内部路径、哈希、校验和事务逻辑。
 
-Catalog 由项目外部流程提供。Integration Profile 的 `catalogExports[]` 只登记 Catalog 路径、Catalog ID 和需要反射绑定的 Structured/Entity 类型名。Unity 读取并校验登记的 Catalog，不把 C# Metadata 扫描结果写回 Catalog。Graph 和 Table Compiler 直接消费对应 Catalog。
+Catalog 由 Metadata CLI 等项目外部流程提供。Integration Profile 的 `catalogExports[]` 仅保留旧工程的兼容登记，Unity Compiler 不读取类型名或执行反射绑定。Project File 的 `documentTypes[].catalogs` 是 Catalog 权威路由，Unity 读取并校验对应生成文件，不把 C# Metadata 扫描结果写回 Catalog。Graph、Table、Structured 和 Entity Compiler 都直接消费 Catalog，Structured/Entity 迁移期只检查 source 状态。
 
 公开注册点没有现实第三方消费者，且各域输入和校验语义仍然不同。保持固定 Compiler 入口可以避免为外部 API 冻结内部生命周期。若未来出现第三方扩展需求，应先完成独立设计、契约版本和跨域验证，再新增公开 API。
 ## 14. 命令与验证层级

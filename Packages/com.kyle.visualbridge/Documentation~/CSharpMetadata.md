@@ -1,6 +1,6 @@
 # C# Metadata 与 Catalog
 
-Unity Package 里的 C# Metadata Attribute 用于声明 Compiler 需要绑定的普通 `class` 或 `struct`。Structured 和 Entity Compiler 通过 Integration Profile 的 assembly-qualified 类型名读取这些声明，核对外置 Catalog 中的稳定 ID、字段和类型信息。Graph 和 Table Compiler 直接消费 Catalog 定义，不从 C# 类型重新生成 Catalog。
+Unity Package 里的 C# Metadata Attribute 用于声明外部 Metadata CLI 生成共享 metadata 和四域 Catalog 的语义来源。Unity Compiler、VS Code 和 MCP 只消费项目提供的生成物。Structured 和 Entity 在迁移期间只检查 Catalog source 状态，不在 Unity Editor 中加载业务程序集或重新生成 Catalog。Graph 和 Table 直接消费外部 Catalog 定义。
 
 ```csharp
 [assembly: VisualBridgeStructuredCatalog("sample.game", "Game")]
@@ -15,7 +15,7 @@ public sealed class GameSettings
 }
 ```
 
-`ProjectSettings/VisualBridgeIntegration.json` 的 `catalogExports[]` 只登记项目提供的 Catalog 文件、Catalog ID 和 Structured/Entity Compiler 所需的类型名闭包。Unity 不通过这些条目写出 Catalog，也不提供 Catalog Generate 或 Catalog Check 命令。Catalog 文件必须已经存在，且通过对应 Schema 和 Unity Validator 校验。
+`Config/VisualBridge.metadata.json` 由 Metadata CLI 负责程序集扫描、Catalog 生成和 sourceHash。`Config/VisualBridge.vbproject` 的 `documentTypes[].catalogs` 是 Unity Compiler、VS Code 和 MCP 读取 Catalog 的唯一绑定入口。旧版 `ProjectSettings/VisualBridgeIntegration.json` 中的 `catalogExports[]` 仅作为迁移期兼容登记，不再驱动 C# 反射或 Catalog 生成。Unity 不通过这些条目写出 Catalog，也不提供 Catalog Generate 或 Catalog Check 命令。Catalog 文件必须已经存在，且通过对应 Schema 和 Unity Validator 校验。
 
 Structured 使用 `VisualBridgeStructuredCatalog`、`VisualBridgeStructuredConfig` 和 `VisualBridgeField`。Entity 使用 assembly 级 Catalog、Component Group，以及类型级 Entity Type 和 Component。Graph 使用 Graph Type、Node Type、Port、DynamicPortGroup 等 Attribute 作为运行时和编译绑定信息。稳定身份来自 `catalogId`、`id` 和 alias，C# 全名只作为来源追踪信息。
 

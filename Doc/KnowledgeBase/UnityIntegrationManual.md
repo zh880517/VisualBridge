@@ -38,7 +38,7 @@ code --install-extension .\Products\VSCode\visualbridge-0.1.0.vsix --force
 
 ## 4. Integration Profile 配置
 
-Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，`catalogExports` 只登记项目提供的 Catalog 文件和需要绑定的 Structured/Entity 类型：
+Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，其中 `catalogExports` 仅为旧工程保留的兼容登记。Catalog 的生成由 `Config/VisualBridge.metadata.json` 的外部 Metadata CLI 负责，Compiler 通过 Project File 的 `documentTypes[].catalogs` 读取生成结果：
 
 ```text
 {
@@ -60,11 +60,11 @@ Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，`catalogExpor
 
 - `formatVersion` 必须为 `1`（`profile.unsupportedVersion`）。
 - V1 只关联一个 Unity Project 内的 Authoring Project；路径从 Unity Project root 解析，拒绝绝对路径、冒号、反斜杠、空/`.`/`..` segment 与盘符别名（`profile.invalidPath`），解析后离开 project root 报 `profile.pathOutsideProject`，祖先段 symlink/reparse-point 报 `profile.symlinkForbidden`。
-- `catalogExports[].output` 必须以 `.vbstructuredcatalog`、`.vbentitycatalog`、`.vbgraphcatalog` 或 `.vbtablecatalog` 结尾，否则报 `profile.invalidCatalogOutput`；Catalog ID、输出路径与物理同一文件均不得重复（`profile.duplicateCatalogId` / `profile.duplicateOutput` / `profile.duplicatePhysicalOutput`）。
+- 兼容字段 `catalogExports[].output` 必须以 `.vbstructuredcatalog`、`.vbentitycatalog`、`.vbgraphcatalog` 或 `.vbtablecatalog` 结尾，否则报 `profile.invalidCatalogOutput`；Catalog ID、输出路径与物理同一文件均不得重复（`profile.duplicateCatalogId` / `profile.duplicateOutput` / `profile.duplicatePhysicalOutput`）。这些登记不再驱动 Unity Compiler 的 C# 反射或 Catalog 生成。
 - `compileOutputRoot` 在 Compiler V1 必须恰为 `Library/VisualBridge/Compiled`（`compile.outputRootMismatch`）。
 - JSON 必须严格 UTF-8，不允许注释、尾随内容或重复键（`profile.invalidJson`）。
 
-修改 Profile 后无需额外注册，Compiler 每次从 Profile 显式解析，不使用进程级缓存或全局状态。
+修改 Profile 或 Project File 后无需额外注册，Compiler 每次从 Project File 读取 Catalog 路由，不使用进程级缓存或全局状态。Profile 只提供 Authoring Project 和派生输出根。
 
 ## 5. 四领域 Compile
 
@@ -72,7 +72,7 @@ Profile 固定为 `ProjectSettings/VisualBridgeIntegration.json`，`catalogExpor
 
 ### 5.1 Structured Compile
 
-输入是 Authoring Project（Project File + Structured 文档）+ 已提交 Catalog + Integration Profile。入口：
+输入是 Authoring Project（Project File + Structured 文档）+ 外部生成的 Catalog + Integration Profile。入口：
 
 - 菜单：**Tools / VisualBridge / Compiled Data / Generate / Structured**、**Check Structured Compiled Data**
 - Unity CLI：`npm run test:unity:cli` 通过临时 `script.run` 脚本调用 Structured Compiler 的 Generate/Check（Check 把陈旧输出也计为 drift）。
@@ -88,7 +88,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 行为与恢复语义：
 
 - 编译按 Document Type 唯一路由；产物、mapping 与 manifest 以原子方式提交，失败不破坏上次有效产物，残留备份保留在目标旁供人工恢复。
-- `compile.catalogDrift` 表示 Catalog 与当前绑定类型不一致；修正项目提供的 Catalog 或 Profile 后重跑即可。`compile.inputChanged` 表示编译期间输入变化，直接重跑即可；`compile.outputCollision` / `compile.documentOutsideRoot` 属于配置错误，检查 Profile 与 Project File。
+- `compile.catalogStale` 表示外部 Catalog 的 source 状态已过期，`compile.catalogInvalidJson` 或对应 Schema 诊断表示生成物损坏；删除或修改 Catalog 时 Compiler fail-closed。修正 Metadata CLI 输出后重跑即可。`compile.inputChanged` 表示编译期间输入变化，直接重跑即可；`compile.outputCollision` / `compile.documentOutsideRoot` 属于配置错误，检查 Profile 与 Project File。
 - Compiler 不修改 Authoring Project/File/Document；所有写操作只发生在编译输出根内。
 
 ### 5.2 Entity Compile
@@ -96,7 +96,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 `.vbentity` 文档由 `VisualBridgeEntityCompiler` 编译到同一输出根：
 
 - 入口：菜单 **Tools / VisualBridge / Compiled Data / Generate / Entity**、**Check Entity Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Entity Compiler。
-- 前置：Entity Catalog 必须可读取且通过校验（`compile.catalogDrift` 表示输入 Catalog 与绑定类型不一致）。
+- 前置：Entity Catalog 必须可读取、通过校验且 source 状态不是 `stale`。
 - 语义：文档按 entity DocumentType 唯一路由；`entityTypeId`/`componentTypeId` 必须在声明的 Catalog 中唯一解析，组件组必须在 entityType 的 `allowedComponentGroupIds` 白名单内（空白名单即全不允许）；缺失字段以 Catalog 默认值物化进产物；产物布局与 Structured 相同（`documents/`、`mappings/`），但使用独立的 `manifest.entity.json`，两套编译互不接管对方托管集。失败不破坏上次有效产物；stale 产物在 Generate 时清理、Check 时计为 drift。
 
 ### 5.3 Graph Compile
@@ -104,7 +104,7 @@ mappings/<projectId>/<documentTypeId>/<documentId>.vbsource.json
 `.vbflow` 等 graph 文档由 `VisualBridgeGraphCompiler` 编译：
 
 - 入口：菜单 **Tools / VisualBridge / Compiled Data / Generate / Graph**、**Check Graph Compiled Data**；Unity CLI 检查由 `run-compilers.mjs` 临时脚本调用 Graph Compiler。
-- 前置：Graph Catalog 必须可读取且通过校验（`compile.catalogDrift` 表示输入 Catalog 与绑定类型不一致）。
+- 前置：Graph Catalog 必须可读取、通过校验且 source 状态不是 `stale`。
 - 语义：文档按 graph DocumentType 唯一路由（不要求 documentType.id 对应 graphType——root 图的 `graphTypeId` 自行解析校验）；VS Code 侧的全部 error 级文档校验在编译器为 fail-closed（身份唯一、边方向/kind/dataType/连接上限、节点允许性、subgraph 白名单与调用类型匹配、实例约束、动态端口、接口端口），warning 级类型别名静默 canonical 化进产物；缺失节点/图属性物化 Catalog 默认值（mapping 记 `origin: metadataDefault`）。
 - 产物：`documents/{projectId}/{documentTypeId}/{documentId}.vbcompiled.json`（保留节点 position 与 subgraphId，节点/边按 id 排序）+ mapping + `manifest.graph.json`，与其他三域 manifest 共存。
 

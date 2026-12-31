@@ -60,11 +60,15 @@ T11 已将入口固定为 `visualbridge metadata generate|check|inspect --manife
 
 ### 8.3 Unity Package
 
-负责读取外部 Catalog、编译 Authoring 文档、生成 `Library/VisualBridge/Compiled` 产物和 Asset Index。Unity Package 不负责 C# → Catalog 生成。
+负责读取 Project File 绑定的外部 Catalog、编译 Authoring 文档、生成 `Library/VisualBridge/Compiled` 产物和 Asset Index。四个 Compiler 不读取 `catalogExports[].types`，也不通过 `Type.GetType`、`TypeCache` 或字段反射生成 Catalog。Structured/Entity 仅在迁移期检查 Catalog source 状态，Graph/Table 直接使用 Catalog JSON。
 
 ### 8.4 Debug Generator
 
 `VisualBridgeDebugGenerator` 保持独立。它继续负责 C# 调试接口到 Debug Contract、C# writer 和 TypeScript 声明的生成，不并入领域 Catalog 模型。
+
+### 8.5 VS Code、MCP 和 Unity Asset Provider
+
+VS Code 与 MCP 以 `Config/VisualBridge.vbproject` 为入口。三份 Bundle 从 `externRoot` 解析，顶层 `.vbtypes.json` 以 Project 根解析，模块 sidecar 以 `externRoot` 解析。读取前校验路径、namespace、Schema、sourceHash 和文件 Hash，任何缺失或过期输入都 fail-closed。Unity Asset Provider 复用同一模块 sidecar 解析，并在 AssetDatabase manifest 存在时校验 metadata 文件 Hash。
 
 ## 9. 迁移路径
 

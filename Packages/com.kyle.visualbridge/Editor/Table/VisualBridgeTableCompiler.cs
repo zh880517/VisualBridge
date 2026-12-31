@@ -267,12 +267,6 @@ namespace VisualBridge.Editor
                     "Authoring Project must declare the tableLayout option of the 'visualbridge.table' module for Table Document Types.");
             }
 
-            var catalogRegistrations = profile.CatalogExports
-                .Where(value => value.OutputPath.EndsWith(".vbtablecatalog", StringComparison.Ordinal))
-                .ToDictionary(value => value.OutputPath, value => value, VisualBridgeStructuredCompiler.FilePathComparer);
-            var requireRegisteredCatalogs = catalogRegistrations.Count != 0;
-
-            // Table Catalog 必须来自 Unity Profile 登记的项目输入。
             var catalogByPath = new Dictionary<string, CatalogDescriptor>(VisualBridgeStructuredCompiler.FilePathComparer);
             foreach (var documentType in tableDocumentTypes)
             {
@@ -284,22 +278,13 @@ namespace VisualBridge.Editor
                         throw Error("compile.catalogNotFound", catalogRelativePath, "Table Catalog does not exist.");
                     }
 
-                    VisualBridgeCatalogRegistration catalogRegistration = null;
-                    if (requireRegisteredCatalogs && !catalogRegistrations.TryGetValue(catalogPath, out catalogRegistration))
-                    {
-                        throw Error("compile.catalogUntrusted", catalogRelativePath, "Table Catalog is not registered by the Unity Integration Profile.");
-                    }
-
                     if (!catalogByPath.ContainsKey(catalogPath))
                     {
                         var bytes = VisualBridgeStructuredCompiler.ReadInputBytes(catalogPath);
                         var hash = VisualBridgeStructuredCompiler.HashBytes(bytes);
                         var catalog = VisualBridgeIntegrationProfileLoader.ReadStrictObject(catalogPath, "compile.tableCatalogInvalidJson");
                         VisualBridgeTableCatalogValidator.Validate(catalog);
-                        if (requireRegisteredCatalogs && !string.Equals(catalog.Value<string>("catalogId"), catalogRegistration.CatalogId, StringComparison.Ordinal))
-                        {
-                            throw Error("compile.catalogMetadataMismatch", catalogRelativePath, "Catalog ID differs from the Unity Integration Profile.");
-                        }
+                        VisualBridgeStructuredCompiler.RequireCurrentCatalogSource(catalog, catalogRelativePath);
                         catalogByPath.Add(catalogPath, new CatalogDescriptor(catalogRelativePath, catalogPath, hash, catalog));
                         VisualBridgeStructuredCompiler.AddInput(inputs, catalogPath, bytes, hash);
                     }

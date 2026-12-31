@@ -4,9 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 using VisualBridge.Runtime;
@@ -41,15 +39,12 @@ namespace VisualBridge.Editor
 
             var mappings = new List<JObject>();
             var materialized = MaterializeObject(
-                routed.Route.Config.Type,
                 routed.Route.Config.Fields,
                 properties,
                 "properties",
                 "data",
                 mappings,
                 false);
-            GC.KeepAlive(materialized.Value);
-
             var catalogInputs = new JArray(routed.Route.Catalogs.Select(catalog => new JObject
             {
                 ["catalogId"] = catalog.Root.Value<string>("catalogId"),
@@ -117,7 +112,6 @@ namespace VisualBridge.Editor
         }
 
         private static MaterializedValue MaterializeObject(
-            Type type,
             IReadOnlyList<FieldDescriptor> fields,
             JObject value,
             string sourcePath,
@@ -125,9 +119,6 @@ namespace VisualBridge.Editor
             ICollection<JObject> mappings,
             bool inheritedDefault)
         {
-#pragma warning disable SYSLIB0050
-            var instance = FormatterServices.GetUninitializedObject(type);
-#pragma warning restore SYSLIB0050
             var json = new JObject();
             var canonical = new Dictionary<string, FieldDescriptor>(fields.ToDictionary(field => field.Id, StringComparer.Ordinal), StringComparer.Ordinal);
             var aliases = new Dictionary<string, FieldDescriptor>(StringComparer.Ordinal);
@@ -171,22 +162,12 @@ namespace VisualBridge.Editor
                 var fieldSourcePath = sourcePath + "." + (property == null ? field.Id : property.Name);
                 var fieldArtifactPath = artifactPath + "." + field.Id;
                 var materialized = MaterializeValue(
-                    field.Field.FieldType,
                     field,
                     token,
                     fieldSourcePath,
                     fieldArtifactPath,
                     mappings,
                     usesDefault);
-                try
-                {
-                    field.Field.SetValue(instance, materialized.Value);
-                }
-                catch (Exception exception)
-                {
-                    throw Error("compile.fieldAssignmentFailed", fieldSourcePath, exception.Message);
-                }
-
                 json[field.Id] = materialized.Json;
                 mappings.Add(new JObject
                 {
@@ -196,11 +177,10 @@ namespace VisualBridge.Editor
                 });
             }
 
-            return new MaterializedValue(instance, json);
+            return new MaterializedValue(null, json);
         }
 
         private static MaterializedValue MaterializeValue(
-            Type type,
             FieldDescriptor descriptor,
             JToken token,
             string sourcePath,
@@ -208,319 +188,143 @@ namespace VisualBridge.Editor
             ICollection<JObject> mappings,
             bool inheritedDefault)
         {
-            if (type == typeof(string))
+            switch (descriptor.ValueType)
             {
-                RequireTokenType(token, JTokenType.String, sourcePath, "string");
-                return new MaterializedValue(token.Value<string>(), new JValue(token.Value<string>()));
-            }
-
-            if (type == typeof(bool))
-            {
-                RequireTokenType(token, JTokenType.Boolean, sourcePath, "boolean");
-                return new MaterializedValue(token.Value<bool>(), new JValue(token.Value<bool>()));
-            }
-
-            if (IsSupportedNumber(type))
-            {
-                return MaterializeNumber(type, token, sourcePath);
-            }
-
-            if (type.IsEnum)
-            {
-                RequireTokenType(token, JTokenType.String, sourcePath, "enum name string");
-                var name = token.Value<string>();
-                if (!Enum.GetNames(type).Contains(name, StringComparer.Ordinal))
-                {
-                    throw Error("compile.enumValueInvalid", sourcePath, $"'{name}' is not a declared member of enum '{type.FullName}'.");
-                }
-
-                return new MaterializedValue(Enum.Parse(type, name, false), new JValue(name));
-            }
-
-            if (TryGetListItem(type, out var itemType))
-            {
-                if (!(token is JArray array))
-                {
-                    throw Error("compile.typeMismatch", sourcePath, "Expected an array.");
-                }
-
-                var itemValues = new object[array.Count];
-                var jsonItems = new JArray();
-                for (var index = 0; index < array.Count; index++)
-                {
-                    var item = MaterializeValue(
-                        itemType,
-                        descriptor.Item,
-                        array[index],
-                        sourcePath + "[" + index + "]",
-                        artifactPath + "[" + index + "]",
-                        mappings,
-                        inheritedDefault);
-                    itemValues[index] = item.Value;
-                    jsonItems.Add(item.Json);
-                }
-
-                object listValue;
-                if (type.IsArray)
-                {
-                    var result = Array.CreateInstance(itemType, itemValues.Length);
-                    for (var index = 0; index < itemValues.Length; index++)
+                case "string":
+                    RequireTokenType(token, JTokenType.String, sourcePath, "string");
+                    if (descriptor.Options.Count != 0 && !descriptor.Options.Any(option => JToken.DeepEquals(option, token)))
                     {
-                        result.SetValue(itemValues[index], index);
+                        throw Error("compile.enumValueInvalid", sourcePath, "Value is not declared by the Catalog editor options.");
+                    }
+                    return new MaterializedValue(null, token.DeepClone());
+                case "boolean":
+                    RequireTokenType(token, JTokenType.Boolean, sourcePath, "boolean");
+                    return new MaterializedValue(null, token.DeepClone());
+                case "number":
+                    if (token.Type != JTokenType.Integer && token.Type != JTokenType.Float)
+                    {
+                        throw Error("compile.typeMismatch", sourcePath, "Expected a JSON number.");
+                    }
+                    if (descriptor.Integer && token.Type != JTokenType.Integer)
+                    {
+                        throw Error("compile.typeMismatch", sourcePath, "Expected an integral JSON number.");
+                    }
+                    return new MaterializedValue(null, token.DeepClone());
+                case "array":
+                    if (!(token is JArray array))
+                    {
+                        throw Error("compile.typeMismatch", sourcePath, "Expected an array.");
                     }
 
-                    listValue = result;
-                }
-                else
-                {
-                    var result = (IList)Activator.CreateInstance(type);
-                    foreach (var itemValue in itemValues)
+                    var jsonItems = new JArray();
+                    for (var index = 0; index < array.Count; index++)
                     {
-                        result.Add(itemValue);
+                        var item = MaterializeValue(
+                            descriptor.Item,
+                            array[index],
+                            sourcePath + "[" + index + "]",
+                            artifactPath + "[" + index + "]",
+                            mappings,
+                            inheritedDefault);
+                        jsonItems.Add(item.Json);
                     }
 
-                    listValue = result;
-                }
+                    return new MaterializedValue(null, jsonItems);
+                case "object":
+                    if (!(token is JObject objectValue))
+                    {
+                        throw Error("compile.typeMismatch", sourcePath, "Expected an object.");
+                    }
 
-                return new MaterializedValue(listValue, jsonItems);
-            }
-
-            if (!(token is JObject objectValue))
-            {
-                throw Error("compile.typeMismatch", sourcePath, "Expected an object.");
-            }
-
-            return MaterializeObject(type, descriptor.Fields, objectValue, sourcePath, artifactPath, mappings, inheritedDefault);
-        }
-
-        private static MaterializedValue MaterializeNumber(Type type, JToken token, string path)
-        {
-            if (token.Type != JTokenType.Integer && token.Type != JTokenType.Float)
-            {
-                throw Error("compile.typeMismatch", path, "Expected a JSON number.");
-            }
-
-            if (IsIntegral(type) && token.Type != JTokenType.Integer)
-            {
-                throw Error("compile.typeMismatch", path, $"Expected an integral JSON number for '{type.FullName}'.");
-            }
-
-            try
-            {
-                var value = token.Value<decimal>();
-                object converted;
-                if (type == typeof(byte)) converted = checked((byte)value);
-                else if (type == typeof(sbyte)) converted = checked((sbyte)value);
-                else if (type == typeof(short)) converted = checked((short)value);
-                else if (type == typeof(ushort)) converted = checked((ushort)value);
-                else if (type == typeof(int)) converted = checked((int)value);
-                else if (type == typeof(uint)) converted = checked((uint)value);
-                else if (type == typeof(float))
-                {
-                    var number = (float)value;
-                    if (float.IsNaN(number) || float.IsInfinity(number)) throw new OverflowException();
-                    converted = number;
-                }
-                else if (type == typeof(double))
-                {
-                    var number = (double)value;
-                    if (double.IsNaN(number) || double.IsInfinity(number)) throw new OverflowException();
-                    converted = number;
-                }
-                else throw new InvalidOperationException("Unsupported numeric type.");
-
-                return new MaterializedValue(converted, token.DeepClone());
-            }
-            catch (Exception exception) when (exception is OverflowException || exception is FormatException || exception is InvalidCastException)
-            {
-                throw Error("compile.numberOutOfRange", path, $"Number is outside the range of '{type.FullName}'.");
+                    return MaterializeObject(descriptor.Fields, objectValue, sourcePath, artifactPath, mappings, inheritedDefault);
+                default:
+                    throw Error("compile.catalogMetadataMismatch", sourcePath, "Unsupported Catalog valueType.");
             }
         }
 
         private static IReadOnlyList<FieldDescriptor> BuildFieldDescriptors(
-            Type type,
             JArray definitions,
-            HashSet<Type> stack,
             string path)
         {
-            if (!stack.Add(type))
+            var fields = new List<FieldDescriptor>();
+            foreach (var token in definitions)
             {
-                throw Error("compile.typeCycle", path, "Recursive config objects are unsupported.");
-            }
-
-            try
-            {
-                var fields = new List<FieldDescriptor>();
-                foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                if (!(token is JObject definition))
                 {
-                    var metadata = ReadFieldMetadata(field);
-                    if (metadata == null)
-                    {
-                        continue;
-                    }
-
-                    if (field.IsInitOnly || field.IsLiteral)
-                    {
-                        throw Error("compile.fieldReadOnly", path + "." + field.Name, "Annotated config fields must be writable.");
-                    }
-
-                    var matches = definitions.Cast<JObject>()
-                        .Where(definition => string.Equals(definition.Value<string>("id"), metadata.Id, StringComparison.Ordinal))
-                        .ToArray();
-                    if (matches.Length != 1)
-                    {
-                        throw Error("compile.catalogMetadataMismatch", path + "." + field.Name, "Catalog field does not match C# metadata.");
-                    }
-
-                    var descriptor = new FieldDescriptor(field, metadata.Id, metadata.Aliases, matches[0]["defaultValue"].DeepClone());
-                    BuildValueDescriptor(descriptor, field.FieldType, matches[0], stack, path + "." + field.Name);
-                    fields.Add(descriptor);
+                    throw Error("compile.catalogMetadataMismatch", path, "Catalog field must be an object.");
                 }
-
-                var catalogIds = new HashSet<string>(definitions.Cast<JObject>().Select(value => value.Value<string>("id")), StringComparer.Ordinal);
-                var fieldIds = new HashSet<string>(fields.Select(value => value.Id), StringComparer.Ordinal);
-                if (!catalogIds.SetEquals(fieldIds))
+                var id = RequireIdentifier(definition["id"], path + ".id");
+                var aliases = definition["aliases"] is JArray aliasArray
+                    ? aliasArray.Values<string>().ToArray()
+                    : Array.Empty<string>();
+                var valueType = definition.Value<string>("valueType");
+                if (string.IsNullOrEmpty(valueType))
                 {
-                    throw Error("compile.catalogMetadataMismatch", path, "Catalog fields differ from registered C# metadata.");
+                    throw Error("compile.catalogMetadataMismatch", path + ".valueType", "Catalog field valueType is required.");
                 }
-
-                return fields.OrderBy(value => value.Id, StringComparer.Ordinal).ToArray();
+                var integer = definition["editor"] is JObject editor
+                    && editor["integer"] != null
+                    && editor["integer"].Type == JTokenType.Boolean
+                    && editor.Value<bool>("integer");
+                var options = ReadEditorOptions(definition);
+                var descriptor = new FieldDescriptor(valueType, id, aliases, definition["defaultValue"]?.DeepClone() ?? JValue.CreateNull(), integer, options);
+                if (string.Equals(valueType, "array", StringComparison.Ordinal))
+                {
+                    if (!(definition["item"] is JObject itemDefinition))
+                    {
+                        throw Error("compile.catalogMetadataMismatch", path + ".item", "Array Catalog definition is missing item metadata.");
+                    }
+                    descriptor.Item = BuildValueDescriptor(itemDefinition, path + ".item");
+                }
+                else if (string.Equals(valueType, "object", StringComparison.Ordinal))
+                {
+                    if (!(definition["fields"] is JArray childFields))
+                    {
+                        throw Error("compile.catalogMetadataMismatch", path + ".fields", "Object Catalog definition is missing fields.");
+                    }
+                    descriptor.Fields = BuildFieldDescriptors(childFields, path + ".fields");
+                }
+                fields.Add(descriptor);
             }
-            finally
-            {
-                stack.Remove(type);
-            }
+            return fields.OrderBy(value => value.Id, StringComparer.Ordinal).ToArray();
         }
 
-        private static void BuildValueDescriptor(FieldDescriptor descriptor, Type type, JObject definition, HashSet<Type> stack, string path)
+        private static FieldDescriptor BuildValueDescriptor(JObject definition, string path)
         {
-            var expectedValueType = definition.Value<string>("valueType");
-            if (type == typeof(string)) RequireValueType(expectedValueType, "string", path);
-            else if (type == typeof(bool)) RequireValueType(expectedValueType, "boolean", path);
-            else if (IsSupportedNumber(type)) RequireValueType(expectedValueType, "number", path);
-            else if (type.IsEnum) RequireValueType(expectedValueType, "string", path);
-            else if (TryGetListItem(type, out var itemType))
+            var valueType = definition.Value<string>("valueType");
+            if (string.IsNullOrEmpty(valueType))
             {
-                RequireValueType(expectedValueType, "array", path);
-                if (!(definition["item"] is JObject itemDefinition))
-                {
-                    throw Error("compile.catalogMetadataMismatch", path, "Array Catalog definition is missing item metadata.");
-                }
-
-                descriptor.Item = FieldDescriptor.ForValue(itemDefinition["defaultValue"].DeepClone());
-                BuildValueDescriptor(descriptor.Item, itemType, itemDefinition, stack, path + "[]");
+                throw Error("compile.catalogMetadataMismatch", path + ".valueType", "Catalog field valueType is required.");
             }
-            else
+            var integer = definition["editor"] is JObject editor
+                && editor["integer"] != null
+                && editor["integer"].Type == JTokenType.Boolean
+                && editor.Value<bool>("integer");
+            var descriptor = FieldDescriptor.ForValue(valueType, definition["defaultValue"]?.DeepClone() ?? JValue.CreateNull(), integer, ReadEditorOptions(definition));
+            // 数组项和对象字段复用与普通字段相同的递归结构。
+            if (string.Equals(valueType, "array", StringComparison.Ordinal) && definition["item"] is JObject item)
             {
-                RequireValueType(expectedValueType, "object", path);
-                if (!(definition["fields"] is JArray fields))
-                {
-                    throw Error("compile.catalogMetadataMismatch", path, "Object Catalog definition is missing fields.");
-                }
-
-                descriptor.Fields = BuildFieldDescriptors(type, fields, stack, path);
+                descriptor.Item = BuildValueDescriptor(item, path + ".item");
             }
+            else if (string.Equals(valueType, "object", StringComparison.Ordinal) && definition["fields"] is JArray fields)
+            {
+                descriptor.Fields = BuildFieldDescriptors(fields, path + ".fields");
+            }
+            return descriptor;
         }
 
-        private static ConfigDescriptor ReadConfigDescriptor(Type type, string registeredName, string expectedCatalogId)
+        private static IReadOnlyList<JToken> ReadEditorOptions(JObject definition)
         {
-            var attributes = type.CustomAttributes
-                .Where(attribute => attribute.AttributeType == typeof(VisualBridgeStructuredConfigAttribute))
+            if (!(definition["editor"] is JObject editor) || !(editor["options"] is JArray options))
+            {
+                return Array.Empty<JToken>();
+            }
+
+            return options
+                .OfType<JObject>()
+                .Where(option => option["value"] != null)
+                .Select(option => option["value"].DeepClone())
                 .ToArray();
-            if (attributes.Length != 1)
-            {
-                throw Error("compile.configMetadataMissing", registeredName, "Config type must declare exactly one VisualBridgeStructuredConfig attribute.");
-            }
-
-            var attribute = attributes[0];
-            var catalogId = ReadConstructorString(attribute, 0, registeredName);
-            var id = ReadConstructorString(attribute, 1, registeredName);
-            var aliases = Array.Empty<string>();
-            foreach (var argument in attribute.NamedArguments)
-            {
-                if (argument.MemberName == nameof(VisualBridgeStructuredConfigAttribute.Aliases))
-                {
-                    aliases = ReadStringArray(argument.TypedValue, registeredName);
-                }
-            }
-
-            if (!string.Equals(catalogId, expectedCatalogId, StringComparison.Ordinal))
-            {
-                throw Error("compile.catalogMetadataMismatch", registeredName, "Config metadata belongs to a different Catalog.");
-            }
-
-            RequireIdentifier(new JValue(id), registeredName + ".id");
-            foreach (var alias in aliases)
-            {
-                RequireIdentifier(new JValue(alias), registeredName + ".aliases");
-            }
-
-            return new ConfigDescriptor(type, registeredName, catalogId, id, aliases);
-        }
-
-        private static FieldMetadata ReadFieldMetadata(FieldInfo field)
-        {
-            var attributes = field.CustomAttributes.Where(attribute => attribute.AttributeType == typeof(VisualBridgeFieldAttribute)).ToArray();
-            if (attributes.Length == 0)
-            {
-                return null;
-            }
-
-            if (attributes.Length != 1)
-            {
-                throw Error("compile.fieldMetadataDuplicate", field.Name, "Field declares duplicate VisualBridge metadata.");
-            }
-
-            var attribute = attributes[0];
-            var aliases = Array.Empty<string>();
-            foreach (var argument in attribute.NamedArguments)
-            {
-                if (argument.MemberName == nameof(VisualBridgeFieldAttribute.Aliases))
-                {
-                    aliases = ReadStringArray(argument.TypedValue, field.Name);
-                }
-            }
-
-            return new FieldMetadata(
-                ReadConstructorString(attribute, 0, field.Name),
-                aliases);
-        }
-
-        private static string ReadConstructorString(CustomAttributeData attribute, int index, string path)
-        {
-            if (attribute.ConstructorArguments.Count <= index || !(attribute.ConstructorArguments[index].Value is string value))
-            {
-                throw Error("compile.invalidMetadata", path, "Expected a string constructor argument.");
-            }
-
-            return value;
-        }
-
-        private static string[] ReadStringArray(CustomAttributeTypedArgument argument, string path)
-        {
-            if (argument.Value == null)
-            {
-                return Array.Empty<string>();
-            }
-
-            if (!(argument.Value is IList values))
-            {
-                throw Error("compile.invalidMetadata", path, "Expected a string array.");
-            }
-
-            var result = new string[values.Count];
-            for (var index = 0; index < values.Count; index++)
-            {
-                var item = (CustomAttributeTypedArgument)values[index];
-                if (!(item.Value is string value))
-                {
-                    throw Error("compile.invalidMetadata", path, "Expected a string array.");
-                }
-
-                result[index] = value;
-            }
-
-            return result;
         }
 
         private static OutputPlan BuildManifest(
