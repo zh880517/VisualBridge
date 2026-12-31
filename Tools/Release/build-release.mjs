@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
 import { stageExtension } from "./stage-vscode.mjs";
+import { buildMetadataReleaseAssets } from "./metadata-release.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const rootManifest = JSON.parse(await readFile(path.join(repositoryRoot, "package.json"), "utf8"));
@@ -33,6 +34,11 @@ try {
   await cp(path.join(repositoryRoot, guide), path.join(stagedDocs, guide));
   const unityPackagePath = await packageUnityPackage(version, packagesOutput, stagedPackage);
   const documentationPath = await packageTargetDocumentation(version, docsOutput, stagedDocs);
+  const metadataAssets = await buildMetadataReleaseAssets({
+    version,
+    outputRoot: path.join(repositoryRoot, "Products", "Metadata"),
+    fixture: process.env.VISUALBRIDGE_METADATA_FIXTURE === "1",
+  });
   await writeFile(path.join(vscodeOutput, `.release-${version}.json`), JSON.stringify({
     source: "Source/Hosts/VSCode",
     version,
@@ -43,6 +49,7 @@ try {
   console.log(`[release] VSIX ${path.relative(repositoryRoot, vsixPath)}`);
   console.log(`[release] Unity package ${path.relative(repositoryRoot, unityPackagePath)}`);
   console.log(`[release] Target-project docs ${path.relative(repositoryRoot, documentationPath)}`);
+  console.log(`[release] Metadata assets ${metadataAssets.map(asset => asset.fileName).join(", ")}`);
   console.log(`[release] manifest ${path.relative(repositoryRoot, path.join(outputRoot, "visualbridge-release.json"))}`);
 } finally {
   await rm(temporaryRoot, { recursive: true, force: true });

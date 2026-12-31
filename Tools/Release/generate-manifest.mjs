@@ -10,21 +10,23 @@ const args = new Map();
 for (let index = 2; index < process.argv.length; index += 2) args.set(process.argv[index], process.argv[index + 1]);
 const version = args.get("--version") ?? process.env.RELEASE_VERSION;
 const tag = args.get("--tag") ?? process.env.RELEASE_TAG ?? (version ? `v${version}` : undefined);
-const output = path.resolve(args.get("--output") ?? path.join(repositoryRoot, "Products", version ?? "current"));
-if (!version || !tag) throw new Error("Usage: node Tools/Release/generate-manifest.mjs --version <version> [--tag <tag>] [--output <dir>]");
+const output = path.resolve(args.get("--output") ?? path.join(repositoryRoot, "Products", "Release", version ?? "current"));
+const productsRoot = path.resolve(args.get("--products-root") ?? path.join(repositoryRoot, "Products"));
+if (!version || !tag) throw new Error("Usage: node Tools/Release/generate-manifest.mjs --version <version> [--tag <tag>] [--output <dir>] [--products-root <dir>]");
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 
 const candidates = [];
-await addIfFile(path.join(repositoryRoot, "Products", "VSCode", `visualbridge-${version}.vsix`), "vsix", `VisualBridge-${version}.vsix`);
-await addIfFile(path.join(repositoryRoot, "Products", "Packages", `com.kyle.visualbridge-${version}.zip`), "unityPackage", `VisualBridge-UnityPackage-${version}.zip`);
-await addIfFile(path.join(repositoryRoot, "Products", "Docs", `VisualBridge-TargetProjectDocs-${version}.zip`), "docs", `VisualBridge-TargetProjectDocs-${version}.zip`);
-const productSdkDirectory = path.join(repositoryRoot, "Products", "SDK");
+await addIfFile(path.join(productsRoot, "VSCode", `visualbridge-${version}.vsix`), "vsix", `VisualBridge-${version}.vsix`);
+await addIfFile(path.join(productsRoot, "Packages", `com.kyle.visualbridge-${version}.zip`), "unityPackage", `VisualBridge-UnityPackage-${version}.zip`);
+await addIfFile(path.join(productsRoot, "Docs", `VisualBridge-TargetProjectDocs-${version}.zip`), "docs", `VisualBridge-TargetProjectDocs-${version}.zip`);
+const productSdkDirectory = path.join(productsRoot, "SDK");
 const productModuleSdkDirectory = path.join(productSdkDirectory, "Module");
 const productMcpSdkDirectory = path.join(productSdkDirectory, "MCP");
-const productModulesDirectory = path.join(repositoryRoot, "Products", "Modules");
-const productModuleSourcesDirectory = path.join(repositoryRoot, "Products", "ModuleSources");
-const productModuleBuilderDirectory = path.join(repositoryRoot, "Products", "ModuleBuilder");
+const productModulesDirectory = path.join(productsRoot, "Modules");
+const productModuleSourcesDirectory = path.join(productsRoot, "ModuleSources");
+const productModuleBuilderDirectory = path.join(productsRoot, "ModuleBuilder");
+const productMetadataDirectory = path.join(productsRoot, "Metadata");
 for (const file of await safeReadDir(productModuleSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productModuleSdkDirectory, file), "module-sdk", file, configuredSdkVersion);
 for (const file of await safeReadDir(productMcpSdkDirectory)) if (file.endsWith(".tgz")) await addIfFile(path.join(productMcpSdkDirectory, file), "mcp-sdk", file, configuredSdkVersion);
 for (const file of await safeReadDir(productModulesDirectory)) {
@@ -34,6 +36,16 @@ for (const file of await safeReadDir(productModulesDirectory)) {
 }
 for (const file of await safeReadDir(productModuleSourcesDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip")) await addIfFile(path.join(productModuleSourcesDirectory, file), "module-source", file, configuredSdkVersion);
 for (const file of await safeReadDir(productModuleBuilderDirectory)) if (file.endsWith(".tgz") || file.endsWith(".zip") || file.endsWith(".js")) await addIfFile(path.join(productModuleBuilderDirectory, file), "module-builder", file, configuredSdkVersion);
+for (const file of await safeReadDir(productMetadataDirectory)) {
+  const cli = /^visualbridge-metadata-cli-(.+)-(win-x64|osx-x64|linux-x64)\.zip$/u.exec(file);
+  if (cli) await addIfFile(path.join(productMetadataDirectory, file), "metadata-cli", file, cli[1], {
+    rid: cli[2], targetFramework: "net10.0", selfContained: true,
+  });
+  const providers = /^visualbridge-metadata-providers-(.+)\.zip$/u.exec(file);
+  if (providers) await addIfFile(path.join(productMetadataDirectory, file), "metadata-providers", file, providers[1], {
+    targetFramework: "net10.0", rids: ["win-x64", "osx-x64", "linux-x64"],
+  });
+}
 
 const requiredAssets = new Set([
   "VisualBridge-" + version + ".vsix",
@@ -43,6 +55,8 @@ const requiredAssets = new Set([
   `visualbridge-mcp-sdk-${configuredSdkVersion}.tgz`,
   `visualbridge-module-sources-${configuredSdkVersion}.tgz`,
   `visualbridge-module-builder-${configuredSdkVersion}.tgz`,
+  ...["win-x64", "osx-x64", "linux-x64"].map(rid => `visualbridge-metadata-cli-${version}-${rid}.zip`),
+  `visualbridge-metadata-providers-${version}.zip`,
 ]);
 const missingAssets = [...requiredAssets].filter((fileName) => !candidates.some((candidate) => candidate.fileName === fileName));
 if (missingAssets.length > 0) {
@@ -68,6 +82,10 @@ for (const candidate of candidates) {
     fileName: candidate.fileName,
     url: `${baseUrl}/${encodeURIComponent(candidate.fileName)}`,
     sha256: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
+    ...(candidate.rid ? { rid: candidate.rid } : {}),
+    ...(candidate.targetFramework ? { targetFramework: candidate.targetFramework } : {}),
+    ...(candidate.selfContained !== undefined ? { selfContained: candidate.selfContained } : {}),
+    ...(candidate.rids ? { rids: candidate.rids } : {}),
   });
 }
 const manifest = {
@@ -85,9 +103,9 @@ const sums = assets.map(asset => `${asset.sha256.slice(7)}  ${asset.fileName}`).
 await writeFile(path.join(output, "SHA256SUMS"), sums, "utf8");
 console.log(`[release] ${manifest.tag}: ${assets.length} assets -> ${path.relative(repositoryRoot, output)}`);
 
-async function addIfFile(source, kind, fileName, assetVersion = version) {
+async function addIfFile(source, kind, fileName, assetVersion = version, metadata = {}) {
   try { const entry = await stat(source); if (!entry.isFile()) return false; } catch { return false; }
-  candidates.push({ source, kind, fileName, version: assetVersion });
+  candidates.push({ source, kind, fileName, version: assetVersion, ...metadata });
   return true;
 }
 async function safeReadDir(directory) { try { return await readdir(directory); } catch { return []; } }

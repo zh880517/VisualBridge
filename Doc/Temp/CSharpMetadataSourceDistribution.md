@@ -268,3 +268,13 @@ Module Builder 读取 Metadata Source Manifest、Provider Registry、模块源�
 | 工具更新 | 工具包是否由项目锁文件或 Release Manifest 固定 |
 
 默认建议是发布 Windows、macOS 和 Linux 的 self-contained CLI，Module Builder 通过统一 Node 入口调用。Provider 先放在受信任构建进程中执行，出现不受信任模块场景后再切换到独立子进程协议。
+
+## 10. T13 已冻结的发布与安装实现
+
+T13 将平台矩阵冻结为 `win-x64`、`osx-x64` 和 `linux-x64`，Metadata CLI 的目标框架为 `net10.0`。每个 CLI zip 包含 `bin/<rid>/metadata-cli.runtime.json`，明确 RID、目标框架和 `selfContained: true`，并把唯一的 `VisualBridge.Metadata.Abstractions.dll` 放在同一工具根的 CLI 目录中。CLI 自包含 .NET 运行时，Provider 仍按包中的兼容清单声明 target framework、支持 RID 和 framework-dependent 约束。
+
+Provider 包保留 Registry 可读取的 `metadata-provider.json`，并在 `providers/<providerId>/` 下保存每个内置 Provider 的清单。Provider 程序集只保留一份，包内的 Abstractions 位于 `abstractions/VisualBridge.Metadata.Abstractions.dll`。安装时先和 CLI 目录中的 canonical copy 比较程序集身份所对应的字节 Hash，再把 Provider 文件复制到 `VisualBridge/Tools/Metadata/providers`，不会把第二份 Abstractions 放入可加载目录。Provider Schema、Metadata Source Schema 和 Type Metadata Schema 一起进入 zip。
+
+`Tools/Release/generate-manifest.mjs` 收集这些资产并把 `rid`、`targetFramework`、`selfContained` 或支持 RID 写入 `visualbridge-release.json`。三份 RID CLI 和一个 Provider 包是必需资产。`SHA256SUMS` 与清单逐条交叉校验，目标工程只接受同一清单中的文件。
+
+`Tools/Release/install-metadata-tools.mjs` 只从本地 Release 目录安装。它先校验 Release Manifest、SHA-256、RID 和 target framework，再在目标工程外的临时目录解包 Module Sources、Module Builder、SDK、CLI 和 Provider。目标路径固定为 `VisualBridge/Tools/Metadata/bin/<rid>`、`VisualBridge/Tools/Metadata/providers`、`VisualBridge/Source`、`VisualBridge/entries`、`VisualBridge/Meta/types` 和 `VisualBridge/Generated/Meta/modules`。所有准备成功后才通过目录替换提交，失败时保留原有工具与生成物。安装完成写入 `visualbridge-metadata-tools-manifest.json`，记录 Release、CLI、Builder、Sources、SDK、Provider、Schema 和输入清单 Hash。
