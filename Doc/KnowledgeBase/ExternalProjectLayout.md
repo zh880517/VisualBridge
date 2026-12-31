@@ -14,11 +14,12 @@ GameProject/                           # 目标项目根目录
     ├── Modules/                       # 模块源码、项目扩展与独立 lockfile
     ├── Tools/                         # SDK、源码包和 Module Builder
     ├── MCP/                           # MCP 工具配置与启动脚本
-    ├── Generated/                     # 目标项目生成的 shared.js、modules.vbmodule.js 和 mcp.js
-    └── Meta/{types,modules}/          # Unity/C# 与模块 metadata
+    ├── Generated/                     # 目标项目生成的三份 Bundle 和模块 sidecar
+    │   └── Meta/modules/<moduleId>/   # 模块 metadata
+    └── Meta/types/                    # Unity/C# 共享类型 metadata
 ```
 
-`Config/VisualBridge.vbproject` 是插件专属配置文件。目标项目构建流程先从 `VisualBridge/Modules/` 的源码依赖和扩展源码生成三份最终 Artifact，再由 `externRoot` 指向 `VisualBridge/Generated`。顶层 `artifacts.shared`、`artifacts.modules` 和 `artifacts.mcp` 的 `entry` 相对于 `externRoot`，`modules[]` 只声明模块 ID、类型 metadata、options 和 export 配置。Project File 不指向 TypeScript 源码，也不要求复制 VisualBridge monorepo。VSIX 不属于项目工程内容，只安装到用户级 VS Code 扩展目录。
+`Config/VisualBridge.vbproject` 是插件专属配置文件，`Config/VisualBridge.metadata.json` 是 Metadata Source Manifest。目标项目构建流程先从 `VisualBridge/Modules/` 的源码依赖和扩展源码生成三份最终 Artifact，再由 `externRoot` 指向 `VisualBridge/Generated`。顶层 `artifacts.shared`、`artifacts.modules` 和 `artifacts.mcp` 的 `entry` 相对于 `externRoot`，`modules[]` 只声明模块 ID、类型 metadata、options 和 export 配置。Project File 不指向 TypeScript 源码，也不要求复制 VisualBridge monorepo。VSIX 不属于项目工程内容，只安装到用户级 VS Code 扩展目录。
 
 
 ```json visualbridge-schema=visualbridge-project.schema.json visualbridge-parser=project
@@ -54,7 +55,7 @@ https://github.com/zh880517/VisualBridge/releases/latest/download/visualbridge-r
 
 当前工程运行时配置导出由 MCP Host、目标项目 `mcp.js` 中的 export 工具和 `ModuleExportSerializer` 负责。工程使用 `Config` 与 `VisualBridge` 两层布局。`Config/VisualBridge.vbproject` 通过 `externRoot` 定位三份 Artifact。每个模块声明 `formatId`、`outputRoot` 和 `extension`，其中 `outputRoot` 相对 `Config` 且不能越界。
 
-共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Meta/modules`，目标项目编译出的最终 bundle 位于 `VisualBridge/Generated`。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
+共享类型 metadata 位于 `VisualBridge/Meta/types`，模块 metadata 位于 `VisualBridge/Generated/Meta/modules/<moduleId>`，目标项目编译出的最终 bundle 位于 `VisualBridge/Generated`。顶层 `typeMetadata` 以工程根为基准，`modules[].typeMetadata[].path` 相对于 `externRoot` 解析。metadata 不进入 bundle。Table 导出以完整 `TableDocument` 语义处理 CSV family 和完整 XLSX 工作簿，并保留 partition、row key、dedup policy 与顺序。
 
 VS Code 监听工程声明的 `externRoot`。默认静默窗口为 10 秒，也可配置为 30 秒。事件持续到来会持续延期，系统不设置最大等待时间。稳定快照需要两次文件清单、大小和 hash 一致。校验失败时保留最后一个有效 generation，状态标记为 invalid，暂停依赖新 metadata 的写入。
 

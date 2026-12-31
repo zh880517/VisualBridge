@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "assemblies": [],
+  "catalogs": [],
+  "modules": [
+    {
+      "id": "visualbridge.structured",
+      "typeMetadata": [
+        {
+          "namespace": "VisualBridge.Structured",
+          "output": "VisualBridge/Generated/Meta/modules/visualbridge.structured/VisualBridge.Structured.vbtypes.json"
+        }
+      ]
+    }
+  ],
+  "compatibility": {}
+}

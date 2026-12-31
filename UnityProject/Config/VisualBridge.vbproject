@@ -6,7 +6,12 @@
   "modules": [
     {
       "id": "visualbridge.structured",
-      "typeMetadata": [],
+      "typeMetadata": [
+        {
+          "namespace": "VisualBridge.Structured",
+          "path": "Meta/modules/visualbridge.structured/VisualBridge.Structured.vbtypes.json"
+        }
+      ],
       "export": {
         "formatId": "visualbridge.structured.runtime.bytes",
         "outputRoot": "Compiled/Structured",
@@ -94,7 +99,12 @@
     }
   ],
   "externRoot": "../VisualBridge/Generated",
-  "typeMetadata": [],
+  "typeMetadata": [
+    {
+      "namespace": "VisualBridge.Shared",
+      "path": "VisualBridge/Meta/types/VisualBridge.Shared.vbtypes.json"
+    }
+  ],
   "artifacts": {
     "shared": {
       "entry": "shared.js",

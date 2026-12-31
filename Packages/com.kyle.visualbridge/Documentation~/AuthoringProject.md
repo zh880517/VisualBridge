@@ -2,7 +2,7 @@
 
 `VisualBridge.vbproject` 是 Authoring Project 的唯一入口。文件位于配置工程的 `Config/` 目录，声明 `externRoot`、`documentRoots`、`documentTypes`、Catalog 绑定、Provider 和 `modules`。
 
-`externRoot` 是相对于 `Config/` 的生成产物根目录。三份 Artifact、共享类型 metadata 和模块 metadata 均从相关目录解析，顶层 `artifacts.*.entry` 直接相对于 `externRoot`。模块的导出目录由 `modules[].export.outputRoot` 声明。
+`externRoot` 是相对于 `Config/` 的生成产物根目录。三份 Artifact 和模块 metadata 均从该根目录解析，顶层 `artifacts.*.entry` 与 `modules[].typeMetadata[].path` 都相对于 `externRoot`。共享类型 metadata 由顶层 `typeMetadata` 以工程根目录为基准引用。模块的导出目录由 `modules[].export.outputRoot` 声明。
 
 ```json
 {

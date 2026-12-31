@@ -30,4 +30,4 @@ VSIX 不写入目标 Unity 工程。工具链默认从 `https://github.com/zh880
 
 继续使用 `ProjectSettings/VisualBridgeIntegration.json` 配置 Authoring Project、外置 Catalog 登记和 Compile 输出。Unity 不生成 Catalog。直接执行对应的 Structured、Entity、Table 或 Graph Compiler Generate，再用 Check 检查编译产物 drift。Check 命令退出码为 `2` 时表示发现 drift，需要重新 Generate。
 
-在 **Project Settings / VisualBridge** 页面点击 **创建自定义模块…**可以创建自定义模块。工具会校验模块 ID 和 Editor ID，创建 `VisualBridge/Modules/<moduleId>` 的源码脚手架、`VisualBridge/Meta/modules` metadata 模板、Module Builder 注册文件，并把模块声明追加到 `Config/VisualBridge.vbproject`。最终 bundle 直接写入 `VisualBridge/Generated`。
+在 **Project Settings / VisualBridge** 页面点击 **创建自定义模块…**可以创建自定义模块。工具会校验模块 ID 和 Editor ID，创建 `VisualBridge/Modules/<moduleId>` 的源码脚手架、`VisualBridge/Generated/Meta/modules/<moduleId>` metadata 目录、Module Builder 注册文件，并把模块声明追加到 `Config/VisualBridge.vbproject`。模块 `typeMetadata[].path` 相对于 `externRoot` 使用 `Meta/modules/<moduleId>/...`，最终 bundle 直接写入 `VisualBridge/Generated`。

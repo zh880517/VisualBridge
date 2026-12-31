@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { dependencies, indexProject, openFileProjectRuntime } from "@visualbridge/host-composition";
+import { dependencies, indexProject, indexUnityAssets, openFileProjectRuntime } from "@visualbridge/host-composition";
 
 async function makeProject(): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), "visualbridge-unity-asset-"));
@@ -142,4 +142,17 @@ test("Unity asset provider rejects a stale AssetDatabase manifest", async (conte
   }) + "\n", "utf8");
   const runtime = await openFileProjectRuntime({ projectRoot: root });
   await assert.rejects(() => indexProject(runtime), /metadata is stale/u);
+});
+
+test("Unity target fixture resolves module metadata relative to externRoot", async () => {
+  const projectRoot = path.resolve("UnityProject");
+  const runtime = await openFileProjectRuntime({ projectRoot, projectFileName: "Config/VisualBridge.vbproject" });
+  const metadata = await indexUnityAssets(runtime);
+  assert.ok(metadata.metadataFiles["metadata/VisualBridge.Shared/VisualBridge.Shared.vbtypes.json"]);
+  assert.ok(metadata.metadataFiles["metadata/VisualBridge.Structured/VisualBridge.Structured.vbtypes.json"]);
+  assert.equal(
+    await readFile(path.join(projectRoot, "VisualBridge/Generated/Meta/modules/visualbridge.structured/VisualBridge.Structured.vbtypes.json"), "utf8")
+      .then((text) => JSON.parse(text).namespace),
+    "VisualBridge.Structured",
+  );
 });

@@ -278,7 +278,7 @@ namespace VisualBridge.Editor
             if (Directory.Exists(moduleRoot)) throw new InvalidDataException("模块目录已存在：" + moduleRoot);
             Directory.CreateDirectory(Path.Combine(moduleRoot, "src"));
             Directory.CreateDirectory(Path.Combine(moduleRoot, "entries"));
-            Directory.CreateDirectory(Path.Combine(root, "VisualBridge", "Meta", "modules"));
+            Directory.CreateDirectory(Path.Combine(root, "VisualBridge", "Generated", "Meta", "modules", id));
             Directory.CreateDirectory(Path.Combine(root, "VisualBridge", "Tools", "ModuleBuilder"));
             var utf8 = new System.Text.UTF8Encoding(false);
             File.WriteAllText(Path.Combine(moduleRoot, "README.md"), "# " + displayTitle + "\n\n模块 ID：`" + id + "`\nEditor ID：`" + editor + "`\n", utf8);
