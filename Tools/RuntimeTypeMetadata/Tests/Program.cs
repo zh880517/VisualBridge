@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VisualBridge.Metadata.Abstractions;
 using VisualBridge.Metadata.Output;
+using VisualBridge.Metadata.Registry;
 using VisualBridge.RuntimeTypeMetadata;
 
 namespace VisualBridge.RuntimeTypeMetadata.Tests;
@@ -13,6 +15,7 @@ internal static class Program
     private static readonly string RepositoryRoot = FindRepositoryRoot();
     private static readonly string RuntimeProject = Path.Combine(RepositoryRoot, "Tools", "RuntimeTypeMetadata", "RuntimeTypeMetadata.csproj");
     private static readonly string FixturesRoot = Path.Combine(RepositoryRoot, "Tools", "RuntimeTypeMetadata", "Tests", "Fixtures");
+    private static readonly string ProviderFixtureProject = Path.Combine(FixturesRoot, "Provider", "Fixture.MetadataProvider.csproj");
 
     public static int Main()
     {
@@ -43,7 +46,8 @@ internal static class Program
             TestInvalidMetadata();
             TestDeterministicOutputPlanner(work);
             TestSharedAndModuleMetadata(rootPath, work);
-            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05 tests passed.");
+            TestProviderRegistry(work);
+            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -169,6 +173,7 @@ internal static class Program
             Path.Combine(FixturesRoot, "AttributeModel", "Fixture.AttributeModel.csproj"),
             Path.Combine(FixturesRoot, "Cycle", "Fixture.Cycle.csproj"),
             Path.Combine(FixturesRoot, "DuplicateFields", "Fixture.DuplicateFields.csproj"),
+            ProviderFixtureProject,
             Path.Combine(FixturesRoot, "Root", "Fixture.Root.csproj"),
         })
         {
@@ -400,6 +405,135 @@ internal static class Program
         var globalResult = RunRuntime(new[] { "--assembly", attributePath, "--output", globalOutput, "--namespace", "" });
         Assert(globalResult.ExitCode == 0, $"global namespace generation failed: {globalResult.StandardError}");
         Assert(File.Exists(Path.Combine(globalOutput, "global.vbtypes.json")), "global namespace metadata was not generated");
+    }
+
+    private static void TestProviderRegistry(string work)
+    {
+        var builtIns = new MetadataProviderRegistry();
+        builtIns.RegisterBuiltIns();
+        Assert(builtIns.Registrations.Count == 5, "built-in provider registration count was incorrect");
+        Assert(builtIns.Registrations.Select(registration => registration.Descriptor.ProviderId).SequenceEqual(
+            new[] { "csharp", "visualbridge.entity", "visualbridge.graph", "visualbridge.structured", "visualbridge.table" }, StringComparer.Ordinal),
+            "built-in providers were not sorted by providerId");
+
+        var providerRoot = Path.Combine(work, "provider-root");
+        Directory.CreateDirectory(providerRoot);
+        var providerFixtureOutput = Path.Combine(FixturesRoot, "Provider", "bin", "Release", "net10.0", "Fixture.MetadataProvider.dll");
+        var providerAssembly = Path.Combine(providerRoot, "Fixture.MetadataProvider.dll");
+        File.Copy(providerFixtureOutput, providerAssembly);
+        var manifestPath = Path.Combine(providerRoot, "metadata-provider.json");
+        WriteProviderManifest(manifestPath, providerAssembly);
+
+        var registry = new MetadataProviderRegistry(new MetadataProviderRegistryOptions(trustedProviderRoot: providerRoot));
+        var binding = new MetadataProviderOutputBinding("fixture.provider", "fixture.module", "fixture.catalog", 1, "Catalog/fixture.json", "https://example.invalid/schema/fixture.json");
+        var registration = registry.RegisterExternal(manifestPath, outputBindings: new[] { binding });
+        Assert(!registration.IsBuiltIn && registration.Provider?.GetType().FullName == "Fixture.MetadataProvider.ValidProvider", "valid external provider was not loaded");
+
+        var unknownManifest = Path.Combine(providerRoot, "unknown.metadata-provider.json");
+        WriteProviderManifest(unknownManifest, providerAssembly, new { unknown = true });
+        AssertRegistryCode(() => MetadataProviderRegistry.ReadManifest(unknownManifest), "metadata.provider-manifest-unknown-field");
+
+        var hashManifest = Path.Combine(providerRoot, "hash.metadata-provider.json");
+        WriteProviderManifest(hashManifest, providerAssembly, assemblySha256: "sha256:" + new string('0', 64));
+        AssertRegistryCode(() => new MetadataProviderRegistry(new MetadataProviderRegistryOptions(trustedProviderRoot: providerRoot)).RegisterExternal(hashManifest), "metadata.provider-hash-mismatch");
+
+        var entryTypeManifest = Path.Combine(providerRoot, "entry-type.metadata-provider.json");
+        WriteProviderManifest(entryTypeManifest, providerAssembly, entryType: "System.String, System.Private.CoreLib");
+        AssertRegistryCode(() => new MetadataProviderRegistry(new MetadataProviderRegistryOptions(trustedProviderRoot: providerRoot)).RegisterExternal(entryTypeManifest), "metadata.provider-entry-type-invalid");
+
+        var pathManifest = Path.Combine(providerRoot, "path.metadata-provider.json");
+        WriteProviderManifest(pathManifest, providerAssembly, entryAssembly: "../outside/Fixture.Provider.dll");
+        AssertRegistryCode(() => MetadataProviderRegistry.ReadManifest(pathManifest), "metadata.provider-path-invalid");
+
+        var outsideAssembly = Path.Combine(work, "outside-provider.dll");
+        File.Copy(providerFixtureOutput, outsideAssembly);
+        var linkAssembly = Path.Combine(providerRoot, "escaped-provider.dll");
+        try
+        {
+            File.CreateSymbolicLink(linkAssembly, outsideAssembly);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            // Windows 未启用符号链接权限时保留路径越界负例，跳过文件系统能力依赖的链接负例。
+        }
+        if (File.Exists(linkAssembly))
+        {
+            var rootEscapeManifest = Path.Combine(providerRoot, "root-escape.metadata-provider.json");
+            WriteProviderManifest(rootEscapeManifest, outsideAssembly, entryAssembly: "escaped-provider.dll");
+            AssertRegistryCode(() => new MetadataProviderRegistry(new MetadataProviderRegistryOptions(trustedProviderRoot: providerRoot)).RegisterExternal(rootEscapeManifest), "metadata.provider-root-escape");
+        }
+
+        var descriptorManifest = Path.Combine(providerRoot, "descriptor.metadata-provider.json");
+        WriteProviderManifest(descriptorManifest, providerAssembly, providerVersion: "2.0.0");
+        AssertRegistryCode(() => new MetadataProviderRegistry(new MetadataProviderRegistryOptions(trustedProviderRoot: providerRoot)).RegisterExternal(descriptorManifest), "metadata.provider-descriptor-mismatch");
+
+        var majorVersion = new MetadataProviderDescriptor("fixture.major", "fixture.major", new MetadataVersion(2, 0, 0), new MetadataVersion(1, 0, 0),
+            new[] { new MetadataFormatDescriptor("fixture.major.format", 1, "schema") }, new HashSet<string>(StringComparer.Ordinal));
+        AssertRegistryCode(() => new MetadataProviderRegistry().RegisterBuiltIn(majorVersion), "metadata.api-major-incompatible");
+        var minorVersion = majorVersion with { ProviderId = "fixture.minor", ModuleId = "fixture.minor", MetadataApiVersion = new MetadataVersion(1, 1, 0) };
+        AssertRegistryCode(() => new MetadataProviderRegistry().RegisterBuiltIn(minorVersion), "metadata.api-minor-incompatible");
+
+        var duplicates = new MetadataProviderRegistry();
+        duplicates.RegisterBuiltIn(new MetadataProviderDescriptor("fixture.duplicate", "fixture.duplicate", MetadataVersion.CurrentApiVersion, new MetadataVersion(1, 0, 0),
+            new[] { new MetadataFormatDescriptor("fixture.duplicate.format", 1, "schema") }, new HashSet<string>(StringComparer.Ordinal)));
+        AssertRegistryCode(() => duplicates.RegisterBuiltIn(new MetadataProviderDescriptor("fixture.duplicate", "fixture.other", MetadataVersion.CurrentApiVersion, new MetadataVersion(1, 0, 0),
+            new[] { new MetadataFormatDescriptor("fixture.other.format", 1, "schema") }, new HashSet<string>(StringComparer.Ordinal))), "metadata.duplicate-provider");
+        AssertRegistryCode(() => duplicates.RegisterBuiltIn(new MetadataProviderDescriptor("fixture.other", "fixture.duplicate", MetadataVersion.CurrentApiVersion, new MetadataVersion(1, 0, 0),
+            new[] { new MetadataFormatDescriptor("fixture.duplicate.format", 1, "schema") }, new HashSet<string>(StringComparer.Ordinal))), "metadata.duplicate-format");
+        var duplicateOutput = "Catalog/duplicate-output.json";
+        duplicates.ValidateOutputBindings("fixture.duplicate", new[] { new MetadataProviderOutputBinding("fixture.duplicate", "fixture.duplicate", "fixture.duplicate.format", 1, duplicateOutput) });
+        AssertRegistryCode(() => duplicates.ValidateOutputBindings("fixture.duplicate", new[] { new MetadataProviderOutputBinding("fixture.duplicate", "fixture.duplicate", "fixture.duplicate.format", 1, duplicateOutput) }), "metadata.duplicate-format");
+        duplicates.RegisterBuiltIn(new MetadataProviderDescriptor("fixture.output", "fixture.output", MetadataVersion.CurrentApiVersion, new MetadataVersion(1, 0, 0),
+            new[] { new MetadataFormatDescriptor("fixture.output.format", 1, "schema") }, new HashSet<string>(StringComparer.Ordinal)));
+        AssertRegistryCode(() => duplicates.ValidateOutputBindings("fixture.output", new[] { new MetadataProviderOutputBinding("fixture.output", "fixture.output", "fixture.output.format", 1, duplicateOutput) }), "metadata.duplicate-output");
+
+        var oldOutput = Path.Combine(work, "old-format.json");
+        File.WriteAllText(oldOutput, "old-output");
+        var incompatible = new MetadataProviderRegistry(new MetadataProviderRegistryOptions(
+            trustedProviderRoot: providerRoot,
+            existingFormatVersions: new Dictionary<string, int>(StringComparer.Ordinal) { ["fixture.module|fixture.catalog"] = 2 }));
+        AssertRegistryCode(() => incompatible.RegisterExternal(manifestPath, outputBindings: new[] { binding }), "metadata.format-incompatible");
+        Assert(File.ReadAllText(oldOutput) == "old-output", "format incompatibility changed an existing output");
+    }
+
+    private static void WriteProviderManifest(
+        string manifestPath,
+        string assemblyPath,
+        object? extra = null,
+        string? entryAssembly = null,
+        string? entryType = null,
+        string? assemblySha256 = null,
+        string? providerVersion = null)
+    {
+        var assemblyBytes = File.ReadAllBytes(assemblyPath);
+        var document = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["formatVersion"] = 1,
+            ["providerId"] = "fixture.provider",
+            ["moduleId"] = "fixture.module",
+            ["entryAssembly"] = entryAssembly ?? Path.GetFileName(assemblyPath),
+            ["entryType"] = entryType ?? "Fixture.MetadataProvider.ValidProvider, Fixture.MetadataProvider",
+            ["assemblySha256"] = assemblySha256 ?? "sha256:" + Convert.ToHexString(SHA256.HashData(assemblyBytes)).ToLowerInvariant(),
+            ["metadataApiVersion"] = "1.0.0",
+            ["providerVersion"] = providerVersion ?? "1.0.0",
+            ["attributeTypeNames"] = new[] { "Fixture.Provider.Attribute" },
+            ["formats"] = new[] { new { formatId = "fixture.catalog", formatVersion = 1, schemaId = "https://example.invalid/schema/fixture.json" } },
+        };
+        if (extra is not null) document["unknown"] = extra;
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(document));
+    }
+
+    private static void AssertRegistryCode(Action action, string code)
+    {
+        try
+        {
+            action();
+            throw new InvalidOperationException($"Expected provider registry diagnostic '{code}'.");
+        }
+        catch (MetadataProviderRegistryException error)
+        {
+            Assert(error.Diagnostics.Any(diagnostic => diagnostic.Code == code), $"Expected '{code}', got {string.Join(", ", error.Diagnostics.Select(diagnostic => diagnostic.Code))}.");
+        }
     }
 
     private static MetadataOutputRequest CreatePlannerRequest(

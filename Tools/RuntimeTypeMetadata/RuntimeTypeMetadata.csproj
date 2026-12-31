@@ -12,6 +12,7 @@
     <Compile Remove="Tests/**/*" />
     <ProjectReference Include="..\Metadata\Abstractions\VisualBridge.Metadata.Abstractions.csproj" />
     <ProjectReference Include="..\Metadata\Output\VisualBridge.Metadata.Output.csproj" />
+    <ProjectReference Include="..\Metadata\Registry\VisualBridge.Metadata.Registry.csproj" />
     <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.0" />
   </ItemGroup>
 </Project>

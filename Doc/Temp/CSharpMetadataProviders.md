@@ -307,7 +307,9 @@ Project Metadata Source Manifest 只引用 `providerId`、模块 ID、格式和�
 }
 ```
 
-注册顺序固定按 `providerId` 排序。Builder 加载 Provider 前依次校验清单格式、Provider ID、模块 ID、程序集路径、程序集 Hash、入口类型、Metadata API 版本和输出格式。项目 Metadata Source Manifest 只引用 `providerId` 和格式，不重复写入 Provider 程序集路径。
+注册顺序固定按 `providerId` 排序。`Tools/Metadata/Registry/MetadataProviderRegistry` 先严格读取并拒绝未知字段，再校验 Provider ID、模块 ID、程序集路径、程序集 Hash、入口类型、Metadata API 版本、Descriptor 一致性和输出格式。入口程序集必须位于受信任工具根目录，符号链接解析后的目标也必须留在该根目录内。程序集 Hash 和入口类型通过后才实例化 Provider，注册阶段不会调用 `Build`。项目 Metadata Source Manifest 只引用 `providerId` 和格式，不重复写入 Provider 程序集路径。
+
+Registry 的内置表固定包含 `csharp` shared type、`visualbridge.structured`、`visualbridge.entity`、`visualbridge.graph` 和 `visualbridge.table`。内置四域在 T06 只注册 Descriptor，具体领域 Provider 仍由 T07 至 T10 实现。输出绑定由 Registry 统一检查 `moduleId + formatId`、schemaId、旧格式版本和规范化输出路径，格式不兼容时保留原有文件并在执行 Provider 前失败。
 
 ### 8.5.3 版本兼容规则
 
