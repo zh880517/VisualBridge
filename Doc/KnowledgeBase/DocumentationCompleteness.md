@@ -4,7 +4,7 @@
 
 本矩阵是 VisualBridge Unity 接入前 Authoring 基线的最终审计入口。每一项已实现能力都必须同时具备可追踪设计、必要流程图、使用说明、机器契约和自动验证；空项意味着文档里程碑未完成。路线图和提交说明不能替代本矩阵引用的正式资料。
 
-矩阵只覆盖由 `v0.1.0` 固化的本地 Authoring 基线。当前已实现的 Unity 四领域离线编译（Structured/Entity/Table/Graph）、最小 Editor Bridge 与本机 Runtime 检查链路（发现、Runtime Bridge 协议、租约调试语义、DAP 检查适配器、MCP 运行时工具）由 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 与历史记录 [`Archive/UnityDomainAndRuntimeRoadmap.md`](Archive/UnityDomainAndRuntimeRoadmap.md) 独立审计；Unity Player、远程/设备连接（阶段 C，项目方推迟）、WebSocket、Project Discovery File 仍为未来工作，逐项状态与验收标准见 [`Backlog.md`](Backlog.md)。现有统一 CLI 导出与 MCP stdio 子命令已落地，不以占位 Schema 伪装成已完成能力，Graph 执行过程可视化（阶段 D：协议、采集、订阅与页面）已全部落地。
+矩阵只覆盖由 `v0.1.0` 固化的本地 Authoring 基线。当前已实现的 C# Metadata 外部生成、四域 Provider、Module Builder 与发布接入，以及 Unity 四领域离线编译（Structured/Entity/Table/Graph）、最小 Editor Bridge 与本机 Runtime 检查链路（发现、Runtime Bridge 协议、租约调试语义、DAP 检查适配器、MCP 运行时工具）由 [`UnityIntegrationArchitecture.md`](UnityIntegrationArchitecture.md) 与历史记录 [`Archive/UnityDomainAndRuntimeRoadmap.md`](Archive/UnityDomainAndRuntimeRoadmap.md) 独立审计；Unity Player、远程/设备连接（阶段 C，项目方推迟）、WebSocket、Project Discovery File 仍为未来工作，逐项状态与验收标准见 [`Backlog.md`](Backlog.md)。现有统一 CLI 导出与 MCP stdio 子命令已落地，不以占位 Schema 伪装成已完成能力，Graph 执行过程可视化（阶段 D：协议、采集、订阅与页面）已全部落地。
 
 ## 2. 完整性矩阵
 
@@ -28,6 +28,7 @@
 | VS Code Host | [`VSCodeHost.md`](VSCodeHost.md) | 激活/路由、ready+epoch、Undo/Redo、Table save | [`GettingStarted.md`](GettingStarted.md)、[`AuthoringUserGuide.md`](AuthoringUserGuide.md) | Extension manifest commands/editors/views/jsonValidation | Unit、Trusted/Restricted Extension Host、packaged VSIX activation |
 | MCP | [`VisualBridgeMcp.md`](VisualBridgeMcp.md) | stdio、Adapter、baseHash / preview apply | [`IntegrationGuide.md`](IntegrationGuide.md) | MCP Tool Schema + live `tools/list` | [`stdio.test.mjs`](../../Tests/Host/host-boundaries.test.ts) 真实 stdio suite、8 tool live contract check |
 | 增量索引与大工程性能 | [`WorkspaceIndexPerformance.md`](WorkspaceIndexPerformance.md)、[`LargeProjectValidation.md`](LargeProjectValidation.md) | 增量失效、取消、虚拟化 | [`AuthoringUserGuide.md`](AuthoringUserGuide.md) | Cursor / dependency contracts | LargeCorpus、incremental Host、Table DOM tests |
+| C# Metadata 生成链路与四域 Provider | [`CSharpMetadataArchitecture.md`](CSharpMetadataArchitecture.md) | Attribute → metadata-only 扫描 → Provider → Catalog/sidecar → Bundle/宿主消费 | [`UnityIntegrationManual.md`](UnityIntegrationManual.md)、[`ExternalProjectLayout.md`](ExternalProjectLayout.md) | [`visualbridge-metadata-source.schema.json`](../../Source/Contracts/Schema/visualbridge-metadata-source.schema.json)、[`visualbridge-metadata-provider.schema.json`](../../Source/Contracts/Schema/visualbridge-metadata-provider.schema.json)、[`visualbridge-type-metadata.schema.json`](../../Source/Contracts/Schema/visualbridge-type-metadata.schema.json) | [`CSharpMetadataValidation.md`](CSharpMetadataValidation.md)、`npm run check:protocol`、`npm run check:module-builder`、`npm run test:module-packaging`、`npm run test:release-packaging` |
 | 发布、依赖与样例 | [`ReleaseQuality.md`](ReleaseQuality.md) | clean install、CI、VSIX activation | [`GettingStarted.md`](GettingStarted.md)、[样例说明](../../UnityProject/README.md) | package manifests、Schema index | dependency audit、sample、build/package/CLI、docs gate |
 
 ## 3. 文档自动门槛
@@ -49,3 +50,5 @@
 新增或修改 Authoring 能力时，应在同一提交中更新对应矩阵行、正式设计、流程图、使用说明、Schema / manifest 和自动验证。开发期可以移除不合理协议而不保留兼容层，但完成后不能留下未来式描述或已删除 Command ID。
 
 临时设计与计划只能进入 `Doc/Temp`，任务完成后必须删除。新增正式文档必须加入 [`Doc/KnowledgeBase/README.md`](README.md)，否则 `check:docs` 失败。
+
+\n

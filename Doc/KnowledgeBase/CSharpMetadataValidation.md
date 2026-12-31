@@ -1,4 +1,6 @@
-# T15 全链路门禁和发布验证
+# C# Metadata 全链路验证记录
+
+本页归档 T15（2026-12-31）的最终验证矩阵、实际命令、产物 Hash 和环境限制，并记录本次临时文档清理后的门禁复核。架构和交付约束见 [C# Metadata 架构与交付](CSharpMetadataArchitecture.md)。
 
 状态：已完成
 
@@ -76,11 +78,20 @@ T13、T14。
 ### 文档、协议和环境限制
 
 - `npm run check:protocol` 通过，19 个 compiled schemas 和 4 个确定性产物一致。
-- `npm run check` 完成依赖、协议、全量构建、TypeScript、Module、架构和 LargeCorpus 门禁，最终仅在 `check:docs` 停止。原因是仓库原有 `Doc/Temp` 内容不符合文档门禁，包含 `.gitkeep`、CSharpMetadataSource* 和 CSharpMetadataTasks。T12 已记录同一限制，本次没有删除或改动这些既有临时文档。
-- `npm run check:docs` 独立运行得到同一既有失败。
+在当时的 T15 会话中完成依赖、协议、全量构建、TypeScript、Module、架构和 LargeCorpus 门禁，随后被 `check:docs` 的已完成临时文档目录阻断。`.gitkeep` 本身是门禁允许的目录哨兵。本次文档清理移除这些已完成临时文档后，重新执行 `npm run check:docs` 已通过。
+`npm run check:docs` 在 T15 会话中独立运行得到同一历史失败，本次清理后的复核结果见文末。
 - `npm run test:bridge-e2e` 在清理阶段检测到 `UnityProject/Temp/UnityLockfile` 仍被当前 UnityProject Editor 持有，返回 EBUSY。按照仓库规范没有关闭或终止 Unity 进程。
 - `npm run test:runtime-e2e` 能进入 Unity CLI 启动路径，但当前已运行 Editor 环境使 runtime E2E start 返回 1，且没有 Unity log tail。没有重启其它 Unity 实例。
 - `codegraph sync .` 报告索引已经是最新。
 - `git diff --check` 通过。
 
-本任务没有发现需要修改的 C# Metadata 功能阻塞。未将预先存在且与 T15 无关的未跟踪设计文档或 T00 文档加入提交。
+本任务没有发现需要修改的 C# Metadata 功能阻塞。T15 的临时设计与任务文档已在本次会话归档到知识库并从 Doc/Temp 删除。
+
+## 文档清理复核
+
+- 删除已完成的 C# Metadata 设计文档与 T00-T15 任务文档，仅保留 Doc/Temp/.gitkeep。
+- npm run check:docs 通过，且未修改文档检查器。
+- git diff --check 在本次文档改动上通过。
+- Bridge E2E 和 Runtime E2E 的 Unity Editor 锁与运行环境限制仍按上文记录保留，清理过程没有终止、重启或修改当前 Unity Editor。
+
+\n\n
