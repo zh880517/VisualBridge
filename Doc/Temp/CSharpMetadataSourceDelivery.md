@@ -56,7 +56,7 @@ T11 已将入口固定为 `visualbridge metadata generate|check|inspect --manife
 
 ### 8.2 Module Builder
 
-负责调用 Metadata CLI，确认 metadata 产物与模块源码、Module SDK、三份 Bundle Artifact 使用同一版本和输入摘要。
+负责在三份 Bundle 之前调用外部 Metadata CLI，确认 metadata 产物与模块源码、Module SDK、三份 Bundle Artifact 使用同一版本和输入摘要。当前 Builder 通过 `scripts/metadata.mjs` 支持 `--metadata-manifest` 与 `--metadata-cli`，把 CLI 的程序集 Hash、Provider、Schema 和输出 Hash 写入 `module-build-manifest.json`。Check 模式先执行 metadata check，发现 drift 时不进入 Bundle 检查或写入阶段。sidecar 继续位于 `Generated/Meta/modules/<moduleId>`，Project File 只登记相对 `externRoot` 的 `Meta/modules/<moduleId>/...` 路径。
 
 ### 8.3 Unity Package
 

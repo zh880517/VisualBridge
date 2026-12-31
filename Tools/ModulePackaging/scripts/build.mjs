@@ -4,6 +4,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { findMetadataManifest, runMetadata } from "./metadata.mjs";
 
 const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repositoryRoot = path.resolve(toolRoot, "..", "..");
@@ -28,6 +29,19 @@ if (cleanOnly) {
   console.log(`[module-builder] cleaned ${path.relative(repositoryRoot, outputDirectory) || "."}`);
   process.exit(0);
 }
+
+const metadataManifest = await findMetadataManifest(sourceRoot, args.get("metadata-manifest"));
+if (args.has("metadata-cli") && !metadataManifest)
+  throw new Error("--metadata-cli requires --metadata-manifest or sourceRoot/Config/VisualBridge.metadata.json.");
+const metadataSummary = metadataManifest
+  ? await runMetadata({
+      sourceRoot,
+      repositoryRoot,
+      manifestPath: metadataManifest,
+      cliPath: args.get("metadata-cli"),
+      checkOnly,
+    })
+  : undefined;
 
 await mkdir(outputDirectory, { recursive: true });
 const temporaryDirectory = path.join(toolRoot, ".tmp");
@@ -104,7 +118,7 @@ try {
       sha256: sha256(bytes),
     };
   }
-  const manifest = createManifest({ sourceRoot, entryRoot, outputDirectory, built, modulesManifest, mcpManifest, args, toolPackage });
+  const manifest = createManifest({ sourceRoot, entryRoot, outputDirectory, built, modulesManifest, mcpManifest, metadataSummary, args, toolPackage });
   if (checkOnly) {
     await checkOutputs(outputDirectory, built, manifestPath, manifest);
     console.log("[module-builder] three artifacts and manifest match");
@@ -192,8 +206,8 @@ function createSourcePackagePlugin(root, externalPackages = new Set()) {
   };
 }
 
-function createManifest({ sourceRoot: root, entryRoot: entries, outputDirectory: output, built, modulesManifest, mcpManifest, args: options, toolPackage: packageManifest }) {
-  return {
+function createManifest({ sourceRoot: root, entryRoot: entries, outputDirectory: output, built, modulesManifest, mcpManifest, metadataSummary, args: options, toolPackage: packageManifest }) {
+  const manifest = {
     builderVersion: packageManifest.version,
     protocolVersion: options.get("protocol-version") ?? null,
     runtimeApiVersion: Number(options.get("runtime-api-version") ?? 1),
@@ -206,6 +220,8 @@ function createManifest({ sourceRoot: root, entryRoot: entries, outputDirectory:
     exportTools: mcpManifest.exportTools ?? [],
     serializers: mcpManifest.serializers ?? [],
   };
+  if (metadataSummary) manifest.metadata = metadataSummary;
+  return manifest;
 }
 
 async function inspectBundle(file, expectedKind) {

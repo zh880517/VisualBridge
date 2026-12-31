@@ -42,4 +42,4 @@ Unity Editor 的 Profile、Catalog 校验、四域 Compile 与 Bridge 验收命�
 
 ## 生成模块产物
 
-样例工程使用 `Generated/shared.js`、`Generated/modules.vbmodule.js` 和 `Generated/mcp.js`。这些文件由目标工程构建流程生成，Project File 只引用三份 Artifact 及其 Hash。
+样例工程使用 `Generated/shared.js`、`Generated/modules.vbmodule.js` 和 `Generated/mcp.js`。这些文件由目标工程构建流程生成，Project File 只引用三份 Artifact 及其 Hash。配置 Metadata CLI 后，Module Builder 在 Bundle 阶段前生成并检查 `Meta/types`、`Generated/Meta/modules` 和 Catalog，失败时不会开始新的 Bundle 构建。`module-build-manifest.json` 同时记录 metadata 输入和 Bundle 摘要。

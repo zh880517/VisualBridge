@@ -50,7 +50,7 @@ T07 至 T10 可以在 T06 完成后并行开发。T11 要等四个内置 Provide
 | T09 | Graph Provider | T06 | 已完成 | Graph Catalog V4 parity 和负例通过 |
 | T10 | Table Provider | T06 | 已完成 | Table Catalog parity 和负例通过 |
 | T11 | Metadata CLI 编排 | T05、T06、T07-T10 | 已完成 | generate/check/inspect 可独立运行，结构化诊断与退出码固定 |
-| T12 | Module Builder 和目标工程接入 | T11 | 待开始 | Builder 生成三份 Bundle 并引用 sidecar |
+| T12 | Module Builder 和目标工程接入 | T11 | 已完成 | Builder 先生成并检查 metadata，再生成三份 Bundle 并引用 sidecar |
 | T13 | 发布包和安装流程 | T12 | 待开始 | Release Manifest、CLI、Provider 包可离线安装 |
 | T14 | Unity、VS Code、MCP 消费迁移 | T11、T12 | 待开始 | 消费生成物，不重复生成 Catalog |
 | T15 | 全链路门禁和发布验证 | T13、T14 | 待开始 | clean checkout 和失败保留旧产物通过 |

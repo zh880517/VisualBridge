@@ -148,6 +148,12 @@ test("Unity target fixture resolves module metadata relative to externRoot", asy
   const projectRoot = path.resolve("UnityProject");
   const runtime = await openFileProjectRuntime({ projectRoot, projectFileName: "Config/VisualBridge.vbproject" });
   const metadata = await indexUnityAssets(runtime);
+  const project = JSON.parse(await readFile(path.join(projectRoot, "Config/VisualBridge.vbproject"), "utf8")) as {
+    externRoot: string;
+    modules: Array<{ id: string; typeMetadata: Array<{ path: string }> }>;
+  };
+  assert.equal(project.externRoot, "../VisualBridge/Generated");
+  assert.equal(project.modules.find((module) => module.id === "visualbridge.structured")?.typeMetadata[0]?.path, "Meta/modules/visualbridge.structured/VisualBridge.Structured.vbtypes.json");
   assert.ok(metadata.metadataFiles["metadata/VisualBridge.Shared/VisualBridge.Shared.vbtypes.json"]);
   assert.ok(metadata.metadataFiles["metadata/VisualBridge.Structured/VisualBridge.Structured.vbtypes.json"]);
   assert.equal(

@@ -32,11 +32,11 @@ Module Builder 在目标工程的构建期把内置模块源码、目标工程�
 
 \`build.mjs\` 输出 \`shared.js\`、\`modules.vbmodule.js\`、\`mcp.js\` 和 \`module-build-manifest.json\`。后两份产物 externalize 到同目录的前一份产物，目标工程的 Project File 记录三份 Artifact 入口与 SHA-256。
 
-常用参数有 \`--entry-root\`、\`--source-root\`、\`--output\`、\`--manifest\`、\`--check\`、\`--clean\`、\`--no-distribute\`、\`--sdk-version\` 和 \`--protocol-version\`。
+常用参数有 \`--entry-root\`、\`--source-root\`、\`--output\`、\`--manifest\`、\`--metadata-manifest\`、\`--metadata-cli\`、\`--check\`、\`--clean\`、\`--no-distribute\`、\`--sdk-version\` 和 \`--protocol-version\`。提供 metadata manifest 后，Builder 会先调用外部 Metadata CLI，再生成三份 Bundle；CLI 不随 Builder 自包含。
 `,
 };
 
-for (const relative of ["scripts/build.mjs"]) files[relative] = await readFile(path.join(builderRoot, relative), "utf8");
+for (const relative of ["scripts/build.mjs", "scripts/metadata.mjs"]) files[relative] = await readFile(path.join(builderRoot, relative), "utf8");
 for (const name of ["shared.ts", "modules.ts", "mcp.ts", "serializers.ts"]) files[`entries/${name}`] = await readFile(path.join(builderRoot, "entries", name), "utf8");
 
 const bytes = archive(files);
