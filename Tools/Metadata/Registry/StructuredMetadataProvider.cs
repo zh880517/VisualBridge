@@ -357,6 +357,18 @@ public sealed class StructuredMetadataProvider : IVisualBridgeMetadataProvider
         }
     }
 
+    /// <summary>
+    /// 供同一 Registry 程序集中的领域 Provider 复用字段和类型递归构建逻辑。
+    /// </summary>
+    internal JsonArray? BuildSharedProperties(
+        CSharpTypeModel model,
+        IReadOnlyDictionary<string, CSharpTypeModel> typeByName,
+        ICollection<MetadataDiagnostic> diagnostics,
+        string path)
+    {
+        return BuildFields(model, typeByName, new HashSet<string>(StringComparer.Ordinal), diagnostics, path);
+    }
+
     private JsonObject? BuildValue(
         CSharpTypeReferenceModel? type,
         FieldMetadata metadata,

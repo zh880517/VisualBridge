@@ -28,6 +28,8 @@ Provider 应由模块源码包或 Module Builder 的受信任工具目录提供�
 
 T07 将 `visualbridge.structured` 注册为可执行内置 Provider，格式为 `visualbridge.structured.catalog` V1，Schema 为 `visualbridge-structured-catalog.schema.json`。Registry 仍负责 Descriptor、版本和输出绑定校验，Provider 只返回 Artifact Plan 和诊断，不直接写文件。
 
+T08 同样将 `visualbridge.entity` 注册为可执行内置 Provider，格式为 `visualbridge.entity.catalog` V1，Schema 为 `visualbridge-entity-catalog.schema.json`。Entity Provider 读取 Catalog、Component Group、Entity Type、Component Type、Field 和 Reference Attribute，复用 Structured 的共享字段构建入口，并由 Entity Catalog Validator 校验组引用、递归字段与身份冲突。
+
 模块生成链路如下：
 
 ```text

@@ -17,6 +17,7 @@ internal static class Program
     private static readonly string FixturesRoot = Path.Combine(RepositoryRoot, "Tools", "RuntimeTypeMetadata", "Tests", "Fixtures");
     private static readonly string ProviderFixtureProject = Path.Combine(FixturesRoot, "Provider", "Fixture.MetadataProvider.csproj");
     private static readonly string StructuredFixtureProject = Path.Combine(FixturesRoot, "Structured", "Fixture.Structured.csproj");
+    private static readonly string EntityFixtureProject = Path.Combine(FixturesRoot, "Entity", "Fixture.Entity.csproj");
 
     public static int Main()
     {
@@ -49,7 +50,8 @@ internal static class Program
             TestSharedAndModuleMetadata(rootPath, work);
             TestProviderRegistry(work);
             TestStructuredProvider(work);
-            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07 tests passed.");
+            TestEntityProvider(work);
+            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07/T08 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -177,6 +179,7 @@ internal static class Program
             Path.Combine(FixturesRoot, "DuplicateFields", "Fixture.DuplicateFields.csproj"),
             ProviderFixtureProject,
             StructuredFixtureProject,
+            EntityFixtureProject,
             Path.Combine(FixturesRoot, "Root", "Fixture.Root.csproj"),
         })
         {
@@ -563,6 +566,112 @@ internal static class Program
         var ambiguousContext = context with { Options = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["catalogId"] = ambiguousOptions.RootElement.GetProperty("catalogId").Clone(), ["title"] = ambiguousOptions.RootElement.GetProperty("title").Clone(), ["output"] = ambiguousOptions.RootElement.GetProperty("output").Clone(), ["documentTypes"] = ambiguousOptions.RootElement.GetProperty("documentTypes").Clone() } };
         var ambiguousPlan = provider.Build(ambiguousContext);
         Assert(ambiguousPlan.Artifacts.Count == 0 && ambiguousPlan.Diagnostics.Any(diagnostic => diagnostic.Code == "metadata.structured.document-type-ambiguous"), "ambiguous Structured binding did not fail closed");
+    }
+
+    private static void TestEntityProvider(string work)
+    {
+        var output = Path.Combine(FixturesRoot, "Entity", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.Entity.dll");
+        var discovery = new AssemblyDiscovery().Discover(new AssemblyDiscoveryRequest(new[] { assemblyPath }, new[] { output }, BaseDirectory: RepositoryRoot));
+        Assert(discovery.IsSuccess, $"entity fixture discovery failed: {string.Join(Environment.NewLine, discovery.Diagnostics)}");
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        var models = new MetadataModelScanner().Scan(loaded);
+        using var optionsDocument = JsonDocument.Parse("""{"catalogs":[{"id":"fixture.entity.catalog","title":"Fixture Entity","output":"Catalog/Fixture.vbentitycatalog","documentTypes":[{"id":"fixture.entity.hero.document","editor":"entity","catalogId":"fixture.entity.catalog","entityTypeId":"fixture.entity.hero"},{"id":"fixture.entity.health.document","editor":"entity","catalogId":"fixture.entity.catalog","componentTypeId":"fixture.component.health"}]}]}""");
+        var context = new MetadataProviderContext(
+            new MetadataSourceSnapshot("Config/VisualBridge.metadata.json", "fixture-entity", "sha256:fixture", new Dictionary<string, string>(StringComparer.Ordinal)),
+            loaded.Snapshots,
+            models,
+            new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["catalogs"] = optionsDocument.RootElement.GetProperty("catalogs").Clone() },
+            Path.Combine(work, "entity-output"),
+            CancellationToken.None);
+        var provider = new EntityMetadataProvider();
+        var plan = provider.Build(context);
+        Assert(!plan.Diagnostics.Any(diagnostic => diagnostic.Severity == MetadataDiagnosticSeverity.Error), string.Join(Environment.NewLine, plan.Diagnostics));
+        Assert(plan.Artifacts.Count == 1, "entity provider did not produce one catalog artifact");
+        Assert(plan.Artifacts[0].SourceIds.Any(value => value.Contains("Fixture.Entity", StringComparison.Ordinal)), "entity source IDs were not collected");
+        Assert(plan.Artifacts[0].SourceIds.Any(value => value.Contains("Position", StringComparison.Ordinal)), "recursive entity source IDs were not collected");
+        var document = ((JsonArtifactPayload)plan.Artifacts[0].Payload).Document as JsonObject;
+        Assert(document is not null && document["source"]?["status"]?.GetValue<string>() == "current", "entity source tracking was not emitted");
+        var groups = document!["componentGroups"]!.AsArray();
+        Assert(groups.Any(value => value!["aliases"]!.AsArray().Any(alias => alias!.GetValue<string>() == "legacy.group.combat")), "entity group aliases were not emitted");
+        var entity = document["entityTypes"]!.AsArray().Single(value => value!["id"]!.GetValue<string>() == "fixture.entity.hero");
+        Assert(entity!["allowedComponentGroupIds"]!.AsArray().Any(value => value!.GetValue<string>() == "legacy.group.combat"), "entity allowed group aliases were not preserved");
+        Assert(entity["properties"]!.AsArray().Any(value => value!["id"]!.GetValue<string>() == "position" && value["fields"] is JsonArray), "entity recursive fields were not emitted");
+        var component = document["componentTypes"]!.AsArray().Single(value => value!["id"]!.GetValue<string>() == "fixture.component.health");
+        Assert(component!["source"]?["typeName"]?.GetValue<string>() == "Fixture.Entity.Health", "component source tracking was not emitted");
+
+        var registry = new MetadataProviderRegistry();
+        registry.RegisterBuiltIns();
+        var registration = registry.Registrations.Single(value => value.Descriptor.ProviderId == "visualbridge.entity");
+        Assert(registration.Provider is EntityMetadataProvider, "Entity built-in registration was not executable");
+        Assert(registration.Descriptor.AttributeTypeNames.Contains("VisualBridge.Runtime.VisualBridgeEntityComponentGroupAttribute"), "Entity descriptor omitted component group Attribute");
+
+        var planner = new MetadataOutputPlanner();
+        var request = new MetadataOutputRequest(context.OutputRoot, context.Source, provider.Descriptor, plan.Artifacts, new MetadataOutputPlannerOptions(), loaded.Snapshots);
+        planner.Generate(request);
+        var generatedPath = Path.Combine(context.OutputRoot, "Catalog", "Fixture.vbentitycatalog");
+        Assert(File.Exists(generatedPath), "entity provider output was not written");
+        var before = File.ReadAllBytes(generatedPath);
+        Assert(planner.Check(request).IsCurrent, "fresh entity output did not pass check");
+        planner.Generate(request);
+        Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(before), "repeated entity generation was not byte deterministic");
+        File.WriteAllText(generatedPath, "drift");
+        var drift = planner.Check(request);
+        Assert(!drift.IsCurrent && File.ReadAllText(generatedPath) == "drift", "entity check modified a drifted output");
+        File.WriteAllBytes(generatedPath, before);
+
+        AssertEntityFailure(context, "duplicate", "Catalog/Duplicate.vbentitycatalog", "metadata.entity.identity-conflict");
+        AssertEntityFailure(context, "unknown-group", "Catalog/Unknown.vbentitycatalog", "metadata.entity.unknown-group");
+        AssertEntityFailure(context, "field-error", "Catalog/FieldError.vbentitycatalog", "metadata.structured.invalid-default");
+        AssertEntityFailure(context, "type-error", "Catalog/TypeError.vbentitycatalog", "metadata.entity.type-unsupported");
+    }
+
+    private static void AssertEntityFailure(MetadataProviderContext context, string failureKind, string output, string diagnosticCode)
+    {
+        using var document = JsonDocument.Parse($"{{\"catalogId\":\"fixture.entity.catalog\",\"title\":\"Fixture Entity\",\"output\":\"{output}\"}}");
+        var options = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+        {
+            ["catalogId"] = document.RootElement.GetProperty("catalogId").Clone(),
+            ["title"] = document.RootElement.GetProperty("title").Clone(),
+            ["output"] = document.RootElement.GetProperty("output").Clone(),
+        };
+        var hero = context.Types.Single(value => value.FullName == "Fixture.Entity.Hero");
+        IReadOnlyList<CSharpTypeModel> models = context.Types;
+        if (failureKind == "duplicate")
+        {
+            models = context.Types.Concat(new[] { hero with { TypeId = "type:synthetic-duplicate", FullName = "Fixture.Entity.DuplicateHero", SourcePath = "Fixture.Entity.dll::Fixture.Entity.DuplicateHero" } }).ToArray();
+        }
+        else if (failureKind == "unknown-group")
+        {
+            var entityAttribute = hero.Attributes.Single(attribute => attribute.AttributeTypeName.EndsWith("VisualBridgeEntityTypeAttribute", StringComparison.Ordinal));
+            var named = new Dictionary<string, MetadataValue>(entityAttribute.NamedArguments, StringComparer.Ordinal)
+            {
+                ["AllowedComponentGroupIds"] = new ArrayMetadataValue(new MetadataValue[] { new StringMetadataValue("fixture.group.missing") }),
+            };
+            var mutated = entityAttribute with { NamedArguments = named };
+            models = context.Types.Select(model => model.FullName == hero.FullName ? hero with { Attributes = hero.Attributes.Select(attribute => ReferenceEquals(attribute, entityAttribute) ? mutated : attribute).ToArray() } : model).ToArray();
+        }
+        else if (failureKind == "field-error")
+        {
+            var nameField = hero.Fields.Single(field => field.Name == "Name");
+            var fieldAttribute = nameField.Attributes.Single(attribute => attribute.AttributeTypeName.EndsWith("VisualBridgeFieldAttribute", StringComparison.Ordinal));
+            var named = new Dictionary<string, MetadataValue>(fieldAttribute.NamedArguments, StringComparer.Ordinal)
+            {
+                ["DefaultJson"] = new StringMetadataValue("{"),
+            };
+            var mutated = fieldAttribute with { NamedArguments = named };
+            var fields = hero.Fields.Select(field => field.Name == nameField.Name ? nameField with { Attributes = nameField.Attributes.Select(attribute => ReferenceEquals(attribute, fieldAttribute) ? mutated : attribute).ToArray() } : field).ToArray();
+            models = context.Types.Select(model => model.FullName == hero.FullName ? hero with { Fields = fields } : model).ToArray();
+        }
+        else if (failureKind == "type-error")
+        {
+            models = context.Types.Select(model => model.FullName == hero.FullName ? hero with { IsAbstract = true } : model).ToArray();
+        }
+        var generatedPath = Path.Combine(context.OutputRoot, "Catalog", "Fixture.vbentitycatalog");
+        var previousBytes = File.Exists(generatedPath) ? File.ReadAllBytes(generatedPath) : null;
+        var plan = new EntityMetadataProvider().Build(context with { Options = options, Types = models });
+        Assert(plan.Artifacts.Count == 0 && plan.Diagnostics.Any(diagnostic => diagnostic.Code == diagnosticCode), $"Entity failure '{diagnosticCode}' did not fail closed");
+        if (previousBytes is not null) Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(previousBytes), $"Entity failure '{diagnosticCode}' changed the previous output");
     }
 
     private static void WriteProviderManifest(

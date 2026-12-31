@@ -118,6 +118,8 @@ public sealed class MetadataProviderRegistry
         {
             if (string.Equals(descriptor.ProviderId, "visualbridge.structured", StringComparison.Ordinal))
                 RegisterBuiltIn(new StructuredMetadataProvider());
+            else if (string.Equals(descriptor.ProviderId, "visualbridge.entity", StringComparison.Ordinal))
+                RegisterBuiltIn(new EntityMetadataProvider());
             else
                 RegisterBuiltIn(descriptor);
         }
@@ -250,7 +252,13 @@ public sealed class MetadataProviderRegistry
                 new[] { new MetadataFormatDescriptor("visualbridge.type-metadata", 1, schemaRoot + "visualbridge-type-metadata.schema.json") },
                 new HashSet<string>(new[] { "VisualBridge.Runtime.VisualBridgeFieldAttribute", "VisualBridge.Runtime.VisualBridgeReferenceAttribute" }, StringComparer.Ordinal)),
             BuiltIn("visualbridge.structured", "visualbridge.structured", "visualbridge.structured.catalog", "visualbridge-structured-catalog.schema.json", "VisualBridge.Runtime.VisualBridgeStructuredCatalogAttribute", "VisualBridge.Runtime.VisualBridgeStructuredConfigAttribute"),
-            BuiltIn("visualbridge.entity", "visualbridge.entity", "visualbridge.entity.catalog", "visualbridge-entity-catalog.schema.json", "VisualBridge.Runtime.VisualBridgeEntityCatalogAttribute", "VisualBridge.Runtime.VisualBridgeEntityTypeAttribute"),
+            BuiltIn("visualbridge.entity", "visualbridge.entity", "visualbridge.entity.catalog", "visualbridge-entity-catalog.schema.json",
+                "VisualBridge.Runtime.VisualBridgeEntityCatalogAttribute",
+                "VisualBridge.Runtime.VisualBridgeEntityComponentGroupAttribute",
+                "VisualBridge.Runtime.VisualBridgeEntityTypeAttribute",
+                "VisualBridge.Runtime.VisualBridgeEntityComponentAttribute",
+                "VisualBridge.Runtime.VisualBridgeFieldAttribute",
+                "VisualBridge.Runtime.VisualBridgeReferenceAttribute"),
             BuiltIn("visualbridge.graph", "visualbridge.graph", "visualbridge.graph.catalog", "visualbridge-graph-catalog.schema.json", "VisualBridge.Runtime.VisualBridgeGraphCatalogAttribute", "VisualBridge.Runtime.VisualBridgeGraphTypeAttribute"),
             BuiltIn("visualbridge.table", "visualbridge.table", "visualbridge.table.catalog", "visualbridge-table-catalog.schema.json", "VisualBridge.Runtime.VisualBridgeTableCatalogAttribute", "VisualBridge.Runtime.VisualBridgeTableTypeAttribute"),
         };

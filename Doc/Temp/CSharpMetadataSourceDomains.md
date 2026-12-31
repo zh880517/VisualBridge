@@ -35,6 +35,8 @@ Entity Builder 读取程序集级 Catalog 和 Component Group，再读取类型�
 
 当前 Entity Compiler 只校验类型存在、类型属性唯一和 `catalogId`。这不足以作为 C# 来源方案的最终校验。
 
+T08 已将这部分语义迁移到 `EntityMetadataProvider`。Provider 从程序集快照读取 Catalog 和 Component Group，从统一类型模型读取 Entity Type、Component Type 与 Field。组别、类型和字段按稳定 ID 排序，允许组引用规范 ID 或 alias，并为 Component Type 保留 C# 类型 source。字段递归、类型形状、默认值、编辑器、引用、循环和字段身份复用 Structured Provider 的共享构建入口。`EntityCatalogValidator` 在写盘前校验 Entity Catalog 的结构、递归字段、组引用和各类别 ID/alias 冲突。Provider options 支持 `catalogs[]` 与单 Catalog 形式，并在显式提供 Entity/Component Type 绑定时拒绝未知或多重 Document Type 绑定。输出统一交给 Output Planner 处理 canonical JSON、sourceHash、Generate/Check、drift 和失败保留旧产物。
+
 ### 6.3 Graph
 
 Graph Builder 使用两遍扫描。
