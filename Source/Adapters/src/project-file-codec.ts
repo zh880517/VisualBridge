@@ -38,6 +38,14 @@ const readIdentifier = (value: unknown, path: string, issues: ProjectFileIssue[]
   return value;
 };
 
+const readMetadataNamespace = (value: unknown, path: string, issues: ProjectFileIssue[]): string | undefined => {
+  if (typeof value !== "string" || !/^(?:[A-Za-z_][A-Za-z0-9_.]{0,127})?$/u.test(value)) {
+    issues.push(issue(path, "Expected a C# namespace, or an empty string for the global namespace"));
+    return undefined;
+  }
+  return value;
+};
+
 const readProjectPath = (value: unknown, path: string, issues: ProjectFileIssue[]): SourcePath | undefined => {
   if (typeof value !== "string") {
     issues.push(issue(path, "Expected a project-relative path"));
@@ -83,7 +91,7 @@ const readMetadata = (value: unknown, path: string, issues: ProjectFileIssue[], 
       return [];
     }
     rejectUnknownKeys(entry, ["namespace", "path"], itemPath, issues);
-    const namespace = readIdentifier(entry.namespace, `${itemPath}.namespace`, issues);
+    const namespace = readMetadataNamespace(entry.namespace, `${itemPath}.namespace`, issues);
     const metadataPath = readProjectPath(entry.path, `${itemPath}.path`, issues);
     return namespace !== undefined && metadataPath !== undefined ? [{ namespace, path: metadataPath }] : [];
   });

@@ -156,3 +156,45 @@ test("Unity target fixture resolves module metadata relative to externRoot", asy
     "VisualBridge.Structured",
   );
 });
+
+async function setModuleMetadata(root: string, namespace: string, metadataPath: string, document?: unknown): Promise<void> {
+  const projectPath = path.join(root, "VisualBridge.vbproject");
+  const project = JSON.parse(await readFile(projectPath, "utf8")) as { modules: Array<{ typeMetadata: unknown }> };
+  const module = project.modules[0];
+  assert.ok(module);
+  module.typeMetadata = [{ namespace, path: metadataPath }];
+  await writeFile(projectPath, JSON.stringify(project, undefined, 2) + "\n", "utf8");
+  if (document !== undefined) {
+    const absolute = path.join(root, "Generated", metadataPath);
+    await mkdir(path.dirname(absolute), { recursive: true });
+    await writeFile(absolute, JSON.stringify(document) + "\n", "utf8");
+  }
+}
+
+test("Unity asset provider reports missing module metadata", async (context) => {
+  const root = await makeProject();
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await setModuleMetadata(root, "Game", "Meta/modules/missing.vbtypes.json");
+  const runtime = await openFileProjectRuntime({ projectRoot: root });
+  await assert.rejects(() => indexUnityAssets(runtime), /ENOENT|not found/u);
+});
+
+test("Unity asset provider rejects a module namespace mismatch", async (context) => {
+  const root = await makeProject();
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await setModuleMetadata(root, "Game", "Meta/modules/mismatch.vbtypes.json", {
+    formatVersion: 1,
+    namespace: "Wrong",
+    sourceHash: "sha256:" + "a".repeat(64),
+    types: [],
+  });
+  const runtime = await openFileProjectRuntime({ projectRoot: root });
+  await assert.rejects(() => indexUnityAssets(runtime), /Invalid type metadata document/u);
+});
+
+test("Unity asset provider rejects a module metadata path outside externRoot", async (context) => {
+  const root = await makeProject();
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await setModuleMetadata(root, "Game", "../Meta/Game.vbtypes.json");
+  await assert.rejects(() => openFileProjectRuntime({ projectRoot: root }), /normalized project-relative path|path/u);
+});

@@ -43,7 +43,7 @@ T07 至 T10 可以在 T06 完成后并行开发。T11 要等四个内置 Provide
 | T02 | 程序集发现与 MetadataLoadContext Loader | T01 | 已完成 | DLL 依赖闭包、缺失依赖、重复程序集有诊断 |
 | T03 | Attribute 与统一 C# 类型模型 | T02 | 已完成 | 内置和自定义 Attribute 都能形成只读模型 |
 | T04 | 确定性输出与 Drift | T03 | 已完成 | 两次生成字节一致，Check 能发现 drift |
-| T05 | Shared Type 和 Module Metadata | T04 | 待开始 | `.vbtypes` 与模块 sidecar 生成并可被宿主读取 |
+| T05 | Shared Type 和 Module Metadata | T04、T00 | 已完成 | `.vbtypes` 与模块 sidecar 生成并可被宿主读取 |
 | T06 | Provider Registry 和版本兼容 | T01、T04 | 待开始 | 注册清单、Descriptor、版本和 Hash 逐项校验 |
 | T07 | Structured Provider | T06 | 待开始 | Structured Catalog parity 和负例通过 |
 | T08 | Entity Provider | T06 | 待开始 | Entity Catalog parity 和负例通过 |

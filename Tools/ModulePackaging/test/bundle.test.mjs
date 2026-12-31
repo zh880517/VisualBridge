@@ -13,6 +13,7 @@ for (const name of artifactNames) {
   const file = path.join(output, name);
   const source = await readFile(file, "utf8");
   assert.match(source, /module\.exports|exports\./u, `${name} must expose CommonJS exports`);
+  assert.doesNotMatch(source, /(?:\.vbtypes\.json|Meta[\\/]modules)/u, `${name} must not embed C# type metadata sidecars`);
 }
 
 const shared = require(path.join(output, "shared.js"));

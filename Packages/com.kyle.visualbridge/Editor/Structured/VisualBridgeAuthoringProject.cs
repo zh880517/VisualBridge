@@ -304,7 +304,7 @@ namespace VisualBridge.Editor
                 }
 
                 RequireKeys(value, itemPath, new[] { "namespace", "path" }, Array.Empty<string>());
-                var @namespace = RequireIdentifier(value["namespace"], itemPath + ".namespace");
+                var @namespace = RequireMetadataNamespace(value["namespace"], itemPath + ".namespace");
                 var metadataPath = RequireString(value["path"], itemPath + ".path");
                 ValidateRelativePath(metadataPath, itemPath + ".path", false);
                 if (!keys.Add(@namespace + "\u0000" + metadataPath))
@@ -706,6 +706,19 @@ namespace VisualBridge.Editor
                 || value.Any(character => !IsAsciiAlphaNumeric(character) && character != '.' && character != '_' && character != '-'))
             {
                 throw Error("compile.projectInvalidIdentifier", path, "Expected a stable identifier.");
+            }
+
+            return value;
+        }
+
+        private static string RequireMetadataNamespace(JToken token, string path)
+        {
+            var value = RequireString(token, path);
+            if (value.Length > 128
+                || (value.Length > 0 && !((value[0] >= 'A' && value[0] <= 'Z') || (value[0] >= 'a' && value[0] <= 'z') || value[0] == '_'))
+                || value.Any(character => !IsAsciiAlphaNumeric(character) && character != '_' && character != '.'))
+            {
+                throw Error("compile.projectInvalidIdentifier", path, "Expected a C# namespace or an empty global namespace.");
             }
 
             return value;

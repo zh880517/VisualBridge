@@ -127,7 +127,8 @@ public sealed class MetadataModelScanner
                 fieldTypeId,
                 fieldAttributes,
                 fieldPath,
-                AssemblyName(type)));
+                AssemblyName(type),
+                BuildTypeReference(field.FieldType)));
         }
 
         return new CSharpTypeModel(
@@ -137,8 +138,71 @@ public sealed class MetadataModelScanner
             type.IsEnum ? CSharpTypeKind.Enum : type.IsValueType ? CSharpTypeKind.Struct : CSharpTypeKind.Class,
             fields.OrderBy(field => field.Id, StringComparer.Ordinal).ToArray(),
             attributes,
-            sourcePath);
+            sourcePath,
+            type.Namespace ?? string.Empty,
+            type.BaseType is null ? null : TypeFullName(type.BaseType),
+            type.IsAbstract);
     }
+
+    private CSharpTypeReferenceModel BuildTypeReference(Type type)
+    {
+        var kind = CSharpTypeReferenceKind.Named;
+        CSharpTypeReferenceModel? element = null;
+        CSharpTypeReferenceModel? key = null;
+        CSharpTypeReferenceModel? value = null;
+        var genericArguments = Array.Empty<CSharpTypeReferenceModel>();
+
+        if (type.IsArray)
+        {
+            kind = CSharpTypeReferenceKind.Array;
+            element = BuildTypeReference(type.GetElementType()!);
+        }
+        else if (type.IsGenericType)
+        {
+            var definition = TypeFullName(type.GetGenericTypeDefinition());
+            var arguments = type.GetGenericArguments();
+            if (string.Equals(definition, "System.Collections.Generic.List`1", StringComparison.Ordinal))
+            {
+                kind = CSharpTypeReferenceKind.List;
+                element = BuildTypeReference(arguments[0]);
+            }
+            else if (string.Equals(definition, "System.Collections.Generic.HashSet`1", StringComparison.Ordinal))
+            {
+                kind = CSharpTypeReferenceKind.Set;
+                element = BuildTypeReference(arguments[0]);
+            }
+            else if (string.Equals(definition, "System.Collections.Generic.Dictionary`2", StringComparison.Ordinal))
+            {
+                kind = CSharpTypeReferenceKind.Dictionary;
+                key = BuildTypeReference(arguments[0]);
+                value = BuildTypeReference(arguments[1]);
+            }
+            else
+            {
+                genericArguments = arguments.Select(BuildTypeReference).ToArray();
+            }
+        }
+
+        if (kind == CSharpTypeReferenceKind.Named && IsPrimitiveType(type))
+            kind = CSharpTypeReferenceKind.Primitive;
+
+        return new CSharpTypeReferenceModel(
+            GetTypeId(type),
+            TypeFullName(type),
+            kind,
+            type.IsValueType,
+            type.IsEnum,
+            genericArguments,
+            element,
+            key,
+            value);
+    }
+
+    private static bool IsPrimitiveType(Type type) => TypeFullName(type) is
+        "System.String" or "System.Boolean" or "System.Byte" or "System.SByte"
+        or "System.Int16" or "System.UInt16" or "System.Int32" or "System.UInt32"
+        or "System.Int64" or "System.UInt64" or "System.Single" or "System.Double"
+        or "System.Decimal" or "System.Char";
 
     private IReadOnlyList<CSharpAttributeData> ReadAttributes(IEnumerable<CustomAttributeData> attributes, string targetPath)
     {

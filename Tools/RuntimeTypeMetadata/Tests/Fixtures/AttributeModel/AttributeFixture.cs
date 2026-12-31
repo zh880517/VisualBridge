@@ -31,3 +31,30 @@ public sealed class AttributeFixtureModel
     [VisualBridgeField("count", "Count", Tag = 2)]
     public int Count;
 }
+
+public class DerivedFixtureBase
+{
+    [VisualBridgeField("base", "Base", Tag = 1)]
+    public string Base = string.Empty;
+}
+
+public sealed class DerivedFixtureModel : DerivedFixtureBase
+{
+    [VisualBridgeField("values", "Values", Tag = 2)]
+    public List<int> Values = new();
+
+    [VisualBridgeField("lookup", "Lookup", Tag = 3)]
+    public Dictionary<string, int> Lookup = new();
+
+    [VisualBridgeField("set", "Set", Tag = 4)]
+    public HashSet<int> Set = new();
+
+    [VisualBridgeField("array", "Array", Tag = 5)]
+    public int[] Array = System.Array.Empty<int>();
+
+    public sealed class NestedFixtureModel
+    {
+        [VisualBridgeField("nested", "Nested", Tag = 1)]
+        public string Nested = string.Empty;
+    }
+}

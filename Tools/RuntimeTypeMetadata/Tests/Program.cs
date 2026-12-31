@@ -42,7 +42,8 @@ internal static class Program
             TestDuplicateFields(work);
             TestInvalidMetadata();
             TestDeterministicOutputPlanner(work);
-            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04 tests passed.");
+            TestSharedAndModuleMetadata(rootPath, work);
+            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -359,6 +360,46 @@ internal static class Program
         planner.Generate(cleanRequest);
         Assert(!File.Exists(Path.Combine(output, "secondary.json")), "clean stale policy did not remove stale output");
         Assert(planner.Check(cleanRequest).IsCurrent, "outputs were not current after stale cleanup");
+    }
+
+    private static void TestSharedAndModuleMetadata(string rootPath, string work)
+    {
+        var attributePath = Path.Combine(FixturesRoot, "AttributeModel", "bin", "Release", "net10.0", "Fixture.AttributeModel.dll");
+        var projectRoot = Path.Combine(work, "T05Project");
+        var manifestDirectory = Path.Combine(projectRoot, "Config");
+        var sharedRoot = Path.Combine(projectRoot, "VisualBridge", "Meta", "types");
+        Directory.CreateDirectory(manifestDirectory);
+        var manifest = Path.Combine(manifestDirectory, "VisualBridge.metadata.json");
+        File.WriteAllText(manifest, """{"formatVersion":1,"assemblies":[],"catalogs":[],"modules":[{"id":"fixture.module","typeMetadata":[{"namespace":"Fixture.AttributeModel","output":"VisualBridge/Generated/Meta/modules/fixture.module/Fixture.AttributeModel.vbtypes.json"}]}],"compatibility":{}}""");
+        var result = RunRuntime(new[] { "--assembly", attributePath, "--output", sharedRoot, "--manifest", manifest });
+        Assert(result.ExitCode == 0, $"shared/module metadata generation failed: {result.StandardError}");
+        var shared = Path.Combine(sharedRoot, "Fixture.AttributeModel.vbtypes.json");
+        var sidecar = Path.Combine(projectRoot, "VisualBridge", "Generated", "Meta", "modules", "fixture.module", "Fixture.AttributeModel.vbtypes.json");
+        Assert(File.Exists(shared), "shared type metadata was not generated");
+        Assert(File.Exists(sidecar), "module sidecar was not generated under Generated/Meta/modules");
+        using var sharedDocument = JsonDocument.Parse(File.ReadAllBytes(shared));
+        Assert(sharedDocument.RootElement.GetProperty("namespace").GetString() == "Fixture.AttributeModel", "shared metadata namespace was incorrect");
+        Assert(sharedDocument.RootElement.GetProperty("sourceHash").GetString()?.StartsWith("sha256:", StringComparison.Ordinal) == true, "shared metadata sourceHash was not generated");
+        using var sidecarDocument = JsonDocument.Parse(File.ReadAllBytes(sidecar));
+        Assert(sidecarDocument.RootElement.GetProperty("namespace").GetString() == "Fixture.AttributeModel", "module metadata namespace was incorrect");
+        var derived = sidecarDocument.RootElement.GetProperty("types").EnumerateArray().Single(type => type.GetProperty("typeId").GetString() == "Fixture.AttributeModel.DerivedFixtureBase");
+        Assert(derived.GetProperty("supportsDerivedTypes").GetBoolean(), "derived type registration was not emitted");
+        var container = sidecarDocument.RootElement.GetProperty("types").EnumerateArray().Single(type => type.GetProperty("typeId").GetString() == "Fixture.AttributeModel.DerivedFixtureModel");
+        Assert(container.GetProperty("fields").EnumerateArray().Any(field => field.GetProperty("type").GetProperty("kind").GetString() == "dictionary"), "dictionary type metadata was not emitted");
+        Assert(container.GetProperty("fields").EnumerateArray().Any(field => field.GetProperty("type").GetProperty("kind").GetString() == "array"), "array type metadata was not emitted");
+
+        var check = RunRuntime(new[] { "--assembly", attributePath, "--output", sharedRoot, "--manifest", manifest, "--check" });
+        Assert(check.ExitCode == 0, $"generated shared/module metadata did not pass check: {check.StandardError}");
+
+        var invalidManifest = Path.Combine(manifestDirectory, "invalid.metadata.json");
+        File.WriteAllText(invalidManifest, """{"formatVersion":1,"assemblies":[],"catalogs":[],"modules":[{"id":"fixture.module","typeMetadata":[{"namespace":"Fixture.AttributeModel","output":"../outside/Fixture.vbtypes.json"}]}],"compatibility":{}}""");
+        var invalid = RunRuntime(new[] { "--assembly", attributePath, "--output", sharedRoot, "--manifest", invalidManifest });
+        Assert(invalid.ExitCode != 0 && HasDiagnosticCode(invalid, "invalid-output-path"), "module output path escape did not produce a structured diagnostic");
+
+        var globalOutput = Path.Combine(work, "global-output");
+        var globalResult = RunRuntime(new[] { "--assembly", attributePath, "--output", globalOutput, "--namespace", "" });
+        Assert(globalResult.ExitCode == 0, $"global namespace generation failed: {globalResult.StandardError}");
+        Assert(File.Exists(Path.Combine(globalOutput, "global.vbtypes.json")), "global namespace metadata was not generated");
     }
 
     private static MetadataOutputRequest CreatePlannerRequest(

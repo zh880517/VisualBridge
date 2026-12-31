@@ -22,7 +22,10 @@ public sealed record CSharpTypeModel(
     CSharpTypeKind Kind,
     IReadOnlyList<CSharpFieldModel> Fields,
     IReadOnlyList<CSharpAttributeData> Attributes,
-    string SourcePath = "");
+    string SourcePath = "",
+    string Namespace = "",
+    string? BaseTypeName = null,
+    bool IsAbstract = false);
 
 public sealed record CSharpFieldModel(
     string Id,
@@ -31,7 +34,30 @@ public sealed record CSharpFieldModel(
     string TypeId,
     IReadOnlyList<CSharpAttributeData> Attributes,
     string SourcePath = "",
-    string AssemblyName = "");
+    string AssemblyName = "",
+    CSharpTypeReferenceModel? TypeReference = null);
+
+/// <summary>MetadataLoadContext 中字段类型的稳定形状，不暴露运行时反射对象。</summary>
+public sealed record CSharpTypeReferenceModel(
+    string TypeId,
+    string TypeName,
+    CSharpTypeReferenceKind Kind,
+    bool IsValueType,
+    bool IsEnum,
+    IReadOnlyList<CSharpTypeReferenceModel> GenericArguments,
+    CSharpTypeReferenceModel? Element = null,
+    CSharpTypeReferenceModel? Key = null,
+    CSharpTypeReferenceModel? Value = null);
+
+public enum CSharpTypeReferenceKind
+{
+    Named,
+    Primitive,
+    Array,
+    List,
+    Set,
+    Dictionary,
+}
 
 public sealed record CSharpAttributeData(
     string AttributeTypeName,

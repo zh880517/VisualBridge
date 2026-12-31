@@ -61,6 +61,8 @@ Meta/types   Meta/modules       Config/Catalog
 
 当前 [`VisualBridgeProjectSettingsProvider.cs`](../../Packages/com.kyle.visualbridge/Editor/Toolchain/VisualBridgeProjectSettingsProvider.cs) 创建自定义模块时只写入空的 `typeMetadata` 数组。后续设计需要让模块脚手架生成稳定的 metadata 引用位置，并由 Metadata CLI 填充对应 sidecar。
 
+T05 已将共享 `.vbtypes.json` 与模块 sidecar 统一建立在 `MetadataModelScanner` 和 `MetadataOutputPlanner` 之上。模块输出配置中的项目相对路径被约束在 `VisualBridge/Generated/Meta/modules/<moduleId>`，规划器使用 `Generated` 作为输出根，因此 Project File 只登记 `Meta/modules/<moduleId>/...`。全局 C# namespace 保留空字符串和 `global.vbtypes.json` 约定，Project、Schema 与宿主解析均接受该值。
+
 ### 3.3 四域 Catalog
 
 四域 Catalog 是 Authoring 和 Compiler 的语义输入，输出仍使用现有扩展名和 Schema。
