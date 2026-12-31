@@ -278,3 +278,9 @@ Provider 包保留 Registry 可读取的 `metadata-provider.json`，并在 `prov
 `Tools/Release/generate-manifest.mjs` 收集这些资产并把 `rid`、`targetFramework`、`selfContained` 或支持 RID 写入 `visualbridge-release.json`。三份 RID CLI 和一个 Provider 包是必需资产。`SHA256SUMS` 与清单逐条交叉校验，目标工程只接受同一清单中的文件。
 
 `Tools/Release/install-metadata-tools.mjs` 只从本地 Release 目录安装。它先校验 Release Manifest、SHA-256、RID 和 target framework，再在目标工程外的临时目录解包 Module Sources、Module Builder、SDK、CLI 和 Provider。目标路径固定为 `VisualBridge/Tools/Metadata/bin/<rid>`、`VisualBridge/Tools/Metadata/providers`、`VisualBridge/Source`、`VisualBridge/entries`、`VisualBridge/Meta/types` 和 `VisualBridge/Generated/Meta/modules`。所有准备成功后才通过目录替换提交，失败时保留原有工具与生成物。安装完成写入 `visualbridge-metadata-tools-manifest.json`，记录 Release、CLI、Builder、Sources、SDK、Provider、Schema 和输入清单 Hash。
+
+## 11. T15 发布与接入门禁状态
+
+T15 已完成。真实 self-contained Metadata CLI 已按 `win-x64`、`osx-x64` 和 `linux-x64` 生成，Provider 包、Release Manifest 和 `SHA256SUMS` 通过重复生成与逐项 Hash 校验。离线目标工程安装测试确认 staging 回滚、唯一 Abstractions copy、Module Sources 和 Builder 资产安装路径都符合本文件的布局约定。
+
+目标工程集成测试进一步确认 Metadata CLI 先于三份 Bundle 运行，metadata JSON 留在 sidecar 目录，Bundle 不包含 metadata JSON，Project File 使用相对于 `externRoot` 的 sidecar 路径。完整 T15 命令和限制见 [`CSharpMetadataTasks/T15-EndToEndGates.md`](CSharpMetadataTasks/T15-EndToEndGates.md)。

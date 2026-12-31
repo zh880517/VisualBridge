@@ -53,7 +53,7 @@ T07 至 T10 可以在 T06 完成后并行开发。T11 要等四个内置 Provide
 | T12 | Module Builder 和目标工程接入 | T11 | 已完成 | Builder 先生成并检查 metadata，再生成三份 Bundle 并引用 sidecar |
 | T13 | 发布包和安装流程 | T12 | 已完成 | Release Manifest、CLI、Provider 包可离线安装 |
 | T14 | Unity、VS Code、MCP 消费迁移 | T11、T12 | 已完成 | 消费生成物，不重复生成 Catalog |
-| T15 | 全链路门禁和发布验证 | T13、T14 | 待开始 | clean checkout 和失败保留旧产物通过 |
+| T15 | 全链路门禁和发布验证 | T13、T14 | 已完成 | clean checkout、失败保留旧产物和发布 Hash 校验通过 |
 
 ## 共同约束
 
@@ -63,6 +63,12 @@ T07 至 T10 可以在 T06 完成后并行开发。T11 要等四个内置 Provide
 - 生成物使用 canonical JSON、UTF-8、LF 和稳定排序。
 - 任务默认不修改 Unity 生成的 `.csproj`、`.unity`、`.prefab` 或 `.asset`。
 - 每个任务结束时执行 `git diff --check`。
+
+## T15 完成摘要
+
+T15 已在 2026-12-31 完成。C# Metadata CLI、四个内置 Provider、Module Builder、发布资产、Unity Compiler、VS Code Trusted/Restricted Host 和 MCP 消费门禁均已执行。Generate/Check 连续运行保持当前状态，漂移、stale、依赖缺失、输出越界、Provider Hash 冲突和失败保留旧产物均有通过记录。
+
+详细命令、退出码和环境限制记录在 [`T15-EndToEndGates.md`](T15-EndToEndGates.md)。
 
 ## 设计文档索引
 

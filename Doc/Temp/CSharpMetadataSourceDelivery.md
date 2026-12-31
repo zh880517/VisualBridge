@@ -108,3 +108,9 @@ VS Code 与 MCP 以 `Config/VisualBridge.vbproject` 为入口。三份 Bundle �
 8. 生成器不启动 Unity Editor，不使用 Unity `TypeCache`，不执行业务构造函数。
 9. Unity Compile、VS Code、MCP 和 Module Builder 消费同一组生成文件。
 10. 现有 Debug Contract 生成链保持独立且行为不变。
+
+## 11. T15 验证状态
+
+T15 已完成。Windows 环境中的 Metadata Abstractions、Registry、RuntimeTypeMetadata 和测试 fixture 编译通过，T02 至 T11 自测通过。目标工程临时安装、Metadata Generate/Check、四域 Provider、Module Builder、三 RID Release CLI、Provider canonical Abstractions、SHA256SUMS、Unity Compiler、VS Code Trusted/Restricted Host 和 MCP 路由均已验证。T15 还验证了漂移、stale、缺失依赖、输出越界、Provider Hash 冲突与失败保留旧生成物。
+
+文档门禁仍受仓库原有 `Doc/Temp` 目录内容阻断，Bridge E2E 受当前 UnityProject Editor 持有的 UnityLockfile 限制，Runtime E2E 在当前已运行 Editor 环境中未能启动。上述限制不属于 C# Metadata 功能失败，命令和退出状态详见 [`CSharpMetadataTasks/T15-EndToEndGates.md`](CSharpMetadataTasks/T15-EndToEndGates.md)。
