@@ -79,9 +79,5 @@ try {
     throw new Error(`Unity CLI compiler check found drift in ${drift.length} domain(s).`);
   }
 } finally {
-  try {
-    await session?.close();
-  } finally {
-    await rm(temporaryDirectory, { recursive: true, force: true });
-  }
+  await rm(temporaryDirectory, { recursive: true, force: true });
 }
