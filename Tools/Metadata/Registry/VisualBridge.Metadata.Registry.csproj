@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\VisualBridge.Metadata.Abstractions.csproj" />
+    <ProjectReference Include="..\Output\VisualBridge.Metadata.Output.csproj" />
   </ItemGroup>
 </Project>

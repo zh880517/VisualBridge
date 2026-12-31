@@ -34,7 +34,7 @@ namespace VisualBridge.Protocol.Generated
         public const string VisualBridgePrimitivesSha256 = "29a97ff757457ea1856a92169ac1aa5ac8ad03d4261ea0cb3bd7cb4a84726064";
         public const string VisualBridgeProjectSha256 = "7d4e44f0563424cb17f088e7300ef47a1cd5cdaa94a7d476c8ada126f16c5222";
         public const string VisualBridgeRuntimeBridgeSha256 = "2aa28aed2945035581cfee53b456d559c6a72100aaaf8822c7916b4191dcdae6";
-        public const string VisualBridgeStructuredCatalogSha256 = "13a8557df5657a56eb2c0c76a32f615ae23e4c1810e8e8c5801fe8ca78e6215b";
+        public const string VisualBridgeStructuredCatalogSha256 = "5254b40c8f5bb2a47dbc703cead1c4fcd84aba5a62a39e1c63c9d92b54c625a7";
         public const string VisualBridgeStructuredSha256 = "8395a337c5d8691f13e0ddf1555b53f95d4d0523ef9dcb9e609790fe82a23367";
         public const string VisualBridgeTableCatalogSha256 = "4f33ea9a2ebea93fc7c4220d8687feb7e3a19e52816860c389419d705e7c06b9";
         public const string VisualBridgeUnityIntegrationProfileSha256 = "6e7e6659719190542cd65b2e87158ae59eea1b1f941974dc1a0d7e9e7cbeb80f";
@@ -1704,7 +1704,10 @@ namespace VisualBridge.Protocol.Generated.VisualBridgeStructuredCatalog
         [DataMember(Name = "source", IsRequired = true, EmitDefaultValue = true, Order = 3)]
         public VisualBridge.Protocol.Generated.VisualBridgeCatalogSource.Root Source { get; set; } = null!;
 
-        [DataMember(Name = "title", IsRequired = true, EmitDefaultValue = true, Order = 4)]
+        [DataMember(Name = "sourceHash", IsRequired = false, EmitDefaultValue = false, Order = 4)]
+        public string? SourceHash { get; set; }
+
+        [DataMember(Name = "title", IsRequired = true, EmitDefaultValue = true, Order = 5)]
         public string Title { get; set; } = null!;
     }
 

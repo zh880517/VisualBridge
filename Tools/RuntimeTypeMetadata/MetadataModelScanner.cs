@@ -128,7 +128,9 @@ public sealed class MetadataModelScanner
                 fieldAttributes,
                 fieldPath,
                 AssemblyName(type),
-                BuildTypeReference(field.FieldType)));
+                BuildTypeReference(field.FieldType),
+                field.IsStatic,
+                field.IsInitOnly || field.IsLiteral));
         }
 
         return new CSharpTypeModel(
@@ -141,7 +143,17 @@ public sealed class MetadataModelScanner
             sourcePath,
             type.Namespace ?? string.Empty,
             type.BaseType is null ? null : TypeFullName(type.BaseType),
-            type.IsAbstract);
+            type.IsAbstract,
+            type.IsEnum ? ReadEnumMembers(type) : null);
+    }
+
+    private static IReadOnlyList<CSharpEnumMemberModel> ReadEnumMembers(Type type)
+    {
+        return type.GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.IsLiteral && !string.Equals(field.Name, "value__", StringComparison.Ordinal))
+            .OrderBy(field => field.MetadataToken)
+            .Select(field => new CSharpEnumMemberModel(field.Name, EnumNumericValue(field.GetRawConstantValue())))
+            .ToArray();
     }
 
     private CSharpTypeReferenceModel BuildTypeReference(Type type)
@@ -204,7 +216,7 @@ public sealed class MetadataModelScanner
         or "System.Int64" or "System.UInt64" or "System.Single" or "System.Double"
         or "System.Decimal" or "System.Char";
 
-    private IReadOnlyList<CSharpAttributeData> ReadAttributes(IEnumerable<CustomAttributeData> attributes, string targetPath)
+    internal static IReadOnlyList<CSharpAttributeData> ReadAttributes(IEnumerable<CustomAttributeData> attributes, string targetPath)
     {
         CustomAttributeData[] ordered;
         try
@@ -247,7 +259,7 @@ public sealed class MetadataModelScanner
         return result;
     }
 
-    private MetadataValue ConvertArgument(CustomAttributeTypedArgument argument)
+    private static MetadataValue ConvertArgument(CustomAttributeTypedArgument argument)
     {
         if (argument.Value is null)
             return new NullMetadataValue();

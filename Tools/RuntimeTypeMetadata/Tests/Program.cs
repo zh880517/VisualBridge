@@ -16,6 +16,7 @@ internal static class Program
     private static readonly string RuntimeProject = Path.Combine(RepositoryRoot, "Tools", "RuntimeTypeMetadata", "RuntimeTypeMetadata.csproj");
     private static readonly string FixturesRoot = Path.Combine(RepositoryRoot, "Tools", "RuntimeTypeMetadata", "Tests", "Fixtures");
     private static readonly string ProviderFixtureProject = Path.Combine(FixturesRoot, "Provider", "Fixture.MetadataProvider.csproj");
+    private static readonly string StructuredFixtureProject = Path.Combine(FixturesRoot, "Structured", "Fixture.Structured.csproj");
 
     public static int Main()
     {
@@ -47,7 +48,8 @@ internal static class Program
             TestDeterministicOutputPlanner(work);
             TestSharedAndModuleMetadata(rootPath, work);
             TestProviderRegistry(work);
-            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06 tests passed.");
+            TestStructuredProvider(work);
+            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -174,6 +176,7 @@ internal static class Program
             Path.Combine(FixturesRoot, "Cycle", "Fixture.Cycle.csproj"),
             Path.Combine(FixturesRoot, "DuplicateFields", "Fixture.DuplicateFields.csproj"),
             ProviderFixtureProject,
+            StructuredFixtureProject,
             Path.Combine(FixturesRoot, "Root", "Fixture.Root.csproj"),
         })
         {
@@ -494,6 +497,72 @@ internal static class Program
             existingFormatVersions: new Dictionary<string, int>(StringComparer.Ordinal) { ["fixture.module|fixture.catalog"] = 2 }));
         AssertRegistryCode(() => incompatible.RegisterExternal(manifestPath, outputBindings: new[] { binding }), "metadata.format-incompatible");
         Assert(File.ReadAllText(oldOutput) == "old-output", "format incompatibility changed an existing output");
+    }
+
+    private static void TestStructuredProvider(string work)
+    {
+        var output = Path.Combine(FixturesRoot, "Structured", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.Structured.dll");
+        var discovery = new AssemblyDiscovery().Discover(new AssemblyDiscoveryRequest(new[] { assemblyPath }, new[] { output }, BaseDirectory: RepositoryRoot));
+        Assert(discovery.IsSuccess, $"structured fixture discovery failed: {string.Join(Environment.NewLine, discovery.Diagnostics)}");
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        var models = new MetadataModelScanner().Scan(loaded);
+        using var optionsDocument = JsonDocument.Parse("""{"catalogs":[{"id":"fixture.structured.catalog","title":"Fixture Structured","output":"Catalog/Fixture.vbstructuredcatalog","documentTypes":[{"id":"fixture.structured.settings","editor":"structured","catalogId":"fixture.structured.catalog"}]}]}""");
+        var context = new MetadataProviderContext(
+            new MetadataSourceSnapshot("Config/VisualBridge.metadata.json", "fixture-structured", "sha256:fixture", new Dictionary<string, string>(StringComparer.Ordinal)),
+            loaded.Snapshots,
+            models,
+            new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["catalogs"] = optionsDocument.RootElement.GetProperty("catalogs").Clone() },
+            Path.Combine(work, "structured-output"),
+            CancellationToken.None);
+        var provider = new StructuredMetadataProvider();
+        var plan = provider.Build(context);
+        Assert(!plan.Diagnostics.Any(diagnostic => diagnostic.Severity == MetadataDiagnosticSeverity.Error), string.Join(Environment.NewLine, plan.Diagnostics));
+        Assert(plan.Artifacts.Count == 1, "structured provider did not produce one catalog artifact");
+        var document = ((JsonArtifactPayload)plan.Artifacts[0].Payload).Document as JsonObject;
+        Assert(document is not null && document["source"]?["status"]?.GetValue<string>() == "current", "structured source tracking was not emitted");
+        var config = document!["configTypes"]![0]!.AsObject();
+        Assert(config["aliases"]!.AsArray().Any(value => value!.GetValue<string>() == "fixture.settings"), "config aliases were not emitted");
+        var properties = config["properties"]!.AsArray();
+        Assert(properties.Any(value => value!["id"]!.GetValue<string>() == "difficulty" && value["editor"]?["kind"]?.GetValue<string>() == "select"), "enum select metadata was not emitted");
+        Assert(properties.Any(value => value!["id"]!.GetValue<string>() == "lookup" && value["item"]?["fields"] is JsonArray), "dictionary metadata was not emitted");
+        Assert(properties.Any(value => value!["id"]!.GetValue<string>() == "assetId" && value["reference"]?["kind"]?.GetValue<string>() == "sample.asset"), "reference metadata was not emitted");
+
+        var registry = new MetadataProviderRegistry();
+        registry.RegisterBuiltIns();
+        var registration = registry.Registrations.Single(value => value.Descriptor.ProviderId == "visualbridge.structured");
+        Assert(registration.Provider is StructuredMetadataProvider, "Structured built-in registration was not executable");
+
+        var planner = new MetadataOutputPlanner();
+        var request = new MetadataOutputRequest(context.OutputRoot, context.Source, provider.Descriptor, plan.Artifacts, new MetadataOutputPlannerOptions(), loaded.Snapshots);
+        planner.Generate(request);
+        var generatedPath = Path.Combine(context.OutputRoot, "Catalog", "Fixture.vbstructuredcatalog");
+        Assert(File.Exists(generatedPath), "structured provider output was not written");
+        var before = File.ReadAllBytes(generatedPath);
+        var check = planner.Check(request);
+        Assert(check.IsCurrent, "fresh structured output did not pass check");
+        planner.Generate(request);
+        Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(before), "repeated structured generation was not byte deterministic");
+        File.WriteAllText(generatedPath, "drift");
+        var drift = planner.Check(request);
+        Assert(!drift.IsCurrent && File.ReadAllText(generatedPath) == "drift", "structured check modified a drifted output");
+        File.WriteAllBytes(generatedPath, before);
+
+        using var invalidOptions = JsonDocument.Parse("""{"catalogId":"fixture.structured.catalog","title":"Fixture Structured","output":"Catalog/Fixture.vbstructuredcatalog","documentTypes":[]}""");
+        var invalidContext = context with { Options = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["catalogId"] = invalidOptions.RootElement.GetProperty("catalogId").Clone(), ["title"] = invalidOptions.RootElement.GetProperty("title").Clone(), ["output"] = invalidOptions.RootElement.GetProperty("output").Clone(), ["documentTypes"] = invalidOptions.RootElement.GetProperty("documentTypes").Clone() } };
+        var invalidPlan = provider.Build(invalidContext);
+        Assert(invalidPlan.Artifacts.Count == 0 && invalidPlan.Diagnostics.Any(diagnostic => diagnostic.Code == "metadata.structured.document-type-missing"), "unbound structured config did not fail closed");
+        Assert(File.ReadAllBytes(generatedPath).AsSpan().SequenceEqual(before), "structured failure changed the previous output");
+
+        using var invalidIdentifierOptions = JsonDocument.Parse("""{"catalogId":"fixture bad id","title":"Fixture Structured","output":"Catalog/Fixture.vbstructuredcatalog","documentTypes":[{"id":"fixture.structured.settings","editor":"structured","catalogId":"fixture bad id"}]}""");
+        var invalidIdentifierContext = context with { Options = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["catalogId"] = invalidIdentifierOptions.RootElement.GetProperty("catalogId").Clone(), ["title"] = invalidIdentifierOptions.RootElement.GetProperty("title").Clone(), ["output"] = invalidIdentifierOptions.RootElement.GetProperty("output").Clone(), ["documentTypes"] = invalidIdentifierOptions.RootElement.GetProperty("documentTypes").Clone() } };
+        var invalidIdentifierPlan = provider.Build(invalidIdentifierContext);
+        Assert(invalidIdentifierPlan.Artifacts.Count == 0 && invalidIdentifierPlan.Diagnostics.Any(diagnostic => diagnostic.Code == "metadata.structured.invalid-identifier"), "invalid Structured identifier did not fail closed");
+
+        using var ambiguousOptions = JsonDocument.Parse("""{"catalogId":"fixture.structured.catalog","title":"Fixture Structured","output":"Catalog/Fixture.vbstructuredcatalog","documentTypes":[{"id":"fixture.structured.settings","editor":"structured","catalogId":"fixture.structured.catalog"},{"id":"fixture.structured.settings.copy","configTypeId":"fixture.structured.settings","editor":"structured","catalogId":"fixture.structured.catalog"}]}""");
+        var ambiguousContext = context with { Options = new Dictionary<string, JsonElement>(StringComparer.Ordinal) { ["catalogId"] = ambiguousOptions.RootElement.GetProperty("catalogId").Clone(), ["title"] = ambiguousOptions.RootElement.GetProperty("title").Clone(), ["output"] = ambiguousOptions.RootElement.GetProperty("output").Clone(), ["documentTypes"] = ambiguousOptions.RootElement.GetProperty("documentTypes").Clone() } };
+        var ambiguousPlan = provider.Build(ambiguousContext);
+        Assert(ambiguousPlan.Artifacts.Count == 0 && ambiguousPlan.Diagnostics.Any(diagnostic => diagnostic.Code == "metadata.structured.document-type-ambiguous"), "ambiguous Structured binding did not fail closed");
     }
 
     private static void WriteProviderManifest(

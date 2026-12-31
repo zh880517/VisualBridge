@@ -115,7 +115,12 @@ public sealed class MetadataProviderRegistry
     public void RegisterBuiltIns()
     {
         foreach (var descriptor in BuiltInDescriptors())
-            RegisterBuiltIn(descriptor);
+        {
+            if (string.Equals(descriptor.ProviderId, "visualbridge.structured", StringComparison.Ordinal))
+                RegisterBuiltIn(new StructuredMetadataProvider());
+            else
+                RegisterBuiltIn(descriptor);
+        }
     }
 
     public MetadataProviderRegistration RegisterBuiltIn(

@@ -13,7 +13,8 @@ public sealed record CSharpAssemblySnapshot(
     string AssemblyName,
     Guid ModuleVersionId,
     string Sha256,
-    IReadOnlyList<string> AssemblyReferences);
+    IReadOnlyList<string> AssemblyReferences,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CSharpAttributeData>? Attributes = null);
 
 public sealed record CSharpTypeModel(
     string TypeId,
@@ -25,7 +26,13 @@ public sealed record CSharpTypeModel(
     string SourcePath = "",
     string Namespace = "",
     string? BaseTypeName = null,
-    bool IsAbstract = false);
+    bool IsAbstract = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CSharpEnumMemberModel>? EnumMembers = null);
+
+/// <summary>统一模型中的 C# 枚举成员。枚举值用于生成 Structured select 编辑器选项。</summary>
+public sealed record CSharpEnumMemberModel(
+    string Name,
+    long NumericValue);
 
 public sealed record CSharpFieldModel(
     string Id,
@@ -35,7 +42,9 @@ public sealed record CSharpFieldModel(
     IReadOnlyList<CSharpAttributeData> Attributes,
     string SourcePath = "",
     string AssemblyName = "",
-    CSharpTypeReferenceModel? TypeReference = null);
+    CSharpTypeReferenceModel? TypeReference = null,
+    bool IsStatic = false,
+    bool IsReadOnly = false);
 
 /// <summary>MetadataLoadContext 中字段类型的稳定形状，不暴露运行时反射对象。</summary>
 public sealed record CSharpTypeReferenceModel(

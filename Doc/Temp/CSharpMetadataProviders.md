@@ -26,6 +26,8 @@ Metadata Provider 的逻辑契约需要包含以下内容：
 
 Provider 应由模块源码包或 Module Builder 的受信任工具目录提供。项目业务程序集只作为被扫描的 DLL，不作为可执行 Provider 加载。Provider 的执行环境优先使用独立进程或明确的构建期信任边界，避免把任意业务程序集代码带入宿主进程。
 
+T07 将 `visualbridge.structured` 注册为可执行内置 Provider，格式为 `visualbridge.structured.catalog` V1，Schema 为 `visualbridge-structured-catalog.schema.json`。Registry 仍负责 Descriptor、版本和输出绑定校验，Provider 只返回 Artifact Plan 和诊断，不直接写文件。
+
 模块生成链路如下：
 
 ```text

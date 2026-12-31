@@ -108,7 +108,8 @@ public sealed class MetadataAssemblyLoader
             assembly.GetName().Name ?? string.Empty,
             assembly.ManifestModule.ModuleVersionId,
             $"sha256:{Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant()}",
-            references);
+            references,
+            MetadataModelScanner.ReadAttributes(assembly.CustomAttributes, relativePath + "::assembly:" + (assembly.FullName ?? assembly.GetName().Name ?? string.Empty)));
     }
 
     private static IEnumerable<string> GetTrustedPlatformAssemblyPaths()

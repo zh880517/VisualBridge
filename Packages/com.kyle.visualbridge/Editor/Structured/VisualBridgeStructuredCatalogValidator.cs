@@ -17,10 +17,19 @@ namespace VisualBridge.Editor
 
         public static void Validate(JObject catalog)
         {
-            RequireKeys(catalog, "$", new[] { "formatVersion", "catalogId", "title", "source", "configTypes" }, Array.Empty<string>());
+            RequireKeys(catalog, "$", new[] { "formatVersion", "catalogId", "title", "source", "configTypes" }, new[] { "sourceHash" });
             RequireInteger(catalog["formatVersion"], "$.formatVersion", 1);
             RequireIdentifier(catalog["catalogId"], "$.catalogId");
             RequireNonEmptyString(catalog["title"], "$.title");
+            if (catalog["sourceHash"] != null)
+            {
+                var outputHash = RequireString(catalog["sourceHash"], "$.sourceHash");
+                if (!(outputHash.Length == 64 && outputHash.All(character => character >= '0' && character <= '9' || character >= 'a' && character <= 'f')
+                    || outputHash.StartsWith("sha256:", StringComparison.Ordinal) && outputHash.Length == 71 && outputHash[7..].All(character => character >= '0' && character <= '9' || character >= 'a' && character <= 'f')))
+                {
+                    throw Error("catalog.invalidHash", "$.sourceHash", "Expected a SHA-256 hash.");
+                }
+            }
             ValidateSource(RequireObject(catalog["source"], "$.source"), "$.source");
             var configTypes = RequireArray(catalog["configTypes"], "$.configTypes", true);
             var identities = new HashSet<string>(StringComparer.Ordinal);
