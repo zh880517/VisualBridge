@@ -21,14 +21,17 @@ public sealed record CSharpTypeModel(
     string AssemblyName,
     CSharpTypeKind Kind,
     IReadOnlyList<CSharpFieldModel> Fields,
-    IReadOnlyList<CSharpAttributeData> Attributes);
+    IReadOnlyList<CSharpAttributeData> Attributes,
+    string SourcePath = "");
 
 public sealed record CSharpFieldModel(
     string Id,
     string Name,
     string DeclaringTypeId,
     string TypeId,
-    IReadOnlyList<CSharpAttributeData> Attributes);
+    IReadOnlyList<CSharpAttributeData> Attributes,
+    string SourcePath = "",
+    string AssemblyName = "");
 
 public sealed record CSharpAttributeData(
     string AttributeTypeName,
@@ -73,11 +76,13 @@ public sealed record BooleanMetadataValue(
 public sealed record EnumMetadataValue(
     [property: JsonPropertyName("typeName")] string TypeName,
     [property: JsonPropertyName("memberName")] string MemberName,
-    [property: JsonPropertyName("numericValue")] long NumericValue) : MetadataValue;
+    [property: JsonPropertyName("numericValue")] long NumericValue,
+    [property: JsonPropertyName("typeId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string TypeId = "") : MetadataValue;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TypeMetadataValue(
-    [property: JsonPropertyName("typeName")] string TypeName) : MetadataValue;
+    [property: JsonPropertyName("typeName")] string TypeName,
+    [property: JsonPropertyName("typeId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] string TypeId = "") : MetadataValue;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ArrayMetadataValue(

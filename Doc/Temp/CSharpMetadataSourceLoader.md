@@ -101,6 +101,16 @@ Unity 侧的默认根候选包括 `Assembly-CSharp.dll`、自定义 asmdef 生�
 
 Structured、Entity、Graph、Table 和 `.vbtypes` Builder 只消费统一模型，不各自直接加载程序集。这个边界增加了依赖搜索配置和加载诊断的工作量，但可以保证外部 CLI、CI、Module Builder 和不同 Unity 项目之间使用一致的生成行为。
 
+### 5.1.4 Attribute Model Scanner
+
+T03 在 `Tools/RuntimeTypeMetadata/MetadataModelScanner.cs` 实现统一扫描器。它只接收 T02 返回的 `MetadataAssemblyLoadResult`，从根程序集的同一 `MetadataLoadContext` 读取类型、字段和 `CustomAttributeData`。兼容 `.vbtypes` 生成器在写旧输出前先运行该扫描器，避免不同入口各自解释 Attribute。
+
+扫描器保留类型和字段上的全部 Attribute。构造参数与命名参数映射为 `MetadataValue`，覆盖字符串、布尔、数值、枚举、`typeof`、数组和 null。未知 Attribute 保留原始 Attribute 类型名和参数，后续 Provider 可以按自己的契约解释它们。
+
+`CSharpTypeModel` 与 `CSharpFieldModel` 记录规范相对 `SourcePath`，字段同时记录程序集名。自定义字段 Attribute 的显式 ID 是字段模型的持久 ID，没有显式 ID 时使用字段声明的稳定哈希。类型 ID 和 Attribute 中的 `typeId` 使用程序集简单名、metadata token 与递归泛型签名计算 SHA-256，不使用绝对路径，也不比较不同加载上下文中的 `Type` 对象。
+
+类型引用会展开数组、指针、嵌套类型和泛型参数，因此 List、Dictionary 的元素、键和值参与统一身份和循环检查。枚举成员字段不参与字段模型和循环检查。重复字段 ID、类型循环、不可枚举的 Attribute、非法参数或无法解析的类型都会产生结构化错误并停止扫描。
+
 ### 5.2 统一类型模型
 
 扫描核心需要统一解析以下内容：

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using VisualBridge.Metadata.Abstractions;
 using VisualBridge.RuntimeTypeMetadata;
 
 namespace VisualBridge.RuntimeTypeMetadata.Tests;
@@ -33,7 +35,11 @@ internal static class Program
             TestMissingRoot(work);
             TestInvalidArchitecture(work);
             TestUnityFallback(rootPath, dependencyPath, runtimePath, work);
-            Console.WriteLine("RuntimeTypeMetadata T02 tests passed.");
+            TestAttributeModel(work);
+            TestTypeCycle(work);
+            TestDuplicateFields(work);
+            TestInvalidMetadata();
+            Console.WriteLine("RuntimeTypeMetadata T02/T03 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -156,11 +162,133 @@ internal static class Program
             Path.Combine(FixturesRoot, "VisualBridgeRuntime", "VisualBridge.Runtime.csproj"),
             Path.Combine(FixturesRoot, "Dependency", "Fixture.Dependency.csproj"),
             Path.Combine(FixturesRoot, "AlternateDependency", "Fixture.Dependency.csproj"),
+            Path.Combine(FixturesRoot, "AttributeModel", "Fixture.AttributeModel.csproj"),
+            Path.Combine(FixturesRoot, "Cycle", "Fixture.Cycle.csproj"),
+            Path.Combine(FixturesRoot, "DuplicateFields", "Fixture.DuplicateFields.csproj"),
             Path.Combine(FixturesRoot, "Root", "Fixture.Root.csproj"),
         })
         {
             var result = RunProcess("dotnet", new[] { "build", project, "--configuration", "Release", "--nologo", "--verbosity", "quiet" }, RepositoryRoot, null);
             Assert(result.ExitCode == 0, $"fixture build failed for {project}: {result.StandardError}");
+        }
+    }
+
+    private static void TestAttributeModel(string work)
+    {
+        var output = Path.Combine(FixturesRoot, "AttributeModel", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.AttributeModel.dll");
+        var request = new AssemblyDiscoveryRequest(
+            new[] { assemblyPath },
+            new[] { output },
+            BaseDirectory: RepositoryRoot);
+        var discovery = new AssemblyDiscovery().Discover(request);
+        Assert(discovery.IsSuccess, $"attribute fixture discovery failed: {string.Join(Environment.NewLine, discovery.Diagnostics)}");
+
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        var scanner = new MetadataModelScanner();
+        IReadOnlyList<CSharpTypeModel> first;
+        try
+        {
+            first = scanner.Scan(loaded);
+        }
+        catch (MetadataModelScanException error)
+        {
+            throw new InvalidOperationException(string.Join(Environment.NewLine, error.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Path}: {diagnostic.Message}")), error);
+        }
+        Assert(first.Any(model => model.FullName == "Fixture.AttributeModel.AttributeFixtureModel"), "attribute fixture type was not scanned");
+        var model = first.Single(value => value.FullName == "Fixture.AttributeModel.AttributeFixtureModel");
+        Assert(model.TypeId.StartsWith("type:", StringComparison.Ordinal), "type identity is not stable hash based");
+        Assert(!model.TypeId.Contains(model.FullName, StringComparison.Ordinal), "type identity leaked the C# full name");
+        Assert(model.SourcePath.Contains('/', StringComparison.Ordinal), "type source path was not normalized");
+        Assert(!Path.IsPathFullyQualified(model.SourcePath.Split("::", StringSplitOptions.None)[0]), "type source path leaked an absolute path");
+
+        var unknownTypeAttribute = model.Attributes.Single(attribute => attribute.AttributeTypeName.EndsWith("UnknownFixtureAttribute", StringComparison.Ordinal));
+        Assert(unknownTypeAttribute.ConstructorArguments.Count == 4, "unknown attribute constructor arguments were not preserved");
+        Assert(unknownTypeAttribute.ConstructorArguments[0] is StringMetadataValue { Value: "class" }, "string attribute argument was not preserved");
+        Assert(unknownTypeAttribute.ConstructorArguments[1] is TypeMetadataValue typeValue
+            && typeValue.TypeName.Contains("Dictionary", StringComparison.Ordinal)
+            && typeValue.TypeId.StartsWith("type:", StringComparison.Ordinal), "typeof attribute argument was not preserved");
+        Assert(unknownTypeAttribute.ConstructorArguments[2] is EnumMetadataValue { MemberName: "Second", NumericValue: 2 }, "enum attribute argument was not preserved");
+        Assert(unknownTypeAttribute.ConstructorArguments[3] is ArrayMetadataValue { Values.Count: 2 } arrayValue
+            && arrayValue.Values[1] is NullMetadataValue, "array and null attribute arguments were not preserved");
+        Assert(unknownTypeAttribute.NamedArguments.TryGetValue("Note", out var note)
+            && note is StringMetadataValue { Value: "extra" }, "named attribute argument was not preserved");
+
+        var field = model.Fields.Single(value => value.Name == "Value");
+        Assert(field.Id == "value", "VisualBridge field identity was not preserved");
+        var unknownFieldAttribute = field.Attributes.Single(attribute => attribute.AttributeTypeName.EndsWith("UnknownFixtureAttribute", StringComparison.Ordinal));
+        Assert(unknownFieldAttribute.ConstructorArguments[1] is NullMetadataValue, "null attribute argument was not preserved");
+        Assert(field.SourcePath.Contains("field:Value", StringComparison.Ordinal), "field declaration path was not recorded");
+        Assert(field.AssemblyName == "Fixture.AttributeModel", "field assembly source was not recorded");
+
+        var options = new JsonSerializerOptions { WriteIndented = false, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+        var firstBytes = JsonSerializer.SerializeToUtf8Bytes(first, options);
+        using var loadedAgain = new MetadataAssemblyLoader().Load(discovery);
+        var secondBytes = JsonSerializer.SerializeToUtf8Bytes(scanner.Scan(loadedAgain), options);
+        Assert(firstBytes.AsSpan().SequenceEqual(secondBytes), "repeated scans did not produce canonical bytes");
+    }
+
+    private static void TestTypeCycle(string work)
+    {
+        var output = Path.Combine(FixturesRoot, "Cycle", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.Cycle.dll");
+        var discovery = new AssemblyDiscovery().Discover(new AssemblyDiscoveryRequest(
+            new[] { assemblyPath },
+            new[] { output },
+            BaseDirectory: RepositoryRoot));
+        Assert(discovery.IsSuccess, $"cycle fixture discovery failed: {string.Join(Environment.NewLine, discovery.Diagnostics)}");
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        try
+        {
+            _ = new MetadataModelScanner().Scan(loaded);
+            throw new InvalidOperationException("type cycle unexpectedly scanned successfully");
+        }
+        catch (MetadataModelScanException error)
+        {
+            Assert(error.Diagnostics.Any(diagnostic => diagnostic.Code == "metadata.type-cycle"), "type cycle diagnostic was absent");
+        }
+    }
+
+    private static void TestDuplicateFields(string work)
+    {
+        var output = Path.Combine(FixturesRoot, "DuplicateFields", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.DuplicateFields.dll");
+        var discovery = new AssemblyDiscovery().Discover(new AssemblyDiscoveryRequest(
+            new[] { assemblyPath },
+            new[] { output },
+            BaseDirectory: RepositoryRoot));
+        Assert(discovery.IsSuccess, $"duplicate fixture discovery failed: {string.Join(Environment.NewLine, discovery.Diagnostics)}");
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        try
+        {
+            _ = new MetadataModelScanner().Scan(loaded);
+            throw new InvalidOperationException("duplicate field IDs unexpectedly scanned successfully");
+        }
+        catch (MetadataModelScanException error)
+        {
+            Assert(error.Diagnostics.Any(diagnostic => diagnostic.Code == "metadata.duplicate-field"), "duplicate field diagnostic was absent");
+        }
+    }
+
+    private static void TestInvalidMetadata()
+    {
+        var output = Path.Combine(FixturesRoot, "AttributeModel", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.AttributeModel.dll");
+        var discovery = new AssemblyDiscovery().Discover(new AssemblyDiscoveryRequest(
+            new[] { assemblyPath },
+            new[] { output },
+            BaseDirectory: RepositoryRoot));
+        Assert(discovery.IsSuccess, $"invalid metadata fixture discovery failed: {string.Join(Environment.NewLine, discovery.Diagnostics)}");
+        using var loaded = new MetadataAssemblyLoader().Load(discovery);
+        try
+        {
+            _ = new MetadataModelScanner().Scan(loaded, "Fixture.DoesNotExist");
+            throw new InvalidOperationException("empty metadata scan unexpectedly succeeded");
+        }
+        catch (MetadataModelScanException error)
+        {
+            Assert(error.Diagnostics.Any(diagnostic => diagnostic.Code == "metadata.no-types"), "invalid metadata diagnostic was absent");
         }
     }
 

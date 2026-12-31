@@ -27,6 +27,7 @@ public static class Program
                 Directory.GetCurrentDirectory());
             var discovery = new AssemblyDiscovery().Discover(request);
             using var loaded = new MetadataAssemblyLoader().Load(discovery);
+            _ = new MetadataModelScanner().Scan(loaded, options.Namespace);
             _ = new MetadataGenerator().Generate(loaded, options.OutputDirectory!, options.Namespace);
             return 0;
         }
