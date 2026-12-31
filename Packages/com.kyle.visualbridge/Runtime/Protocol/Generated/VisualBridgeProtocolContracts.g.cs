@@ -29,6 +29,8 @@ namespace VisualBridge.Protocol.Generated
         public const string VisualBridgeEditorBridgeSha256 = "09d80e6b6c2970b63ce989b0d3ed0ee00f2e05a95dde3521acae747a731d59ee";
         public const string VisualBridgeEntityCatalogSha256 = "700ac90bf753090f1818c64ab70b3b41c8175fc80a67c06166c204477381c245";
         public const string VisualBridgeGraphCatalogSha256 = "238fcf1fc73db1524b85c7103162599220c2f4bba65d280557bc45c1a12256e9";
+        public const string VisualBridgeMetadataProviderSha256 = "4261c4c11e73acdda197253aaa48cf9583fa0341a626f6b5e88d08ab9170aabc";
+        public const string VisualBridgeMetadataSourceSha256 = "de849027c0614f5c2a701576a2b9d5617d9e3b3a090cf886d8ceb421eea25b65";
         public const string VisualBridgePrimitivesSha256 = "29a97ff757457ea1856a92169ac1aa5ac8ad03d4261ea0cb3bd7cb4a84726064";
         public const string VisualBridgeProjectSha256 = "5d8b3fe33c5aa3f1b4fb6189ba0f74333439abea1c01f8ae04368cf823b89d00";
         public const string VisualBridgeRuntimeBridgeSha256 = "2aa28aed2945035581cfee53b456d559c6a72100aaaf8822c7916b4191dcdae6";
@@ -44,6 +46,8 @@ namespace VisualBridge.Protocol.Generated
                 new VisualBridgeSchemaContract("Schema/visualbridge-editor-bridge.schema.json", "https://visualbridge.dev/schema/visualbridge-editor-bridge.schema.json", VisualBridgeEditorBridgeSha256),
                 new VisualBridgeSchemaContract("Schema/visualbridge-entity-catalog.schema.json", "https://visualbridge.dev/schema/visualbridge-entity-catalog.schema.json", VisualBridgeEntityCatalogSha256),
                 new VisualBridgeSchemaContract("Schema/visualbridge-graph-catalog.schema.json", "https://visualbridge.dev/schema/visualbridge-graph-catalog.schema.json", VisualBridgeGraphCatalogSha256),
+                new VisualBridgeSchemaContract("Schema/visualbridge-metadata-provider.schema.json", "https://visualbridge.dev/schema/visualbridge-metadata-provider.schema.json", VisualBridgeMetadataProviderSha256),
+                new VisualBridgeSchemaContract("Schema/visualbridge-metadata-source.schema.json", "https://visualbridge.dev/schema/visualbridge-metadata-source.schema.json", VisualBridgeMetadataSourceSha256),
                 new VisualBridgeSchemaContract("Schema/visualbridge-primitives.schema.json", "https://visualbridge.dev/schema/visualbridge-primitives.schema.json", VisualBridgePrimitivesSha256),
                 new VisualBridgeSchemaContract("Schema/visualbridge-project.schema.json", "https://visualbridge.dev/schema/visualbridge-project.schema.json", VisualBridgeProjectSha256),
                 new VisualBridgeSchemaContract("Schema/visualbridge-runtime-bridge.schema.json", "https://visualbridge.dev/schema/visualbridge-runtime-bridge.schema.json", VisualBridgeRuntimeBridgeSha256),
@@ -951,6 +955,194 @@ namespace VisualBridge.Protocol.Generated.VisualBridgeGraphCatalog
     [DataContract]
     public sealed class ValueShape
     {
+    }
+}
+
+namespace VisualBridge.Protocol.Generated.VisualBridgeMetadataProvider
+{
+    // JSON Schema：https://visualbridge.dev/schema/visualbridge-metadata-provider.schema.json
+    [DataContract]
+    public sealed class Root
+    {
+        [DataMember(Name = "assemblySha256", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string AssemblySha256 { get; set; } = null!;
+
+        [DataMember(Name = "attributeTypeNames", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public IReadOnlyList<string> AttributeTypeNames { get; set; } = Array.Empty<string>();
+
+        [DataMember(Name = "entryAssembly", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public string EntryAssembly { get; set; } = null!;
+
+        [DataMember(Name = "entryType", IsRequired = true, EmitDefaultValue = true, Order = 3)]
+        public string EntryType { get; set; } = null!;
+
+        [DataMember(Name = "formatVersion", IsRequired = true, EmitDefaultValue = true, Order = 4)]
+        public int FormatVersion { get; set; }
+
+        [DataMember(Name = "formats", IsRequired = true, EmitDefaultValue = true, Order = 5)]
+        public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeMetadataProvider.Format> Formats { get; set; } = Array.Empty<VisualBridge.Protocol.Generated.VisualBridgeMetadataProvider.Format>();
+
+        [DataMember(Name = "metadataApiVersion", IsRequired = true, EmitDefaultValue = true, Order = 6)]
+        public string MetadataApiVersion { get; set; } = null!;
+
+        [DataMember(Name = "moduleId", IsRequired = true, EmitDefaultValue = true, Order = 7)]
+        public string ModuleId { get; set; } = null!;
+
+        [DataMember(Name = "providerId", IsRequired = true, EmitDefaultValue = true, Order = 8)]
+        public string ProviderId { get; set; } = null!;
+
+        [DataMember(Name = "providerVersion", IsRequired = true, EmitDefaultValue = true, Order = 9)]
+        public string ProviderVersion { get; set; } = null!;
+    }
+
+    [DataContract]
+    public sealed class Format
+    {
+        [DataMember(Name = "formatId", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string FormatId { get; set; } = null!;
+
+        [DataMember(Name = "formatVersion", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public int FormatVersion { get; set; }
+
+        [DataMember(Name = "schemaId", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public string SchemaId { get; set; } = null!;
+    }
+}
+
+namespace VisualBridge.Protocol.Generated.VisualBridgeMetadataSource
+{
+    // JSON Schema：https://visualbridge.dev/schema/visualbridge-metadata-source.schema.json
+    [DataContract]
+    public sealed class Root
+    {
+        [DataMember(Name = "assemblies", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.Assembly> Assemblies { get; set; } = Array.Empty<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.Assembly>();
+
+        [DataMember(Name = "catalogs", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.Catalog> Catalogs { get; set; } = Array.Empty<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.Catalog>();
+
+        [DataMember(Name = "compatibility", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.Compatibility Compatibility { get; set; } = null!;
+
+        [DataMember(Name = "formatVersion", IsRequired = true, EmitDefaultValue = true, Order = 3)]
+        public int FormatVersion { get; set; }
+
+        [DataMember(Name = "modules", IsRequired = true, EmitDefaultValue = true, Order = 4)]
+        public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.Module> Modules { get; set; } = Array.Empty<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.Module>();
+    }
+
+    [DataContract]
+    public sealed class Assembly
+    {
+        [DataMember(Name = "exclude", IsRequired = false, EmitDefaultValue = false, Order = 0)]
+        public IReadOnlyList<string>? Exclude { get; set; }
+
+        [DataMember(Name = "include", IsRequired = false, EmitDefaultValue = false, Order = 1)]
+        public IReadOnlyList<string>? Include { get; set; }
+
+        [DataMember(Name = "path", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public string Path { get; set; } = null!;
+
+        [DataMember(Name = "searchPaths", IsRequired = false, EmitDefaultValue = false, Order = 3)]
+        public IReadOnlyList<string>? SearchPaths { get; set; }
+    }
+
+    [DataContract]
+    public sealed class Catalog
+    {
+        [DataMember(Name = "domain", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string Domain { get; set; } = null!;
+
+        [DataMember(Name = "formatId", IsRequired = false, EmitDefaultValue = false, Order = 1)]
+        public string? FormatId { get; set; }
+
+        [DataMember(Name = "formatVersion", IsRequired = false, EmitDefaultValue = false, Order = 2)]
+        public int? FormatVersion { get; set; }
+
+        [DataMember(Name = "id", IsRequired = true, EmitDefaultValue = true, Order = 3)]
+        public string Id { get; set; } = null!;
+
+        [DataMember(Name = "output", IsRequired = true, EmitDefaultValue = true, Order = 4)]
+        public string Output { get; set; } = null!;
+
+        [DataMember(Name = "providerId", IsRequired = false, EmitDefaultValue = false, Order = 5)]
+        public string? ProviderId { get; set; }
+
+        [DataMember(Name = "schemaId", IsRequired = false, EmitDefaultValue = false, Order = 6)]
+        public string? SchemaId { get; set; }
+
+        [DataMember(Name = "title", IsRequired = true, EmitDefaultValue = true, Order = 7)]
+        public string Title { get; set; } = null!;
+    }
+
+    [DataContract]
+    public sealed class Compatibility
+    {
+        [DataMember(Name = "legacyProviderIds", IsRequired = false, EmitDefaultValue = false, Order = 0)]
+        public IReadOnlyList<string>? LegacyProviderIds { get; set; }
+
+        [DataMember(Name = "legacyTypeAllowlist", IsRequired = false, EmitDefaultValue = false, Order = 1)]
+        public IReadOnlyList<string>? LegacyTypeAllowlist { get; set; }
+
+        [DataMember(Name = "outputAliases", IsRequired = false, EmitDefaultValue = false, Order = 2)]
+        public IReadOnlyDictionary<string, string>? OutputAliases { get; set; }
+    }
+
+    [DataContract]
+    public sealed class Module
+    {
+        [DataMember(Name = "exclude", IsRequired = false, EmitDefaultValue = false, Order = 0)]
+        public IReadOnlyList<string>? Exclude { get; set; }
+
+        [DataMember(Name = "id", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public string Id { get; set; } = null!;
+
+        [DataMember(Name = "include", IsRequired = false, EmitDefaultValue = false, Order = 2)]
+        public IReadOnlyList<string>? Include { get; set; }
+
+        [DataMember(Name = "metadataRoot", IsRequired = false, EmitDefaultValue = false, Order = 3)]
+        public string? MetadataRoot { get; set; }
+
+        [DataMember(Name = "outputs", IsRequired = false, EmitDefaultValue = false, Order = 4)]
+        public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.ModuleOutput>? Outputs { get; set; }
+
+        [DataMember(Name = "providerId", IsRequired = false, EmitDefaultValue = false, Order = 5)]
+        public string? ProviderId { get; set; }
+
+        [DataMember(Name = "typeMetadata", IsRequired = true, EmitDefaultValue = true, Order = 6)]
+        public IReadOnlyList<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.TypeMetadata> TypeMetadata { get; set; } = Array.Empty<VisualBridge.Protocol.Generated.VisualBridgeMetadataSource.TypeMetadata>();
+    }
+
+    [DataContract]
+    public sealed class ModuleOutput
+    {
+        [DataMember(Name = "formatId", IsRequired = true, EmitDefaultValue = true, Order = 0)]
+        public string FormatId { get; set; } = null!;
+
+        [DataMember(Name = "formatVersion", IsRequired = true, EmitDefaultValue = true, Order = 1)]
+        public int FormatVersion { get; set; }
+
+        [DataMember(Name = "output", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public string Output { get; set; } = null!;
+
+        [DataMember(Name = "schemaId", IsRequired = false, EmitDefaultValue = false, Order = 3)]
+        public string? SchemaId { get; set; }
+    }
+
+    [DataContract]
+    public sealed class TypeMetadata
+    {
+        [DataMember(Name = "exclude", IsRequired = false, EmitDefaultValue = false, Order = 0)]
+        public IReadOnlyList<string>? Exclude { get; set; }
+
+        [DataMember(Name = "include", IsRequired = false, EmitDefaultValue = false, Order = 1)]
+        public IReadOnlyList<string>? Include { get; set; }
+
+        [DataMember(Name = "namespace", IsRequired = true, EmitDefaultValue = true, Order = 2)]
+        public string Namespace { get; set; } = null!;
+
+        [DataMember(Name = "output", IsRequired = true, EmitDefaultValue = true, Order = 3)]
+        public string Output { get; set; } = null!;
     }
 }
 

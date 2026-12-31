@@ -25,6 +25,8 @@
       "visualbridge-editor-bridge.schema.json",
       "visualbridge-entity-catalog.schema.json",
       "visualbridge-graph-catalog.schema.json",
+      "visualbridge-metadata-provider.schema.json",
+      "visualbridge-metadata-source.schema.json",
       "visualbridge-primitives.schema.json",
       "visualbridge-project.schema.json",
       "visualbridge-runtime-bridge.schema.json",

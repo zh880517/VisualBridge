@@ -1,0 +1,257 @@
+{
+  "$defs": {
+    "assembly": {
+      "additionalProperties": false,
+      "properties": {
+        "exclude": {
+          "items": {
+            "$ref": "#/$defs/safeGlob"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "include": {
+          "items": {
+            "$ref": "#/$defs/safeGlob"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "searchPaths": {
+          "items": {
+            "$ref": "#/$defs/relativePath"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "catalog": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "$ref": "#/$defs/identifier"
+        },
+        "formatId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "formatVersion": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "output": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "providerId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "schemaId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "domain",
+        "title",
+        "output"
+      ],
+      "type": "object"
+    },
+    "compatibility": {
+      "additionalProperties": false,
+      "properties": {
+        "legacyProviderIds": {
+          "items": {
+            "$ref": "#/$defs/identifier"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "legacyTypeAllowlist": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "outputAliases": {
+          "additionalProperties": {
+            "$ref": "#/$defs/relativePath"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/identifier"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "module": {
+      "additionalProperties": false,
+      "properties": {
+        "exclude": {
+          "items": {
+            "$ref": "#/$defs/safeGlob"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "include": {
+          "items": {
+            "$ref": "#/$defs/safeGlob"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "metadataRoot": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/moduleOutput"
+          },
+          "type": "array"
+        },
+        "providerId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "typeMetadata": {
+          "items": {
+            "$ref": "#/$defs/typeMetadata"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "typeMetadata"
+      ],
+      "type": "object"
+    },
+    "moduleOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "formatId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "formatVersion": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "output": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "schemaId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "formatId",
+        "formatVersion",
+        "output"
+      ],
+      "type": "object"
+    },
+    "relativePath": {
+      "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//)(?!.*\\/$)(?!.*[\\u0000-\\u001f\\u007f-\\u009f]).+$",
+      "type": "string"
+    },
+    "safeGlob": {
+      "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//)(?!.*[?\\[\\]{}()!])(?!.*\\/$)(?!.*[\\u0000-\\u001f\\u007f-\\u009f])(?:[^/]+/)*[^/]+$",
+      "type": "string"
+    },
+    "typeMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "exclude": {
+          "items": {
+            "$ref": "#/$defs/safeGlob"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "include": {
+          "items": {
+            "$ref": "#/$defs/safeGlob"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "namespace": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.]{0,127}$",
+          "type": "string"
+        },
+        "output": {
+          "$ref": "#/$defs/relativePath"
+        }
+      },
+      "required": [
+        "namespace",
+        "output"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-metadata-source.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assemblies": {
+      "items": {
+        "$ref": "#/$defs/assembly"
+      },
+      "type": "array"
+    },
+    "catalogs": {
+      "items": {
+        "$ref": "#/$defs/catalog"
+      },
+      "type": "array"
+    },
+    "compatibility": {
+      "$ref": "#/$defs/compatibility"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "modules": {
+      "items": {
+        "$ref": "#/$defs/module"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "assemblies",
+    "catalogs",
+    "modules",
+    "compatibility"
+  ],
+  "title": "VisualBridge Metadata Source Manifest",
+  "type": "object"
+}

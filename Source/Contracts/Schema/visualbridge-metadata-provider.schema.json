@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "format": {
+      "additionalProperties": false,
+      "properties": {
+        "formatId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "formatVersion": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "schemaId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "formatId",
+        "formatVersion",
+        "schemaId"
+      ],
+      "type": "object"
+    },
+    "identifier": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "type": "string"
+    },
+    "relativePath": {
+      "pattern": "^(?!/)(?![A-Za-z]:/)(?!.*:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//)(?!.*\\/$)(?!.*[\\u0000-\\u001f\\u007f-\\u009f]).+$",
+      "type": "string"
+    },
+    "semanticVersion": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "type": "string"
+    }
+  },
+  "$id": "https://visualbridge.dev/schema/visualbridge-metadata-provider.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assemblySha256": {
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "attributeTypeNames": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "entryAssembly": {
+      "$ref": "#/$defs/relativePath"
+    },
+    "entryType": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "formats": {
+      "items": {
+        "$ref": "#/$defs/format"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "metadataApiVersion": {
+      "const": "1.0.0"
+    },
+    "moduleId": {
+      "$ref": "#/$defs/identifier"
+    },
+    "providerId": {
+      "$ref": "#/$defs/identifier"
+    },
+    "providerVersion": {
+      "$ref": "#/$defs/semanticVersion"
+    }
+  },
+  "required": [
+    "formatVersion",
+    "providerId",
+    "moduleId",
+    "entryAssembly",
+    "entryType",
+    "assemblySha256",
+    "metadataApiVersion",
+    "providerVersion",
+    "attributeTypeNames",
+    "formats"
+  ],
+  "title": "VisualBridge Metadata Provider Registration",
+  "type": "object"
+}
