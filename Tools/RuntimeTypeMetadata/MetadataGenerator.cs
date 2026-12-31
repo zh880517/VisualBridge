@@ -44,6 +44,19 @@ public sealed class MetadataGenerator
         return Combine(outputDirectory, requests.Select(planner.Check).ToArray(), false);
     }
 
+    /// <summary>为外部 Metadata CLI 创建共享类型和模块 sidecar 的输出请求，不写入文件。</summary>
+    public IReadOnlyList<MetadataOutputRequest> CreateRequests(
+        MetadataAssemblyLoadResult loaded,
+        string outputDirectory,
+        string? namespaceFilter = null,
+        string? manifestPath = null,
+        bool cleanStale = false)
+    {
+        ArgumentNullException.ThrowIfNull(loaded);
+        var models = new MetadataModelScanner().Scan(loaded);
+        return BuildRequests(loaded, models, outputDirectory, namespaceFilter, manifestPath, cleanStale);
+    }
+
     private static IReadOnlyList<MetadataOutputRequest> BuildRequests(
         MetadataAssemblyLoadResult loaded,
         IReadOnlyList<CSharpTypeModel> allModels,

@@ -55,7 +55,8 @@ internal static class Program
             TestEntityProvider(work);
             TestGraphProvider(work);
             TestTableProvider(work);
-            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07/T08/T09/T10 tests passed.");
+            TestMetadataCli(work);
+            Console.WriteLine("RuntimeTypeMetadata T02/T03/T04/T05/T06/T07/T08/T09/T10/T11 tests passed.");
             return 0;
         }
         catch (Exception error)
@@ -804,6 +805,147 @@ internal static class Program
         AssertTableFailure(context, "unknown-key", "Catalog/UnknownKey.vbtablecatalog", "metadata.table.invalid-reference");
         AssertTableFailure(context, "invalid-encoding", "Catalog/InvalidEncoding.vbtablecatalog", "metadata.table.invalid-cell-encoding");
         AssertTableFailure(context, "invalid-partition", "Catalog/InvalidPartition.vbtablecatalog", "metadata.table.invalid-partition");
+    }
+
+    private static void TestMetadataCli(string work)
+    {
+        var project = Path.Combine(work, "metadata-cli-project");
+        var config = Path.Combine(project, "Config");
+        var assemblies = Path.Combine(config, "Assemblies");
+        Directory.CreateDirectory(assemblies);
+        foreach (var file in new[] { "Fixture.Root.dll", "Fixture.Dependency.dll", "VisualBridge.Runtime.dll" })
+        {
+            var source = file switch
+            {
+                "Fixture.Root.dll" => Path.Combine(FixturesRoot, "Root", "bin", "Release", "net10.0", file),
+                "Fixture.Dependency.dll" => Path.Combine(FixturesRoot, "Dependency", "bin", "Release", "net10.0", file),
+                _ => Path.Combine(FixturesRoot, "VisualBridgeRuntime", "bin", "Release", "net10.0", file),
+            };
+            File.Copy(source, Path.Combine(assemblies, file));
+        }
+        foreach (var fixture in new[] { "Structured/Fixture.Structured.dll", "Entity/Fixture.Entity.dll", "Graph/Fixture.Graph.dll", "Table/Fixture.Table.dll" })
+        {
+            var source = Path.Combine(FixturesRoot, fixture.Split('/')[0], "bin", "Release", "net10.0", fixture.Split('/')[1]);
+            File.Copy(source, Path.Combine(assemblies, Path.GetFileName(source)));
+        }
+
+        var manifestPath = Path.Combine(config, "VisualBridge.metadata.json");
+        var manifest = new JsonObject
+        {
+            ["formatVersion"] = 1,
+            ["assemblies"] = new JsonArray(new JsonObject
+            {
+                ["path"] = "Assemblies/Fixture.Root.dll",
+                ["searchPaths"] = new JsonArray("Assemblies"),
+            }),
+            ["catalogs"] = new JsonArray(),
+            ["modules"] = new JsonArray(new JsonObject
+            {
+                ["id"] = "fixture.module",
+                ["typeMetadata"] = new JsonArray(new JsonObject
+                {
+                    ["namespace"] = "Fixture.Root",
+                    ["output"] = "VisualBridge/Generated/Meta/modules/fixture.module/Fixture.Root.vbtypes.json",
+                }),
+            }),
+            ["compatibility"] = new JsonObject(),
+        };
+        File.WriteAllText(manifestPath, manifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        var generate = RunRuntime("metadata", "generate", "--manifest", manifestPath);
+        Assert(generate.ExitCode == 0, $"metadata CLI generate failed: {generate.StandardError}");
+        using (var generatedJson = JsonDocument.Parse(generate.StandardOutput))
+        {
+            Assert(generatedJson.RootElement.GetProperty("status").GetString() == "generated", "metadata CLI generate status was not structured");
+            Assert(generatedJson.RootElement.GetProperty("outputs").GetArrayLength() >= 3, "metadata CLI did not report shared and module outputs");
+        }
+
+        var check = RunRuntime("metadata", "check", "--manifest", manifestPath);
+        Assert(check.ExitCode == 0, $"metadata CLI check failed: {check.StandardOutput}{check.StandardError}");
+        Assert(check.StandardOutput.Contains("\"status\": \"current\"", StringComparison.Ordinal), "metadata CLI check did not report current status");
+
+        var inspect = RunRuntime("metadata", "inspect", "--manifest", manifestPath);
+        Assert(inspect.ExitCode == 0 && inspect.StandardOutput.Contains("Fixture.Root", StringComparison.Ordinal), "metadata CLI inspect did not report closure or output plan");
+
+        var moduleOutput = Path.Combine(project, "VisualBridge", "Generated", "Meta", "modules", "fixture.module", "Fixture.Root.vbtypes.json");
+        var before = File.ReadAllBytes(moduleOutput);
+        File.WriteAllText(moduleOutput, "drift");
+        var drift = RunRuntime("metadata", "check", "--manifest", manifestPath);
+        Assert(drift.ExitCode == 2 && HasDiagnosticCode(drift, "metadata.output-drift"), "metadata CLI check did not use deterministic drift exit code");
+        Assert(File.ReadAllText(moduleOutput) == "drift", "metadata CLI check modified an old output");
+        File.WriteAllBytes(moduleOutput, before);
+
+        var invalidManifestPath = Path.Combine(config, "invalid.json");
+        File.WriteAllText(invalidManifestPath, "{\"formatVersion\":1}");
+        var invalidManifest = RunRuntime("metadata", "inspect", "--manifest", invalidManifestPath);
+        Assert(invalidManifest.ExitCode == 1 && HasDiagnosticCode(invalidManifest, "metadata.manifest-invalid"), "invalid metadata manifest was not fail-closed");
+
+        var missingManifest = (JsonObject)manifest.DeepClone();
+        missingManifest["assemblies"] = new JsonArray(new JsonObject { ["path"] = "Assemblies/Missing.dll" });
+        var missingManifestPath = Path.Combine(config, "missing.json");
+        File.WriteAllText(missingManifestPath, missingManifest.ToJsonString());
+        var missing = RunRuntime("metadata", "generate", "--manifest", missingManifestPath);
+        Assert(missing.ExitCode == 1 && HasDiagnosticCode(missing, "root-not-found"), "missing metadata DLL was not fail-closed");
+
+        var incompatibleManifest = new JsonObject
+        {
+            ["formatVersion"] = 1,
+            ["assemblies"] = new JsonArray(new JsonObject { ["path"] = "Assemblies/Fixture.Root.dll", ["searchPaths"] = new JsonArray("Assemblies") }),
+            ["catalogs"] = new JsonArray(new JsonObject
+            {
+                ["id"] = "fixture.catalog",
+                ["domain"] = "structured",
+                ["title"] = "Fixture",
+                ["output"] = "Catalog/Fixture.vbstructuredcatalog",
+                ["formatVersion"] = 99,
+            }),
+            ["modules"] = new JsonArray(),
+            ["compatibility"] = new JsonObject(),
+        };
+        var incompatiblePath = Path.Combine(config, "incompatible.json");
+        File.WriteAllText(incompatiblePath, incompatibleManifest.ToJsonString());
+        var incompatible = RunRuntime("metadata", "generate", "--manifest", incompatiblePath);
+        Assert(incompatible.ExitCode == 1 && HasDiagnosticCode(incompatible, "metadata.format-incompatible"), "provider format incompatibility was not fail-closed");
+        Assert(File.ReadAllBytes(moduleOutput).AsSpan().SequenceEqual(before), "provider failure changed an existing metadata output");
+
+        var escapeManifest = (JsonObject)manifest.DeepClone();
+        escapeManifest["modules"] = new JsonArray(new JsonObject
+        {
+            ["id"] = "fixture.module",
+            ["typeMetadata"] = new JsonArray(new JsonObject { ["namespace"] = "Fixture.Root", ["output"] = "../escape.vbtypes.json" }),
+        });
+        var escapePath = Path.Combine(config, "escape.json");
+        File.WriteAllText(escapePath, escapeManifest.ToJsonString());
+        var escape = RunRuntime("metadata", "inspect", "--manifest", escapePath);
+        Assert(escape.ExitCode == 1 && HasDiagnosticCode(escape, "metadata.output-path-escape"), "metadata path escape was not rejected");
+
+        var domainManifest = new JsonObject
+        {
+            ["formatVersion"] = 1,
+            ["assemblies"] = new JsonArray(
+                new JsonObject { ["path"] = "Assemblies/Fixture.Structured.dll", ["searchPaths"] = new JsonArray("Assemblies") },
+                new JsonObject { ["path"] = "Assemblies/Fixture.Entity.dll" },
+                new JsonObject { ["path"] = "Assemblies/Fixture.Graph.dll" },
+                new JsonObject { ["path"] = "Assemblies/Fixture.Table.dll" }),
+            ["catalogs"] = new JsonArray(
+                new JsonObject { ["id"] = "fixture.structured.catalog", ["domain"] = "structured", ["title"] = "Fixture Structured", ["output"] = "Catalog/Fixture.vbstructuredcatalog" },
+                new JsonObject { ["id"] = "fixture.entity.catalog", ["domain"] = "entity", ["title"] = "Fixture Entity", ["output"] = "Catalog/Fixture.vbentitycatalog" },
+                new JsonObject { ["id"] = "fixture.graph.catalog", ["domain"] = "graph", ["title"] = "Fixture Graph", ["output"] = "Catalog/Fixture.vbgraphcatalog" },
+                new JsonObject { ["id"] = "fixture.table.catalog", ["domain"] = "table", ["title"] = "Fixture Tables", ["output"] = "Catalog/Fixture.vbtablecatalog" }),
+            ["modules"] = new JsonArray(),
+            ["compatibility"] = new JsonObject(),
+        };
+        var domainManifestPath = Path.Combine(config, "domains.json");
+        File.WriteAllText(domainManifestPath, domainManifest.ToJsonString());
+        var domainInspect = RunRuntime("metadata", "inspect", "--manifest", domainManifestPath);
+        Assert(domainInspect.ExitCode == 0, $"domain provider inspect failed: {domainInspect.StandardError}");
+        using (var domainJson = JsonDocument.Parse(domainInspect.StandardOutput))
+        {
+            var providers = domainJson.RootElement.GetProperty("providers").EnumerateArray().Select(value => value.GetProperty("providerId").GetString()).ToArray();
+            Assert(providers.SequenceEqual(new[] { "visualbridge.entity", "visualbridge.graph", "visualbridge.structured", "visualbridge.table" }), "domain providers did not execute in deterministic providerId order");
+        }
+        var domainGenerate = RunRuntime("metadata", "generate", "--manifest", domainManifestPath);
+        Assert(domainGenerate.ExitCode == 0, $"domain provider generate failed: {domainGenerate.StandardError}");
     }
 
     private static void AssertTableFailure(MetadataProviderContext context, string failureKind, string output, string diagnosticCode)

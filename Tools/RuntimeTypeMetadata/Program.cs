@@ -9,6 +9,17 @@ public static class Program
 {
     public static int Main(string[] args)
     {
+        if (args.Length > 0 && string.Equals(args[0], "metadata", StringComparison.Ordinal))
+        {
+            var execution = MetadataCli.Run(args);
+            var payload = JsonSerializer.Serialize(execution.Envelope, DiagnosticJsonOptions());
+            if (execution.ExitCode == 0 || execution.ExitCode == 2)
+                Console.WriteLine(payload);
+            else
+                Console.Error.WriteLine(payload);
+            return execution.ExitCode;
+        }
+
         try
         {
             var options = CommandLine.Parse(args);

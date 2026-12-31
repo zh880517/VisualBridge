@@ -50,6 +50,10 @@ visualbridge metadata inspect
 
 负责 C# 程序集扫描、四域 Catalog、共享 metadata、模块 metadata、Hash、校验和原子写入。
 
+T11 已将入口固定为 `visualbridge metadata generate|check|inspect --manifest <path>`。CLI 以 Manifest 所在 `Config` 目录的父目录作为目标工程根，规范化程序集、搜索目录、共享 metadata、模块 sidecar 和 Catalog 的项目相对路径，并拒绝越过工程根的输出。它先完成 Loader、统一 Scanner、Provider Registry 和所有 Provider 的规划，再执行 Output Planner 的原子应用，因此 Manifest、DLL、Provider 兼容性或 Provider 诊断失败时不会提前改写旧产物。
+
+三个命令共用结构化 JSON 结果。`generate` 成功返回 `generated`，`check` 在输出当前时返回 `current`，发现 drift 或 stale 输出时返回 `drift` 和退出码 2，`inspect` 返回程序集闭包、输入 Hash、Provider 顺序、输出计划和诊断。输入、Provider 或生成失败返回退出码 1，诊断代码、路径和消息按稳定顺序输出。没有模块 `typeMetadata` 绑定时不创建共享/sidecar 计划，领域 Catalog 仍按 Manifest 的 `catalogs[]` 执行。
+
 ### 8.2 Module Builder
 
 负责调用 Metadata CLI，确认 metadata 产物与模块源码、Module SDK、三份 Bundle Artifact 使用同一版本和输入摘要。
