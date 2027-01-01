@@ -1,0 +1,20 @@
+{
+  "name": "VisualBridge.Runtime.Tests",
+  "rootNamespace": "VisualBridge.Runtime.Tests",
+  "references": [
+    "DataVisit.Runtime",
+    "VisualBridge.Generated.DataVisit"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

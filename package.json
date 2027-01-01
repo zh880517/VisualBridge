@@ -43,9 +43,11 @@
   ],
   "scripts": {
     "build": "npm run build:all",
-    "check": "npm run check:dependencies && npm run check:protocol && npm run build:all && npm run check:all && npm run check:large-corpus && npm run check:docs && npm run check:sdk",
+    "check": "npm run check:dependencies && npm run check:datavisit && npm run check:protocol && npm run build:all && npm run check:all && npm run check:large-corpus && npm run check:docs && npm run check:sdk",
     "test": "npm run test:all && npm run test:unity:cli && node Tests/Host/VSCode/runHost.mjs && npm run test:bridge-e2e && npm run test:runtime-e2e",
     "test:node": "npm run test:all",
+    "test:datavisit": "node Tools/TestSupport/run-datavisit-tests.mjs",
+    "check:datavisit": "dotnet run --project Tools/RuntimeTypeMetadata/Tests/RuntimeTypeMetadata.Tests.csproj --configuration Release",
     "test:coverage": "npm run build:all && node Tools/Coverage/run-coverage.mjs",
     "check:dependencies": "node Tools/DependencyPolicy/check-dependencies.mjs",
     "build:sdk:dependencies": "npm run build --workspace @visualbridge/contracts && npm run build --workspace @visualbridge/kernel && npm run build --workspace @visualbridge/domain && npm run build --workspace @visualbridge/adapters && npm run build --workspace @visualbridge/module-sdk && npm run build --workspace @visualbridge/mcp-sdk",
@@ -84,7 +86,7 @@
     "build:release": "npm run build:all && node Tools/Release/build-sdk.mjs --check && node Tools/Release/build-mcp-sdk.mjs --check && node Tools/Release/build-release.mjs",
     "build:all": "npm run generate:protocol && npm run build --workspace @visualbridge/contracts && npm run build --workspace @visualbridge/kernel && npm run build --workspace @visualbridge/domain && npm run build --workspace @visualbridge/module-sdk && npm run build --workspace @visualbridge/mcp-sdk && npm run build --workspace @visualbridge/module-runtime && npm run build --workspace @visualbridge/application && npm run build --workspace @visualbridge/adapters && npm run build --workspace @visualbridge/form-module && npm run build --workspace @visualbridge/graph-module && npm run build --workspace @visualbridge/entity-module && npm run build --workspace @visualbridge/structured-module && npm run build --workspace @visualbridge/table-module && npm run build --workspace @visualbridge/ui && npm run build --workspace @visualbridge/host-composition && npm run build --workspace @visualbridge/vscode-host && npm run build --workspace @visualbridge/mcp-host && npm run build:modules",
     "check:all": "npm run check --workspace @visualbridge/contracts && npm run check --workspace @visualbridge/kernel && npm run check --workspace @visualbridge/domain && npm run check --workspace @visualbridge/module-sdk && npm run check --workspace @visualbridge/mcp-sdk && npm run check --workspace @visualbridge/module-runtime && npm run check --workspace @visualbridge/application && npm run check --workspace @visualbridge/adapters && npm run check --workspace @visualbridge/form-module && npm run check --workspace @visualbridge/graph-module && npm run check --workspace @visualbridge/entity-module && npm run check --workspace @visualbridge/structured-module && npm run check --workspace @visualbridge/table-module && npm run check --workspace @visualbridge/ui && npm run check --workspace @visualbridge/host-composition && npm run check --workspace @visualbridge/vscode-host && npm run check --workspace @visualbridge/mcp-host && npm run check:modules && npm run check:architecture",
-    "test:all": "npm run build:all && node Tools/TestSupport/run-tests.mjs && npm run test --workspace @visualbridge/large-corpus && npm run test:module-packaging"
+    "test:all": "npm run test:datavisit && npm run build:all && node Tools/TestSupport/run-tests.mjs && npm run test --workspace @visualbridge/large-corpus && npm run test:module-packaging"
   },
   "devDependencies": {
     "@types/node": "22.20.1",

@@ -35,5 +35,29 @@ namespace VisualBridge.Editor.Tests
             Assert.That("Assets/VisualBridgeGenerated/DataVisit/DataVisit.typeids.json", Does.Contain("VisualBridgeGenerated"));
             Assert.That("Assets/VisualBridgeGenerated/DataVisit/DataVisit.schema.json", Does.EndWith(".schema.json"));
         }
+
+        [Test]
+        public void RuntimeLoadSmokeUsesSharedDataVisitRuntime()
+        {
+            InnerTypeVisit.ClearForTests();
+            var original = 37;
+            using var stream = new MemoryStream();
+            TypeVisitT<int>.Visit(new SevenBitPackVisitier(stream), 0, string.Empty, 0, ref original);
+            var restored = 0;
+            TypeVisitT<int>.Visit(new SevenBitUnPackVisitier(stream.ToArray()), 0, string.Empty, 0, ref restored);
+            Assert.That(restored, Is.EqualTo(original));
+        }
+
+        [Test]
+        public void DomainReloadBootstrapRestoresPrimitiveRegistration()
+        {
+            InnerTypeVisit.ClearForTests();
+            var value = 9;
+            using var stream = new MemoryStream();
+            TypeVisitT<int>.Visit(new RawBitPackVisitier(stream), 0, string.Empty, 0, ref value);
+            var restored = 0;
+            TypeVisitT<int>.Visit(new RawBitUnPackVisitier(stream.ToArray()), 0, string.Empty, 0, ref restored);
+            Assert.That(restored, Is.EqualTo(value));
+        }
     }
 }
