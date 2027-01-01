@@ -55,8 +55,8 @@ internal static class DataVisitCodeGenerator
         writer.AppendLine("using DataVisit;");
         writer.AppendLine("using System.Collections.Generic;");
         writer.AppendLine();
-        writer.Append("namespace ").Append(ns).AppendLine(";");
-        writer.AppendLine();
+        writer.Append("namespace ").Append(ns).AppendLine();
+        writer.AppendLine("{");
         writer.Append("public static class ").Append(className).AppendLine();
         writer.AppendLine("{");
         writer.AppendLine("    public enum TypeID");
@@ -98,6 +98,7 @@ internal static class DataVisitCodeGenerator
             writer.AppendLine("    }");
             writer.AppendLine();
         }
+        writer.AppendLine("}");
         writer.AppendLine("}");
         return writer.ToString();
     }

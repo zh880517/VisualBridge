@@ -20,10 +20,10 @@ namespace VisualBridge.Editor.Tests
             var unpacker = new SevenBitUnPackVisitier(stream.ToArray());
             TypeVisitClassT<DamageEvent>.Visit(unpacker, 0, string.Empty, 0, ref restored);
 
-            Assert.That(TypeVisit.GetTypeId(original), Is.EqualTo(DataVisitVerticalSliceRegistry.DamageWireTypeId));
+            Assert.That(TypeVisit.GetTypeId(original), Is.EqualTo((int)DataVisitVerticalSliceRegistry.TypeID.damage));
             Assert.That(restored.Amount, Is.EqualTo(original.Amount));
             Assert.That(restored.Label, Is.EqualTo(original.Label));
-            Assert.That(DataVisitRegistry.RegisteredManifests["fixture.datavisit"], Is.EqualTo(DataVisitVerticalSliceRegistry.SchemaHash));
+            Assert.That(DataVisitRegistry.RegisteredManifests["fixture.datavisit"], Is.EqualTo("sha256:61a4094342e36a9157e6ff184cc3b4f76136a924c2d6e4a07f922a7848833a76"));
         }
 
         [Test]
