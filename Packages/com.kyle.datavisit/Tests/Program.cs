@@ -123,6 +123,58 @@ internal static class Program
             SampleEvent value = null!;
             reader.VisitDynamicClass(0, "value", 0, ref value);
         });
+
+        ExpectCode(DataVisitErrorCode.IncompatibleDataType, () =>
+        {
+            var reader = new SevenBitUnPackVisitier(new byte[] { (byte)(((byte)SevenBitDataType.String << 4) | 1), 0 });
+            float value = 0;
+            reader.Visit(1, "value", 0, ref value);
+        });
+
+        ExpectCode(DataVisitErrorCode.NumberTooLarge, () =>
+        {
+            var data = new byte[] { 0, 0x80, 0x80, 0x80, 0x80, 0x10 };
+            var reader = new SevenBitUnPackVisitier(data);
+            uint value = 0;
+            reader.Visit(0, "value", 0, ref value);
+        });
+
+        ExpectCode(DataVisitErrorCode.NumberTooLarge, () =>
+        {
+            var data = new byte[] { 0, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02 };
+            var reader = new SevenBitUnPackVisitier(data);
+            ulong value = 0;
+            reader.Visit(0, "value", 0, ref value);
+        });
+
+        ExpectCode(DataVisitErrorCode.IncompatibleDataType, () =>
+        {
+            var data = new byte[] { (byte)(((byte)SevenBitDataType.Vector << 4) | 0), 1, 0 };
+            var reader = new SevenBitUnPackVisitier(data);
+            Dictionary<int, int> value = null!;
+            reader.VisitDictionary(0, "value", 0, ref value);
+        });
+
+        var unknownDynamicWithFollowingField = new byte[]
+        {
+            (byte)(((byte)SevenBitDataType.DynamicBegin << 4) | 1),
+            0, 0xE7, 0x07,
+            (byte)(((byte)SevenBitDataType.StructBegin << 4) | 1),
+            (byte)(((byte)SevenBitDataType.StructEnd << 4) | 0),
+            (byte)(((byte)SevenBitDataType.StructEnd << 4) | 0),
+            (byte)(((byte)SevenBitDataType.Positive << 4) | 2), 42,
+        };
+        var followingReader = new SevenBitUnPackVisitier(unknownDynamicWithFollowingField);
+        int followingValue = 0;
+        followingReader.Visit(2, "following", 0, ref followingValue);
+        Assert(followingValue == 42, "unknown dynamic field did not consume its complete structure");
+
+        ExpectCode(DataVisitErrorCode.UnknownTypeId, () =>
+        {
+            var reader = new SevenBitUnPackVisitier(unknownDynamicWithFollowingField);
+            SampleEvent value = null!;
+            reader.VisitDynamicClass(1, "value", 0, ref value);
+        });
     }
 
     private static void VisitSampleStruct(IVisitier visitier, uint tag, string name, uint flag, ref SampleStruct value)

@@ -93,6 +93,11 @@ namespace DataVisit
                 }
                 n++;
                 b = PeekByte(n);
+                if (n == 4 && (b & 0x7f) > 0x0f)
+                {
+                    throw new DataVisitException(DataVisitErrorCode.NumberTooLarge,
+                        "SevenBitUnPack uint has non-zero bits beyond 32 bits.");
+                }
                 uint hi = (uint)(b & 0x7f);
                 val |= (uint)(hi << (7 * (int)n));
             }
@@ -112,6 +117,11 @@ namespace DataVisit
                 }
                 n++;
                 b = PeekByte(n);
+                if (n == 9 && (b & 0x7f) > 0x01)
+                {
+                    throw new DataVisitException(DataVisitErrorCode.NumberTooLarge,
+                        "SevenBitUnPack ulong has non-zero bits beyond 64 bits.");
+                }
                 ulong hi = (ulong)(b & 0x7f);
                 val |= (ulong)(hi << (7 * (int)n));
             }
@@ -204,7 +214,12 @@ namespace DataVisit
                 case SevenBitDataType.DynamicBegin:
                     SkipField();
                     UnPackHeader(out uint _, out SevenBitDataType dynamicType);
-                    SkipField(dynamicType);
+                    if (dynamicType != SevenBitDataType.StructBegin)
+                        ThrowIncompatibleType(dynamicType);
+                    SkipToStructEnd();
+                    UnPackHeader(out uint _, out var dynamicEnd);
+                    if (dynamicEnd != SevenBitDataType.StructEnd)
+                        ThrowIncompatibleType(dynamicEnd);
                     break;
                 case SevenBitDataType.StructEnd:
                     break;
@@ -457,6 +472,10 @@ namespace DataVisit
                         value = (float)d;
                     }
                 }
+                else
+                {
+                    ThrowIncompatibleType(type);
+                }
             }
         }
 
@@ -482,6 +501,10 @@ namespace DataVisit
                         float f = *((float*)(&v));
                         value = (double)f;
                     }
+                }
+                else
+                {
+                    ThrowIncompatibleType(type);
                 }
             }
         }
@@ -581,13 +604,6 @@ namespace DataVisit
                     Visit(0, string.Empty, flag & (~RequiredFlag), ref typeId);
                     var visititer = TypeVisit.GetVisit(typeId);
                     UnPackHeader(out uint _, out SevenBitDataType structType);
-                    if(visititer.Visit == null)
-                    {
-                        //如果对应的ID没有注册类型，就跳过这个结构体，说明改类型被删除。
-                        value = null;
-                        SkipField(structType);
-                        return;
-                    }
                     if (structType != SevenBitDataType.StructBegin)
                         ThrowIncompatibleType(structType);
                     object obj = value;
@@ -616,7 +632,6 @@ namespace DataVisit
                     visititer.Visit(this, 1, string.Empty, flag & UnRequiredFlag, ref obj);
                     value = (T)obj;
                     SkipToStructEnd();
-
                     SkipToStructEnd();
                     return;
                 }
@@ -731,6 +746,10 @@ namespace DataVisit
                             value.Add(key, val);
                             SkipToStructEnd();
                         }
+                        else
+                        {
+                            ThrowIncompatibleType(t);
+                        }
                     }
                 }
                 else
@@ -761,6 +780,10 @@ namespace DataVisit
                             VisitDynamicClass(1, string.Empty, flag & UnRequiredFlag, ref val);
                             value.Add(key, val);
                             SkipToStructEnd();
+                        }
+                        else
+                        {
+                            ThrowIncompatibleType(t);
                         }
                     }
                 }
