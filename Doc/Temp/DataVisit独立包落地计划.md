@@ -246,19 +246,6 @@ DataVisit 输出可以作为 metadata CLI 的独立 provider 或独立 plan batc
 - schema hash 不匹配时拒绝读取或进入显式迁移路径。
 - SevenBit 和 RawBit 的格式版本独立递增。
 
-### DV-08 迁移 ActionEditor 使用方
-
-**范围**
-
-- 梳理 ActionEditor EntityView 的 MessageID 和 payload 使用。
-- 让 EntityView 使用生成的 ledger 和 registry manifest。
-- 保证旧 MessageID 和旧 bytes 可以读取。
-
-**验收**
-
-- EntityView 事件的 MessageID 与 payload 在迁移前后保持一致。
-- ActionEditor 与 VisualBridge 不存在两套 DataVisit 实现或两份 wire ID ledger。
-
 ## 6. 首批实现顺序
 
 第一批只做 DV-01、DV-02 和 DV-03 的最小切片，暂不改现有四域 Authoring 编译器。完成后再做 DV-04，把 metadata-only 分析接入 ID ledger 生成。这样可以先固定包边界和 wire 兼容性，再把 DLL 分析纳入生成流水线。

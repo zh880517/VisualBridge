@@ -5,7 +5,9 @@
     "VisualBridge.Runtime",
     "VisualBridge.Editor",
     "VisualBridge.Debug",
-    "VisualBridge.Debug.Bridge"
+    "VisualBridge.Debug.Bridge",
+    "DataVisit.Runtime",
+    "VisualBridge.Generated.DataVisit"
   ],
   "includePlatforms": [
     "Editor"

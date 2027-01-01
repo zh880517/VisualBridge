@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "types": [
+    {
+      "catalogKey": "fixture.datavisit",
+      "catalogId": 7,
+      "typeKey": "fixture.datavisit.damage",
+      "clrName": "VisualBridge.Generated.DataVisit.DamageEvent",
+      "kind": "class",
+      "wireTypeId": 263,
+      "fields": [
+        { "fieldKey": "Amount", "name": "Amount", "fieldIndex": 1, "tag": 1, "isDynamic": false, "shape": "primitive", "typeName": "System.Int32" },
+        { "fieldKey": "Label", "name": "Label", "fieldIndex": 2, "tag": 2, "isDynamic": false, "shape": "primitive", "typeName": "System.String" }
+      ]
+    }
+  ]
+}

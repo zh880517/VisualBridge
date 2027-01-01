@@ -28,7 +28,8 @@ namespace DataVisit
                 lock (Gate)
                 {
                     var text = string.Join("\n", Manifests.OrderBy(value => value.Key, StringComparer.Ordinal).Select(value => value.Key + "=" + value.Value));
-                    return "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+                    using (var sha = SHA256.Create())
+                        return "sha256:" + Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(text)));
                 }
             }
         }
@@ -53,6 +54,14 @@ namespace DataVisit
         {
             lock (Gate)
                 Manifests.Clear();
+        }
+
+        private static string Hex(byte[] bytes)
+        {
+            var builder = new StringBuilder(bytes.Length * 2);
+            foreach (var value in bytes)
+                builder.Append(value.ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
+            return builder.ToString();
         }
     }
 }

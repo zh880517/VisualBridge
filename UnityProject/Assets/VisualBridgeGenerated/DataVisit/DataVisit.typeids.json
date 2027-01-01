@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "catalogs": [
+    {
+      "catalogKey": "fixture.datavisit",
+      "catalogId": 7,
+      "types": [
+        {
+          "typeKey": "fixture.datavisit.damage",
+          "wireTypeId": 263,
+          "clrName": "VisualBridge.Generated.DataVisit.DamageEvent",
+          "kind": "class",
+          "status": "active",
+          "aliases": [],
+          "fields": [
+            { "fieldKey": "Amount", "fieldIndex": 1, "tag": 1, "status": "active" },
+            { "fieldKey": "Label", "fieldIndex": 2, "tag": 2, "status": "active" }
+          ]
+        }
+      ]
+    }
+  ]
+}
