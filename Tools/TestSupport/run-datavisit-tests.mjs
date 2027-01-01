@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,6 +10,10 @@ const projects = [
   "Packages/com.kyle.datavisit/Tests/DataVisit.Envelope.csproj",
   "Tools/RuntimeTypeMetadata/Tests/RuntimeTypeMetadata.Tests.csproj",
 ];
+
+for (const project of await collectProjects(path.join(repositoryRoot, "Tools", "RuntimeTypeMetadata", "Tests", "Fixtures"))) {
+  await run("dotnet", ["build", project, "--configuration", "Release", "--nologo", "--verbosity", "quiet"], repositoryRoot);
+}
 
 for (const project of projects) {
   console.log(`[datavisit] running ${project}`);
@@ -24,4 +29,14 @@ function run(command, args, cwd) {
     child.once("error", reject);
     child.once("exit", (code, signal) => code === 0 ? resolve() : reject(new Error(`${command} exited with ${signal ?? code}`)));
   });
+}
+
+async function collectProjects(directory) {
+  const projects = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const absolute = path.join(directory, entry.name);
+    if (entry.isDirectory()) projects.push(...await collectProjects(absolute));
+    else if (entry.name.endsWith(".csproj")) projects.push(absolute);
+  }
+  return projects.sort((left, right) => left.localeCompare(right));
 }
