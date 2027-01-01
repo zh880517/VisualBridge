@@ -749,3 +749,11 @@ public sealed class DamageEvent
 ```powershell
 dotnet run --project Packages/com.kyle.datavisit/Tests/DataVisit.Ledger.csproj
 ```
+
+## Payload 包络与版本
+
+`DataVisitPayloadEnvelope` 将 SevenBit 或 RawBit payload 包在固定头中。头部包含 magic、codec、独立 formatVersion、little-endian 标记、payloadLength、schemaHash 和 SHA-256 checksum。读取时先验证包络和资源上限，再交给对应 codec 解码。未知 codec、版本、schema、endianness、长度或 checksum 都返回稳定的 `DataVisitErrorCode`。
+
+```powershell
+dotnet run --project Packages/com.kyle.datavisit/Tests/DataVisit.Envelope.csproj
+```

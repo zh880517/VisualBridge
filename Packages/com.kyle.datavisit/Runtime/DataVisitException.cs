@@ -12,6 +12,12 @@ namespace DataVisit
         UnknownDataType,
         IncompatibleDataType,
         RegistryConflict,
+        InvalidEnvelope,
+        UnknownCodec,
+        UnsupportedFormatVersion,
+        SchemaMismatch,
+        ChecksumMismatch,
+        EndiannessMismatch,
     }
 
     public sealed class DataVisitException : Exception
@@ -36,5 +42,7 @@ namespace DataVisit
         public const int MaxPayloadBytes = 16 * 1024 * 1024;
         public const int MaxCollectionCount = 1_000_000;
         public const int MaxStringBytes = 4 * 1024 * 1024;
+        public const int MaxRecursionDepth = 128;
+        public const int MaxDynamicObjectCount = 100_000;
     }
 }
