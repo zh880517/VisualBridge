@@ -175,6 +175,65 @@ internal static class Program
             SampleEvent value = null!;
             reader.VisitDynamicClass(1, "value", 0, ref value);
         });
+
+        var deepPayload = new List<byte>();
+        for (var i = 0; i <= DataVisitLimits.MaxRecursionDepth; i++)
+            deepPayload.Add((byte)((byte)SevenBitDataType.StructBegin << 4));
+        for (var i = 0; i <= DataVisitLimits.MaxRecursionDepth; i++)
+            deepPayload.Add((byte)((byte)SevenBitDataType.StructEnd << 4));
+        ExpectCode(DataVisitErrorCode.PayloadLimitExceeded, () => new SevenBitUnPackVisitier(deepPayload.ToArray()).SkipField());
+
+        var dynamicPayload = new List<byte>((DataVisitLimits.MaxDynamicObjectCount + 1) * 6);
+        for (var i = 0; i <= DataVisitLimits.MaxDynamicObjectCount; i++)
+        {
+            dynamicPayload.Add((byte)((byte)SevenBitDataType.DynamicBegin << 4));
+            dynamicPayload.Add((byte)((byte)SevenBitDataType.Positive << 4));
+            dynamicPayload.Add(1);
+            dynamicPayload.Add((byte)((byte)SevenBitDataType.StructBegin << 4));
+            dynamicPayload.Add((byte)((byte)SevenBitDataType.StructEnd << 4));
+            dynamicPayload.Add((byte)((byte)SevenBitDataType.StructEnd << 4));
+        }
+        ExpectCode(DataVisitErrorCode.PayloadLimitExceeded, () =>
+        {
+            var reader = new SevenBitUnPackVisitier(dynamicPayload.ToArray());
+            for (var i = 0; i <= DataVisitLimits.MaxDynamicObjectCount; i++)
+                reader.SkipField();
+        });
+
+        var oversizedString = new List<byte> { (byte)((byte)SevenBitDataType.String << 4) };
+        AppendSevenBitNumber(oversizedString, (uint)DataVisitLimits.MaxStringBytes + 1);
+        ExpectCode(DataVisitErrorCode.PayloadLimitExceeded, () =>
+        {
+            var reader = new SevenBitUnPackVisitier(oversizedString.ToArray());
+            string value = string.Empty;
+            reader.Visit(0, "value", 0, ref value);
+        });
+
+        var oversizedCollection = new List<byte> { (byte)((byte)SevenBitDataType.Vector << 4) };
+        AppendSevenBitNumber(oversizedCollection, (uint)DataVisitLimits.MaxCollectionCount + 1);
+        ExpectCode(DataVisitErrorCode.PayloadLimitExceeded, () =>
+        {
+            var reader = new SevenBitUnPackVisitier(oversizedCollection.ToArray());
+            var value = new List<int>();
+            reader.VisitList(0, "value", 0, ref value);
+        });
+
+        ExpectCode(DataVisitErrorCode.InvalidLength, () =>
+        {
+            var reader = new RawBitUnPackVisitier(BitConverter.GetBytes(-2));
+            string value = string.Empty;
+            reader.Visit(0, "value", 0, ref value);
+        });
+    }
+
+    private static void AppendSevenBitNumber(List<byte> target, uint value)
+    {
+        while (value > 0x7f)
+        {
+            target.Add((byte)((value & 0x7f) | 0x80));
+            value >>= 7;
+        }
+        target.Add((byte)value);
     }
 
     private static void VisitSampleStruct(IVisitier visitier, uint tag, string name, uint flag, ref SampleStruct value)

@@ -10,8 +10,10 @@ namespace DataVisit
     {
         private const int StackallocByteLimit = 256;
         private readonly MemoryStream _memory;
+        private readonly DataVisitCodecContext _context = new DataVisitCodecContext();
         private unsafe void Write(byte* bytes, int size)
         {
+            _context.AddPayloadBytes(size);
             _memory.Write(new ReadOnlySpan<byte>(bytes, size));
         }
 
@@ -52,6 +54,7 @@ namespace DataVisit
         private unsafe void PackStringBytes(string value)
         {
             int byteCount = Encoding.UTF8.GetByteCount(value);
+            _context.AddStringBytes(byteCount);
             PackNumber((uint)byteCount);
             if (byteCount == 0)
                 return;
@@ -183,6 +186,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Length, "bool array");
             PackHeader(tag, SevenBitDataType.String);
             PackNumber((uint)value.Length);
             Write(value);
@@ -207,6 +211,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Length, "byte array");
             PackHeader(tag, SevenBitDataType.String);
             PackNumber((uint)value.Length);
             unsafe
@@ -236,6 +241,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Length, "sbyte array");
             PackHeader(tag, SevenBitDataType.String);
             PackNumber((uint)value.Length);
             unsafe
@@ -356,6 +362,7 @@ namespace DataVisit
 
         public void VisitStruct<T>(uint tag, string name, uint flag, ref T value) where T : struct
         {
+            using var recursionScope = _context.EnterStructure("struct");
             var posBefore = _memory.Position;
             PackHeader(tag, SevenBitDataType.StructBegin);
             var posAfterHeader = _memory.Position;
@@ -365,6 +372,7 @@ namespace DataVisit
                 //没有内容，回退
                 _memory.Position = posBefore;
                 _memory.SetLength(posBefore);
+                _context.ResetPayloadBytes(checked((int)posBefore));
                 return;
             }
             PackHeader(0, SevenBitDataType.StructEnd);
@@ -382,6 +390,7 @@ namespace DataVisit
                 return;
             }
             var posBefore = _memory.Position;
+            using var recursionScope = _context.EnterStructure("class");
             PackHeader(tag, SevenBitDataType.StructBegin);
             var posAfterHeader = _memory.Position;
             TypeVisitT<T>.Visit(this, 0, "", flag & UnRequiredFlag, ref value);
@@ -390,6 +399,7 @@ namespace DataVisit
                 //没有内容，回退
                 _memory.Position = posBefore;
                 _memory.SetLength(posBefore);
+                _context.ResetPayloadBytes(checked((int)posBefore));
                 return;
             }
             PackHeader(0, SevenBitDataType.StructEnd);
@@ -405,6 +415,8 @@ namespace DataVisit
                 }
                 return;
             }
+            using var recursionScope = _context.EnterStructure("dynamic");
+            _context.EnterDynamicObject();
             int id = TypeVisit.GetTypeId(value);
             var visitier = TypeVisit.GetVisit(id);
             if(id == -1 || visitier.Visit == null)
@@ -424,6 +436,7 @@ namespace DataVisit
                 //没有内容，回退
                 _memory.Position = posBefore;
                 _memory.SetLength(posBefore);
+                _context.ResetPayloadBytes(checked((int)posBefore));
                 return;
             }
             PackHeader(0, SevenBitDataType.StructEnd);//写入实际类型结束
@@ -441,6 +454,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Length, "array");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Length);
             for (int i = 0; i < value.Length; i++)
@@ -464,6 +478,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Length, "dynamic array");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Length);
             for (int i = 0; i < value.Length; i++)
@@ -486,6 +501,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Count, "dictionary");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Count);
             foreach (var kv in value)
@@ -518,6 +534,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Count, "dynamic dictionary");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Count);
             foreach (var kv in value)
@@ -543,6 +560,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Count, "hash set");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Count);
             foreach (var item in value)
@@ -566,6 +584,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Count, "list");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Count);
             for (int i = 0; i < value.Count; i++)
@@ -589,6 +608,7 @@ namespace DataVisit
                 }
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Count, "dynamic list");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Count);
             for (int i = 0; i < value.Count; i++)

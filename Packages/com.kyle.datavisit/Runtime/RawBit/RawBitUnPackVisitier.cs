@@ -8,6 +8,7 @@ namespace DataVisit
     {
         private ArraySegment<byte> _data;
         private int _pos;
+        private DataVisitCodecContext _context = new DataVisitCodecContext();
 
         public RawBitUnPackVisitier(byte[] data)
             : this(new ArraySegment<byte>(data))
@@ -34,6 +35,7 @@ namespace DataVisit
             }
             _data = data;
             _pos = 0;
+            _context = new DataVisitCodecContext(data.Count);
         }
 
         private void EnsureSize(int size)
@@ -159,9 +161,11 @@ namespace DataVisit
         private string ReadString()
         {
             int length = ReadInt32();
-            if (length < 0)
+            if (length == -1)
                 return null;
-            EnsureLength(length, "string");
+            if (length < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit string length must be -1 or non-negative.");
+            EnsureStringLength(length, "string");
             if (length == 0)
                 return string.Empty;
             EnsureSize(length);
@@ -173,12 +177,15 @@ namespace DataVisit
         private void ReadBytesWithLength(ref byte[] value)
         {
             int length = ReadInt32();
-            if (length < 0)
+            if (length == -1)
             {
                 value = null;
                 return;
             }
-            EnsureLength(length, "byte array");
+            if (length < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit byte array length must be -1 or non-negative.");
+            EnsureByteLength(length, "byte array");
+            using var collectionScope = _context.EnterContainer(length, "byte array");
             if (length == 0)
             {
                 value = Array.Empty<byte>();
@@ -194,12 +201,15 @@ namespace DataVisit
         private unsafe void ReadSBytesWithLength(ref sbyte[] value)
         {
             int length = ReadInt32();
-            if (length < 0)
+            if (length == -1)
             {
                 value = null;
                 return;
             }
-            EnsureLength(length, "sbyte array");
+            if (length < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit sbyte array length must be -1 or non-negative.");
+            EnsureByteLength(length, "sbyte array");
+            using var collectionScope = _context.EnterContainer(length, "sbyte array");
             if (length == 0)
             {
                 value = Array.Empty<sbyte>();
@@ -218,12 +228,15 @@ namespace DataVisit
         private void ReadBoolsWithLength(ref bool[] value)
         {
             int length = ReadInt32();
-            if (length < 0)
+            if (length == -1)
             {
                 value = null;
                 return;
             }
-            EnsureLength(length, "bool array");
+            if (length < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit bool array length must be -1 or non-negative.");
+            EnsureByteLength(length, "bool array");
+            using var collectionScope = _context.EnterContainer(length, "bool array");
             if (length == 0)
             {
                 value = Array.Empty<bool>();
@@ -344,6 +357,7 @@ namespace DataVisit
 
         public void VisitStruct<T>(uint tag, string name, uint flag, ref T value) where T : struct
         {
+            using var recursionScope = _context.EnterStructure("struct");
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
 
@@ -358,6 +372,7 @@ namespace DataVisit
             if (marker != RawBitDataType.Static)
                 throw new DataVisitException(DataVisitErrorCode.IncompatibleDataType,
                     $"RawBitUnPack invalid class marker: {marker}");
+            using var recursionScope = _context.EnterStructure("class");
             value ??= new T();
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
@@ -372,6 +387,7 @@ namespace DataVisit
             }
             if (marker == RawBitDataType.Static)
             {
+                using var staticClassScope = _context.EnterStructure("class");
                 value ??= new T();
                 TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
                 return;
@@ -380,6 +396,8 @@ namespace DataVisit
                 throw new DataVisitException(DataVisitErrorCode.IncompatibleDataType,
                     $"RawBitUnPack invalid dynamic marker: {marker}");
             int typeId = ReadInt32();
+            using var dynamicScope = _context.EnterStructure("dynamic");
+            _context.EnterDynamicObject();
             var visitier = TypeVisit.GetVisit(typeId);
             object obj = value;
             bool canReuse = false;
@@ -406,12 +424,14 @@ namespace DataVisit
         public void VisitArray<T>(uint tag, string name, uint flag, ref T[] value)
         {
             int length = ReadInt32();
-            if (length < 0)
+            if (length == -1)
             {
                 value = null;
                 return;
             }
-            EnsureCount(length, "array");
+            if (length < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit array length must be -1 or non-negative.");
+            using var collectionScope = _context.EnterContainer(length, "array");
             if (length == 0)
             {
                 value = Array.Empty<T>();
@@ -433,12 +453,14 @@ namespace DataVisit
         public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T[] value) where T : class, new()
         {
             int length = ReadInt32();
-            if (length < 0)
+            if (length == -1)
             {
                 value = null;
                 return;
             }
-            EnsureCount(length, "dynamic array");
+            if (length < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit dynamic array length must be -1 or non-negative.");
+            using var collectionScope = _context.EnterContainer(length, "dynamic array");
             if (length == 0)
             {
                 value = Array.Empty<T>();
@@ -459,12 +481,14 @@ namespace DataVisit
         public void VisitList<T>(uint tag, string name, uint flag, ref List<T> value)
         {
             int count = ReadInt32();
-            if (count < 0)
+            if (count == -1)
             {
                 value = null;
                 return;
             }
-            EnsureCount(count, "list");
+            if (count < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit list count must be -1 or non-negative.");
+            using var collectionScope = _context.EnterContainer(count, "list");
             value ??= new List<T>(count);
             if (value.Capacity < count)
             {
@@ -494,12 +518,14 @@ namespace DataVisit
         public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T> value) where T : class, new()
         {
             int count = ReadInt32();
-            if (count < 0)
+            if (count == -1)
             {
                 value = null;
                 return;
             }
-            EnsureCount(count, "dynamic list");
+            if (count < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit dynamic list count must be -1 or non-negative.");
+            using var collectionScope = _context.EnterContainer(count, "dynamic list");
             value ??= new List<T>(count);
             if (value.Capacity < count)
             {
@@ -529,12 +555,14 @@ namespace DataVisit
         public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value)
         {
             int count = ReadInt32();
-            if (count < 0)
+            if (count == -1)
             {
                 value = null;
                 return;
             }
-            EnsureCount(count, "dictionary");
+            if (count < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit dictionary count must be -1 or non-negative.");
+            using var collectionScope = _context.EnterContainer(count, "dictionary");
             value ??= new Dictionary<TKey, TValue>(count);
             value.Clear();
             if (count == 0)
@@ -553,12 +581,14 @@ namespace DataVisit
             where TValue : class, new()
         {
             int count = ReadInt32();
-            if (count < 0)
+            if (count == -1)
             {
                 value = null;
                 return;
             }
-            EnsureCount(count, "dynamic dictionary");
+            if (count < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit dynamic dictionary count must be -1 or non-negative.");
+            using var collectionScope = _context.EnterContainer(count, "dynamic dictionary");
             value ??= new Dictionary<TKey, TValue>(count);
             value.Clear();
             if (count == 0)
@@ -576,12 +606,14 @@ namespace DataVisit
         public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T> value)
         {
             int count = ReadInt32();
-            if (count < 0)
+            if (count == -1)
             {
                 value = null;
                 return;
             }
-            EnsureCount(count, "hash set");
+            if (count < -1)
+                throw new DataVisitException(DataVisitErrorCode.InvalidLength, "RawBit hash set count must be -1 or non-negative.");
+            using var collectionScope = _context.EnterContainer(count, "hash set");
             value ??= new HashSet<T>();
             value.Clear();
             if (count == 0)
@@ -594,24 +626,25 @@ namespace DataVisit
             }
         }
 
-        private void EnsureLength(int length, string kind)
+        private void EnsureStringLength(int length, string kind)
         {
-            if (length < 0 || length > DataVisitLimits.MaxCollectionCount || length > _data.Count - _pos)
+            if (length < 0 || length > DataVisitLimits.MaxStringBytes || length > _data.Count - _pos)
             {
                 throw new DataVisitException(
-                    length > DataVisitLimits.MaxCollectionCount
+                    length > DataVisitLimits.MaxStringBytes
                         ? DataVisitErrorCode.PayloadLimitExceeded
                         : DataVisitErrorCode.TruncatedPayload,
                     $"RawBit {kind} length {length} is invalid or exceeds the configured limit.");
             }
+            _context.AddStringBytes(length);
         }
 
-        private static void EnsureCount(int count, string kind)
+        private static void EnsureByteLength(int length, string kind)
         {
-            if (count < 0 || count > DataVisitLimits.MaxCollectionCount)
+            if (length < 0 || length > DataVisitLimits.MaxCollectionCount)
             {
                 throw new DataVisitException(DataVisitErrorCode.PayloadLimitExceeded,
-                    $"RawBit {kind} count {count} exceeds the configured limit.");
+                    $"RawBit {kind} length {length} exceeds the configured limit.");
             }
         }
     }

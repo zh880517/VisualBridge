@@ -10,6 +10,7 @@ namespace DataVisit
     {
         private const int StackallocByteLimit = 256;
         private readonly MemoryStream _memory;
+        private readonly DataVisitCodecContext _context = new DataVisitCodecContext();
 
         public RawBitPackVisitier(MemoryStream memory)
         {
@@ -20,21 +21,25 @@ namespace DataVisit
 
         private void WriteByte(byte value)
         {
+            _context.AddPayloadBytes(1);
             _memory.WriteByte(value);
         }
 
         private void WriteBytes(byte[] value)
         {
+            _context.AddPayloadBytes(value.Length);
             _memory.Write(value, 0, value.Length);
         }
 
         private void WriteBytes(byte[] value, int offset, int count)
         {
+            _context.AddPayloadBytes(count);
             _memory.Write(value, offset, count);
         }
 
         private unsafe void WriteRaw(void* bytes, int size)
         {
+            _context.AddPayloadBytes(size);
             _memory.Write(new ReadOnlySpan<byte>(bytes, size));
         }
 
@@ -56,6 +61,7 @@ namespace DataVisit
             }
 
             int byteCount = Encoding.UTF8.GetByteCount(value);
+            _context.AddStringBytes(byteCount);
             WriteInt32(byteCount);
             if (byteCount == 0)
                 return;
@@ -95,6 +101,7 @@ namespace DataVisit
                 WriteInt32(0);
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Length, "byte array");
             WriteInt32(value.Length);
             WriteBytes(value);
         }
@@ -111,6 +118,7 @@ namespace DataVisit
                 WriteInt32(0);
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Length, "sbyte array");
             WriteInt32(value.Length);
             fixed (sbyte* ptr = value)
             {
@@ -130,6 +138,7 @@ namespace DataVisit
                 WriteInt32(0);
                 return;
             }
+            using var collectionScope = _context.EnterContainer(value.Length, "bool array");
             WriteInt32(value.Length);
 
             if (value.Length <= StackallocByteLimit)
@@ -257,6 +266,7 @@ namespace DataVisit
 
         public void VisitStruct<T>(uint tag, string name, uint flag, ref T value) where T : struct
         {
+            using var recursionScope = _context.EnterStructure("struct");
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
 
@@ -267,6 +277,7 @@ namespace DataVisit
                 WriteByte((byte)RawBitDataType.Null);
                 return;
             }
+            using var recursionScope = _context.EnterStructure("class");
             WriteByte((byte)RawBitDataType.Static);
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
@@ -278,6 +289,8 @@ namespace DataVisit
                 WriteByte((byte)RawBitDataType.Null);
                 return;
             }
+            using var recursionScope = _context.EnterStructure("dynamic");
+            _context.EnterDynamicObject();
             WriteByte((byte)RawBitDataType.Dynamic);
             int id = TypeVisit.GetTypeId(value);
             WriteInt32(id);
@@ -295,6 +308,7 @@ namespace DataVisit
                 return;
             }
             int length = value.Length;
+            using var collectionScope = _context.EnterContainer(length, "array");
             WriteInt32(length);
             if (length == 0)
                 return;
@@ -312,6 +326,7 @@ namespace DataVisit
                 return;
             }
             int length = value.Length;
+            using var collectionScope = _context.EnterContainer(length, "dynamic array");
             WriteInt32(length);
             if (length == 0)
                 return;
@@ -329,6 +344,7 @@ namespace DataVisit
                 return;
             }
             int count = value.Count;
+            using var collectionScope = _context.EnterContainer(count, "list");
             WriteInt32(count);
             if (count == 0)
                 return;
@@ -347,6 +363,7 @@ namespace DataVisit
                 return;
             }
             int count = value.Count;
+            using var collectionScope = _context.EnterContainer(count, "dynamic list");
             WriteInt32(count);
             if (count == 0)
                 return;
@@ -365,6 +382,7 @@ namespace DataVisit
                 return;
             }
             int count = value.Count;
+            using var collectionScope = _context.EnterContainer(count, "dictionary");
             WriteInt32(count);
             if (count == 0)
                 return;
@@ -386,6 +404,7 @@ namespace DataVisit
                 return;
             }
             int count = value.Count;
+            using var collectionScope = _context.EnterContainer(count, "dynamic dictionary");
             WriteInt32(count);
             if (count == 0)
                 return;
@@ -406,6 +425,7 @@ namespace DataVisit
                 return;
             }
             int count = value.Count;
+            using var collectionScope = _context.EnterContainer(count, "hash set");
             WriteInt32(count);
             if (count == 0)
                 return;

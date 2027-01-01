@@ -7,6 +7,7 @@ namespace DataVisit
     {
         private ArraySegment<byte> _data;
         private int _pos;
+        private DataVisitCodecContext _context = new DataVisitCodecContext();
 
         public SevenBitUnPackVisitier(ArraySegment<byte> data)
         {
@@ -30,6 +31,7 @@ namespace DataVisit
             }
             _data = data;
             _pos = 0;
+            _context = new DataVisitCodecContext(data.Count);
         }
 
         private void EnsureIndex(int index)
@@ -194,14 +196,14 @@ namespace DataVisit
                 case SevenBitDataType.String:
                     {
                         UnPackNumber(out uint size);
-                        EnsureLength(size, "string");
+                        EnsureStringLength(size, "string");
                         Skip(size);
                     }
                     break;
                 case SevenBitDataType.Vector:
                     {
                         UnPackNumber(out uint size);
-                        EnsureCount(size, "vector");
+                        using var scope = EnterContainer(size, "vector");
                         for (UInt32 i = 0; i < size; ++i)
                         {
                             SkipField();
@@ -209,17 +211,22 @@ namespace DataVisit
                     }
                     break;
                 case SevenBitDataType.StructBegin:
-                    SkipToStructEnd();
+                    using (var scope = _context.EnterStructure("struct"))
+                        SkipToStructEnd();
                     break;
                 case SevenBitDataType.DynamicBegin:
-                    SkipField();
-                    UnPackHeader(out uint _, out SevenBitDataType dynamicType);
-                    if (dynamicType != SevenBitDataType.StructBegin)
-                        ThrowIncompatibleType(dynamicType);
-                    SkipToStructEnd();
-                    UnPackHeader(out uint _, out var dynamicEnd);
-                    if (dynamicEnd != SevenBitDataType.StructEnd)
-                        ThrowIncompatibleType(dynamicEnd);
+                    using (var scope = _context.EnterStructure("dynamic"))
+                    {
+                        _context.EnterDynamicObject();
+                        SkipField();
+                        UnPackHeader(out uint _, out SevenBitDataType dynamicType);
+                        if (dynamicType != SevenBitDataType.StructBegin)
+                            ThrowIncompatibleType(dynamicType);
+                        SkipToStructEnd();
+                        UnPackHeader(out uint _, out var dynamicEnd);
+                        if (dynamicEnd != SevenBitDataType.StructEnd)
+                            ThrowIncompatibleType(dynamicEnd);
+                    }
                     break;
                 case SevenBitDataType.StructEnd:
                     break;
@@ -229,7 +236,7 @@ namespace DataVisit
             }
         }
 
-        private void EnsureLength(uint size, string kind)
+        private void EnsureStringLength(uint size, string kind)
         {
             if (size > DataVisitLimits.MaxStringBytes ||
                 size > (uint)(_data.Count - _pos))
@@ -240,15 +247,22 @@ namespace DataVisit
                         : DataVisitErrorCode.TruncatedPayload,
                     $"SevenBit {kind} length {size} is invalid or exceeds the configured limit.");
             }
+            _context.AddStringBytes(checked((int)size));
         }
 
-        private static void EnsureCount(uint count, string kind)
+        private void EnsureByteLength(uint size, string kind)
         {
-            if (count > DataVisitLimits.MaxCollectionCount)
-            {
-                throw new DataVisitException(DataVisitErrorCode.PayloadLimitExceeded,
-                    $"SevenBit {kind} count {count} exceeds the configured limit.");
-            }
+            if (size > DataVisitLimits.MaxCollectionCount || size > (uint)(_data.Count - _pos))
+                throw new DataVisitException(
+                    size > DataVisitLimits.MaxCollectionCount
+                        ? DataVisitErrorCode.PayloadLimitExceeded
+                        : DataVisitErrorCode.TruncatedPayload,
+                    $"SevenBit {kind} length {size} is invalid or exceeds the configured limit.");
+        }
+
+        private IDisposable EnterContainer(uint count, string kind)
+        {
+            return _context.EnterContainer(checked((int)count), kind);
         }
         private bool SkipToTag(uint tag)
         {
@@ -336,7 +350,8 @@ namespace DataVisit
                 if (type == SevenBitDataType.String)
                 {
                     UnPackNumber(out uint size);
-                    EnsureLength(size, "array");
+                    EnsureByteLength(size, "array");
+                    using var collectionScope = EnterContainer(size, "array");
                     if(value == null || value.Length != size)
                     {
                         value = new bool[size];
@@ -369,7 +384,8 @@ namespace DataVisit
                 if (type == SevenBitDataType.String)
                 {
                     UnPackNumber(out uint size);
-                    EnsureLength(size, "array");
+                    EnsureByteLength(size, "array");
+                    using var collectionScope = EnterContainer(size, "array");
                     if (value == null || value.Length != size)
                     {
                         value = new byte[size];
@@ -399,7 +415,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.String)
                 {
                     UnPackNumber(out uint size);
-                    EnsureCount(size, "vector");
+                    using var collectionScope = EnterContainer(size, "vector");
                     if (value == null || value.Length != size)
                     {
                         value = new sbyte[size];
@@ -518,7 +534,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.String)
                 {
                     UnPackNumber(out uint size);
-                    EnsureLength(size, "string");
+                    EnsureStringLength(size, "string");
                     value = System.Text.Encoding.UTF8.GetString(_data.Array, _data.Offset + _pos, (int)size);
                     Skip(size);
                 }
@@ -561,6 +577,7 @@ namespace DataVisit
                 UnPackHeader(out uint _, out SevenBitDataType type);
                 if (type == SevenBitDataType.StructBegin)
                 {
+                    using var recursionScope = _context.EnterStructure("struct");
                     TypeVisitT<T>.Visit(this, 0, string.Empty, flag & UnRequiredFlag, ref value);
                     SkipToStructEnd();
                     return;
@@ -580,6 +597,7 @@ namespace DataVisit
                 UnPackHeader(out uint _, out SevenBitDataType type);
                 if (type == SevenBitDataType.StructBegin)
                 {
+                    using var recursionScope = _context.EnterStructure("class");
                     value ??= new T();
                     TypeVisitT<T>.Visit(this, 0, string.Empty, flag & UnRequiredFlag, ref value);
                     SkipToStructEnd();
@@ -600,6 +618,8 @@ namespace DataVisit
                 UnPackHeader(out uint _, out SevenBitDataType type);
                 if (type == SevenBitDataType.DynamicBegin)
                 {
+                    using var recursionScope = _context.EnterStructure("dynamic");
+                    _context.EnterDynamicObject();
                     int typeId = 0;
                     Visit(0, string.Empty, flag & (~RequiredFlag), ref typeId);
                     var visititer = TypeVisit.GetVisit(typeId);
@@ -654,7 +674,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
-                    EnsureCount(size, "vector");
+                    using var collectionScope = EnterContainer(size, "vector");
                     if (value == null || value.Length != size)
                     {
                         value = new T[size];
@@ -689,7 +709,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
-                    EnsureCount(size, "vector");
+                    using var collectionScope = EnterContainer(size, "vector");
                     if (value == null || value.Length != size)
                     {
                         value = new T[size];
@@ -724,7 +744,7 @@ namespace DataVisit
                 if(type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
-                    EnsureCount(size, "vector");
+                    using var collectionScope = EnterContainer(size, "vector");
                     value ??= new Dictionary<TKey, TValue>(checked((int)size));
                     for (uint i = 0; i < size; i++)
                     {
@@ -767,7 +787,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
-                    EnsureCount(size, "vector");
+                    using var collectionScope = EnterContainer(size, "vector");
                     value ??= new Dictionary<TKey, TValue>(checked((int)size));
                     for (uint i = 0; i < size; i++)
                     {
@@ -803,7 +823,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
-                    EnsureCount(size, "vector");
+                    using var collectionScope = EnterContainer(size, "vector");
                     value ??= new HashSet<T>();
 
                     for (uint i = 0; i < size; i++)
@@ -838,7 +858,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
-                    EnsureCount(size, "vector");
+                    using var collectionScope = EnterContainer(size, "vector");
                     int count = checked((int)size);
                     value ??= new List<T>(count);
                     if (value.Capacity < count)
@@ -876,7 +896,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
-                    EnsureCount(size, "vector");
+                    using var collectionScope = EnterContainer(size, "vector");
                     int count = checked((int)size);
                     value ??= new List<T>(count);
                     if (value.Capacity < count)
