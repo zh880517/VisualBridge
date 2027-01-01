@@ -274,3 +274,36 @@ DV-R01 必须先完成，因为当前垂直切片 schema hash 不能进入包络
 - 不保留旧 Unity 反射式代码生成器。
 - 不修改 Authoring JSON、VisualBridge Protocol 或 TypeScript Domain 的边界。
 - 不迁移 ActionEditor EntityView、MessageID 或 payload。
+
+## 7. 实施记录
+
+以下记录对应本轮从 `d1b2cf2` 开始的实际提交。每个任务在开始下一个任务前完成了独立验证并推送到 `origin/main`。
+
+| 任务 | 状态 | commit | 主要验证 | 已知限制 |
+| --- | --- | --- | --- | --- |
+| DV-R01 | 已完成 | `819a2ba` | `dotnet run --project Tools/RuntimeTypeMetadata/Tests/RuntimeTypeMetadata.Tests.csproj`，包含垂直切片 schema/codegen drift 与临时 C# 编译 | 现有 Unity 生成 `.csproj` 是工程快照，新增模型源在 Unity 重新生成工程后纳入 |
+| DV-R02 | 已完成 | `09ed54e` | `dotnet run --project Packages/com.kyle.datavisit/Tests/DataVisit.Golden.csproj`，覆盖 varint、类型不匹配、非法 entry、未知动态结构 | 未知动态类型采用拒绝策略，返回 `UnknownTypeId` |
+| DV-R03 | 已完成 | `a939676` | Golden、Ledger、Envelope 独立测试，覆盖递归、动态对象、字符串、集合和 payload 限制 | 资源限制错误统一使用现有 `DataVisitErrorCode`，nullable 警告仍按兼容策略记录 |
+| DV-R04 | 已完成 | `9072f45`，补充资产 metadata `e8bebbf` | Golden little-endian、Dictionary/HashSet 插入顺序、包络 checksum 稳定性测试 | 集合排序规则固定为协议字节逐字节字典序，业务 comparer 不参与编码顺序 |
+| DV-R05 | 已完成 | `9f24a3e` | Golden primitive bootstrap、并发 bootstrap、注册事务失败回滚和 RuntimeTypeMetadata 生成测试 | 测试清理 API 只用于测试生命周期，不应在业务运行时调用 |
+| DV-R06 | 已完成 | `13044b9` | Ledger 测试和 RuntimeTypeMetadata 测试，覆盖访问性、fieldIndex、alias、wire ID 和 catalog 校验 | metadata scanner 对未显式声明 fieldIndex 直接失败，不再推导索引 |
+| DV-R07 | 已完成 | `053607f` | RuntimeTypeMetadata 测试，覆盖多 catalog 拒绝、decimal/char/generic 诊断、keyword 转义和临时 csproj 编译 | 一次 codegen 调用只接受一个 catalog，调用方需按 catalog 分批生成 |
+| DV-R08 | 已完成 | `e8231a8`，补充 gate 构建提交 `683ba56` | `npm run test:datavisit`，根级 `test:all`/`check` 已接入 DataVisit gate，新增 Unity runtime smoke 和 domain reload 测试 | 本轮未运行完整 `npm test`、真实 Unity Player 构建和 bridge E2E，新增 Unity 测试需在匹配 Unity Editor 中执行 |
+| DV-R09 | 已完成 | `c02c04f` | Golden、Ledger、Envelope 编译验证，文档和 nullable API 审查 | 仍有少量历史 nullable warnings，文档记录了兼容策略，后续可继续收紧实现内部注解 |
+
+### 根级门禁
+
+当前 DataVisit 独立门禁为：
+
+```powershell
+npm run test:datavisit
+npm run check:datavisit
+```
+
+`test:datavisit` 会先构建 metadata fixtures，再运行 Golden、Ledger、Envelope 和 RuntimeTypeMetadata 测试。RuntimeTypeMetadata 测试包含 schema/ledger/codegen drift、生成 C# 临时工程编译和异常输入诊断。
+
+### 本轮已确认的边界
+
+- 没有恢复旧 Unity 反射式生成器。
+- 没有实现编译完成后的 IL 注入。
+- 没有修改 Authoring JSON、VisualBridge Protocol、TypeScript Domain、ActionEditor EntityView、MessageID 或 payload。
