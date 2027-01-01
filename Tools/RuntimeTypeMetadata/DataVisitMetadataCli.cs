@@ -9,6 +9,8 @@ internal static class DataVisitMetadataCli
 {
     public static DataVisitMetadataExecution Run(IReadOnlyList<string> arguments)
     {
+        if (arguments.Count > 2 && string.Equals(arguments[2], "codegen", StringComparison.Ordinal))
+            return DataVisitCodeGenerator.Run(arguments);
         try
         {
             var command = Parse(arguments);

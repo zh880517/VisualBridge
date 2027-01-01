@@ -36,6 +36,7 @@ public string Icon;
 dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit inspect --assembly <assembly.dll> --search-path <dependency-dir>
 dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit generate --assembly <assembly.dll> --ledger <DataVisit.typeids.json> --output <DataVisit.schema.json>
 dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit check --assembly <assembly.dll> --ledger <DataVisit.typeids.json> --output <DataVisit.schema.json>
+dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit codegen --schema <DataVisit.schema.json> --output <generated-directory> --namespace <namespace> --class-name <registry-class>
 ```
 
 扫描结果使用 `CSharpTypeModel`，读取 `DataVisitTypeIdAttribute`、`DataVisitCatalogAttribute`、`VisitFieldAttribute`、`VisitDynamicFieldAttribute` 和 `VisualBridgeFieldAttribute` 的 metadata 形状，输出稳定排序的类型、字段 index、tag、容器 shape、动态字段标记和 ledger wire ID。`check` 在输出漂移时返回 2，并保留原输出不变。

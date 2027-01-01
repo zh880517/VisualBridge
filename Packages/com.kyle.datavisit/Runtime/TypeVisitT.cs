@@ -70,11 +70,11 @@ public class TypeVisitT<T> : TypeVisit
 
         if (typeToIds.ContainsKey(type))
         {
-            throw new System.Exception($"Type {type} already register in DynamicTypeVisit>");
+            throw new DataVisitException(DataVisitErrorCode.RegistryConflict, $"Type {type} already registered in DynamicTypeVisit.");
         }
         if (idToVisits.ContainsKey(id))
         {
-            throw new System.Exception($"TypeId {id} already register in DynamicTypeVisit>");
+            throw new DataVisitException(DataVisitErrorCode.RegistryConflict, $"TypeId {id} already registered in DynamicTypeVisit.");
         }
 
         TypeID = id;
@@ -115,11 +115,11 @@ public class TypeVisitClassT<T> : TypeVisitT<T> where T : class, new()
 
         if (typeToIds.ContainsKey(type))
         {
-            throw new System.Exception($"Type {type} already register in DynamicTypeVisit>");
+            throw new DataVisitException(DataVisitErrorCode.RegistryConflict, $"Type {type} already registered in DynamicTypeVisit.");
         }
         if (idToVisits.ContainsKey(id))
         {
-            throw new System.Exception($"TypeId {id} already register in DynamicTypeVisit>");
+            throw new DataVisitException(DataVisitErrorCode.RegistryConflict, $"TypeId {id} already registered in DynamicTypeVisit.");
         }
         New = () => new T();
         VisitFunc = visit;

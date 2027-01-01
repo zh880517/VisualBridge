@@ -11,6 +11,7 @@ namespace DataVisit
         UnknownTypeId,
         UnknownDataType,
         IncompatibleDataType,
+        RegistryConflict,
     }
 
     public sealed class DataVisitException : Exception

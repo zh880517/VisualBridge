@@ -99,6 +99,14 @@ internal static class Program
         Assert(child.GetProperty("isDynamic").GetBoolean(), "DataVisit dynamic field was not detected metadata-only");
         var check = RunRuntime("metadata", "datavisit", "check", "--assembly", assemblyPath, "--search-path", output, "--ledger", ledger, "--output", generated);
         Assert(check.ExitCode == 0, $"DataVisit metadata check failed: {check.StandardError}");
+        var codegen = Path.Combine(work, "DataVisit.Generated");
+        var generatedCode = RunRuntime("metadata", "datavisit", "codegen", "--schema", generated, "--output", codegen, "--namespace", "Fixture.Generated", "--class-name", "DataVisitRegistryFixture");
+        Assert(generatedCode.ExitCode == 0, $"DataVisit codegen failed: {generatedCode.StandardError}");
+        var generatedCodePath = Path.Combine(codegen, "DataVisitRegistryFixture.cs");
+        var generatedCodeBytes = File.ReadAllBytes(generatedCodePath);
+        Assert(File.ReadAllText(generatedCodePath).Contains("DataVisitRegistry.RegisterManifest", StringComparison.Ordinal), "generated registry manifest hash missing");
+        var secondCodegen = RunRuntime("metadata", "datavisit", "codegen", "--schema", generated, "--output", codegen, "--namespace", "Fixture.Generated", "--class-name", "DataVisitRegistryFixture");
+        Assert(secondCodegen.ExitCode == 0 && generatedCodeBytes.AsSpan().SequenceEqual(File.ReadAllBytes(generatedCodePath)), "DataVisit codegen is not byte stable");
         File.AppendAllText(generated, "drift");
         var drift = RunRuntime("metadata", "datavisit", "check", "--assembly", assemblyPath, "--search-path", output, "--ledger", ledger, "--output", generated);
         Assert(drift.ExitCode == 2 && HasDiagnosticCode(drift, "datavisit.output-drift"), "DataVisit metadata drift was not fail-closed");
