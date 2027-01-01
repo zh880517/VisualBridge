@@ -39,6 +39,7 @@ internal static class Program
 
             TestMetadataOnlyLoad(rootPath, work);
             TestDataVisitMetadata(work);
+            TestDataVisitScannerValidation();
             TestDataVisitVerticalSliceDrift(work);
             TestAssemblySnapshots(rootPath);
             TestManifestAndSearchPath(rootPath, dependencyPath, runtimePath, work);
@@ -156,6 +157,31 @@ internal static class Program
         Assert(compile.ExitCode == 0, $"DataVisit vertical slice generated C# did not compile: {compile.StandardError}");
     }
 
+    private static void TestDataVisitScannerValidation()
+    {
+        var catalog = new CSharpAttributeData("DataVisitCatalogAttribute",
+            new MetadataValue[] { new StringMetadataValue("fixture.invalid"), new NumberMetadataValue(1) },
+            new Dictionary<string, MetadataValue>(), "");
+        var typeId = new CSharpAttributeData("DataVisitTypeIdAttribute",
+            new MetadataValue[] { new StringMetadataValue("fixture.invalid.type") },
+            new Dictionary<string, MetadataValue>(), "");
+        var integer = new CSharpTypeReferenceModel("System.Int32", "System.Int32", CSharpTypeReferenceKind.Primitive, true, false, Array.Empty<CSharpTypeReferenceModel>());
+        static CSharpAttributeData Field(int index) => new("VisitFieldAttribute",
+            new MetadataValue[] { new NumberMetadataValue(index), new NumberMetadataValue(1) },
+            new Dictionary<string, MetadataValue>(), "");
+        var fields = new[]
+        {
+            new CSharpFieldModel("private", "PrivateField", "invalid", "System.Int32", new[] { Field(1) }, TypeReference: integer, IsPublic: false),
+            new CSharpFieldModel("readonly", "ReadonlyField", "invalid", "System.Int32", new[] { Field(2) }, TypeReference: integer, IsReadOnly: true, IsPublic: true),
+            new CSharpFieldModel("static", "StaticField", "invalid", "System.Int32", new[] { Field(3) }, TypeReference: integer, IsStatic: true, IsPublic: true),
+            new CSharpFieldModel("zero", "ZeroField", "invalid", "System.Int32", new[] { Field(0) }, TypeReference: integer, IsPublic: true),
+        };
+        var model = new CSharpTypeModel("invalid", "Fixture.Invalid", "Fixture", CSharpTypeKind.Class, fields, new[] { catalog, typeId });
+        var result = new DataVisitMetadataScanner().Scan(new[] { model });
+        Assert(result.Diagnostics.Any(diagnostic => diagnostic.Code == "datavisit.field-not-public-instance"), "DataVisit scanner accepted inaccessible fields");
+        Assert(result.Diagnostics.Any(diagnostic => diagnostic.Code == "datavisit.field-index-invalid"), "DataVisit scanner accepted fieldIndex zero");
+    }
+
     private static string EscapeXml(string value) => value.Replace("&", "&amp;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
 
     private static void TestManifestAndSearchPath(string rootPath, string dependencyPath, string runtimePath, string work)
@@ -245,7 +271,7 @@ internal static class Program
         File.Copy(dependencyPath, Path.Combine(scriptAssemblies, "Fixture.Dependency.dll"));
         File.Copy(runtimePath, Path.Combine(scriptAssemblies, "VisualBridge.Runtime.dll"));
         var result = RunRuntime("--unity-project", project, "--output", Path.Combine(work, "unity-output"));
-        Assert(result.ExitCode == 0, $"Unity fallback failed: {result.StandardError}");
+        Assert(result.ExitCode == 0, $"Unity fallback failed: {result.StandardError}{result.StandardOutput}");
         Assert(Directory.GetFiles(Path.Combine(work, "unity-output"), "*.vbtypes.json").Length > 0, "Unity fallback produced no metadata");
     }
 

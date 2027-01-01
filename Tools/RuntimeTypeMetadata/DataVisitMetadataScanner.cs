@@ -72,7 +72,12 @@ public sealed class DataVisitMetadataScanner
             foreach (var field in visitFields)
             {
                 var visit = field.Attributes.FirstOrDefault(attribute => IsAttribute(attribute, "VisitFieldAttribute") || IsAttribute(attribute, "VisitDynamicFieldAttribute") || IsAttribute(attribute, "VisualBridgeFieldAttribute"));
-                var fieldIndex = checked((int)(IntegerArgument(visit, 0) ?? fields.Count + 1));
+                var fieldIndexValue = IntegerArgument(visit, 0);
+                if (fieldIndexValue is null)
+                    diagnostics.Add(new MetadataDiagnostic(MetadataDiagnosticSeverity.Error, "datavisit.field-index-missing", field.SourcePath, "DataVisit 字段必须显式声明稳定 fieldIndex。"));
+                var fieldIndex = checked((int)(fieldIndexValue ?? 0));
+                if (fieldIndex <= 0)
+                    diagnostics.Add(new MetadataDiagnostic(MetadataDiagnosticSeverity.Error, "datavisit.field-index-invalid", field.SourcePath, "DataVisit fieldIndex 必须是正整数。"));
                 var tag = IntegerArgument(visit, 1) is long constructorTag
                     ? checked((uint)constructorTag)
                     : NamedInteger(visit, "Tag") is long namedTag && namedTag >= 0 ? checked((uint)namedTag) : 0u;
@@ -83,7 +88,7 @@ public sealed class DataVisitMetadataScanner
                     diagnostics.Add(new MetadataDiagnostic(MetadataDiagnosticSeverity.Error, "datavisit.field-index-conflict", field.SourcePath, $"字段 index {fieldIndex} 重复。"));
                 if (tag != 0 && !tags.Add(tag))
                     diagnostics.Add(new MetadataDiagnostic(MetadataDiagnosticSeverity.Error, "datavisit.field-tag-conflict", field.SourcePath, $"字段 tag {tag} 重复。"));
-                if (field.IsStatic || field.IsReadOnly)
+                if (!field.IsPublic || field.IsStatic || field.IsReadOnly)
                     diagnostics.Add(new MetadataDiagnostic(MetadataDiagnosticSeverity.Error, "datavisit.field-not-public-instance", field.SourcePath, "DataVisit 字段必须是可写的 public instance field。"));
                 fields.Add(new DataVisitMetadataField(
                     FieldKey: StringArgument(field.Attributes, "VisualBridgeFieldAttribute") ?? field.Name,

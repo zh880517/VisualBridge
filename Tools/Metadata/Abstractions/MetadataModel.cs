@@ -44,7 +44,8 @@ public sealed record CSharpFieldModel(
     string AssemblyName = "",
     CSharpTypeReferenceModel? TypeReference = null,
     bool IsStatic = false,
-    bool IsReadOnly = false);
+    bool IsReadOnly = false,
+    bool IsPublic = false);
 
 /// <summary>MetadataLoadContext 中字段类型的稳定形状，不暴露运行时反射对象。</summary>
 public sealed record CSharpTypeReferenceModel(

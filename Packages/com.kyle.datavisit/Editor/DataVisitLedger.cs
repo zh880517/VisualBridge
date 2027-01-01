@@ -164,6 +164,7 @@ namespace CodeGen.DataVisit
                 .ThenBy(value => value.TypeKey, StringComparer.Ordinal)
                 .ToArray();
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            var inputKeys = new HashSet<string>(StringComparer.Ordinal);
             var touchedCatalogs = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in input)
             {
@@ -183,8 +184,12 @@ namespace CodeGen.DataVisit
                 }
 
                 var type = FindType(result, item.TypeKey);
-                if (type is not null && !ReferenceEquals(type, catalog.Types.FirstOrDefault(value => ReferenceEquals(value, type))))
-                    Fail("ledger.type-catalog-move", item.TypeKey, "类型跨 Catalog 移动需要显式迁移计划。");
+                if (type is not null)
+                {
+                    var owner = result.Catalogs.FirstOrDefault(candidate => candidate.Types.Contains(type));
+                    if (!ReferenceEquals(owner, catalog))
+                        Fail("ledger.type-catalog-move", item.TypeKey, "类型跨 Catalog 移动需要显式迁移计划。");
+                }
                 type ??= catalog.Types.FirstOrDefault(value => value.Aliases.Contains(item.TypeKey, StringComparer.Ordinal));
                 if (type is null)
                 {
@@ -212,7 +217,9 @@ namespace CodeGen.DataVisit
                         type.Aliases.Add(alias);
                 }
                 MergeFields(type, item.Fields, item.TypeKey);
-                if (!seen.Add(item.TypeKey))
+                // alias 激活时以 ledger 中的 canonical typeKey 记账，避免下一轮被误标为 reserved。
+                seen.Add(type.TypeKey);
+                if (!inputKeys.Add(item.TypeKey))
                     Fail("ledger.duplicate-type-key", item.TypeKey, "输入中存在重复 typeKey。");
             }
 
@@ -292,6 +299,13 @@ namespace CodeGen.DataVisit
                 Fail("ledger.catalog-id-invalid", value.CatalogKey, "Catalog ID 必须在 1 到 255 之间。");
             if (string.IsNullOrWhiteSpace(value.ClrName))
                 Fail("ledger.clr-name-missing", value.TypeKey, "类型必须提供 CLR 名称。");
+            var aliases = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var alias in value.Aliases)
+            {
+                ValidateKey(alias, value.TypeKey + ".alias");
+                if (string.Equals(alias, value.TypeKey, StringComparison.Ordinal) || !aliases.Add(alias))
+                    Fail("ledger.duplicate-type-alias", value.TypeKey, "类型 alias 重复或与 typeKey 相同。");
+            }
             foreach (var field in value.Fields)
                 ValidateField(field, value.TypeKey);
         }
@@ -299,8 +313,8 @@ namespace CodeGen.DataVisit
         private static void ValidateField(DataVisitLedgerField value, string parent)
         {
             ValidateKey(value.FieldKey, parent + ".fieldKey");
-            if (value.FieldIndex < 0)
-                Fail("ledger.field-index-invalid", parent + "." + value.FieldKey, "字段 index 不能为负数。");
+            if (value.FieldIndex <= 0)
+                Fail("ledger.field-index-invalid", parent + "." + value.FieldKey, "字段 index 必须是正整数。");
         }
 
         private static void Validate(DataVisitLedger ledger, string path)
@@ -313,6 +327,7 @@ namespace CodeGen.DataVisit
             var catalogIds = new HashSet<byte>();
             var typeKeys = new HashSet<string>(StringComparer.Ordinal);
             var wireIds = new HashSet<int>();
+            var aliasesGlobal = new HashSet<string>(StringComparer.Ordinal);
             foreach (var catalog in ledger.Catalogs)
             {
                 ValidateKey(catalog.CatalogKey, path + ".catalogKey");
@@ -325,7 +340,7 @@ namespace CodeGen.DataVisit
                 foreach (var type in catalog.Types)
                 {
                     ValidateKey(type.TypeKey, catalog.CatalogKey + ".typeKey");
-                    if (type.WireTypeId != ComposeWireTypeId(GetLocalId(type.WireTypeId), catalog.CatalogId))
+                    if (GetLocalId(type.WireTypeId) <= 0 || type.WireTypeId != ComposeWireTypeId(GetLocalId(type.WireTypeId), catalog.CatalogId))
                         Fail("ledger.wire-id-mismatch", type.TypeKey, "wireTypeId 与 Catalog/local ID 不一致。");
                     if (!typeKeys.Add(type.TypeKey))
                         Fail("ledger.duplicate-type-key", type.TypeKey, "typeKey 重复。");
@@ -335,7 +350,7 @@ namespace CodeGen.DataVisit
                     foreach (var alias in type.Aliases)
                     {
                         ValidateKey(alias, type.TypeKey + ".alias");
-                        if (string.Equals(alias, type.TypeKey, StringComparison.Ordinal) || !aliases.Add(alias))
+                        if (string.Equals(alias, type.TypeKey, StringComparison.Ordinal) || !aliases.Add(alias) || !aliasesGlobal.Add(alias))
                             Fail("ledger.duplicate-type-alias", type.TypeKey, "类型 alias 重复或与 typeKey 相同。");
                         if (typeKeys.Contains(alias))
                             Fail("ledger.type-key-alias-conflict", alias, "alias 与另一个 typeKey 冲突。");

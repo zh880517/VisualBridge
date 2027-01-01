@@ -130,7 +130,8 @@ public sealed class MetadataModelScanner
                 AssemblyName(type),
                 BuildTypeReference(field.FieldType),
                 field.IsStatic,
-                field.IsInitOnly || field.IsLiteral));
+                field.IsInitOnly || field.IsLiteral,
+                field.IsPublic));
         }
 
         return new CSharpTypeModel(

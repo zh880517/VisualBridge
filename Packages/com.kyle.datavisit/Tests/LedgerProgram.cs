@@ -47,6 +47,23 @@ Expect("ledger.type-catalog-move", () => DataVisitLedgerStore.Allocate(partial, 
 {
     new DataVisitDiscoveredType { CatalogKey = "game.moved", CatalogId = 6, TypeKey = "game.action.damage", ClrName = "Game.RenamedDamageEvent", Kind = DataVisitLedgerTypeKind.Class },
 }));
+Expect("ledger.field-index-invalid", () => DataVisitLedgerStore.Allocate(new DataVisitLedger(), new[]
+{
+    new DataVisitDiscoveredType
+    {
+        CatalogKey = "game.invalid", CatalogId = 9, TypeKey = "game.invalid.field", ClrName = "Game.InvalidField", Kind = DataVisitLedgerTypeKind.Class,
+        Fields = { new DataVisitLedgerField { FieldKey = "value", FieldIndex = 0, Tag = 1 } },
+    },
+}));
+
+var aliasLedger = DataVisitLedgerStore.Parse("{\"formatVersion\":1,\"catalogs\":[{\"catalogKey\":\"game.alias\",\"catalogId\":8,\"types\":[{\"typeKey\":\"game.alias.canonical\",\"wireTypeId\":264,\"clrName\":\"Game.Canonical\",\"kind\":\"class\",\"status\":\"active\",\"aliases\":[\"game.alias.old\"],\"fields\":[]}]}]}");
+var aliasActivated = DataVisitLedgerStore.Allocate(aliasLedger, new[]
+{
+    new DataVisitDiscoveredType { CatalogKey = "game.alias", CatalogId = 8, TypeKey = "game.alias.old", ClrName = "Game.Renamed", Kind = DataVisitLedgerTypeKind.Class },
+});
+Assert(aliasActivated.Catalogs[0].Types[0].Status == DataVisitLedgerStatus.Active, "alias activation reserved the canonical type");
+Assert(aliasActivated.Catalogs[0].Types[0].TypeKey == "game.alias.canonical", "alias activation changed canonical key");
+Expect("ledger.duplicate-type-alias", () => DataVisitLedgerStore.Parse("{\"formatVersion\":1,\"catalogs\":[{\"catalogKey\":\"game.alias\",\"catalogId\":8,\"types\":[{\"typeKey\":\"game.alias.canonical\",\"wireTypeId\":264,\"clrName\":\"Game.Canonical\",\"kind\":\"class\",\"status\":\"active\",\"aliases\":[\"game.alias.old\",\"game.alias.old\"],\"fields\":[]}]}]}") );
 Console.WriteLine("DataVisit DV-03 ledger tests passed.");
 
 static void Assert(bool condition, string message)
