@@ -12050,6 +12050,10 @@ var visualbridge_structured_catalog_schema_default = {
     source: {
       $ref: "visualbridge-catalog-source.schema.json"
     },
+    sourceHash: {
+      pattern: "^(?:sha256:)?[0-9a-f]{64}$",
+      type: "string"
+    },
     title: {
       $ref: "#/$defs/nonEmptyString"
     }

@@ -66,15 +66,15 @@
   "artifacts": {
     "shared": {
       "entry": "shared.js",
-      "hash": "sha256:74b73d91a5f35c77b3b8cbae5b630cf84747ba9ce1e0a98e4b9eb57f1f888e8a"
+      "hash": "sha256:19bd4b1a0604570f0e0b1ca8a76c01f023897aac929da7ab179268572d676fb4"
     },
     "modules": {
       "entry": "modules.vbmodule.js",
-      "hash": "sha256:7b27559382af0e90906957a40a02c73232e201b7b1e913b207e2db809ebb2010"
+      "hash": "sha256:dd353cfad2b925bd486696248d18b8e6ebad4e21a7150081715b5f010965cc66"
     },
     "mcp": {
       "entry": "mcp.js",
-      "hash": "sha256:3bc2e708746c665f0f742c98351e25ef3f56d91ef4e3f8a746f6eae23898f80f"
+      "hash": "sha256:a3605a05c823e3c9250926a3f2b5465b220f990ef70701cbcc1c33f6c179d4aa"
     }
   }
 }
