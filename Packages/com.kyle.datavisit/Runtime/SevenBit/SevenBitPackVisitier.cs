@@ -17,6 +17,14 @@ namespace DataVisit
             _memory.Write(new ReadOnlySpan<byte>(bytes, size));
         }
 
+        private unsafe void Write(byte[] value)
+        {
+            if (value.Length == 0)
+                return;
+            fixed (byte* bytes = value)
+                Write(bytes, value.Length);
+        }
+
         private unsafe void Write(bool[] v)
         {
             if (v.Length == 0)
@@ -504,23 +512,26 @@ namespace DataVisit
             using var collectionScope = _context.EnterContainer(value.Count, "dictionary");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Count);
+            var entries = new List<(byte[] Bytes, TKey Key, TValue Value)>(value.Count);
             foreach (var kv in value)
             {
                 var key = kv.Key;
                 var val = kv.Value;
-                //字典按照数组处理，key和value作为结构体成员
-                PackHeader(0, SevenBitDataType.StructBegin);
-                
-                TypeVisitT<TKey>.Visit(this, 0, "", flag & UnRequiredFlag, ref key);
-
-                if(TypeVisitT<TValue>.IsCustomStruct)
-                    PackHeader(1, SevenBitDataType.StructBegin);
-                TypeVisitT<TValue>.Visit(this, 1, "", flag & UnRequiredFlag, ref val);
+                using var entryMemory = new MemoryStream();
+                var entryPacker = new SevenBitPackVisitier(entryMemory);
+                entryPacker.PackHeader(0, SevenBitDataType.StructBegin);
+                TypeVisitT<TKey>.Visit(entryPacker, 0, "", flag & UnRequiredFlag, ref key);
                 if (TypeVisitT<TValue>.IsCustomStruct)
-                    PackHeader(0, SevenBitDataType.StructEnd);
-
-                PackHeader(0, SevenBitDataType.StructEnd);
+                    entryPacker.PackHeader(1, SevenBitDataType.StructBegin);
+                TypeVisitT<TValue>.Visit(entryPacker, 1, "", flag & UnRequiredFlag, ref val);
+                if (TypeVisitT<TValue>.IsCustomStruct)
+                    entryPacker.PackHeader(0, SevenBitDataType.StructEnd);
+                entryPacker.PackHeader(0, SevenBitDataType.StructEnd);
+                entries.Add((entryMemory.ToArray(), kv.Key, kv.Value));
             }
+            entries.Sort((left, right) => DataVisitDeterministicOrdering.Compare(left.Bytes, right.Bytes));
+            foreach (var entry in entries)
+                Write(entry.Bytes);
         }
 
         public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value) where TValue : class, new()
@@ -537,16 +548,22 @@ namespace DataVisit
             using var collectionScope = _context.EnterContainer(value.Count, "dynamic dictionary");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Count);
+            var entries = new List<(byte[] Bytes, TKey Key, TValue Value)>(value.Count);
             foreach (var kv in value)
             {
                 var key = kv.Key;
                 var val = kv.Value;
-                //字典按照数组处理，key和value作为结构体成员
-                PackHeader(0, SevenBitDataType.StructBegin);
-                TypeVisitT<TKey>.Visit(this, 0, "", flag & UnRequiredFlag, ref key);
-                VisitDynamicClass(1, "", flag & UnRequiredFlag, ref val);
-                PackHeader(0, SevenBitDataType.StructEnd);
+                using var entryMemory = new MemoryStream();
+                var entryPacker = new SevenBitPackVisitier(entryMemory);
+                entryPacker.PackHeader(0, SevenBitDataType.StructBegin);
+                TypeVisitT<TKey>.Visit(entryPacker, 0, "", flag & UnRequiredFlag, ref key);
+                entryPacker.VisitDynamicClass(1, "", flag & UnRequiredFlag, ref val);
+                entryPacker.PackHeader(0, SevenBitDataType.StructEnd);
+                entries.Add((entryMemory.ToArray(), kv.Key, kv.Value));
             }
+            entries.Sort((left, right) => DataVisitDeterministicOrdering.Compare(left.Bytes, right.Bytes));
+            foreach (var entry in entries)
+                Write(entry.Bytes);
         }
 
         public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T> value)
@@ -563,15 +580,22 @@ namespace DataVisit
             using var collectionScope = _context.EnterContainer(value.Count, "hash set");
             PackHeader(tag, SevenBitDataType.Vector);
             PackNumber((uint)value.Count);
+            var entries = new List<(byte[] Bytes, T Item)>(value.Count);
             foreach (var item in value)
             {
                 var itemCopy = item;
+                using var entryMemory = new MemoryStream();
+                var entryPacker = new SevenBitPackVisitier(entryMemory);
                 if (TypeVisitT<T>.IsCustomStruct)
-                    PackHeader(0, SevenBitDataType.StructBegin);
-                TypeVisitT<T>.Visit(this, 0, "", flag | RequiredFlag, ref itemCopy);
+                    entryPacker.PackHeader(0, SevenBitDataType.StructBegin);
+                TypeVisitT<T>.Visit(entryPacker, 0, "", flag | RequiredFlag, ref itemCopy);
                 if (TypeVisitT<T>.IsCustomStruct)
-                    PackHeader(0, SevenBitDataType.StructEnd);
+                    entryPacker.PackHeader(0, SevenBitDataType.StructEnd);
+                entries.Add((entryMemory.ToArray(), item));
             }
+            entries.Sort((left, right) => DataVisitDeterministicOrdering.Compare(left.Bytes, right.Bytes));
+            foreach (var entry in entries)
+                Write(entry.Bytes);
         }
         public void VisitList<T>(uint tag, string name, uint flag, ref List<T> value)
         {

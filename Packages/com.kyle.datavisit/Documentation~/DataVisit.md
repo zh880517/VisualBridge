@@ -379,6 +379,10 @@ DynamicBegin(tag)
 
 RawBit **不支持字段增删后的向前/向后兼容**。schema 变更后必须重新生成所有数据。
 
+#### 容器确定性
+
+`Dictionary<TKey, TValue>` 和 `HashSet<T>` 不使用宿主枚举顺序或默认 comparer。编码器先按元素自身协议字节进行逐字节字典序排序，再写入容器。Dictionary 使用完整 key/value entry 字节作为排序键，HashSet 使用元素字节作为排序键。因此相同逻辑内容在不同插入顺序下生成相同 bytes。该规则同时适用于 SevenBit 和 RawBit。
+
 ---
 
 ## 运行时使用

@@ -70,94 +70,45 @@ namespace DataVisit
             _pos += count;
         }
 
-        private unsafe short ReadInt16()
+        private short ReadInt16() => unchecked((short)ReadUInt16());
+
+        private ushort ReadUInt16()
         {
             EnsureSize(2);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
-            {
-                short value = *(short*)ptr;
-                _pos += 2;
-                return value;
-            }
+            var array = _data.Array!;
+            var offset = _data.Offset + _pos;
+            _pos += 2;
+            return (ushort)(array[offset] | (array[offset + 1] << 8));
         }
 
-        private unsafe ushort ReadUInt16()
-        {
-            EnsureSize(2);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
-            {
-                ushort value = *(ushort*)ptr;
-                _pos += 2;
-                return value;
-            }
-        }
+        private int ReadInt32() => unchecked((int)ReadUInt32());
 
-        private unsafe int ReadInt32()
+        private uint ReadUInt32()
         {
             EnsureSize(4);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
-            {
-                int value = *(int*)ptr;
-                _pos += 4;
-                return value;
-            }
+            var array = _data.Array!;
+            var offset = _data.Offset + _pos;
+            _pos += 4;
+            return (uint)(array[offset] | (array[offset + 1] << 8) | (array[offset + 2] << 16) | (array[offset + 3] << 24));
         }
 
-        private unsafe uint ReadUInt32()
-        {
-            EnsureSize(4);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
-            {
-                uint value = *(uint*)ptr;
-                _pos += 4;
-                return value;
-            }
-        }
+        private long ReadInt64() => unchecked((long)ReadUInt64());
 
-        private unsafe long ReadInt64()
+        private ulong ReadUInt64()
         {
             EnsureSize(8);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
-            {
-                long value = *(long*)ptr;
-                _pos += 8;
-                return value;
-            }
+            var array = _data.Array!;
+            var offset = _data.Offset + _pos;
+            _pos += 8;
+            ulong result = 0;
+            for (var index = 0; index < 8; index++)
+                result |= (ulong)array[offset + index] << (index * 8);
+            return result;
         }
 
-        private unsafe ulong ReadUInt64()
-        {
-            EnsureSize(8);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
-            {
-                ulong value = *(ulong*)ptr;
-                _pos += 8;
-                return value;
-            }
-        }
+        private float ReadSingle() => BitConverter.Int32BitsToSingle(ReadInt32());
 
-        private unsafe float ReadSingle()
-        {
-            EnsureSize(4);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
-            {
-                float value = *(float*)ptr;
-                _pos += 4;
-                return value;
-            }
-        }
-
-        private unsafe double ReadDouble()
-        {
-            EnsureSize(8);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
-            {
-                double value = *(double*)ptr;
-                _pos += 8;
-                return value;
-            }
-        }
-
+        private double ReadDouble() => BitConverter.Int64BitsToDouble(ReadInt64());
         private string ReadString()
         {
             int length = ReadInt32();

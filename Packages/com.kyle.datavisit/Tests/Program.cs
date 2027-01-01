@@ -18,6 +18,7 @@ internal static class Program
             RegisterTypes();
             TestGoldenBytes();
             TestRoundTrips();
+            TestDeterministicCollections();
             TestStructuredFailures();
             Console.WriteLine("DataVisit DV-02 golden tests passed.");
             return 0;
@@ -45,6 +46,21 @@ internal static class Program
             value = 0xFF;
             visitier.Visit(2, "byte", 0, ref value);
         }, 0), "01ff");
+
+        AssertHex("RawBit little-endian integer", PackRaw<int>((IVisitier visitier, ref int value) =>
+        {
+            value = 0x01020304;
+            visitier.Visit(1, "integer", 0, ref value);
+        }), "04030201");
+
+        AssertHex("RawBit little-endian numbers", PackRaw<RawNumbers>((IVisitier visitier, ref RawNumbers value) =>
+        {
+            visitier.Visit(1, "short", VisitFlag.Required, ref value.Short);
+            visitier.Visit(2, "int", VisitFlag.Required, ref value.Int);
+            visitier.Visit(3, "long", VisitFlag.Required, ref value.Long);
+            visitier.Visit(4, "float", VisitFlag.Required, ref value.Float);
+            visitier.Visit(5, "double", VisitFlag.Required, ref value.Double);
+        }, new RawNumbers { Short = 0x0102, Int = 0x01020304, Long = 0x0102030405060708, Float = 1f, Double = 1d }), "02010403020108070605040302010000803f000000000000f03f");
 
         AssertHex("RawBit null and empty", PackRaw<byte[]>((IVisitier visitier, ref byte[] value) =>
         {
@@ -96,6 +112,37 @@ internal static class Program
         List<int> listResult = null!;
         UnpackSevenBit(listBytes, (IVisitier visitier, ref List<int> value) => visitier.VisitList(2, "values", 0, ref value), ref listResult);
         Assert(listResult.SequenceEqual(values), "SevenBit list round-trip failed.");
+    }
+
+    private static void TestDeterministicCollections()
+    {
+        var endianReader = new RawBitUnPackVisitier(new byte[] { 0x04, 0x03, 0x02, 0x01 });
+        int endianValue = 0;
+        endianReader.Visit(1, "value", VisitFlag.Required, ref endianValue);
+        Assert(endianValue == 0x01020304, "RawBit did not decode little-endian integers consistently.");
+
+        var first = new Dictionary<int, int> { [3] = 30, [1] = 10, [2] = 20 };
+        var second = new Dictionary<int, int> { [2] = 20, [3] = 30, [1] = 10 };
+        var firstSeven = PackSevenBit<Dictionary<int, int>>((IVisitier visitier, ref Dictionary<int, int> value) => visitier.VisitDictionary(1, "values", 0, ref value), first);
+        var secondSeven = PackSevenBit<Dictionary<int, int>>((IVisitier visitier, ref Dictionary<int, int> value) => visitier.VisitDictionary(1, "values", 0, ref value), second);
+        Assert(firstSeven.AsSpan().SequenceEqual(secondSeven), "SevenBit dictionary output depends on insertion order.");
+
+        var firstRaw = PackRaw<Dictionary<int, int>>((IVisitier visitier, ref Dictionary<int, int> value) => visitier.VisitDictionary(1, "values", 0, ref value), first);
+        var secondRaw = PackRaw<Dictionary<int, int>>((IVisitier visitier, ref Dictionary<int, int> value) => visitier.VisitDictionary(1, "values", 0, ref value), second);
+        Assert(firstRaw.AsSpan().SequenceEqual(secondRaw), "RawBit dictionary output depends on insertion order.");
+
+        var firstSet = new HashSet<int> { 3, 1, 2 };
+        var secondSet = new HashSet<int> { 2, 3, 1 };
+        var firstSetSeven = PackSevenBit<HashSet<int>>((IVisitier visitier, ref HashSet<int> value) => visitier.VisitHashSet(1, "values", 0, ref value), firstSet);
+        var secondSetSeven = PackSevenBit<HashSet<int>>((IVisitier visitier, ref HashSet<int> value) => visitier.VisitHashSet(1, "values", 0, ref value), secondSet);
+        Assert(firstSetSeven.AsSpan().SequenceEqual(secondSetSeven), "SevenBit HashSet output depends on insertion order.");
+        var firstSetRaw = PackRaw<HashSet<int>>((IVisitier visitier, ref HashSet<int> value) => visitier.VisitHashSet(1, "values", 0, ref value), firstSet);
+        var secondSetRaw = PackRaw<HashSet<int>>((IVisitier visitier, ref HashSet<int> value) => visitier.VisitHashSet(1, "values", 0, ref value), secondSet);
+        Assert(firstSetRaw.AsSpan().SequenceEqual(secondSetRaw), "RawBit HashSet output depends on insertion order.");
+        const string schema = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        var firstEnvelope = DataVisitPayloadEnvelope.Wrap(DataVisitCodec.RawBit, schema, firstRaw);
+        var secondEnvelope = DataVisitPayloadEnvelope.Wrap(DataVisitCodec.RawBit, schema, secondRaw);
+        Assert(firstEnvelope.AsSpan().SequenceEqual(secondEnvelope), "Envelope checksum depends on dictionary insertion order.");
     }
 
     private static void TestStructuredFailures()
@@ -309,6 +356,15 @@ internal static class Program
     {
         public int Amount;
         public string Label = string.Empty;
+    }
+
+    private struct RawNumbers
+    {
+        public short Short;
+        public int Int;
+        public long Long;
+        public float Float;
+        public double Double;
     }
 
     private struct SampleStruct : IEquatable<SampleStruct>

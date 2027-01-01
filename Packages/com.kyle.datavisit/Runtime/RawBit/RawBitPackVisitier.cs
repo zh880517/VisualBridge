@@ -43,14 +43,53 @@ namespace DataVisit
             _memory.Write(new ReadOnlySpan<byte>(bytes, size));
         }
 
-        private unsafe void WriteInt16(short value) => WriteRaw(&value, sizeof(short));
-        private unsafe void WriteUInt16(ushort value) => WriteRaw(&value, sizeof(ushort));
-        private unsafe void WriteInt32(int value) => WriteRaw(&value, sizeof(int));
-        private unsafe void WriteUInt32(uint value) => WriteRaw(&value, sizeof(uint));
-        private unsafe void WriteInt64(long value) => WriteRaw(&value, sizeof(long));
-        private unsafe void WriteUInt64(ulong value) => WriteRaw(&value, sizeof(ulong));
-        private unsafe void WriteSingle(float value) => WriteRaw(&value, sizeof(float));
-        private unsafe void WriteDouble(double value) => WriteRaw(&value, sizeof(double));
+        private void WriteInt16(short value)
+        {
+            Span<byte> bytes = stackalloc byte[2];
+            bytes[0] = (byte)value;
+            bytes[1] = (byte)(value >> 8);
+            WriteBytes(bytes);
+        }
+
+        private void WriteUInt16(ushort value)
+        {
+            Span<byte> bytes = stackalloc byte[2];
+            bytes[0] = (byte)value;
+            bytes[1] = (byte)(value >> 8);
+            WriteBytes(bytes);
+        }
+
+        private void WriteInt32(int value) => WriteUInt32(unchecked((uint)value));
+
+        private void WriteUInt32(uint value)
+        {
+            Span<byte> bytes = stackalloc byte[4];
+            bytes[0] = (byte)value;
+            bytes[1] = (byte)(value >> 8);
+            bytes[2] = (byte)(value >> 16);
+            bytes[3] = (byte)(value >> 24);
+            WriteBytes(bytes);
+        }
+
+        private void WriteInt64(long value) => WriteUInt64(unchecked((ulong)value));
+
+        private void WriteUInt64(ulong value)
+        {
+            Span<byte> bytes = stackalloc byte[8];
+            for (var index = 0; index < bytes.Length; index++)
+                bytes[index] = (byte)(value >> (index * 8));
+            WriteBytes(bytes);
+        }
+
+        private void WriteSingle(float value) => WriteInt32(BitConverter.SingleToInt32Bits(value));
+
+        private void WriteDouble(double value) => WriteInt64(BitConverter.DoubleToInt64Bits(value));
+
+        private void WriteBytes(ReadOnlySpan<byte> value)
+        {
+            _context.AddPayloadBytes(value.Length);
+            _memory.Write(value);
+        }
 
         private unsafe void WriteString(string value)
         {
@@ -386,13 +425,20 @@ namespace DataVisit
             WriteInt32(count);
             if (count == 0)
                 return;
+            var entries = new List<(byte[] Bytes, TKey Key, TValue Value)>(count);
             foreach (var kv in value)
             {
                 var key = kv.Key;
                 var val = kv.Value;
-                TypeVisitT<TKey>.Visit(this, 0, string.Empty, 0, ref key);
-                TypeVisitT<TValue>.Visit(this, 1, string.Empty, 0, ref val);
+                using var entryMemory = new MemoryStream();
+                var entryPacker = new RawBitPackVisitier(entryMemory);
+                TypeVisitT<TKey>.Visit(entryPacker, 0, string.Empty, 0, ref key);
+                TypeVisitT<TValue>.Visit(entryPacker, 1, string.Empty, 0, ref val);
+                entries.Add((entryMemory.ToArray(), kv.Key, kv.Value));
             }
+            entries.Sort((left, right) => DataVisitDeterministicOrdering.Compare(left.Bytes, right.Bytes));
+            foreach (var entry in entries)
+                WriteBytes(entry.Bytes);
         }
 
         public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value)
@@ -408,13 +454,20 @@ namespace DataVisit
             WriteInt32(count);
             if (count == 0)
                 return;
+            var entries = new List<(byte[] Bytes, TKey Key, TValue Value)>(count);
             foreach (var kv in value)
             {
                 var key = kv.Key;
                 var val = kv.Value;
-                TypeVisitT<TKey>.Visit(this, 0, string.Empty, 0, ref key);
-                VisitDynamicClass(1, string.Empty, 0, ref val);
+                using var entryMemory = new MemoryStream();
+                var entryPacker = new RawBitPackVisitier(entryMemory);
+                TypeVisitT<TKey>.Visit(entryPacker, 0, string.Empty, 0, ref key);
+                entryPacker.VisitDynamicClass(1, string.Empty, 0, ref val);
+                entries.Add((entryMemory.ToArray(), kv.Key, kv.Value));
             }
+            entries.Sort((left, right) => DataVisitDeterministicOrdering.Compare(left.Bytes, right.Bytes));
+            foreach (var entry in entries)
+                WriteBytes(entry.Bytes);
         }
 
         public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T> value)
@@ -429,11 +482,18 @@ namespace DataVisit
             WriteInt32(count);
             if (count == 0)
                 return;
+            var entries = new List<(byte[] Bytes, T Item)>(count);
             foreach (var itemValue in value)
             {
                 var item = itemValue;
-                TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref item);
+                using var entryMemory = new MemoryStream();
+                var entryPacker = new RawBitPackVisitier(entryMemory);
+                TypeVisitT<T>.Visit(entryPacker, 0, string.Empty, 0, ref item);
+                entries.Add((entryMemory.ToArray(), itemValue));
             }
+            entries.Sort((left, right) => DataVisitDeterministicOrdering.Compare(left.Bytes, right.Bytes));
+            foreach (var entry in entries)
+                WriteBytes(entry.Bytes);
         }
     }
 }
