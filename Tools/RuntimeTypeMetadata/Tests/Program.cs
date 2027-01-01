@@ -40,6 +40,7 @@ internal static class Program
             TestMetadataOnlyLoad(rootPath, work);
             TestDataVisitMetadata(work);
             TestDataVisitScannerValidation();
+            TestDataVisitCodegenDiagnostics(work);
             TestDataVisitVerticalSliceDrift(work);
             TestAssemblySnapshots(rootPath);
             TestManifestAndSearchPath(rootPath, dependencyPath, runtimePath, work);
@@ -107,6 +108,35 @@ internal static class Program
         var generatedCodePath = Path.Combine(codegen, "DataVisitRegistryFixture.cs");
         var generatedCodeBytes = File.ReadAllBytes(generatedCodePath);
         Assert(File.ReadAllText(generatedCodePath).Contains("DataVisitRegistry.RegisterManifest", StringComparison.Ordinal), "generated registry manifest hash missing");
+        var compileProject = Path.Combine(work, "DataVisit.Generated.csproj");
+        var runtimeSource = Path.Combine(RepositoryRoot, "Packages", "com.kyle.datavisit", "Runtime");
+        File.WriteAllText(compileProject, string.Join(Environment.NewLine, new[]
+        {
+            "<Project Sdk=\"Microsoft.NET.Sdk\">",
+            "  <PropertyGroup><TargetFramework>net10.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>enable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>",
+            "  <ItemGroup>",
+            $"    <Compile Include=\"{EscapeXml(runtimeSource)}\\**\\*.cs\" />",
+            $"    <Compile Include=\"{EscapeXml(generatedCodePath)}\" />",
+            $"    <Reference Include=\"Fixture.DataVisit\"><HintPath>{EscapeXml(assemblyPath)}</HintPath></Reference>",
+            "  </ItemGroup>",
+            "</Project>",
+        }));
+        var compile = RunProcess("dotnet", new[] { "build", compileProject, "--nologo", "--verbosity", "quiet" }, RepositoryRoot, null);
+        Assert(compile.ExitCode == 0, $"DataVisit generated C# did not compile: {compile.StandardError}");
+
+        var multiCatalog = Path.Combine(work, "DataVisit.multi.schema.json");
+        File.WriteAllText(multiCatalog, "{\"formatVersion\":1,\"types\":[{\"catalogKey\":\"a\",\"catalogId\":1,\"typeKey\":\"a.one\",\"clrName\":\"Fixture.DataVisit.DamageEvent\",\"kind\":\"class\",\"wireTypeId\":257,\"fields\":[]},{\"catalogKey\":\"b\",\"catalogId\":2,\"typeKey\":\"b.two\",\"clrName\":\"Fixture.DataVisit.DamageEvent\",\"kind\":\"class\",\"wireTypeId\":258,\"fields\":[]}]}" );
+        var multiResult = RunRuntime("metadata", "datavisit", "codegen", "--schema", multiCatalog, "--output", Path.Combine(work, "multi-codegen"));
+        Assert(multiResult.ExitCode == 1 && HasDiagnosticCode(multiResult, "datavisit.codegen-multiple-catalogs"), "DataVisit codegen accepted multiple catalogs without a deterministic diagnostic");
+        var unsupported = Path.Combine(work, "DataVisit.unsupported.schema.json");
+        File.WriteAllText(unsupported, "{\"formatVersion\":1,\"types\":[{\"catalogKey\":\"a\",\"catalogId\":1,\"typeKey\":\"a.one\",\"clrName\":\"Fixture.DataVisit.DamageEvent\",\"kind\":\"class\",\"wireTypeId\":257,\"fields\":[{\"name\":\"Amount\",\"fieldIndex\":1,\"tag\":1,\"shape\":\"primitive\",\"typeName\":\"System.Decimal\"}]}]}" );
+        var unsupportedResult = RunRuntime("metadata", "datavisit", "codegen", "--schema", unsupported, "--output", Path.Combine(work, "unsupported-codegen"));
+        Assert(unsupportedResult.ExitCode == 1 && HasDiagnosticCode(unsupportedResult, "datavisit.codegen-primitive-unsupported"), "DataVisit codegen accepted unsupported decimal primitive");
+        var keywordSchema = Path.Combine(work, "DataVisit.keyword.schema.json");
+        File.WriteAllText(keywordSchema, "{\"formatVersion\":1,\"types\":[{\"catalogKey\":\"a\",\"catalogId\":1,\"typeKey\":\"a.keyword\",\"clrName\":\"Fixture.DataVisit.DamageEvent\",\"kind\":\"class\",\"wireTypeId\":257,\"fields\":[{\"name\":\"class\",\"fieldIndex\":1,\"tag\":1,\"shape\":\"primitive\",\"typeName\":\"System.Int32\"}]}]}" );
+        var keywordOutput = Path.Combine(work, "keyword-codegen");
+        var keywordResult = RunRuntime("metadata", "datavisit", "codegen", "--schema", keywordSchema, "--output", keywordOutput);
+        Assert(keywordResult.ExitCode == 0 && File.ReadAllText(Path.Combine(keywordOutput, "DataVisitGeneratedRegistry.cs")).Contains("value.@class", StringComparison.Ordinal), "DataVisit codegen did not escape C# keyword identifiers");
         var secondCodegen = RunRuntime("metadata", "datavisit", "codegen", "--schema", generated, "--output", codegen, "--namespace", "Fixture.Generated", "--class-name", "DataVisitRegistryFixture");
         Assert(secondCodegen.ExitCode == 0 && generatedCodeBytes.AsSpan().SequenceEqual(File.ReadAllBytes(generatedCodePath)), "DataVisit codegen is not byte stable");
         File.AppendAllText(generated, "drift");
@@ -180,6 +210,43 @@ internal static class Program
         var result = new DataVisitMetadataScanner().Scan(new[] { model });
         Assert(result.Diagnostics.Any(diagnostic => diagnostic.Code == "datavisit.field-not-public-instance"), "DataVisit scanner accepted inaccessible fields");
         Assert(result.Diagnostics.Any(diagnostic => diagnostic.Code == "datavisit.field-index-invalid"), "DataVisit scanner accepted fieldIndex zero");
+    }
+
+    private static void TestDataVisitCodegenDiagnostics(string work)
+    {
+        static JsonObject Type(string catalog, string key, string clrName, JsonArray? fields = null) => new()
+        {
+            ["catalogKey"] = catalog,
+            ["catalogId"] = catalog == "first" ? 1 : 2,
+            ["typeKey"] = key,
+            ["clrName"] = clrName,
+            ["kind"] = "class",
+            ["wireTypeId"] = catalog == "first" ? 257 : 258,
+            ["fields"] = fields ?? new JsonArray(),
+        };
+        var schemas = new (string Name, JsonObject Schema, string Code)[]
+        {
+            ("multiple", new JsonObject { ["formatVersion"] = 1, ["types"] = new JsonArray(Type("first", "first.type", "Fixture.First"), Type("second", "second.type", "Fixture.Second")) }, "datavisit.codegen-multiple-catalogs"),
+            ("decimal", new JsonObject { ["formatVersion"] = 1, ["types"] = new JsonArray(Type("first", "first.type", "Fixture.First", new JsonArray(new JsonObject { ["name"] = "Amount", ["fieldIndex"] = 1, ["tag"] = 1, ["shape"] = "primitive", ["typeName"] = "System.Decimal" }))) }, "datavisit.codegen-primitive-unsupported"),
+            ("generic", new JsonObject { ["formatVersion"] = 1, ["types"] = new JsonArray(Type("first", "first.type", "Fixture.Generic`1")) }, "datavisit.codegen-generic-type"),
+        };
+        foreach (var item in schemas)
+        {
+            var schemaPath = Path.Combine(work, item.Name + ".schema.json");
+            var output = Path.Combine(work, item.Name + ".generated");
+            File.WriteAllText(schemaPath, item.Schema.ToJsonString());
+            var result = RunRuntime("metadata", "datavisit", "codegen", "--schema", schemaPath, "--output", output);
+            Assert(result.ExitCode == 1 && HasDiagnosticCode(result, item.Code), $"DataVisit codegen diagnostic {item.Code} was not stable");
+        }
+        var keywordSchema = Path.Combine(work, "keyword.schema.json");
+        var keywordOutput = Path.Combine(work, "keyword.generated");
+        File.WriteAllText(keywordSchema, new JsonObject
+        {
+            ["formatVersion"] = 1,
+            ["types"] = new JsonArray(Type("first", "first.type", "Fixture.First", new JsonArray(new JsonObject { ["name"] = "class", ["fieldIndex"] = 1, ["tag"] = 1, ["shape"] = "primitive", ["typeName"] = "System.Int32" }))),
+        }.ToJsonString());
+        var keywordResult = RunRuntime("metadata", "datavisit", "codegen", "--schema", keywordSchema, "--output", keywordOutput);
+        Assert(keywordResult.ExitCode == 0 && File.ReadAllText(Path.Combine(keywordOutput, "DataVisitGeneratedRegistry.cs")).Contains("value.@class", StringComparison.Ordinal), "DataVisit codegen did not escape a C# keyword field");
     }
 
     private static string EscapeXml(string value) => value.Replace("&", "&amp;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
