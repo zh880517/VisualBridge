@@ -50,6 +50,17 @@ namespace DataVisit
             }
         }
 
+        public static void ValidateManifest(string moduleKey, string manifestHash)
+        {
+            if (string.IsNullOrWhiteSpace(moduleKey) || string.IsNullOrWhiteSpace(manifestHash))
+                throw new DataVisitException(DataVisitErrorCode.RegistryConflict, "DataVisit registry manifest identity cannot be empty.");
+            lock (Gate)
+            {
+                if (Manifests.TryGetValue(moduleKey, out var existing) && !string.Equals(existing, manifestHash, StringComparison.Ordinal))
+                    throw new DataVisitException(DataVisitErrorCode.RegistryConflict, $"DataVisit manifest for '{moduleKey}' changed after initialization.");
+            }
+        }
+
         public static void ClearForTests()
         {
             lock (Gate)

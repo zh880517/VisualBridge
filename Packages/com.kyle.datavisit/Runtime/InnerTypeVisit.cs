@@ -2,26 +2,54 @@
 {
     public class InnerTypeVisit
     {
+        private static readonly object Gate = new object();
         private static bool _isRegistered = false;
         public static void Register()
         {
-            if (_isRegistered)return;
-            _isRegistered = true;
-            TypeVisitT<bool>.VisitFunc = VisitBoolean;
-            TypeVisitT<byte>.VisitFunc = VisitByte;
-            TypeVisitT<sbyte>.VisitFunc = VisitSByte;
-            TypeVisitT<short>.VisitFunc = VisitInt16;
-            TypeVisitT<ushort>.VisitFunc = VisitUInt16;
-            TypeVisitT<int>.VisitFunc = VisitInt32;
-            TypeVisitT<uint>.VisitFunc = VisitUInt32;
-            TypeVisitT<long>.VisitFunc = VisitInt64;
-            TypeVisitT<ulong>.VisitFunc = VisitUInt64;
-            TypeVisitT<float>.VisitFunc = VisitFloat;
-            TypeVisitT<double>.VisitFunc = VisitDouble;
-            TypeVisitT<string>.VisitFunc = VisitString;
-            TypeVisitT<bool[]>.VisitFunc = VisitBooleanArray;
-            TypeVisitT<byte[]>.VisitFunc = VisitByteArray;
-            TypeVisitT<sbyte[]>.VisitFunc = VisitSByteArray;
+            lock (Gate)
+            {
+                if (_isRegistered)
+                    return;
+                TypeVisitT<bool>.VisitFunc = VisitBoolean;
+                TypeVisitT<byte>.VisitFunc = VisitByte;
+                TypeVisitT<sbyte>.VisitFunc = VisitSByte;
+                TypeVisitT<short>.VisitFunc = VisitInt16;
+                TypeVisitT<ushort>.VisitFunc = VisitUInt16;
+                TypeVisitT<int>.VisitFunc = VisitInt32;
+                TypeVisitT<uint>.VisitFunc = VisitUInt32;
+                TypeVisitT<long>.VisitFunc = VisitInt64;
+                TypeVisitT<ulong>.VisitFunc = VisitUInt64;
+                TypeVisitT<float>.VisitFunc = VisitFloat;
+                TypeVisitT<double>.VisitFunc = VisitDouble;
+                TypeVisitT<string>.VisitFunc = VisitString;
+                TypeVisitT<bool[]>.VisitFunc = VisitBooleanArray;
+                TypeVisitT<byte[]>.VisitFunc = VisitByteArray;
+                TypeVisitT<sbyte[]>.VisitFunc = VisitSByteArray;
+                _isRegistered = true;
+            }
+        }
+
+        public static void ClearForTests()
+        {
+            lock (Gate)
+            {
+                _isRegistered = false;
+                TypeVisitT<bool>.VisitFunc = null;
+                TypeVisitT<byte>.VisitFunc = null;
+                TypeVisitT<sbyte>.VisitFunc = null;
+                TypeVisitT<short>.VisitFunc = null;
+                TypeVisitT<ushort>.VisitFunc = null;
+                TypeVisitT<int>.VisitFunc = null;
+                TypeVisitT<uint>.VisitFunc = null;
+                TypeVisitT<long>.VisitFunc = null;
+                TypeVisitT<ulong>.VisitFunc = null;
+                TypeVisitT<float>.VisitFunc = null;
+                TypeVisitT<double>.VisitFunc = null;
+                TypeVisitT<string>.VisitFunc = null;
+                TypeVisitT<bool[]>.VisitFunc = null;
+                TypeVisitT<byte[]>.VisitFunc = null;
+                TypeVisitT<sbyte[]>.VisitFunc = null;
+            }
         }
         private static void VisitBoolean(IVisitier visitier, uint tag, string name, uint flag, ref bool value)
         {

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using DataVisit;
 
 namespace DataVisitGolden;
@@ -15,7 +16,9 @@ internal static class Program
     {
         try
         {
+            TestBuiltinBootstrap();
             RegisterTypes();
+            TestRegistrationRollback();
             TestGoldenBytes();
             TestRoundTrips();
             TestDeterministicCollections();
@@ -32,9 +35,44 @@ internal static class Program
 
     private static void RegisterTypes()
     {
-        InnerTypeVisit.Register();
+        InnerTypeVisit.ClearForTests();
+        Parallel.For(0, 16, _ => InnerTypeVisit.Register());
         TypeVisitT<SampleStruct>.RegisterStruct(VisitSampleStruct);
         TypeVisitClassT<SampleEvent>.Register(1028, VisitSampleEvent);
+    }
+
+    private static void TestBuiltinBootstrap()
+    {
+        InnerTypeVisit.ClearForTests();
+        var original = 17;
+        using var memory = new MemoryStream();
+        TypeVisitT<int>.Visit(new SevenBitPackVisitier(memory), 0, string.Empty, 0, ref original);
+        var restored = 0;
+        TypeVisitT<int>.Visit(new SevenBitUnPackVisitier(memory.ToArray()), 0, string.Empty, 0, ref restored);
+        Assert(restored == original, "primitive bootstrap did not initialize automatically");
+    }
+
+    private static void TestRegistrationRollback()
+    {
+        try
+        {
+            using (TypeVisit.BeginRegistration())
+            {
+                TypeVisitClassT<TransactionEvent>.Register(4090, VisitTransactionEvent);
+                throw new InvalidOperationException("simulate registration failure");
+            }
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("simulate", StringComparison.Ordinal))
+        {
+        }
+
+        ExpectCode(DataVisitErrorCode.UnknownTypeId, () => TypeVisit.GetVisit(4090));
+        using (var registration = TypeVisit.BeginRegistration())
+        {
+            TypeVisitClassT<TransactionEvent>.Register(4090, VisitTransactionEvent);
+            registration.Commit();
+        }
+        Assert(TypeVisit.GetTypeId(new TransactionEvent()) == 4090, "registration retry did not restore a clean registry");
     }
 
     private static void TestGoldenBytes()
@@ -296,6 +334,11 @@ internal static class Program
         visitier.Visit(2, "label", flag, ref value.Label);
     }
 
+    private static void VisitTransactionEvent(IVisitier visitier, uint tag, string name, uint flag, ref TransactionEvent value)
+    {
+        visitier.Visit(1, "value", flag, ref value.Value);
+    }
+
     private static byte[] PackRaw<T>(RefVisitor<T> visitor, T value = default!)
     {
         using var memory = new MemoryStream();
@@ -356,6 +399,11 @@ internal static class Program
     {
         public int Amount;
         public string Label = string.Empty;
+    }
+
+    private sealed class TransactionEvent
+    {
+        public int Value;
     }
 
     private struct RawNumbers

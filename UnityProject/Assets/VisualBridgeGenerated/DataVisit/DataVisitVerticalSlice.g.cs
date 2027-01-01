@@ -14,10 +14,16 @@ public static class DataVisitVerticalSliceRegistry
     private static bool initialized;
     public static void Init()
     {
-        if (initialized) return;
-        initialized = true;
-        DataVisitRegistry.RegisterManifest("fixture.datavisit", "sha256:61a4094342e36a9157e6ff184cc3b4f76136a924c2d6e4a07f922a7848833a76");
-        TypeVisitClassT<VisualBridge.Generated.DataVisit.DamageEvent>.Register((int)TypeID.damage, Visitdamage);
+        using (var registration = TypeVisit.BeginRegistration())
+        {
+            if (initialized) return;
+            TypeVisit.ValidateRegistration(typeof(VisualBridge.Generated.DataVisit.DamageEvent), (int)TypeID.damage);
+            DataVisitRegistry.ValidateManifest("fixture.datavisit", "sha256:61a4094342e36a9157e6ff184cc3b4f76136a924c2d6e4a07f922a7848833a76");
+            TypeVisitClassT<VisualBridge.Generated.DataVisit.DamageEvent>.Register((int)TypeID.damage, Visitdamage);
+            DataVisitRegistry.RegisterManifest("fixture.datavisit", "sha256:61a4094342e36a9157e6ff184cc3b4f76136a924c2d6e4a07f922a7848833a76");
+            initialized = true;
+            registration.Commit();
+        }
     }
 
     private static void Visitdamage(IVisitier visitier, uint tag, string name, uint flag, ref VisualBridge.Generated.DataVisit.DamageEvent value)

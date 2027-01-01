@@ -69,19 +69,30 @@ internal static class DataVisitCodeGenerator
         writer.AppendLine("    private static bool initialized;");
         writer.AppendLine("    public static void Init()");
         writer.AppendLine("    {");
-        writer.AppendLine("        if (initialized) return;");
-        writer.AppendLine("        initialized = true;");
-        var schemaHash = DataVisitMetadataScanner.SchemaHash(document);
-        var catalogKey = types.Length == 0 ? "empty" : types[0]["catalogKey"]?.GetValue<string>() ?? "empty";
-        writer.Append("        DataVisitRegistry.RegisterManifest(\"").Append(Escape(catalogKey)).Append("\", \"").Append(schemaHash).AppendLine("\");");
+        writer.AppendLine("        using (var registration = TypeVisit.BeginRegistration())");
+        writer.AppendLine("        {");
+        writer.AppendLine("            if (initialized) return;");
         foreach (var type in types)
         {
             var clrName = type["clrName"]?.GetValue<string>() ?? throw new InvalidOperationException("type 缺少 clrName");
             var typeName = SimpleTypeName(clrName);
-            writer.Append("        ").Append(type["kind"]?.GetValue<string>() == "struct" ? "TypeVisitT<" : "TypeVisitClassT<").Append(typeName).Append(">.");
+            writer.Append("            TypeVisit.ValidateRegistration(typeof(").Append(typeName).Append("), (int)TypeID.").Append(names[type]).AppendLine(");");
+        }
+        var schemaHash = DataVisitMetadataScanner.SchemaHash(document);
+        var catalogKey = types.Length == 0 ? "empty" : types[0]["catalogKey"]?.GetValue<string>() ?? "empty";
+        writer.Append("            DataVisitRegistry.ValidateManifest(\"").Append(Escape(catalogKey)).Append("\", \"").Append(schemaHash).AppendLine("\");");
+        foreach (var type in types)
+        {
+            var clrName = type["clrName"]?.GetValue<string>() ?? throw new InvalidOperationException("type 缺少 clrName");
+            var typeName = SimpleTypeName(clrName);
+            writer.Append("            ").Append(type["kind"]?.GetValue<string>() == "struct" ? "TypeVisitT<" : "TypeVisitClassT<").Append(typeName).Append(">.");
             writer.Append(type["kind"]?.GetValue<string>() == "struct" ? "RegisterStruct" : "Register");
             writer.Append("((int)TypeID.").Append(names[type]).Append(", Visit").Append(names[type]).AppendLine(");");
         }
+        writer.Append("            DataVisitRegistry.RegisterManifest(\"").Append(Escape(catalogKey)).Append("\", \"").Append(schemaHash).AppendLine("\");");
+        writer.AppendLine("            initialized = true;");
+        writer.AppendLine("            registration.Commit();");
+        writer.AppendLine("        }");
         writer.AppendLine("    }");
         writer.AppendLine();
         foreach (var type in types)
