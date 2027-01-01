@@ -22,6 +22,12 @@ namespace DataVisit
 
         public void Reset(ArraySegment<byte> data)
         {
+            if (data.Array == null || data.Offset < 0 || data.Count < 0 ||
+                data.Offset > data.Array.Length - data.Count || data.Count > DataVisitLimits.MaxPayloadBytes)
+            {
+                throw new DataVisitException(DataVisitErrorCode.PayloadLimitExceeded,
+                    "SevenBit payload is invalid or exceeds the configured limit.");
+            }
             _data = data;
             _pos = 0;
         }
@@ -30,7 +36,8 @@ namespace DataVisit
         {
             if (index < 0 || index >= _data.Count)
             {
-                throw new Exception("SevenBitUnPack end of data");
+                throw new DataVisitException(DataVisitErrorCode.TruncatedPayload,
+                    "SevenBitUnPack reached the end of the payload.");
             }
         }
 
@@ -56,7 +63,8 @@ namespace DataVisit
             var newPos = _pos + (int)n;
             if (newPos < 0 || newPos > _data.Count)
             {
-                throw new Exception("SevenBitUnPack end of data");
+                throw new DataVisitException(DataVisitErrorCode.TruncatedPayload,
+                    "SevenBitUnPack reached the end of the payload.");
             }
             _pos = newPos;
         }
@@ -65,7 +73,8 @@ namespace DataVisit
             var newPos = _pos + offset;
             if (newPos < 0 || newPos >= _data.Count)
             {
-                throw new Exception("SevenBitUnPack end of data");
+                throw new DataVisitException(DataVisitErrorCode.TruncatedPayload,
+                    "SevenBitUnPack reached the end of the payload.");
             }
             _pos = newPos;
         }
@@ -79,7 +88,8 @@ namespace DataVisit
             {
                 if (n >= 4)
                 {
-                    throw new Exception("SevenBitUnPack number is too large");
+                    throw new DataVisitException(DataVisitErrorCode.NumberTooLarge,
+                        "SevenBitUnPack number is too large.");
                 }
                 n++;
                 b = PeekByte(n);
@@ -97,7 +107,8 @@ namespace DataVisit
             {
                 if (n >= 9)
                 {
-                    throw new Exception("SevenBitUnPack number is too large");
+                    throw new DataVisitException(DataVisitErrorCode.NumberTooLarge,
+                        "SevenBitUnPack number is too large.");
                 }
                 n++;
                 b = PeekByte(n);
@@ -173,12 +184,14 @@ namespace DataVisit
                 case SevenBitDataType.String:
                     {
                         UnPackNumber(out uint size);
+                        EnsureLength(size, "string");
                         Skip(size);
                     }
                     break;
                 case SevenBitDataType.Vector:
                     {
                         UnPackNumber(out uint size);
+                        EnsureCount(size, "vector");
                         for (UInt32 i = 0; i < size; ++i)
                         {
                             SkipField();
@@ -196,7 +209,30 @@ namespace DataVisit
                 case SevenBitDataType.StructEnd:
                     break;
                 default:
-                    throw new Exception($"SevenBitUnPack unknown type : {type}");
+                    throw new DataVisitException(DataVisitErrorCode.UnknownDataType,
+                        $"SevenBitUnPack unknown type : {type}");
+            }
+        }
+
+        private void EnsureLength(uint size, string kind)
+        {
+            if (size > DataVisitLimits.MaxStringBytes ||
+                size > (uint)(_data.Count - _pos))
+            {
+                throw new DataVisitException(
+                    size > DataVisitLimits.MaxStringBytes
+                        ? DataVisitErrorCode.PayloadLimitExceeded
+                        : DataVisitErrorCode.TruncatedPayload,
+                    $"SevenBit {kind} length {size} is invalid or exceeds the configured limit.");
+            }
+        }
+
+        private static void EnsureCount(uint count, string kind)
+        {
+            if (count > DataVisitLimits.MaxCollectionCount)
+            {
+                throw new DataVisitException(DataVisitErrorCode.PayloadLimitExceeded,
+                    $"SevenBit {kind} count {count} exceeds the configured limit.");
             }
         }
         private bool SkipToTag(uint tag)
@@ -285,6 +321,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.String)
                 {
                     UnPackNumber(out uint size);
+                    EnsureLength(size, "array");
                     if(value == null || value.Length != size)
                     {
                         value = new bool[size];
@@ -317,6 +354,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.String)
                 {
                     UnPackNumber(out uint size);
+                    EnsureLength(size, "array");
                     if (value == null || value.Length != size)
                     {
                         value = new byte[size];
@@ -346,6 +384,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.String)
                 {
                     UnPackNumber(out uint size);
+                    EnsureCount(size, "vector");
                     if (value == null || value.Length != size)
                     {
                         value = new sbyte[size];
@@ -456,6 +495,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.String)
                 {
                     UnPackNumber(out uint size);
+                    EnsureLength(size, "string");
                     value = System.Text.Encoding.UTF8.GetString(_data.Array, _data.Offset + _pos, (int)size);
                     Skip(size);
                 }
@@ -599,6 +639,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
+                    EnsureCount(size, "vector");
                     if (value == null || value.Length != size)
                     {
                         value = new T[size];
@@ -633,6 +674,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
+                    EnsureCount(size, "vector");
                     if (value == null || value.Length != size)
                     {
                         value = new T[size];
@@ -667,6 +709,7 @@ namespace DataVisit
                 if(type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
+                    EnsureCount(size, "vector");
                     value ??= new Dictionary<TKey, TValue>(checked((int)size));
                     for (uint i = 0; i < size; i++)
                     {
@@ -705,6 +748,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
+                    EnsureCount(size, "vector");
                     value ??= new Dictionary<TKey, TValue>(checked((int)size));
                     for (uint i = 0; i < size; i++)
                     {
@@ -736,6 +780,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
+                    EnsureCount(size, "vector");
                     value ??= new HashSet<T>();
 
                     for (uint i = 0; i < size; i++)
@@ -770,6 +815,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
+                    EnsureCount(size, "vector");
                     int count = checked((int)size);
                     value ??= new List<T>(count);
                     if (value.Capacity < count)
@@ -807,6 +853,7 @@ namespace DataVisit
                 if (type == SevenBitDataType.Vector)
                 {
                     UnPackNumber(out uint size);
+                    EnsureCount(size, "vector");
                     int count = checked((int)size);
                     value ??= new List<T>(count);
                     if (value.Capacity < count)
@@ -830,7 +877,8 @@ namespace DataVisit
 
         public static void ThrowIncompatibleType(SevenBitDataType type)
         {
-            throw new Exception(string.Format("got wrong type {0}", type));
+            throw new DataVisitException(DataVisitErrorCode.IncompatibleDataType,
+                string.Format("got wrong type {0}", type));
         }
 
 

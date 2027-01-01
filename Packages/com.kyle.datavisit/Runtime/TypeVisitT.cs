@@ -33,7 +33,8 @@ public class TypeVisit
     {
         if (idToVisits.TryGetValue(typeId, out TypeVisitInfo visit))
             return visit;
-        throw new System.Exception($"TypeId {typeId} not register in DynamicTypeVisit");
+        throw new DataVisitException(DataVisitErrorCode.UnknownTypeId,
+            $"TypeId {typeId} not register in DynamicTypeVisit");
     }
 }
 
@@ -99,7 +100,8 @@ public class TypeVisitT<T> : TypeVisit
     public static int GetTypeId()
     {
         if (TypeID < 0)
-            throw new System.Exception($"Type {typeof(T)} has no registered TypeID");
+            throw new DataVisitException(DataVisitErrorCode.UnknownTypeId,
+                $"Type {typeof(T)} has no registered TypeID");
         return TypeID;
     }
 }

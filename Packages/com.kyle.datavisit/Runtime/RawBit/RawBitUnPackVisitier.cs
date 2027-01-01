@@ -26,6 +26,12 @@ namespace DataVisit
 
         public void Reset(ArraySegment<byte> data)
         {
+            if (data.Array == null || data.Offset < 0 || data.Count < 0 ||
+                data.Offset > data.Array.Length - data.Count || data.Count > DataVisitLimits.MaxPayloadBytes)
+            {
+                throw new DataVisitException(DataVisitErrorCode.PayloadLimitExceeded,
+                    "RawBit payload is invalid or exceeds the configured limit.");
+            }
             _data = data;
             _pos = 0;
         }
@@ -34,7 +40,8 @@ namespace DataVisit
         {
             if (_pos + size > _data.Count)
             {
-                throw new Exception("RawBitUnPack end of data");
+                throw new DataVisitException(DataVisitErrorCode.TruncatedPayload,
+                    "RawBitUnPack reached the end of the payload.");
             }
         }
 
@@ -154,6 +161,7 @@ namespace DataVisit
             int length = ReadInt32();
             if (length < 0)
                 return null;
+            EnsureLength(length, "string");
             if (length == 0)
                 return string.Empty;
             EnsureSize(length);
@@ -170,6 +178,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureLength(length, "byte array");
             if (length == 0)
             {
                 value = Array.Empty<byte>();
@@ -190,6 +199,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureLength(length, "sbyte array");
             if (length == 0)
             {
                 value = Array.Empty<sbyte>();
@@ -213,6 +223,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureLength(length, "bool array");
             if (length == 0)
             {
                 value = Array.Empty<bool>();
@@ -345,7 +356,8 @@ namespace DataVisit
                 return;
             }
             if (marker != RawBitDataType.Static)
-                throw new Exception($"RawBitUnPack invalid class marker: {marker}");
+                throw new DataVisitException(DataVisitErrorCode.IncompatibleDataType,
+                    $"RawBitUnPack invalid class marker: {marker}");
             value ??= new T();
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
@@ -365,7 +377,8 @@ namespace DataVisit
                 return;
             }
             if (marker != RawBitDataType.Dynamic)
-                throw new Exception($"RawBitUnPack invalid dynamic marker: {marker}");
+                throw new DataVisitException(DataVisitErrorCode.IncompatibleDataType,
+                    $"RawBitUnPack invalid dynamic marker: {marker}");
             int typeId = ReadInt32();
             var visitier = TypeVisit.GetVisit(typeId);
             object obj = value;
@@ -398,6 +411,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureCount(length, "array");
             if (length == 0)
             {
                 value = Array.Empty<T>();
@@ -424,6 +438,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureCount(length, "dynamic array");
             if (length == 0)
             {
                 value = Array.Empty<T>();
@@ -449,6 +464,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureCount(count, "list");
             value ??= new List<T>(count);
             if (value.Capacity < count)
             {
@@ -483,6 +499,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureCount(count, "dynamic list");
             value ??= new List<T>(count);
             if (value.Capacity < count)
             {
@@ -517,6 +534,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureCount(count, "dictionary");
             value ??= new Dictionary<TKey, TValue>(count);
             value.Clear();
             if (count == 0)
@@ -540,6 +558,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureCount(count, "dynamic dictionary");
             value ??= new Dictionary<TKey, TValue>(count);
             value.Clear();
             if (count == 0)
@@ -562,6 +581,7 @@ namespace DataVisit
                 value = null;
                 return;
             }
+            EnsureCount(count, "hash set");
             value ??= new HashSet<T>();
             value.Clear();
             if (count == 0)
@@ -571,6 +591,27 @@ namespace DataVisit
                 T item = TypeVisitT<T>.New();
                 TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref item);
                 value.Add(item);
+            }
+        }
+
+        private void EnsureLength(int length, string kind)
+        {
+            if (length < 0 || length > DataVisitLimits.MaxCollectionCount || length > _data.Count - _pos)
+            {
+                throw new DataVisitException(
+                    length > DataVisitLimits.MaxCollectionCount
+                        ? DataVisitErrorCode.PayloadLimitExceeded
+                        : DataVisitErrorCode.TruncatedPayload,
+                    $"RawBit {kind} length {length} is invalid or exceeds the configured limit.");
+            }
+        }
+
+        private static void EnsureCount(int count, string kind)
+        {
+            if (count < 0 || count > DataVisitLimits.MaxCollectionCount)
+            {
+                throw new DataVisitException(DataVisitErrorCode.PayloadLimitExceeded,
+                    $"RawBit {kind} count {count} exceeds the configured limit.");
             }
         }
     }
