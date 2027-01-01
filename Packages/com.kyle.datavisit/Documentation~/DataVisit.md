@@ -725,3 +725,27 @@ static TypeVisitInfo GetVisit(int typeId);
 - 生成的文件不可手动修改（下次生成会覆盖）
 - 生成路径（`GeneratePath`）需在对应模块的 Assembly Definition 范围内
 - 重新生成前确保 Unity 已编译通过（依赖反射扫描当前程序集）
+# 稳定类型 key 与 ID ledger
+
+动态类型的长期身份由 `DataVisitTypeIdAttribute` 提供。它只保存稳定的 `typeKey`，不把 CLR 类型名、MetadataToken 或扫描顺序写入 wire ID。
+
+```csharp
+[DataVisitCatalog("game.action", 4)]
+public sealed class GameActionCatalog : VisitCatalogAttribute
+{
+    public override byte TypeIDFieldIndex => 4;
+    public override string NameSpace => "Game";
+    public override string GeneratePath => "Assets/VisualBridgeGenerated/DataVisit";
+}
+
+[DataVisitTypeId("game.action.damage")]
+public sealed class DamageEvent
+{
+}
+```
+
+`DataVisitLedgerStore` 读写 `DataVisit.typeids.json`。Catalog ID 在 1 到 255 之间，local ID 在 Catalog 内从 1 单调递增，wire ID 使用 `(localId << 8) | catalogId`。删除类型会变成 `reserved` tombstone，旧 ID 永远不会重新分配。解析器拒绝未知字段、重复 key、wire ID 冲突、Catalog 冲突和 class/struct 形状漂移。
+
+```powershell
+dotnet run --project Packages/com.kyle.datavisit/Tests/DataVisit.Ledger.csproj
+```
