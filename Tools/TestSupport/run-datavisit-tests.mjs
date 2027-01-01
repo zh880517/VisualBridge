@@ -18,9 +18,7 @@ for (const project of await collectProjects(path.join(repositoryRoot, "Tools", "
 for (const project of projects) {
   console.log(`[datavisit] running ${project}`);
   await run("dotnet", ["build", project, "--configuration", "Release", "--nologo", "--verbosity", "quiet"], repositoryRoot);
-  const projectName = path.basename(project, ".csproj");
-  const output = path.join(repositoryRoot, path.dirname(project), "bin", "Release", "net10.0", `${projectName}.dll`);
-  await run("dotnet", [output], repositoryRoot);
+  await run("dotnet", ["run", "--project", project, "--configuration", "Release", "--no-build", "--no-restore"], repositoryRoot);
 }
 
 function run(command, args, cwd) {
