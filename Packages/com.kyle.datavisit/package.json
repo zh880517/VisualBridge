@@ -1,0 +1,11 @@
+{
+  "name": "com.kyle.datavisit",
+  "version": "0.1.0",
+  "displayName": "DataVisit",
+  "description": "基于访问者和代码生成的 Unity Runtime 二进制序列化基础包。",
+  "unity": "6000.7",
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Kyle"
+  }
+}

@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.kyle.datavisit": {
+      "version": "file:../../Packages/com.kyle.datavisit",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.kyle.visualbridge": {
       "version": "file:../../Packages/com.kyle.visualbridge",
       "depth": 0,
