@@ -288,7 +288,7 @@ DV-R01 必须先完成，因为当前垂直切片 schema hash 不能进入包络
 | DV-R05 | 已完成 | `9f24a3e` | Golden primitive bootstrap、并发 bootstrap、注册事务失败回滚和 RuntimeTypeMetadata 生成测试 | 测试清理 API 只用于测试生命周期，不应在业务运行时调用 |
 | DV-R06 | 已完成 | `13044b9` | Ledger 测试和 RuntimeTypeMetadata 测试，覆盖访问性、fieldIndex、alias、wire ID 和 catalog 校验 | metadata scanner 对未显式声明 fieldIndex 直接失败，不再推导索引 |
 | DV-R07 | 已完成 | `053607f` | RuntimeTypeMetadata 测试，覆盖多 catalog 拒绝、decimal/char/generic 诊断、keyword 转义和临时 csproj 编译 | 一次 codegen 调用只接受一个 catalog，调用方需按 catalog 分批生成 |
-| DV-R08 | 已完成 | `e8231a8`，补充 gate 构建提交 `683ba56` | `npm run test:datavisit`，根级 `test:all`/`check` 已接入 DataVisit gate，新增 Unity runtime smoke 和 domain reload 测试 | 本轮未运行完整 `npm test`、真实 Unity Player 构建和 bridge E2E，新增 Unity 测试需在匹配 Unity Editor 中执行 |
+| DV-R08 | 已完成 | `e8231a8`，补充 gate 构建提交 `683ba56`，进程执行修复 `1b59acb` | `npm run test:datavisit`，根级 `test:all`/`check` 已接入 DataVisit gate，新增 Unity runtime smoke 和 domain reload 测试 | 本轮未运行完整 `npm test`、真实 Unity Player 构建和 bridge E2E，新增 Unity 测试需在匹配 Unity Editor 中执行 |
 | DV-R09 | 已完成 | `c02c04f` | Golden、Ledger、Envelope 编译验证，文档和 nullable API 审查 | 仍有少量历史 nullable warnings，文档记录了兼容策略，后续可继续收紧实现内部注解 |
 
 ### 根级门禁
