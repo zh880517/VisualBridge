@@ -307,3 +307,35 @@ npm run check:datavisit
 - 没有恢复旧 Unity 反射式生成器。
 - 没有实现编译完成后的 IL 注入。
 - 没有修改 Authoring JSON、VisualBridge Protocol、TypeScript Domain、ActionEditor EntityView、MessageID 或 payload。
+
+## 8. 已知限制跟进
+
+### 8.1 Unity 和 DataVisit 门禁自包含
+
+提交 `f75d6f9` 修复了两项完整门禁问题：
+
+- DataVisit dotnet gate 在结束时清理自身生成的 `bin/obj`，避免测试 DLL 被 Unity 当作工程程序集导入。
+- Unity EditMode/Compiler gate 在由自身启动 Editor 时负责关闭 Editor，确保后续 Bridge E2E 能用带有 E2E 环境变量的新 Editor。
+
+### 8.2 完整验证结果
+
+以下验证已在本轮通过：
+
+- `npm test`
+  - DataVisit、全部 Node workspace、LargeCorpus、ModulePackaging
+  - Unity EditMode 355 项
+  - 四域 Compiler Check，四域均 `changed:false`、`stale:0`
+  - trusted 与 Restricted Mode Extension Host
+  - Bridge E2E，`open=ok`、`missing=bridge.documentUnresolved`、`reveal=ok`
+  - Runtime E2E，12 cases、0 skipped
+- `npm run test:bridge-e2e`
+- `npm run test:runtime-e2e`
+- Unity StandaloneWindows64 Player build
+
+Player build 使用 Unity `6000.7.1f1` 和 `Assets/Scenes/SampleScene.unity`，结果为 `Succeeded`，0 errors、69 warnings，输出位于系统临时目录，没有进入仓库。
+
+### 8.3 剩余限制
+
+- DataVisit 和 metadata fixture 仍有历史 nullable warnings，当前不影响测试通过。
+- 本轮没有把完整 `npm test` 产生的所有历史 nullable warnings 作为错误升级。
+- Player 构建已完成，未把临时 Player 运行进程纳入 Bridge E2E。当前 Bridge E2E 和 Runtime E2E 使用真实 Unity Editor/Play 模式链路。
