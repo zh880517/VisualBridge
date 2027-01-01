@@ -183,7 +183,7 @@ namespace DataVisit
             PackNumber(1);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref bool[] value)
+        public void Visit(uint tag, string name, uint flag, ref bool[]? value)
         {
             if (value == null)
             {
@@ -208,7 +208,7 @@ namespace DataVisit
             PackNumber(value);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref byte[] value)
+        public void Visit(uint tag, string name, uint flag, ref byte[]? value)
         {
             if (value == null)
             {
@@ -238,7 +238,7 @@ namespace DataVisit
             PackInt(tag, value);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref sbyte[] value)
+        public void Visit(uint tag, string name, uint flag, ref sbyte[]? value)
         {
             if (value == null)
             {
@@ -334,7 +334,7 @@ namespace DataVisit
             PackNumber(value);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref string value)
+        public void Visit(uint tag, string name, uint flag, ref string? value)
         {
             if (string.IsNullOrEmpty(value))
             {
@@ -498,7 +498,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value)
+        public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value) where TKey : notnull
         {
             if(value == null)
             {
@@ -534,7 +534,7 @@ namespace DataVisit
                 Write(entry.Bytes);
         }
 
-        public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value) where TValue : class, new()
+        public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value) where TKey : notnull where TValue : class, new()
         {
             if (value == null)
             {
@@ -566,7 +566,7 @@ namespace DataVisit
                 Write(entry.Bytes);
         }
 
-        public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T> value)
+        public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T>? value)
         {
             if (value == null)
             {
@@ -597,7 +597,7 @@ namespace DataVisit
             foreach (var entry in entries)
                 Write(entry.Bytes);
         }
-        public void VisitList<T>(uint tag, string name, uint flag, ref List<T> value)
+        public void VisitList<T>(uint tag, string name, uint flag, ref List<T>? value)
         {
             if (value == null)
             {
@@ -621,7 +621,7 @@ namespace DataVisit
                     PackHeader(0, SevenBitDataType.StructEnd);
             }
         }
-        public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T> value) where T : class, new()
+        public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T>? value) where T : class, new()
         {
             if (value == null)
             {

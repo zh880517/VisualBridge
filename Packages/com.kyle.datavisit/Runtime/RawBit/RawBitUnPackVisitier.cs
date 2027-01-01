@@ -125,7 +125,7 @@ namespace DataVisit
             return value;
         }
 
-        private void ReadBytesWithLength(ref byte[] value)
+        private void ReadBytesWithLength(ref byte[]? value)
         {
             int length = ReadInt32();
             if (length == -1)
@@ -149,7 +149,7 @@ namespace DataVisit
             ReadBytes(value, 0, length);
         }
 
-        private unsafe void ReadSBytesWithLength(ref sbyte[] value)
+        private unsafe void ReadSBytesWithLength(ref sbyte[]? value)
         {
             int length = ReadInt32();
             if (length == -1)
@@ -176,7 +176,7 @@ namespace DataVisit
             }
         }
 
-        private void ReadBoolsWithLength(ref bool[] value)
+        private void ReadBoolsWithLength(ref bool[]? value)
         {
             int length = ReadInt32();
             if (length == -1)
@@ -210,7 +210,7 @@ namespace DataVisit
             value = ReadByte() != 0;
         }
 
-        public void Visit(uint tag, string name, uint flag, ref bool[] value)
+        public void Visit(uint tag, string name, uint flag, ref bool[]? value)
         {
             ReadBoolsWithLength(ref value);
         }
@@ -220,7 +220,7 @@ namespace DataVisit
             value = ReadByte();
         }
 
-        public void Visit(uint tag, string name, uint flag, ref byte[] value)
+        public void Visit(uint tag, string name, uint flag, ref byte[]? value)
         {
             ReadBytesWithLength(ref value);
         }
@@ -230,7 +230,7 @@ namespace DataVisit
             value = (sbyte)ReadByte();
         }
 
-        public void Visit(uint tag, string name, uint flag, ref sbyte[] value)
+        public void Visit(uint tag, string name, uint flag, ref sbyte[]? value)
         {
             ReadSBytesWithLength(ref value);
         }
@@ -275,7 +275,7 @@ namespace DataVisit
             value = ReadDouble();
         }
 
-        public void Visit(uint tag, string name, uint flag, ref string value)
+        public void Visit(uint tag, string name, uint flag, ref string? value)
         {
             value = ReadString();
         }
@@ -429,7 +429,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitList<T>(uint tag, string name, uint flag, ref List<T> value)
+        public void VisitList<T>(uint tag, string name, uint flag, ref List<T>? value)
         {
             int count = ReadInt32();
             if (count == -1)
@@ -466,7 +466,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T> value) where T : class, new()
+        public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T>? value) where T : class, new()
         {
             int count = ReadInt32();
             if (count == -1)
@@ -503,7 +503,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value)
+        public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value) where TKey : notnull
         {
             int count = ReadInt32();
             if (count == -1)
@@ -528,8 +528,8 @@ namespace DataVisit
             }
         }
 
-        public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value)
-            where TValue : class, new()
+        public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value)
+            where TKey : notnull where TValue : class, new()
         {
             int count = ReadInt32();
             if (count == -1)
@@ -554,7 +554,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T> value)
+        public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T>? value)
         {
             int count = ReadInt32();
             if (count == -1)

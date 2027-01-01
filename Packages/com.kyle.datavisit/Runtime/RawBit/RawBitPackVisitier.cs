@@ -211,7 +211,7 @@ namespace DataVisit
             WriteByte(value ? (byte)1 : (byte)0);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref bool[] value)
+        public void Visit(uint tag, string name, uint flag, ref bool[]? value)
         {
             WriteBoolsWithLength(value);
         }
@@ -221,7 +221,7 @@ namespace DataVisit
             WriteByte(value);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref byte[] value)
+        public void Visit(uint tag, string name, uint flag, ref byte[]? value)
         {
             WriteBytesWithLength(value);
         }
@@ -231,7 +231,7 @@ namespace DataVisit
             WriteByte((byte)value);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref sbyte[] value)
+        public void Visit(uint tag, string name, uint flag, ref sbyte[]? value)
         {
             WriteSBytesWithLength(value);
         }
@@ -276,7 +276,7 @@ namespace DataVisit
             WriteDouble(value);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref string value)
+        public void Visit(uint tag, string name, uint flag, ref string? value)
         {
             WriteString(value);
         }
@@ -375,7 +375,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitList<T>(uint tag, string name, uint flag, ref List<T> value)
+        public void VisitList<T>(uint tag, string name, uint flag, ref List<T>? value)
         {
             if (value == null)
             {
@@ -394,7 +394,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T> value) where T : class, new()
+        public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T>? value) where T : class, new()
         {
             if (value == null)
             {
@@ -413,7 +413,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value)
+        public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value) where TKey : notnull
         {
             if (value == null)
             {
@@ -441,8 +441,8 @@ namespace DataVisit
                 WriteBytes(entry.Bytes);
         }
 
-        public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value)
-            where TValue : class, new()
+        public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value)
+            where TKey : notnull where TValue : class, new()
         {
             if (value == null)
             {
@@ -470,7 +470,7 @@ namespace DataVisit
                 WriteBytes(entry.Bytes);
         }
 
-        public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T> value)
+        public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T>? value)
         {
             if (value == null)
             {

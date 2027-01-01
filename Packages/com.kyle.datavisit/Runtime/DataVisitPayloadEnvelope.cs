@@ -40,13 +40,13 @@ namespace DataVisit
 
         private static readonly byte[] Magic = { (byte)'D', (byte)'V', (byte)'P', (byte)'L' };
 
-        public static byte[] Wrap(DataVisitCodec codec, string schemaHash, byte[] payload)
+        public static byte[] Wrap(DataVisitCodec codec, string? schemaHash, byte[]? payload)
         {
             var formatVersion = GetCurrentFormatVersion(codec);
             return Wrap(codec, formatVersion, schemaHash, payload);
         }
 
-        public static byte[] Wrap(DataVisitCodec codec, byte formatVersion, string schemaHash, byte[] payload)
+        public static byte[] Wrap(DataVisitCodec codec, byte formatVersion, string? schemaHash, byte[]? payload)
         {
             if (payload is null)
                 throw new DataVisitException(DataVisitErrorCode.InvalidEnvelope, "DataVisit payload cannot be null.");
@@ -69,12 +69,12 @@ namespace DataVisit
             return result;
         }
 
-        public static byte[] Unwrap(byte[] envelope, string expectedSchemaHash = null, DataVisitCodec? expectedCodec = null)
+        public static byte[] Unwrap(byte[]? envelope, string? expectedSchemaHash = null, DataVisitCodec? expectedCodec = null)
         {
             return Read(envelope, expectedSchemaHash, expectedCodec).Payload;
         }
 
-        public static DataVisitPayloadEnvelopeResult Read(byte[] envelope, string expectedSchemaHash = null, DataVisitCodec? expectedCodec = null)
+        public static DataVisitPayloadEnvelopeResult Read(byte[]? envelope, string? expectedSchemaHash = null, DataVisitCodec? expectedCodec = null)
         {
             if (envelope is null || envelope.Length < HeaderBytes)
                 throw new DataVisitException(DataVisitErrorCode.InvalidEnvelope, "DataVisit envelope is truncated.");

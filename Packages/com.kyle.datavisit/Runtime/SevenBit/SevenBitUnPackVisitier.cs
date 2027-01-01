@@ -342,7 +342,7 @@ namespace DataVisit
             value = v != 0;
         }
 
-        public void Visit(uint tag, string name, uint flag, ref bool[] value)
+        public void Visit(uint tag, string name, uint flag, ref bool[]? value)
         {
             if (SkipToTag(tag))
             {
@@ -376,7 +376,7 @@ namespace DataVisit
             value = (byte)UnPackUInt(tag);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref byte[] value)
+        public void Visit(uint tag, string name, uint flag, ref byte[]? value)
         {
             if (SkipToTag(tag))
             {
@@ -407,7 +407,7 @@ namespace DataVisit
             value = (sbyte)UnPackUInt(tag);
         }
 
-        public void Visit(uint tag, string name, uint flag, ref sbyte[] value)
+        public void Visit(uint tag, string name, uint flag, ref sbyte[]? value)
         {
             if (SkipToTag(tag))
             {
@@ -525,7 +525,7 @@ namespace DataVisit
             }
         }
 
-        public void Visit(uint tag, string name, uint flag, ref string value)
+        public void Visit(uint tag, string name, uint flag, ref string? value)
         {
             value = string.Empty;
             if (SkipToTag(tag))
@@ -735,7 +735,7 @@ namespace DataVisit
             value = EmptyArray<T>.Array;
         }
 
-        public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value)
+        public void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value) where TKey : notnull
         {
             value?.Clear();
             if(SkipToTag(tag))
@@ -778,7 +778,7 @@ namespace DataVisit
                 }
             }
         }
-        public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue> value) where TValue : class, new()
+        public void VisitDynamicDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value) where TKey : notnull where TValue : class, new()
         {
             value?.Clear();
             if (SkipToTag(tag))
@@ -814,7 +814,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T> value)
+        public void VisitHashSet<T>(uint tag, string name, uint flag, ref HashSet<T>? value)
         {
             value?.Clear();
             if (SkipToTag(tag))
@@ -849,7 +849,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitList<T>(uint tag, string name, uint flag, ref List<T> value)
+        public void VisitList<T>(uint tag, string name, uint flag, ref List<T>? value)
         {
             value?.Clear();
             if (SkipToTag(tag))
@@ -887,7 +887,7 @@ namespace DataVisit
                 }
             }
         }
-        public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T> value) where T : class, new()
+        public void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T>? value) where T : class, new()
         {
             value?.Clear();
             if (SkipToTag(tag))
