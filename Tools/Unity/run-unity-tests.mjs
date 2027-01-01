@@ -80,4 +80,7 @@ try {
   }
 } finally {
   await rm(temporaryDirectory, { recursive: true, force: true });
+  if (session?.startedByHarness) {
+    await session.close();
+  }
 }
