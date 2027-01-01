@@ -44,10 +44,7 @@ DataVisit 是 ActionFramework 中的**类型访问者（Type Visitor）序列化
 ```
 com.kyle.action-foundation/
 ├── Editor/
-│   └── DataVisit/
-│       ├── DataVisitCodeGenerator.cs   # 代码生成入口（菜单触发）
-│       ├── DataVisitTypeCollector.cs    # 类型收集与 Catalog 构建
-│       └── VisitCodeGenData.cs          # 代码生成数据结构
+│   └── DataVisitLedger.cs              # ledger 解析与确定性输出
 │
 └── Runtime/
     └── Serialization/
@@ -56,9 +53,10 @@ com.kyle.action-foundation/
             ├── TypeVisitT.cs            # 泛型类型注册中心
             ├── InnerTypeVisit.cs        # 内置基础类型注册
             ├── Attribute/
-            │   ├── VisitCatalogAttribute.cs     # Catalog 标识
+            │   ├── VisitCatalogAttribute.cs     # 兼容 Catalog 标识
             │   ├── VisitFieldAttribute.cs       # 字段标记
-            │   └── VisitTypeTagAttribute.cs     # TypeID 映射标记
+            │   ├── DataVisitCatalogAttribute.cs # metadata-only Catalog 身份
+            │   └── DataVisitTypeIdAttribute.cs  # 稳定 typeKey
             ├── SevenBit/
             │   ├── SevenBitDataType.cs          # 协议类型枚举
             │   ├── SevenBitPackVisitier.cs      # 序列化（Pack）
@@ -205,18 +203,7 @@ public class SkillData
 
 ### 第四步：生成代码
 
-在 Unity 编辑器菜单中执行：
-
-```
-Tools → DataVisit → Generate All
-```
-
-生成结果为两个文件（位于 Catalog 指定的 `GeneratePath`）：
-
-| 文件 | 内容 |
-|------|------|
-| `MyModuleVisit_Func.cs` | 每个类型的 Visit 方法（逐字段序列化逻辑） |
-| `MyModuleVisit.cs` | TypeID 枚举 + Init() 注册方法 |
+使用 `metadata datavisit generate` 生成 schema，再用 `metadata datavisit codegen` 生成 Visit 方法、TypeID enum、Init 和 registry manifest hash。生成目录中的 C# 文件属于编译产物，不是 Authoring 资源。
 
 ### 第五步：初始化注册
 
@@ -311,100 +298,16 @@ public class VisitDynamicFieldAttribute : VisitFieldAttribute
 
 ---
 
-### VisitTypeTagAttribute / VisitTypeIDCatalogAttribute
-
-这两个 Attribute 由代码生成器自动生成在 TypeID 枚举上，**用户不需手动使用**。它们的作用是在重新生成代码时保持已有的 TypeID 映射不变，避免破坏序列化兼容性。
-
----
-
 ## 代码生成
 
-### 触发方式
+DataVisit 只保留一条代码生成路径。`Tools/RuntimeTypeMetadata` 的 `metadata datavisit codegen` 从 metadata schema 和 ID ledger 生成确定性 Visit 方法、TypeID enum、Init 和 registry manifest hash。Unity Editor 程序集不再维护另一套反射生成器。
 
-```
-Unity 菜单 → Tools → DataVisit → Generate All
-```
-
-### 生成流程
-
-```
-1. 扫描所有程序集，收集标记了 VisitCatalogAttribute 的类型
-2. 查找已有的 TypeID 枚举（[VisitTypeIDCatalog] 标记），恢复旧的 TypeID 映射
-3. 按 Catalog 分组，处理基类关系和字段信息
-4. 为新发现的 class 和 struct 类型分配 TypeID
-5. 检查 FieldIndex / TypeIDFieldIndex 冲突
-6. 生成 Visit 方法文件（_Func.cs）
-7. 生成 TypeID 枚举 + Init 注册文件（.cs）
+```powershell
+dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit generate --assembly <assembly.dll> --ledger <DataVisit.typeids.json> --output <DataVisit.schema.json>
+dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit codegen --schema <DataVisit.schema.json> --output <generated-directory> --namespace <namespace> --class-name <registry-class>
 ```
 
-### 生成代码示例
-
-对于上面的 `PlayerData`，生成的 Visit 方法大致如下：
-
-```csharp
-// MyModuleVisit_Func.cs（自动生成，勿手动修改）
-using DataVisit;
-
-namespace MyModule
-{
-    public partial class MyModuleVisit
-    {
-        private static void VisitPlayerData(IVisitier visitier, uint tag, string name, uint flag, ref PlayerData value)
-        {
-            visitier.Visit(1, nameof(value.id), 0, ref value.id);
-            visitier.Visit(2, nameof(value.name), 0, ref value.name);
-            visitier.Visit(3, nameof(value.hp), 0, ref value.hp);
-            visitier.VisitList(4, nameof(value.items), 0, ref value.items);
-        }
-
-        private static void VisitItemData(IVisitier visitier, uint tag, string name, uint flag, ref ItemData value)
-        {
-            visitier.Visit(1, nameof(value.itemId), 0, ref value.itemId);
-            visitier.Visit(2, nameof(value.count), 0, ref value.count);
-        }
-    }
-}
-```
-
-```csharp
-// MyModuleVisit.cs（自动生成，勿手动修改）
-using DataVisit;
-
-namespace MyModule
-{
-    public partial class MyModuleVisit
-    {
-        [VisitTypeIDCatalog(typeof(MyModuleCatalogAttribute))]
-        public enum TypeID
-        {
-            [VisitTypeTag(typeof(ItemData))]
-            ItemData = 0x101,
-            [VisitTypeTag(typeof(PlayerData))]
-            PlayerData = 0x201,
-            [VisitTypeTag(typeof(SkillEffect))]
-            SkillEffect = 0x301,
-            // ...
-        }
-
-        private static bool isInit = false;
-        public static void Init()
-        {
-            if (isInit) return;
-            isInit = true;
-            TypeVisitT<ItemData>.RegisterStruct((int)TypeID.ItemData, VisitItemData);
-            TypeVisitClassT<PlayerData>.Register((int)TypeID.PlayerData, VisitPlayerData);
-            // ...
-        }
-    }
-}
-```
-
-### 重新生成的兼容性
-
-重新执行 Generate All 时，代码生成器会读取旧的 TypeID 枚举上的 `[VisitTypeTag]` 标记，**保持已有类型的 TypeID 不变**，仅为新增类型分配新 ID。这确保了旧数据仍可正确反序列化。
-
----
-
+生成结果固定按 wire ID 与 typeKey 排序。注册代码调用 `DataVisitRegistry.RegisterManifest`，重复 Init 不会改变注册结果。ID ledger 是唯一 wire ID 权威，生成 C# 只是派生物。
 ## 序列化协议
 
 ### SevenBit 协议
@@ -603,7 +506,7 @@ TypeVisitT<MyType>.Visit(ResetVisitier.Default, 0, "", 0, ref data);
 | 删除字段（旧写新读） | ✅ | 新版找不到 tag，保持默认值 |
 | 修改字段类型 | ❌ | tag 不变但类型不匹配，抛异常 |
 | 修改 FieldIndex | ❌ | 等同于删旧增新，旧数据对应字段丢失 |
-| 修改类名（保持 TypeID） | ✅ | 代码生成器通过 VisitTypeTag 保持 ID 映射 |
+| 修改 CLR 类型名（保持 typeKey） | ✅ | ID ledger 保持 wireTypeId |
 | 删除多态子类 | ⚠️ | 反序列化时跳过未注册的 TypeID |
 
 ### RawBit 兼容性
@@ -616,7 +519,7 @@ RawBit 无 tag / 类型信息，**任何 schema 变更都不兼容。**
 2. **不要修改 Catalog 的 TypeIDFieldIndex**
 3. 新增字段使用新的 FieldIndex（建议递增）
 4. 废弃字段：保留 FieldIndex 占位，不要复用
-5. 重新生成代码前确认旧 TypeID 枚举存在（避免 ID 重分配）
+5. 重新生成代码前确认 ID ledger 已纳入版本控制
 
 ---
 
