@@ -28,3 +28,14 @@ public string Icon;
 ```
 
 资源引用导出为 `reference.kind = "unity.asset"`，目标包含 `resourceType`、`rootDirectory` 和 `pathFormat`。生成器只导出声明，不访问 AssetDatabase，也不负责解析具体资源。引用字段的存储类型必须是 `string` 或数值，Unity 资源引用必须是 `string`。
+# DataVisit metadata-only 分析
+
+运行时类型工具提供独立的 DataVisit provider 入口，不会启动目标程序集或执行静态构造函数。
+
+```powershell
+dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit inspect --assembly <assembly.dll> --search-path <dependency-dir>
+dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit generate --assembly <assembly.dll> --ledger <DataVisit.typeids.json> --output <DataVisit.schema.json>
+dotnet run --project Tools/RuntimeTypeMetadata/RuntimeTypeMetadata.csproj -- metadata datavisit check --assembly <assembly.dll> --ledger <DataVisit.typeids.json> --output <DataVisit.schema.json>
+```
+
+扫描结果使用 `CSharpTypeModel`，读取 `DataVisitTypeIdAttribute`、`DataVisitCatalogAttribute`、`VisitFieldAttribute`、`VisitDynamicFieldAttribute` 和 `VisualBridgeFieldAttribute` 的 metadata 形状，输出稳定排序的类型、字段 index、tag、容器 shape、动态字段标记和 ledger wire ID。`check` 在输出漂移时返回 2，并保留原输出不变。

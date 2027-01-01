@@ -11,6 +11,16 @@ public static class Program
     {
         if (args.Length > 0 && string.Equals(args[0], "metadata", StringComparison.Ordinal))
         {
+            if (args.Length > 1 && string.Equals(args[1], "datavisit", StringComparison.Ordinal))
+            {
+                var dataVisitExecution = DataVisitMetadataCli.Run(args);
+                var dataVisitPayload = JsonSerializer.Serialize(dataVisitExecution.Envelope, DiagnosticJsonOptions());
+                if (dataVisitExecution.ExitCode == 0 || dataVisitExecution.ExitCode == 2)
+                    Console.WriteLine(dataVisitPayload);
+                else
+                    Console.Error.WriteLine(dataVisitPayload);
+                return dataVisitExecution.ExitCode;
+            }
             var execution = MetadataCli.Run(args);
             var payload = JsonSerializer.Serialize(execution.Envelope, DiagnosticJsonOptions());
             if (execution.ExitCode == 0 || execution.ExitCode == 2)

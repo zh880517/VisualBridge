@@ -20,6 +20,7 @@ internal static class Program
     private static readonly string EntityFixtureProject = Path.Combine(FixturesRoot, "Entity", "Fixture.Entity.csproj");
     private static readonly string GraphFixtureProject = Path.Combine(FixturesRoot, "Graph", "Fixture.Graph.csproj");
     private static readonly string TableFixtureProject = Path.Combine(FixturesRoot, "Table", "Fixture.Table.csproj");
+    private static readonly string DataVisitFixtureProject = Path.Combine(FixturesRoot, "DataVisit", "Fixture.DataVisit.csproj");
 
     public static int Main()
     {
@@ -37,6 +38,7 @@ internal static class Program
             Assert(File.Exists(runtimePath), "runtime fixture was not built");
 
             TestMetadataOnlyLoad(rootPath, work);
+            TestDataVisitMetadata(work);
             TestAssemblySnapshots(rootPath);
             TestManifestAndSearchPath(rootPath, dependencyPath, runtimePath, work);
             TestMissingDependency(rootPath, dependencyPath, work);
@@ -79,6 +81,27 @@ internal static class Program
         Assert(result.ExitCode == 0, $"metadata-only load failed: {result.StandardError}");
         Assert(Directory.GetFiles(output, "*.vbtypes.json").Length > 0, "metadata output was not written");
         Assert(!File.Exists(marker), "metadata load executed the fixture static constructor");
+    }
+
+    private static void TestDataVisitMetadata(string work)
+    {
+        var output = Path.Combine(FixturesRoot, "DataVisit", "bin", "Release", "net10.0");
+        var assemblyPath = Path.Combine(output, "Fixture.DataVisit.dll");
+        var ledger = Path.Combine(work, "DataVisit.typeids.json");
+        File.WriteAllText(ledger, "{\"formatVersion\":1,\"catalogs\":[{\"catalogKey\":\"game.action\",\"catalogId\":4,\"types\":[{\"typeKey\":\"game.action.child\",\"wireTypeId\":516,\"clrName\":\"old\",\"kind\":\"class\",\"status\":\"active\",\"aliases\":[],\"fields\":[]},{\"typeKey\":\"game.action.damage\",\"wireTypeId\":260,\"clrName\":\"old\",\"kind\":\"class\",\"status\":\"active\",\"aliases\":[],\"fields\":[]}]}]}");
+        var generated = Path.Combine(work, "DataVisit.schema.json");
+        var result = RunRuntime("metadata", "datavisit", "generate", "--assembly", assemblyPath, "--search-path", output, "--ledger", ledger, "--output", generated);
+        Assert(result.ExitCode == 0, $"DataVisit metadata generate failed: {result.StandardError}");
+        using var document = JsonDocument.Parse(File.ReadAllBytes(generated));
+        var damage = document.RootElement.GetProperty("types").EnumerateArray().Single(value => value.GetProperty("typeKey").GetString() == "game.action.damage");
+        Assert(damage.GetProperty("wireTypeId").GetInt32() == 260, "DataVisit metadata did not consume ledger wire ID");
+        var child = damage.GetProperty("fields").EnumerateArray().Single(value => value.GetProperty("fieldKey").GetString() == "Child");
+        Assert(child.GetProperty("isDynamic").GetBoolean(), "DataVisit dynamic field was not detected metadata-only");
+        var check = RunRuntime("metadata", "datavisit", "check", "--assembly", assemblyPath, "--search-path", output, "--ledger", ledger, "--output", generated);
+        Assert(check.ExitCode == 0, $"DataVisit metadata check failed: {check.StandardError}");
+        File.AppendAllText(generated, "drift");
+        var drift = RunRuntime("metadata", "datavisit", "check", "--assembly", assemblyPath, "--search-path", output, "--ledger", ledger, "--output", generated);
+        Assert(drift.ExitCode == 2 && HasDiagnosticCode(drift, "datavisit.output-drift"), "DataVisit metadata drift was not fail-closed");
     }
 
     private static void TestManifestAndSearchPath(string rootPath, string dependencyPath, string runtimePath, string work)
@@ -187,6 +210,7 @@ internal static class Program
             EntityFixtureProject,
             GraphFixtureProject,
             TableFixtureProject,
+            DataVisitFixtureProject,
             Path.Combine(FixturesRoot, "Root", "Fixture.Root.csproj"),
         })
         {
