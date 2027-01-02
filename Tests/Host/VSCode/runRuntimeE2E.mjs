@@ -68,10 +68,19 @@ await Promise.all([
   stat(path.join(stagedExtensionPath, "package.json")),
 ]);
 await writeFile(cliScriptPath, `
+using System;
 using VisualBridge.Editor;
 public static class VisualBridgeRuntimeCliE2E
 {
-    public static int Main() => VisualBridgeRuntimeBridgeBatch.StartHostedPlayModeForCli();
+    public static int Main(string quitPath, string controlPath, string resultPath, string portRange)
+    {
+        // Unity CLI 可能复用已经运行的 Editor，此时启动时传入的环境变量不会进入当前进程。
+        Environment.SetEnvironmentVariable("VISUALBRIDGE_RUNTIME_E2E_QUIT", quitPath);
+        Environment.SetEnvironmentVariable("VISUALBRIDGE_RUNTIME_E2E_CONTROL", controlPath);
+        Environment.SetEnvironmentVariable("VISUALBRIDGE_RUNTIME_E2E_RESULT", resultPath);
+        Environment.SetEnvironmentVariable("VISUALBRIDGE_RUNTIME_E2E_PORT_RANGE", portRange);
+        return VisualBridgeRuntimeBridgeBatch.StartHostedPlayModeForCli();
+    }
 }
 `, "utf8");
 
@@ -111,6 +120,7 @@ try {
   });
   const startResult = await unitySession.runScript(cliScriptPath, {
     entry: "VisualBridgeRuntimeCliE2E.Main",
+    args: [quitPath, controlPath, resultPath, unityEnvironment.VISUALBRIDGE_RUNTIME_E2E_PORT_RANGE],
     timeoutSeconds: 60,
     timeoutMs: 90_000,
   });
