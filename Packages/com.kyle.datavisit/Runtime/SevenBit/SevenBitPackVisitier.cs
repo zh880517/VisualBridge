@@ -386,7 +386,7 @@ namespace DataVisit
             PackHeader(0, SevenBitDataType.StructEnd);
         }
 
-        public void VisitClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             if (value == null)
             {
@@ -412,7 +412,7 @@ namespace DataVisit
             }
             PackHeader(0, SevenBitDataType.StructEnd);
         }
-        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             if (value == null)
             {
@@ -451,7 +451,7 @@ namespace DataVisit
 
             PackHeader(0, SevenBitDataType.StructEnd);//写入动态类型结束
         }
-        public void VisitArray<T>(uint tag, string name, uint flag, ref T[] value)
+        public void VisitArray<T>(uint tag, string name, uint flag, ref T[]? value)
         {
             if (value == null)
             {
@@ -475,7 +475,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T[] value) where T : class, new()
+        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T?[]? value) where T : class, new()
         {
             if (value == null)
             {

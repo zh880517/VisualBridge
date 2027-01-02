@@ -1,4 +1,7 @@
-﻿namespace DataVisit
+#nullable disable warnings
+// 运行时协议把 null 作为 wire state，旧的 ref 泛型委托无法表达条件可空性，具体输入仍由编解码器校验。
+
+namespace DataVisit
 {
     public class InnerTypeVisit
     {
@@ -95,19 +98,19 @@
         {
             visitier.Visit(tag, name, flag, ref value);
         }
-        private static void VisitString(IVisitier visitier, uint tag, string name, uint flag, ref string value)
+        private static void VisitString(IVisitier visitier, uint tag, string name, uint flag, ref string? value)
         {
             visitier.Visit(tag, name, flag, ref value);
         }
-        private static void VisitBooleanArray(IVisitier visitier, uint tag, string name, uint flag, ref bool[] value)
+        private static void VisitBooleanArray(IVisitier visitier, uint tag, string name, uint flag, ref bool[]? value)
         {
             visitier.Visit(tag, name, flag, ref value);
         }
-        private static void VisitByteArray(IVisitier visitier, uint tag, string name, uint flag, ref byte[] value)
+        private static void VisitByteArray(IVisitier visitier, uint tag, string name, uint flag, ref byte[]? value)
         {
             visitier.Visit(tag, name, flag, ref value);
         }
-        private static void VisitSByteArray(IVisitier visitier, uint tag, string name, uint flag, ref sbyte[] value)
+        private static void VisitSByteArray(IVisitier visitier, uint tag, string name, uint flag, ref sbyte[]? value)
         {
             visitier.Visit(tag, name, flag, ref value);
         }

@@ -1,3 +1,6 @@
+#nullable disable warnings
+// RawBit 的长度和 null 标记已在运行时校验，旧 ref 泛型接口无法完整表达这些状态。
+
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -50,20 +53,20 @@ namespace DataVisit
         private byte ReadByte()
         {
             EnsureSize(1);
-            return _data.Array[_data.Offset + _pos++];
+            return _data.Array![_data.Offset + _pos++];
         }
 
         private void ReadBytes(byte[] buffer, int offset, int count)
         {
             EnsureSize(count);
-            Array.Copy(_data.Array, _data.Offset + _pos, buffer, offset, count);
+            Array.Copy(_data.Array!, _data.Offset + _pos, buffer, offset, count);
             _pos += count;
         }
 
         private unsafe void ReadRaw(void* buffer, int count)
         {
             EnsureSize(count);
-            fixed (byte* ptr = &_data.Array[_data.Offset + _pos])
+            fixed (byte* ptr = &_data.Array![_data.Offset + _pos])
             {
                 Buffer.MemoryCopy(ptr, buffer, count, count);
             }
@@ -109,7 +112,7 @@ namespace DataVisit
         private float ReadSingle() => BitConverter.Int32BitsToSingle(ReadInt32());
 
         private double ReadDouble() => BitConverter.Int64BitsToDouble(ReadInt64());
-        private string ReadString()
+        private string? ReadString()
         {
             int length = ReadInt32();
             if (length == -1)
@@ -120,7 +123,7 @@ namespace DataVisit
             if (length == 0)
                 return string.Empty;
             EnsureSize(length);
-            string value = Encoding.UTF8.GetString(_data.Array, _data.Offset + _pos, length);
+            string value = Encoding.UTF8.GetString(_data.Array!, _data.Offset + _pos, length);
             _pos += length;
             return value;
         }
@@ -312,7 +315,7 @@ namespace DataVisit
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
 
-        public void VisitClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             var marker = (RawBitDataType)ReadByte();
             if (marker == RawBitDataType.Null)
@@ -328,7 +331,7 @@ namespace DataVisit
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
 
-        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             var marker = (RawBitDataType)ReadByte();
             if (marker == RawBitDataType.Null)
@@ -372,7 +375,7 @@ namespace DataVisit
             value = (T)obj;
         }
 
-        public void VisitArray<T>(uint tag, string name, uint flag, ref T[] value)
+        public void VisitArray<T>(uint tag, string name, uint flag, ref T[]? value)
         {
             int length = ReadInt32();
             if (length == -1)
@@ -401,7 +404,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T[] value) where T : class, new()
+        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T?[]? value) where T : class, new()
         {
             int length = ReadInt32();
             if (length == -1)

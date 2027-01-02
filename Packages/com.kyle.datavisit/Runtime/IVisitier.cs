@@ -26,10 +26,10 @@ namespace DataVisit
         void Visit(uint tag, string name, uint flag, ref string? value);
         void VisitEnum<T>(uint tag, string name, uint flag, ref T value) where T : System.Enum;
         void VisitStruct<T>(uint tag, string name, uint flag, ref T value) where T : struct;
-        void VisitClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new();
-        void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new();
-        void VisitArray<T>(uint tag, string name, uint flag, ref T[] value);
-        void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T[] value) where T : class, new();
+        void VisitClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new();
+        void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new();
+        void VisitArray<T>(uint tag, string name, uint flag, ref T[]? value);
+        void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T?[]? value) where T : class, new();
         void VisitList<T>(uint tag, string name, uint flag, ref List<T>? value);
         void VisitDynamicList<T>(uint tag, string name, uint flag, ref List<T>? value) where T : class, new();
         void VisitDictionary<TKey, TValue>(uint tag, string name, uint flag, ref Dictionary<TKey, TValue>? value) where TKey : notnull;

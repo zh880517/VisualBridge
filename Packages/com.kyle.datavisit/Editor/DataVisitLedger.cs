@@ -320,7 +320,10 @@ namespace CodeGen.DataVisit
         private static void Validate(DataVisitLedger ledger, string path)
         {
             if (ledger is null)
+            {
                 Fail("ledger.null", path, "DataVisit ID ledger 不能为空。");
+                return;
+            }
             if (ledger.FormatVersion != CurrentFormatVersion)
                 Fail("ledger.version-unsupported", path + ".formatVersion", "DataVisit ID ledger formatVersion 不受支持。");
             var catalogKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -444,7 +447,7 @@ namespace CodeGen.DataVisit
             return builder.ToString();
         }
 
-        private static DataVisitLedgerCatalog ParseCatalog(object value, string path)
+        private static DataVisitLedgerCatalog ParseCatalog(object? value, string path)
         {
             var objectValue = RequireObject(value, path);
             RejectUnknown(objectValue, new[] { "catalogKey", "catalogId", "types" }, path);
@@ -459,7 +462,7 @@ namespace CodeGen.DataVisit
             return catalog;
         }
 
-        private static DataVisitLedgerType ParseType(object value, string path)
+        private static DataVisitLedgerType ParseType(object? value, string path)
         {
             var objectValue = RequireObject(value, path);
             RejectUnknown(objectValue, new[] { "typeKey", "wireTypeId", "clrName", "kind", "status", "aliases", "fields" }, path);
@@ -478,7 +481,7 @@ namespace CodeGen.DataVisit
             return type;
         }
 
-        private static DataVisitLedgerField ParseField(object value, string path)
+        private static DataVisitLedgerField ParseField(object? value, string path)
         {
             var objectValue = RequireObject(value, path);
             RejectUnknown(objectValue, new[] { "fieldKey", "fieldIndex", "tag", "status" }, path);
@@ -492,14 +495,14 @@ namespace CodeGen.DataVisit
             };
         }
 
-        private static DataVisitLedgerTypeKind ParseKind(object value, string path) => RequireString(value, path) switch
+        private static DataVisitLedgerTypeKind ParseKind(object? value, string path) => RequireString(value, path) switch
         {
             "class" => DataVisitLedgerTypeKind.Class,
             "struct" => DataVisitLedgerTypeKind.Struct,
             _ => throw new DataVisitLedgerException("ledger.kind-invalid", path, "kind 必须为 class 或 struct。"),
         };
 
-        private static DataVisitLedgerStatus ParseStatus(object value, string path) => RequireString(value, path) switch
+        private static DataVisitLedgerStatus ParseStatus(object? value, string path) => RequireString(value, path) switch
         {
             "active" => DataVisitLedgerStatus.Active,
             "reserved" => DataVisitLedgerStatus.Reserved,

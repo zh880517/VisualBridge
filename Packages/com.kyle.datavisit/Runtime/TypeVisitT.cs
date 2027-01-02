@@ -1,3 +1,6 @@
+#nullable disable warnings
+// TypeVisitT 同时承载值类型和引用类型，泛型 ref 委托无法表达两者不同的可空性。
+
 using System.Collections.Generic;
 using System;
 using DataVisit;
@@ -95,8 +98,8 @@ public class TypeVisitT<T> : TypeVisit
 {
     public delegate void VisitDelegate(IVisitier visitier, uint tag, string name,uint flag, ref T value);
     public delegate T CreatorDelegate();
-    public static VisitDelegate VisitFunc;
-    public static CreatorDelegate New = ()=> default;
+    public static VisitDelegate? VisitFunc;
+    public static CreatorDelegate? New = () => default!;
     public static bool IsCustomStruct = false;//是否是自定义结构体，容器和泛型在处理时会有区别
     public static int TypeID { get; protected set; } = -1;
 
@@ -136,14 +139,14 @@ public class TypeVisitT<T> : TypeVisit
             static void func(IVisitier visitier, uint tag, string name, uint flag, ref object value)
             {
                 var v = (T)value;
-                VisitFunc(visitier, tag, name, flag, ref v);
+                VisitFunc!(visitier, tag, name, flag, ref v);
                 value = v;
             }
 
             TypeVisitInfo info = new TypeVisitInfo
             {
                 Visit = func,
-                New = () => default(T)
+                New = () => default!
             };
             idToVisits[id] = info;
         }
@@ -175,7 +178,7 @@ public class TypeVisitClassT<T> : TypeVisitT<T> where T : class, new()
             static void func(IVisitier visitier, uint tag, string name, uint flag, ref object value)
             {
                 var v = (T)value;
-                VisitFunc(visitier, tag, name, flag, ref v);
+                VisitFunc!(visitier, tag, name, flag, ref v);
                 value = v;
             }
 

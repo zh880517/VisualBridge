@@ -1,3 +1,5 @@
+#nullable disable warnings
+
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;

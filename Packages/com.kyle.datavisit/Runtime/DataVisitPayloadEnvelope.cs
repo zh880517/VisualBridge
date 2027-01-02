@@ -125,7 +125,7 @@ namespace DataVisit
                 throw new DataVisitException(DataVisitErrorCode.UnsupportedFormatVersion, "DataVisit formatVersion is not supported for this codec.");
         }
 
-        private static byte[] ParseSchemaHash(string schemaHash)
+        private static byte[] ParseSchemaHash(string? schemaHash)
         {
             if (string.IsNullOrWhiteSpace(schemaHash) || !schemaHash.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) || schemaHash.Length != 71)
                 throw new DataVisitException(DataVisitErrorCode.SchemaMismatch, "DataVisit schema hash must be sha256: followed by 64 hexadecimal characters.");

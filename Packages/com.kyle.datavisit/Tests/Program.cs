@@ -1,3 +1,5 @@
+#nullable disable
+
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -422,7 +424,7 @@ internal static class Program
         public string Name;
 
         public bool Equals(SampleStruct other) => Count == other.Count && Mode == other.Mode && Name == other.Name;
-        public override bool Equals(object? obj) => obj is SampleStruct other && Equals(other);
+        public override bool Equals(object obj) => obj is SampleStruct other && Equals(other);
         public override int GetHashCode() => HashCode.Combine(Count, Mode, Name);
     }
 

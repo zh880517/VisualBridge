@@ -91,7 +91,7 @@ namespace DataVisit
             _memory.Write(value);
         }
 
-        private unsafe void WriteString(string value)
+        private unsafe void WriteString(string? value)
         {
             if (value == null)
             {
@@ -128,7 +128,7 @@ namespace DataVisit
             }
         }
 
-        private void WriteBytesWithLength(byte[] value)
+        private void WriteBytesWithLength(byte[]? value)
         {
             if (value == null)
             {
@@ -145,7 +145,7 @@ namespace DataVisit
             WriteBytes(value);
         }
 
-        private unsafe void WriteSBytesWithLength(sbyte[] value)
+        private unsafe void WriteSBytesWithLength(sbyte[]? value)
         {
             if (value == null)
             {
@@ -165,7 +165,7 @@ namespace DataVisit
             }
         }
 
-        private unsafe void WriteBoolsWithLength(bool[] value)
+        private unsafe void WriteBoolsWithLength(bool[]? value)
         {
             if (value == null)
             {
@@ -309,7 +309,7 @@ namespace DataVisit
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
 
-        public void VisitClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             if (value == null)
             {
@@ -321,7 +321,7 @@ namespace DataVisit
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
 
-        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             if (value == null)
             {
@@ -339,7 +339,7 @@ namespace DataVisit
             value = (T)obj;
         }
 
-        public void VisitArray<T>(uint tag, string name, uint flag, ref T[] value)
+        public void VisitArray<T>(uint tag, string name, uint flag, ref T[]? value)
         {
             if (value == null)
             {
@@ -357,7 +357,7 @@ namespace DataVisit
             }
         }
 
-        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T[] value) where T : class, new()
+        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T?[]? value) where T : class, new()
         {
             if (value == null)
             {

@@ -1,3 +1,6 @@
+#nullable disable warnings
+// ResetVisitier 复用同一套 ref 泛型接口，null 状态由协议访问器处理。
+
 using System.Collections.Generic;
 
 namespace DataVisit
@@ -28,14 +31,14 @@ namespace DataVisit
         public void VisitStruct<T>(uint tag, string name, uint flag, ref T value) where T : struct
             => TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
 
-        public void VisitClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             if (value == null)
                 return;
             TypeVisitT<T>.Visit(this, 0, string.Empty, 0, ref value);
         }
 
-        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             if (value == null)
                 return;
@@ -46,10 +49,10 @@ namespace DataVisit
             value = (T)obj;
         }
 
-        public void VisitArray<T>(uint tag, string name, uint flag, ref T[] value)
+        public void VisitArray<T>(uint tag, string name, uint flag, ref T[]? value)
             => value = EmptyArray<T>.Array;
 
-        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T[] value) where T : class, new()
+        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T?[]? value) where T : class, new()
             => value = EmptyArray<T>.Array;
 
         public void VisitList<T>(uint tag, string name, uint flag, ref List<T>? value)

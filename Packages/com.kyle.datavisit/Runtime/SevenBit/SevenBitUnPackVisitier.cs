@@ -1,3 +1,6 @@
+#nullable disable warnings
+// SevenBit 的结构标记和 null 状态由解码流程校验，旧 ref 泛型接口无法完整表达条件可空性。
+
 using System;
 using System.Collections.Generic;
 
@@ -590,7 +593,7 @@ namespace DataVisit
             //value = default;
         }
 
-        public void VisitClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             if (SkipToTag(tag))
             {
@@ -611,7 +614,7 @@ namespace DataVisit
             //暂时不重置，减少不必要的对象创建
             //value = new T();
         }
-        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T value) where T : class, new()
+        public void VisitDynamicClass<T>(uint tag, string name, uint flag, ref T? value) where T : class, new()
         {
             if (SkipToTag(tag))
             {
@@ -666,7 +669,7 @@ namespace DataVisit
                 }
             }
         }
-        public void VisitArray<T>(uint tag, string name, uint flag, ref T[] value)
+        public void VisitArray<T>(uint tag, string name, uint flag, ref T[]? value)
         {
             if (SkipToTag(tag)) 
             {
@@ -701,7 +704,7 @@ namespace DataVisit
             }
             value = EmptyArray<T>.Array;
         }
-        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T[] value) where T : class, new()
+        public void VisitDynamicArray<T>(uint tag, string name, uint flag, ref T?[]? value) where T : class, new()
         {
             if (SkipToTag(tag))
             {
