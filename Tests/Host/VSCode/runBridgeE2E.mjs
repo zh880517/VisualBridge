@@ -113,10 +113,20 @@ await Promise.all([
   stat(path.join(stagedExtensionPath, "package.json")),
 ]);
 await writeFile(cliScriptPath, `
+using System;
 using VisualBridge.Editor;
 public static class VisualBridgeBridgeCliE2E
 {
-    public static int Main() => VisualBridgeBridgeBatch.RunE2EForCli();
+    public static int Main(string resultPath, string documentPath, string referenceValue, string tracePath)
+    {
+        // Unity CLI 可能复用已经运行的 Editor，此时启动时传入的环境变量不会进入当前进程。
+        // 在脚本进程内显式设置，保证复用和新启动两条路径使用同一份 E2E 配置。
+        Environment.SetEnvironmentVariable("VISUALBRIDGE_BRIDGE_E2E_RESULT", resultPath);
+        Environment.SetEnvironmentVariable("VISUALBRIDGE_BRIDGE_E2E_DOCUMENT", documentPath);
+        Environment.SetEnvironmentVariable("VISUALBRIDGE_BRIDGE_E2E_REFERENCE", referenceValue);
+        Environment.SetEnvironmentVariable("VISUALBRIDGE_BRIDGE_TRACE", tracePath);
+        return VisualBridgeBridgeBatch.RunE2EForCli();
+    }
 }
 `, "utf8");
 
@@ -140,6 +150,7 @@ try {
   });
   unityCommandPromise = unitySession.runScript(cliScriptPath, {
     entry: "VisualBridgeBridgeCliE2E.Main",
+    args: [resultPath, DOCUMENT_PATH, REFERENCE_VALUE, bridgeTracePath],
     timeoutSeconds: 180,
     timeoutMs: 190_000,
   });
