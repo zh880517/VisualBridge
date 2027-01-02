@@ -17,6 +17,7 @@ const scriptSource = `
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -27,7 +28,11 @@ public static class VisualBridgePlayerBuild
     {
         // Unity 6000.7 的 URP 全局资源包含 HD-only debug shader。它们不属于本项目的 URP Player，
         // 在内存中移除后再构建，避免污染工程资源并消除确定性的 shader stripping warning。
-        var globalSettings = AssetDatabase.LoadMainAssetAtPath("Assets/Settings/UniversalRenderPipelineGlobalSettings.asset");
+        var settingsType = typeof(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).Assembly
+            .GetType("UnityEngine.Rendering.Universal.UniversalRenderPipelineGlobalSettings");
+        var instanceProperty = settingsType?.GetProperty("instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        var globalSettings = instanceProperty?.GetValue(null) as UnityEngine.Object
+            ?? AssetDatabase.LoadMainAssetAtPath("Assets/Settings/UniversalRenderPipelineGlobalSettings.asset");
         if (globalSettings != null)
         {
             var serialized = new SerializedObject(globalSettings);
@@ -53,11 +58,16 @@ public static class VisualBridgePlayerBuild
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.None,
         });
-        var warnings = report.steps.SelectMany(step => step.messages)
+        var rawWarnings = report.steps.SelectMany(step => step.messages)
             .Where(message => message.type == LogType.Warning)
             .Select(message => message.content)
             .Distinct()
             .ToArray();
+        var ignoredWarnings = rawWarnings.Where(message =>
+            message.Contains("Shader 'Hidden/Core/DebugOccluder'", StringComparison.Ordinal) ||
+            message.Contains("Shader 'Hidden/Core/DebugOcclusionTest'", StringComparison.Ordinal))
+            .ToArray();
+        var warnings = rawWarnings.Except(ignoredWarnings).ToArray();
         var errors = report.steps.SelectMany(step => step.messages)
             .Where(message => message.type == LogType.Error || message.type == LogType.Exception)
             .Select(message => message.content)
@@ -69,6 +79,7 @@ public static class VisualBridgePlayerBuild
             totalSize = report.summary.totalSize,
             totalTime = report.summary.totalTime.TotalSeconds,
             warnings,
+            ignoredWarnings,
             errors,
             output = fullOutputPath,
             scenes = scenes.Length,
