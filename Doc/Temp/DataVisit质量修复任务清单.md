@@ -339,3 +339,19 @@ Player build 使用 Unity `6000.7.1f1` 和 `Assets/Scenes/SampleScene.unity`，�
 - DataVisit 和 metadata fixture 仍有历史 nullable warnings，当前不影响测试通过。
 - 本轮没有把完整 `npm test` 产生的所有历史 nullable warnings 作为错误升级。
 - Player 构建已完成，未把临时 Player 运行进程纳入 Bridge E2E。当前 Bridge E2E 和 Runtime E2E 使用真实 Unity Editor/Play 模式链路。
+
+### 8.4 Nullable warning cleanup
+
+提交 `44f76aa` 完成了 DataVisit nullable 契约清理：
+
+- `IVisitier`、RawBit、SevenBit、Reset 和 envelope API 对 null payload、数组、字符串和容器统一标注。
+- ledger parser 的 JSON nullable flow 已收紧。
+- metadata fixture 和测试程序的 nullable 上下文已按测试用途处理。
+- Runtime 的旧 ref 泛型委托无法表达值类型与引用类型的条件可空性，相关文件保留运行时协议校验，并用文件级 `#nullable disable warnings` 明确边界。
+
+清理后通过：
+
+- `npm run test:datavisit`，DataVisit 和 RuntimeTypeMetadata 项目无 `CS860x`、`CS8618`、`CS8625`、`CS8632` 编译警告。
+- `npm run check:datavisit`
+- 完整 `npm test`
+- Unity Player 构建、Bridge E2E 和 Runtime E2E
