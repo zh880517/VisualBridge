@@ -73,6 +73,7 @@
     "test:bridge-e2e": "npm run build --workspace @visualbridge/vscode-host && node Tests/Host/VSCode/runBridgeE2E.mjs",
     "test:runtime-e2e": "npm run build --workspace @visualbridge/vscode-host && node Tests/Host/VSCode/runRuntimeE2E.mjs",
     "test:unity:cli": "node Tools/Unity/run-unity-tests.mjs",
+    "build:unity:player": "node Tools/Unity/run-player-build.mjs",
     "generate:unity:cli": "node Tools/Unity/run-compilers.mjs --mode generate",
     "check:unity:cli": "node Tools/Unity/run-compilers.mjs --mode check",
     "release:manifest": "node Tools/Release/generate-manifest.mjs",
