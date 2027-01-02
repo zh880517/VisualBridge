@@ -355,3 +355,25 @@ Player build 使用 Unity `6000.7.1f1` 和 `Assets/Scenes/SampleScene.unity`，�
 - `npm run check:datavisit`
 - 完整 `npm test`
 - Unity Player 构建、Bridge E2E 和 Runtime E2E
+
+### 8.5 Unity Player warning cleanup
+
+提交 `5f1009a` 和 `d9012df` 完成 Player 构建 warning 处理：
+
+- SampleScene 移除不需要的 AudioListener，消除 Audio 模块 warning。
+- `Tools/Unity/run-player-build.mjs` 在内存中剔除当前 URP Player 不使用的 Unity 内置 HD-only debug shader。
+- 构建报告保留两条 Unity 内置 shader stripping 信息到 `ignoredWarnings`，不把它们隐藏为普通 warning。
+
+当前门禁命令如下：
+
+```powershell
+npm run build:unity:player
+```
+
+结果为 `Succeeded`、0 errors、0 actionable warnings。Player 输出仍写入系统临时目录。
+
+### 8.6 复用 Unity Editor 的 E2E 配置
+
+提交 `6775b9b` 和 `464d536` 让 Bridge E2E 与 Runtime E2E 临时脚本显式接收并设置结果文件、控制文件和端口范围。这样 Unity CLI 复用已有 Editor 时，E2E 仍能使用本次运行的配置。
+
+最终完整 `npm test` 已通过，包含 355 项 EditMode、四域 Compiler Check、trusted/restricted Host、Bridge E2E 和 Runtime E2E 12 cases。
